@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import type { TableColumn } from '@nuxt/ui';
-import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import type { DropdownMenuItem, FormError, TableColumn } from '@nuxt/ui';
+import { Head, Link } from '@inertiajs/vue3';
+import { getLocalTimeZone, parseAbsoluteToLocal, Time, toCalendarDate, toTime, today } from '@internationalized/date';
+import { computed, ref, shallowRef } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
 import TablePagination from '@/components/TablePagination.vue';
-import { formatDateTime, taskTypes } from '@/lib/format';
+import { useConfirm } from '@/lib/confirm';
+import { formatDateTime, plural, taskTypes } from '@/lib/format';
+import { useServerTable } from '@/lib/serverTable';
 import type { Paginated, TaskType } from '@/types';
 
 interface Task {
@@ -13,34 +16,47 @@ interface Task {
     type: TaskType;
     title: string;
     note: string | null;
-    contact: { id: number; name: string };
+    contact: { id: number; name: string; email: string; phone: string | null };
     company: { id: number; name: string } | null;
-    sequence: { id: number; name: string; step: number } | null;
+    sequence: { id: number; name: string; step: number; steps: number } | null;
     owner: { id: number; name: string };
     due_at: string;
     completed_at: string | null;
 }
 
-type View = 'today' | 'upcoming' | 'overdue' | 'completed';
+type View = 'overdue' | 'today' | 'upcoming' | 'completed';
 
 const props = defineProps<{
-    filters: { view: View; type: 'all' | TaskType; team: boolean };
+    filters: { view: View; type: 'all' | TaskType; team: boolean; sort: string };
     counts: Record<View, number>;
     canViewTeam: boolean;
     tasks: Paginated & { data: Task[] };
+    contactOptions: { id: number; name: string; company: string | null; owner: string }[];
 }>();
+
+const confirm = useConfirm();
+const toast = useToast();
 
 const view = ref(props.filters.view);
 const type = ref(props.filters.type);
 const team = ref(props.filters.team);
-const page = ref(props.tasks.page);
-const perPage = ref(props.tasks.per_page);
-const completed = ref<number[]>(props.tasks.data.filter((task) => task.completed_at).map((task) => task.id));
+
+const { page, perPage } = useServerTable({
+    url: () => '/tasks',
+    page: props.tasks.page,
+    perPage: props.tasks.per_page,
+    sort: props.filters.sort,
+    filters: { view, type, team },
+});
+
+const completed = ref(props.tasks.data.filter((task) => task.completed_at).map((task) => task.id));
+const deleted = ref<number[]>([]);
+const rows = computed(() => props.tasks.data.filter((task) => !deleted.value.includes(task.id)));
 
 const viewLabels: Record<View, string> = {
+    overdue: 'Overdue',
     today: 'Due today',
     upcoming: 'Upcoming',
-    overdue: 'Overdue',
     completed: 'Completed',
 };
 
@@ -50,18 +66,14 @@ const tabs = computed(() =>
         label: viewLabels[value],
         badge: {
             label: String(props.counts[value]),
-            color: value === 'overdue' ? ('error' as const) : ('neutral' as const),
+            color: value === 'overdue' && props.counts.overdue > 0 ? ('error' as const) : ('neutral' as const),
             variant: 'subtle' as const,
         },
     })),
 );
 
-const typeItems = [
-    { value: 'all', label: 'All types' },
-    ...(Object.keys(taskTypes) as TaskType[]).map((value) => ({ value, label: taskTypes[value].label })),
-];
-
-const rows = computed(() => props.tasks.data.filter((task) => type.value === 'all' || task.type === type.value));
+const typeOptions = (Object.keys(taskTypes) as TaskType[]).map((value) => ({ value, label: taskTypes[value].label }));
+const typeItems = [{ value: 'all', label: 'All types' }, ...typeOptions];
 
 const columns = computed<TableColumn<Task>[]>(() => [
     { id: 'done', header: '' },
@@ -69,30 +81,138 @@ const columns = computed<TableColumn<Task>[]>(() => [
     { id: 'contact', header: 'Contact' },
     { id: 'sequence', header: 'From' },
     ...(team.value ? [{ id: 'owner', header: 'Owner' }] : []),
-    { accessorKey: 'due_at', header: 'Due' },
+    { accessorKey: 'due_at', header: view.value === 'completed' ? 'Completed' : 'Due' },
+    { id: 'actions', header: '' },
 ]);
 
 function toggle(task: Task, value: boolean | 'indeterminate') {
-    if (value === true) {
-        completed.value.push(task.id);
-    } else {
+    if (value !== true) {
         completed.value = completed.value.filter((id) => id !== task.id);
+        return;
+    }
+
+    completed.value.push(task.id);
+    toast.add({
+        title: 'Task completed',
+        description: task.title,
+        color: 'success',
+        actions: [
+            {
+                label: 'Undo',
+                color: 'neutral',
+                variant: 'outline',
+                onClick: () => {
+                    completed.value = completed.value.filter((id) => id !== task.id);
+                },
+            },
+        ],
+    });
+}
+
+async function remove(task: Task) {
+    const confirmed = await confirm({
+        title: 'Delete this task?',
+        description: `"${task.title}" for ${task.contact.name} is deleted. This can't be undone.`,
+        confirmLabel: 'Delete task',
+    });
+    if (confirmed) {
+        deleted.value.push(task.id);
+        toast.add({ title: 'Task deleted', color: 'neutral' });
     }
 }
 
-watch([view, type, team, page, perPage], () => {
-    const query = { view: view.value, type: type.value, team: team.value, page: page.value, per_page: perPage.value };
+function rowActions(task: Task): DropdownMenuItem[][] {
+    return [
+        [
+            { label: 'Edit task', icon: 'i-lucide-pencil', onSelect: () => openTask('edit', task) },
+            { label: 'Reschedule', icon: 'i-lucide-calendar-clock', onSelect: () => openTask('reschedule', task) },
+        ],
+        [{ label: 'Delete task', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => remove(task) }],
+    ];
+}
 
-    router.get('/tasks', query, { preserveState: true, replace: true });
+const emptyText: Record<View, string> = {
+    overdue: 'Nothing is overdue.',
+    today: 'Nothing is due today.',
+    upcoming: 'Nothing is scheduled after today.',
+    completed: 'No completed tasks yet. Tasks you check off show up here.',
+};
+
+type TaskMode = 'new' | 'edit' | 'reschedule';
+
+const modeText: Record<TaskMode, { title: string; submit: string; toast: string }> = {
+    new: { title: 'New task', submit: 'Add task', toast: 'Task added' },
+    edit: { title: 'Edit task', submit: 'Save task', toast: 'Task saved' },
+    reschedule: { title: 'Reschedule task', submit: 'Reschedule', toast: 'Task rescheduled' },
+};
+
+const taskOpen = ref(false);
+const taskMode = ref<TaskMode>('new');
+const saving = ref(false);
+const taskForm = ref({ type: 'call' as TaskType, contact: undefined as number | undefined, title: '', note: '' });
+const dueDate = shallowRef(today(getLocalTimeZone()));
+const dueTime = shallowRef(new Time(9, 0));
+
+const contactItems = computed(() =>
+    props.contactOptions.map((contact) => ({
+        value: contact.id,
+        label: contact.name,
+        description: contact.company ? contact.company : undefined,
+    })),
+);
+
+const assignedTo = computed(() => {
+    const contact = props.contactOptions.find((option) => option.id === taskForm.value.contact);
+    return contact ? `Assigned to ${contact.owner}, who owns this contact.` : "Tasks go to the contact's owner.";
 });
+
+function openTask(mode: TaskMode, task: Task | null = null) {
+    taskMode.value = mode;
+    if (task) {
+        const due = parseAbsoluteToLocal(task.due_at);
+        taskForm.value = {
+            type: task.type,
+            contact: task.contact.id,
+            title: task.title,
+            note: task.note ? task.note : '',
+        };
+        dueDate.value = toCalendarDate(due);
+        dueTime.value = toTime(due);
+    } else {
+        taskForm.value = { type: 'call', contact: undefined, title: '', note: '' };
+        dueDate.value = today(getLocalTimeZone());
+        dueTime.value = new Time(9, 0);
+    }
+    taskOpen.value = true;
+}
+
+function validateTask(state: typeof taskForm.value) {
+    const errors: FormError[] = [];
+    if (state.contact === undefined) {
+        errors.push({ name: 'contact', message: 'Choose a contact.' });
+    }
+    if (state.title.trim() === '') {
+        errors.push({ name: 'title', message: 'Add a title.' });
+    }
+    return errors;
+}
+
+function saveTask() {
+    saving.value = true;
+    setTimeout(() => {
+        saving.value = false;
+        taskOpen.value = false;
+        toast.add({ title: modeText[taskMode.value].toast, color: 'success' });
+    }, 400);
+}
 </script>
 
 <template>
     <Head title="Tasks" />
 
-    <PageHeader title="Tasks">
+    <PageHeader title="Tasks" :description="`${plural(counts.today, 'task')} due today`">
         <template #actions>
-            <UButton label="New task" icon="i-lucide-plus" />
+            <UButton label="New task" icon="i-lucide-plus" @click="openTask('new')" />
         </template>
     </PageHeader>
 
@@ -106,17 +226,23 @@ watch([view, type, team, page, perPage], () => {
                     label="Show team tasks"
                     :ui="{ label: 'text-sm font-normal text-muted' }"
                 />
-                <USelect v-model="type" :items="typeItems" value-key="value" class="w-36" />
+                <USelect v-model="type" :items="typeItems" value-key="value" aria-label="Filter by type" class="w-36" />
             </div>
         </div>
 
+        <UAlert
+            v-if="view === 'today' && counts.overdue > 0"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-alarm-clock"
+            :title="`${plural(counts.overdue, 'task')} overdue from earlier days`"
+            :actions="[
+                { label: 'Show overdue', color: 'error', variant: 'outline', onClick: () => (view = 'overdue') },
+            ]"
+        />
+
         <div class="overflow-hidden rounded-md border border-default bg-default">
-            <UTable
-                :data="rows"
-                :columns="columns"
-                empty="No tasks here."
-                :ui="{ th: 'py-2 text-xs', td: 'py-3 whitespace-nowrap', thead: 'bg-elevated/60' }"
-            >
+            <UTable :data="rows" :columns="columns">
                 <template #done-cell="{ row }">
                     <UCheckbox
                         :model-value="completed.includes(row.original.id)"
@@ -130,8 +256,10 @@ watch([view, type, team, page, perPage], () => {
                             <UIcon
                                 :name="taskTypes[row.original.type].icon"
                                 class="mt-0.5 size-4 shrink-0 text-muted"
+                                aria-hidden="true"
                             />
                         </UTooltip>
+                        <span class="sr-only">{{ taskTypes[row.original.type].label }}:</span>
                         <div class="max-w-md min-w-0">
                             <div
                                 class="truncate font-medium"
@@ -151,8 +279,26 @@ watch([view, type, team, page, perPage], () => {
                     <Link :href="`/contacts/${row.original.contact.id}`" class="text-highlighted hover:underline">
                         {{ row.original.contact.name }}
                     </Link>
-                    <div v-if="row.original.company" class="text-xs">
-                        <Link :href="`/companies/${row.original.company.id}`" class="text-muted hover:underline">
+                    <div class="text-xs text-muted">
+                        <a
+                            v-if="row.original.type === 'call' && row.original.contact.phone"
+                            :href="`tel:${row.original.contact.phone}`"
+                            class="tabular-nums hover:underline"
+                        >
+                            {{ row.original.contact.phone }}
+                        </a>
+                        <a
+                            v-else-if="row.original.type === 'email'"
+                            :href="`mailto:${row.original.contact.email}`"
+                            class="hover:underline"
+                        >
+                            {{ row.original.contact.email }}
+                        </a>
+                        <Link
+                            v-else-if="row.original.company"
+                            :href="`/companies/${row.original.company.id}`"
+                            class="hover:underline"
+                        >
                             {{ row.original.company.name }}
                         </Link>
                     </div>
@@ -162,18 +308,125 @@ watch([view, type, team, page, perPage], () => {
                         <Link :href="`/sequences/${row.original.sequence.id}`" class="hover:underline">
                             {{ row.original.sequence.name }}
                         </Link>
-                        <div class="text-xs text-muted">Step {{ row.original.sequence.step }}</div>
+                        <div class="text-xs text-muted tabular-nums">
+                            Step {{ row.original.sequence.step }} of {{ row.original.sequence.steps }}
+                        </div>
                     </template>
-                    <span v-else class="text-dimmed">Added by hand</span>
+                    <span v-else class="text-muted">Added by hand</span>
                 </template>
                 <template #owner-cell="{ row }">{{ row.original.owner.name }}</template>
                 <template #due_at-cell="{ row }">
-                    <span class="tabular-nums" :class="view === 'overdue' ? 'text-error' : 'text-muted'">
+                    <time
+                        v-if="view === 'completed' && row.original.completed_at"
+                        :datetime="row.original.completed_at"
+                        class="text-muted tabular-nums"
+                    >
+                        {{ formatDateTime(row.original.completed_at) }}
+                    </time>
+                    <time
+                        v-else
+                        :datetime="row.original.due_at"
+                        class="tabular-nums"
+                        :class="view === 'overdue' ? 'text-error' : 'text-muted'"
+                    >
                         {{ formatDateTime(row.original.due_at) }}
-                    </span>
+                    </time>
+                </template>
+                <template #actions-cell="{ row }">
+                    <div class="flex justify-end">
+                        <UDropdownMenu :items="rowActions(row.original)" :content="{ align: 'end' }">
+                            <UButton
+                                icon="i-lucide-ellipsis"
+                                color="neutral"
+                                variant="ghost"
+                                size="xs"
+                                :aria-label="`Actions for ${row.original.title}`"
+                            />
+                        </UDropdownMenu>
+                    </div>
+                </template>
+
+                <template #empty>
+                    <div v-if="type !== 'all'" class="flex flex-col items-center gap-3">
+                        <p class="text-sm text-muted">
+                            No {{ taskTypes[type].label.toLowerCase() }} tasks in {{ viewLabels[view].toLowerCase() }}.
+                        </p>
+                        <UButton
+                            label="Show all types"
+                            color="neutral"
+                            variant="outline"
+                            size="sm"
+                            @click="type = 'all'"
+                        />
+                    </div>
+                    <div v-else-if="view === 'completed'" class="flex flex-col items-center gap-3">
+                        <p class="text-sm text-muted">{{ emptyText.completed }}</p>
+                        <UButton
+                            label="Show tasks due today"
+                            color="neutral"
+                            variant="outline"
+                            size="sm"
+                            @click="view = 'today'"
+                        />
+                    </div>
+                    <div v-else class="flex flex-col items-center gap-3">
+                        <p class="text-sm text-muted">{{ emptyText[view] }}</p>
+                        <UButton label="New task" icon="i-lucide-plus" size="sm" @click="openTask('new')" />
+                    </div>
                 </template>
             </UTable>
             <TablePagination v-model:page="page" v-model:per-page="perPage" :total="tasks.total" />
         </div>
     </section>
+
+    <UModal v-model:open="taskOpen" :title="modeText[taskMode].title" :ui="{ footer: 'justify-end' }">
+        <template #body>
+            <UForm
+                id="task-form"
+                :state="taskForm"
+                :validate="validateTask"
+                :validate-on="[]"
+                class="flex flex-col gap-4"
+                @submit="saveTask"
+            >
+                <template v-if="taskMode !== 'reschedule'">
+                    <URadioGroup v-model="taskForm.type" legend="Type" :items="typeOptions" orientation="horizontal" />
+                    <UFormField label="Contact" name="contact" :help="assignedTo" required>
+                        <USelectMenu
+                            v-model="taskForm.contact"
+                            :items="contactItems"
+                            value-key="value"
+                            placeholder="Choose a contact…"
+                            :search-input="{ placeholder: 'Search contacts…' }"
+                            class="w-full"
+                        />
+                    </UFormField>
+                    <UFormField label="Title" name="title" required>
+                        <UInput v-model="taskForm.title" placeholder="Call to book the demo…" class="w-full" />
+                    </UFormField>
+                </template>
+                <p v-else class="text-sm text-muted">{{ taskForm.title }}</p>
+                <div class="grid grid-cols-2 gap-4">
+                    <UFormField label="Due date" name="due_date">
+                        <UInputDate v-model="dueDate" class="w-full" />
+                    </UFormField>
+                    <UFormField label="Time" name="due_time">
+                        <UInputTime v-model="dueTime" class="w-full" />
+                    </UFormField>
+                </div>
+                <UFormField v-if="taskMode !== 'reschedule'" label="Note" name="note">
+                    <UTextarea
+                        v-model="taskForm.note"
+                        :rows="3"
+                        placeholder="Anything to know before you start…"
+                        class="w-full"
+                    />
+                </UFormField>
+            </UForm>
+        </template>
+        <template #footer>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="taskOpen = false" />
+            <UButton type="submit" form="task-form" :label="modeText[taskMode].submit" :loading="saving" />
+        </template>
+    </UModal>
 </template>

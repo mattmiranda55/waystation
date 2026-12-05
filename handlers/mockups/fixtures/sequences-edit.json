@@ -3,14 +3,15 @@
         "id": 7,
         "name": "Partner referral intro",
         "status": "draft",
-        "owner": { "id": 3, "name": "Leo Martins" }
+        "owner": { "id": 3, "name": "Leo Martins" },
+        "active_enrollments": 0
     },
     "steps": [
         {
             "id": 1,
             "type": "email",
             "subject": "{{contact.referred_by}} suggested we talk",
-            "body": "Hi {{contact.first_name}},\n\n{{contact.referred_by}} mentioned your team is looking at ways to cut dock-to-stock time at {{company.name}}. We helped them get receiving down from two days to under six hours.\n\nWould a 20 minute call next week be useful?\n\n{{user.first_name}}",
+            "body": "Hi {{contact.first_name}},\n\n{{contact.referred_by}} mentioned your team is looking at ways to cut dock-to-stock time at {{company.name}}. We helped them get receiving down from two days to under six hours.\n\nWould a 20 minute call next week be useful?\n\n{{owner.first_name}}",
             "same_thread": false
         },
         {
@@ -22,7 +23,7 @@
             "id": 3,
             "type": "email",
             "subject": "",
-            "body": "Hi {{contact.first_name}}, following up on my note below. I can send over the case study from {{contact.referred_by}} if that's easier to look at first.\n\n{{user.first_name}}",
+            "body": "Hi {{contact.first_name}}, following up on my note below. I can send over the case study from {{contact.referred_by}} if that's easier to look at first.\n\n{{owner.first_name}}",
             "same_thread": true
         },
         {
@@ -41,10 +42,7 @@
     "settings": {
         "stop_on_reply": true,
         "unenroll_company_on_reply": true,
-        "include_unsubscribe_link": false,
-        "send_days": ["Mon", "Tue", "Wed", "Thu", "Fri"],
-        "send_start": "08:30",
-        "send_end": "17:00"
+        "include_unsubscribe_link": false
     },
     "mergeFields": [
         "contact.first_name",
@@ -52,7 +50,7 @@
         "contact.title",
         "contact.referred_by",
         "company.name",
-        "user.first_name",
-        "user.signature"
+        "owner.first_name",
+        "owner.last_name"
     ]
 }

@@ -2,7 +2,8 @@
     "account": {
         "name": "Matt Miranda",
         "email": "matt.miranda@northwind-crm.com",
-        "timezone": "America/New_York"
+        "timezone": "America/New_York",
+        "sign_in_method": "microsoft"
     },
     "timezones": [
         "America/Chicago",

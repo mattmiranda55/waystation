@@ -1,33 +1,58 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
-import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { Head, Link } from '@inertiajs/vue3';
+import { CalendarDate } from '@internationalized/date';
+import { computed, ref, shallowRef } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import TablePagination from '@/components/TablePagination.vue';
-import { enrollmentStatuses, formatDateTime, formatNumber, formatPercent, sequenceStatuses } from '@/lib/format';
+import { useConfirm } from '@/lib/confirm';
+import {
+    enrollmentStatuses,
+    formatDate,
+    formatDateTime,
+    formatNumber,
+    formatPercent,
+    plural,
+    ratio,
+    sequenceStatuses,
+} from '@/lib/format';
+import { useServerTable } from '@/lib/serverTable';
 import type { EnrollmentStatus, Paginated, SequenceStatus } from '@/types';
 
 interface StepSummary {
-    position: number;
+    number: number;
     type: 'email' | 'task';
     label: string;
+    business_day: number;
     sent: number;
     opened: number | null;
     replied: number | null;
+    completed: number | null;
 }
 
 interface Enrollment {
     id: number;
     contact: { id: number; name: string; email: string };
     company: { id: number; name: string } | null;
-    enrolled_by: { id: number; name: string; active: boolean };
+    owner: { id: number; name: string; active: boolean };
     current_step: number;
     status: EnrollmentStatus;
     note: string | null;
     next_step_at: string | null;
+}
+
+type SkipReason = 'no_mailbox' | 'in_sequence' | 'suppressed';
+
+interface ContactOption {
+    id: number;
+    name: string;
+    email: string;
+    owner: string;
+    skip: SkipReason | null;
+    skip_detail: string | null;
 }
 
 type StatusFilter = 'all' | EnrollmentStatus;
@@ -44,18 +69,29 @@ const props = defineProps<{
     stats: { enrolled: number; active: number; replied: number; bounced: number; finished: number };
     steps: StepSummary[];
     pausedForDeparture: { user: { id: number; name: string }; count: number } | null;
-    filters: { status: StatusFilter; search: string };
+    filters: { status: StatusFilter; search: string; sort: string };
     enrollments: Paginated & { data: Enrollment[] };
-    mailbox: string;
-    segments: { id: number; name: string; contacts: number }[];
-    contactOptions: { id: number; name: string; email: string }[];
+    segments: { id: number; name: string; contacts: number; skipped: number }[];
+    contactOptions: ContactOption[];
     reps: { id: number; name: string }[];
 }>();
 
+const confirm = useConfirm();
+const toast = useToast();
+
 const status = ref(props.filters.status);
 const search = ref(props.filters.search);
-const page = ref(props.enrollments.page);
-const perPage = ref(props.enrollments.per_page);
+
+const { page, perPage } = useServerTable({
+    url: () => `/sequences/${props.sequence.id}`,
+    page: props.enrollments.page,
+    perPage: props.enrollments.per_page,
+    sort: props.filters.sort,
+    filters: { status },
+    search,
+});
+
+const filtered = computed(() => status.value !== 'all' || search.value !== '');
 
 const statusItems = [
     { value: 'all', label: 'All statuses' },
@@ -65,46 +101,82 @@ const statusItems = [
     })),
 ];
 
-const rows = computed(() =>
-    props.enrollments.data.filter((enrollment) => status.value === 'all' || enrollment.status === status.value),
-);
-
 const columns: TableColumn<Enrollment>[] = [
     { id: 'contact', header: 'Contact' },
     { id: 'company', header: 'Company' },
-    { id: 'enrolled_by', header: 'Enrolled by' },
+    { id: 'owner', header: 'Owner' },
     { accessorKey: 'current_step', header: 'Step' },
     { accessorKey: 'status', header: 'Status' },
     { accessorKey: 'next_step_at', header: 'Next step' },
     { id: 'actions', header: '' },
 ];
 
-let searchTimer: ReturnType<typeof setTimeout>;
-watch(search, () => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(applyFilters, 300);
-});
-watch([status, page, perPage], applyFilters);
+const right = { class: { th: 'text-right', td: 'text-right' } };
 
-function applyFilters() {
-    const query = { status: status.value, search: search.value, page: page.value, per_page: perPage.value };
+const stepColumns: TableColumn<StepSummary>[] = [
+    { id: 'step', header: 'Step' },
+    { accessorKey: 'business_day', header: 'When' },
+    { accessorKey: 'sent', header: 'Sent or created', meta: right },
+    { id: 'opened', header: 'Opened or completed', meta: right },
+    { accessorKey: 'replied', header: 'Replied', meta: right },
+];
 
-    router.get(`/sequences/${props.sequence.id}`, query, { preserveState: true, preserveScroll: true, replace: true });
+function rate(part: number, whole: number) {
+    const value = ratio(part, whole);
+    return value === null ? undefined : formatPercent(value);
 }
 
-function rate(part: number | null, whole: number) {
-    if (part === null || whole === 0) {
-        return '';
+const finishedHint = computed(() => {
+    const value = rate(props.stats.finished, props.stats.enrolled);
+    return value === undefined ? undefined : `${value} with no reply`;
+});
+
+const sequenceStatus = ref(props.sequence.status);
+
+async function togglePause() {
+    if (sequenceStatus.value === 'paused') {
+        sequenceStatus.value = 'active';
+        toast.add({ title: 'Sequence resumed', color: 'success' });
+        return;
     }
 
-    return formatPercent(part / whole);
+    const confirmed = await confirm({
+        title: 'Pause this sequence?',
+        description: `${plural(props.stats.active, 'active enrollment')} stop at their current step. Resume to pick up from the same step.`,
+        confirmLabel: 'Pause sequence',
+        color: 'warning',
+    });
+    if (confirmed) {
+        sequenceStatus.value = 'paused';
+        toast.add({ title: 'Sequence paused', color: 'neutral' });
+    }
 }
 
+async function unenroll(enrollment: Enrollment) {
+    const confirmed = await confirm({
+        title: `Unenroll ${enrollment.contact.name}?`,
+        description: 'No more steps go out to this contact from this sequence. Tasks that are already open stay open.',
+        confirmLabel: 'Unenroll',
+    });
+    if (confirmed) {
+        toast.add({ title: `${enrollment.contact.name} unenrolled`, color: 'neutral' });
+    }
+}
+
+const skipLabels: Record<SkipReason, string> = {
+    no_mailbox: "Owner hasn't connected a mailbox",
+    in_sequence: 'Already in an active sequence',
+    suppressed: 'On the suppression list',
+};
+
 const enrollOpen = ref(false);
-const enrollSource = ref<'contacts' | 'segment'>('contacts');
-const enrollContacts = ref<number[]>([]);
-const enrollSegment = ref(props.segments[0].id);
-const enrollStart = ref('2026-12-07');
+const enrolling = ref(false);
+const enrollForm = ref({
+    source: 'contacts' as 'contacts' | 'segment',
+    contacts: [] as number[],
+    segment: props.segments.length > 0 ? props.segments[0].id : undefined,
+});
+const enrollStart = shallowRef(new CalendarDate(2026, 12, 7));
 
 const sourceItems = [
     { value: 'contacts', label: 'Pick contacts' },
@@ -112,19 +184,69 @@ const sourceItems = [
 ];
 
 const contactItems = computed(() =>
-    props.contactOptions.map((contact) => ({ value: contact.id, label: contact.name, description: contact.email })),
+    props.contactOptions.map((contact) => ({
+        value: contact.id,
+        label: contact.name,
+        description: contact.skip
+            ? contact.skip_detail
+                ? `${skipLabels[contact.skip]}: ${contact.skip_detail}`
+                : skipLabels[contact.skip]
+            : `${contact.email}, owned by ${contact.owner}`,
+        disabled: contact.skip !== null,
+    })),
 );
+const skippedContacts = computed(() => props.contactOptions.filter((contact) => contact.skip !== null).length);
+
 const segmentItems = computed(() =>
     props.segments.map((segment) => ({
         value: segment.id,
         label: segment.name,
-        description: `${formatNumber(segment.contacts)} contacts`,
+        description: plural(segment.contacts, 'contact'),
     })),
 );
+const selectedSegment = computed(() => props.segments.find((segment) => segment.id === enrollForm.value.segment));
+
+const enrollCount = computed(() => {
+    if (enrollForm.value.source === 'contacts') {
+        return enrollForm.value.contacts.length;
+    }
+    return selectedSegment.value ? selectedSegment.value.contacts - selectedSegment.value.skipped : 0;
+});
+
+function enroll() {
+    enrolling.value = true;
+    setTimeout(() => {
+        enrolling.value = false;
+        enrollOpen.value = false;
+        toast.add({ title: `${plural(enrollCount.value, 'contact')} enrolled`, color: 'success' });
+        enrollForm.value.contacts = [];
+    }, 400);
+}
 
 const reassignOpen = ref(false);
-const reassignTo = ref(props.reps[0].id);
+const reassignTarget = ref<Enrollment | null>(null);
+const reassignTo = ref<number>();
 const repItems = computed(() => props.reps.map((rep) => ({ value: rep.id, label: rep.name })));
+
+function openReassign(enrollment: Enrollment | null) {
+    reassignTarget.value = enrollment;
+    reassignTo.value = undefined;
+    reassignOpen.value = true;
+}
+
+function reassign() {
+    reassignOpen.value = false;
+    toast.add({
+        title: reassignTarget.value ? `${reassignTarget.value.contact.name} reassigned` : 'Contacts reassigned',
+        description: 'Their enrollments resume at the step where they paused.',
+        color: 'success',
+    });
+}
+
+function clearFilters() {
+    status.value = 'all';
+    search.value = '';
+}
 </script>
 
 <template>
@@ -132,14 +254,14 @@ const repItems = computed(() => props.reps.map((rep) => ({ value: rep.id, label:
 
     <PageHeader :title="sequence.name" :back="{ href: '/sequences', label: 'Sequences' }">
         <template #badges>
-            <StatusBadge :tone="sequenceStatuses[sequence.status].tone">
-                {{ sequenceStatuses[sequence.status].label }}
+            <StatusBadge :tone="sequenceStatuses[sequenceStatus].tone">
+                {{ sequenceStatuses[sequenceStatus].label }}
             </StatusBadge>
         </template>
         <template #meta>
             <p class="mt-1 text-sm text-muted">
-                {{ sequence.steps_count }} steps. Owned by {{ sequence.owner.name }}, created
-                {{ formatDateTime(sequence.created_at) }}.
+                {{ plural(sequence.steps_count, 'step') }}. Created by {{ sequence.owner.name }} on
+                {{ formatDate(sequence.created_at) }}.
             </p>
         </template>
         <template #actions>
@@ -150,7 +272,13 @@ const repItems = computed(() => props.reps.map((rep) => ({ value: rep.id, label:
                 variant="outline"
                 :to="`/sequences/${sequence.id}/edit`"
             />
-            <UButton label="Pause sequence" icon="i-lucide-pause" color="neutral" variant="outline" />
+            <UButton
+                :label="sequenceStatus === 'paused' ? 'Resume sequence' : 'Pause sequence'"
+                :icon="sequenceStatus === 'paused' ? 'i-lucide-play' : 'i-lucide-pause'"
+                color="neutral"
+                variant="outline"
+                @click="togglePause"
+            />
             <UButton label="Enroll contacts" icon="i-lucide-user-plus" @click="enrollOpen = true" />
         </template>
     </PageHeader>
@@ -160,10 +288,10 @@ const repItems = computed(() => props.reps.map((rep) => ({ value: rep.id, label:
         color="warning"
         variant="subtle"
         icon="i-lucide-user-x"
-        :title="`${pausedForDeparture.count} enrollments are paused because ${pausedForDeparture.user.name} left`"
-        description="Their emails would have sent from a mailbox that's no longer connected. Reassign them to another rep to resume."
+        :title="`${plural(pausedForDeparture.count, 'enrollment')} paused because ${pausedForDeparture.user.name} left`"
+        description="Their contacts need a new owner. Once reassigned, emails send from the new owner's mailbox."
         :actions="[
-            { label: 'Reassign enrollments', color: 'warning', variant: 'solid', onClick: () => (reassignOpen = true) },
+            { label: 'Reassign contacts', color: 'warning', variant: 'solid', onClick: () => openReassign(null) },
         ]"
     />
 
@@ -173,80 +301,87 @@ const repItems = computed(() => props.reps.map((rep) => ({ value: rep.id, label:
         <StatCard
             label="Replied"
             :value="formatNumber(stats.replied)"
-            :hint="formatPercent(stats.replied / stats.enrolled)"
+            :hint="rate(stats.replied, stats.enrolled)"
             swatch="bg-success"
         />
         <StatCard
             label="Bounced"
             :value="formatNumber(stats.bounced)"
-            :hint="formatPercent(stats.bounced / stats.enrolled)"
+            :hint="rate(stats.bounced, stats.enrolled)"
             swatch="bg-error"
         />
-        <StatCard
-            label="Finished"
-            :value="formatNumber(stats.finished)"
-            :hint="`${formatPercent(stats.finished / stats.enrolled)} with no reply`"
-        />
+        <StatCard label="Finished" :value="formatNumber(stats.finished)" :hint="finishedHint" />
     </section>
 
-    <UCard title="Steps" :ui="{ body: 'p-0 sm:p-0' }">
-        <table class="w-full text-sm">
-            <thead class="bg-elevated/60 text-xs text-highlighted">
-                <tr>
-                    <th class="px-4 py-2 text-left font-semibold">Step</th>
-                    <th class="px-4 py-2 text-right font-semibold">Sent or created</th>
-                    <th class="px-4 py-2 text-right font-semibold">Opened</th>
-                    <th class="px-4 py-2 text-right font-semibold">Replied</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-default">
-                <tr v-for="step in steps" :key="step.position">
-                    <td class="px-4 py-3">
-                        <div class="flex items-center gap-2">
-                            <span class="w-5 text-muted tabular-nums">{{ step.position }}</span>
-                            <UIcon
-                                :name="step.type === 'email' ? 'i-lucide-mail' : 'i-lucide-list-checks'"
-                                class="size-4 text-muted"
-                            />
-                            <span class="text-highlighted">{{ step.label }}</span>
-                        </div>
-                    </td>
-                    <td class="px-4 py-3 text-right tabular-nums">{{ formatNumber(step.sent) }}</td>
-                    <td class="px-4 py-3 text-right tabular-nums">
-                        <template v-if="step.opened !== null">
-                            {{ formatNumber(step.opened) }}
-                            <span class="text-xs text-muted">{{ rate(step.opened, step.sent) }}</span>
-                        </template>
-                        <span v-else class="text-dimmed">Task</span>
-                    </td>
-                    <td class="px-4 py-3 text-right tabular-nums">
-                        <template v-if="step.replied !== null">
-                            {{ formatNumber(step.replied) }}
-                            <span class="text-xs text-muted">{{ rate(step.replied, step.sent) }}</span>
-                        </template>
-                        <span v-else class="text-dimmed">Task</span>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
-    </UCard>
+    <section class="flex flex-col gap-3">
+        <h2 class="text-lg font-semibold text-highlighted">Steps</h2>
+        <div class="overflow-hidden rounded-md border border-default bg-default">
+            <UTable :data="steps" :columns="stepColumns">
+                <template #step-cell="{ row }">
+                    <div class="flex items-center gap-2">
+                        <span class="w-5 text-muted tabular-nums">{{ row.original.number }}</span>
+                        <UIcon
+                            :name="row.original.type === 'email' ? 'i-lucide-mail' : 'i-lucide-list-checks'"
+                            class="size-4 text-muted"
+                        />
+                        <span class="sr-only">{{ row.original.type === 'email' ? 'Email:' : 'Task:' }}</span>
+                        <span class="text-highlighted">{{ row.original.label }}</span>
+                    </div>
+                </template>
+                <template #business_day-cell="{ row }">
+                    <span class="text-muted">Business day {{ row.original.business_day }}</span>
+                </template>
+                <template #sent-cell="{ row }">
+                    <span class="tabular-nums">{{ formatNumber(row.original.sent) }}</span>
+                </template>
+                <template #opened-cell="{ row }">
+                    <template v-if="row.original.type === 'email' && row.original.opened !== null">
+                        <span class="tabular-nums">{{ formatNumber(row.original.opened) }}</span>
+                        <span class="ml-1 text-xs text-muted tabular-nums">{{
+                            rate(row.original.opened, row.original.sent)
+                        }}</span>
+                    </template>
+                    <template v-else-if="row.original.completed !== null">
+                        <span class="tabular-nums">{{ formatNumber(row.original.completed) }}</span>
+                        <span class="ml-1 text-xs text-muted">completed</span>
+                    </template>
+                </template>
+                <template #replied-cell="{ row }">
+                    <template v-if="row.original.replied !== null">
+                        <span class="tabular-nums">{{ formatNumber(row.original.replied) }}</span>
+                        <span class="ml-1 text-xs text-muted tabular-nums">{{
+                            rate(row.original.replied, row.original.sent)
+                        }}</span>
+                    </template>
+                    <span v-else class="sr-only">Not tracked for tasks</span>
+                </template>
+            </UTable>
+        </div>
+    </section>
 
     <section class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-lg font-semibold text-highlighted">Enrollments</h2>
             <div class="flex flex-wrap items-center gap-2">
-                <USelect v-model="status" :items="statusItems" value-key="value" class="w-40" />
-                <UInput v-model="search" icon="i-lucide-search" placeholder="Search contacts" class="w-full sm:w-64" />
+                <USelect
+                    v-model="status"
+                    :items="statusItems"
+                    value-key="value"
+                    aria-label="Filter by status"
+                    class="w-40"
+                />
+                <UInput
+                    v-model="search"
+                    icon="i-lucide-search"
+                    placeholder="Search contacts…"
+                    aria-label="Search enrolled contacts"
+                    class="w-full sm:w-64"
+                />
             </div>
         </div>
 
         <div class="overflow-hidden rounded-md border border-default bg-default">
-            <UTable
-                :data="rows"
-                :columns="columns"
-                empty="No enrollments match these filters."
-                :ui="{ th: 'py-2 text-xs', td: 'py-3 whitespace-nowrap', thead: 'bg-elevated/60' }"
-            >
+            <UTable :data="enrollments.data" :columns="columns">
                 <template #contact-cell="{ row }">
                     <Link :href="`/contacts/${row.original.contact.id}`" class="group block">
                         <span class="block font-medium text-highlighted group-hover:underline">
@@ -263,15 +398,16 @@ const repItems = computed(() => props.reps.map((rep) => ({ value: rep.id, label:
                     >
                         {{ row.original.company.name }}
                     </Link>
-                    <span v-else class="text-dimmed">None</span>
+                    <span v-else class="text-muted">None</span>
                 </template>
-                <template #enrolled_by-cell="{ row }">
-                    <span :class="row.original.enrolled_by.active ? '' : 'text-muted line-through'">
-                        {{ row.original.enrolled_by.name }}
-                    </span>
+                <template #owner-cell="{ row }">
+                    <div class="flex items-center gap-2">
+                        <span>{{ row.original.owner.name }}</span>
+                        <StatusBadge v-if="!row.original.owner.active" tone="neutral">Left</StatusBadge>
+                    </div>
                 </template>
                 <template #current_step-cell="{ row }">
-                    <span class="tabular-nums">{{ row.original.current_step }} of {{ sequence.steps_count }}</span>
+                    <span class="tabular-nums">Step {{ row.original.current_step }} of {{ steps.length }}</span>
                 </template>
                 <template #status-cell="{ row }">
                     <StatusBadge :tone="enrollmentStatuses[row.original.status].tone">
@@ -280,20 +416,25 @@ const repItems = computed(() => props.reps.map((rep) => ({ value: rep.id, label:
                     <div v-if="row.original.note" class="mt-1 text-xs text-muted">{{ row.original.note }}</div>
                 </template>
                 <template #next_step_at-cell="{ row }">
-                    <span v-if="row.original.next_step_at" class="text-muted tabular-nums">
+                    <time
+                        v-if="row.original.next_step_at"
+                        :datetime="row.original.next_step_at"
+                        class="text-muted tabular-nums"
+                    >
                         {{ formatDateTime(row.original.next_step_at) }}
-                    </span>
-                    <span v-else class="text-dimmed">None</span>
+                    </time>
+                    <span v-else class="text-muted">None</span>
                 </template>
                 <template #actions-cell="{ row }">
                     <div class="flex justify-end">
                         <UButton
-                            v-if="row.original.status === 'paused' && !row.original.enrolled_by.active"
+                            v-if="row.original.status === 'paused' && !row.original.owner.active"
                             label="Reassign"
                             color="neutral"
                             variant="outline"
                             size="xs"
-                            @click="reassignOpen = true"
+                            :aria-label="`Reassign ${row.original.contact.name}`"
+                            @click="openReassign(row.original)"
                         />
                         <UButton
                             v-else-if="row.original.status === 'active'"
@@ -301,6 +442,30 @@ const repItems = computed(() => props.reps.map((rep) => ({ value: rep.id, label:
                             color="neutral"
                             variant="ghost"
                             size="xs"
+                            :aria-label="`Unenroll ${row.original.contact.name}`"
+                            @click="unenroll(row.original)"
+                        />
+                    </div>
+                </template>
+
+                <template #empty>
+                    <div v-if="filtered" class="flex flex-col items-center gap-3">
+                        <p class="text-sm text-muted">No enrollments match these filters.</p>
+                        <UButton
+                            label="Clear filters"
+                            color="neutral"
+                            variant="outline"
+                            size="sm"
+                            @click="clearFilters"
+                        />
+                    </div>
+                    <div v-else class="flex flex-col items-center gap-3">
+                        <p class="text-sm text-muted">No one is enrolled yet.</p>
+                        <UButton
+                            label="Enroll contacts"
+                            icon="i-lucide-user-plus"
+                            size="sm"
+                            @click="enrollOpen = true"
                         />
                     </div>
                 </template>
@@ -309,66 +474,107 @@ const repItems = computed(() => props.reps.map((rep) => ({ value: rep.id, label:
         </div>
     </section>
 
-    <UModal v-model:open="enrollOpen" title="Enroll contacts">
+    <UModal v-model:open="enrollOpen" title="Enroll contacts" :ui="{ footer: 'justify-end' }">
         <template #body>
-            <div class="flex flex-col gap-4">
+            <UForm id="enroll-form" :state="enrollForm" class="flex flex-col gap-4" @submit="enroll">
                 <URadioGroup
-                    v-model="enrollSource"
+                    v-model="enrollForm.source"
+                    legend="Add contacts"
                     :items="sourceItems"
                     value-key="value"
                     orientation="horizontal"
                     variant="card"
                 />
-                <UFormField v-if="enrollSource === 'contacts'" label="Contacts">
+                <UFormField
+                    v-if="enrollForm.source === 'contacts'"
+                    label="Contacts"
+                    name="contacts"
+                    :help="
+                        skippedContacts > 0
+                            ? `${plural(skippedContacts, 'contact')} can't be enrolled and ${skippedContacts === 1 ? 'is' : 'are'} shown disabled.`
+                            : undefined
+                    "
+                >
                     <USelectMenu
-                        v-model="enrollContacts"
+                        v-model="enrollForm.contacts"
                         :items="contactItems"
                         value-key="value"
                         multiple
-                        placeholder="Search by name or email"
+                        placeholder="Search by name or email…"
                         class="w-full"
                     />
                 </UFormField>
-                <UFormField v-else label="Segment" help="Contacts already in another active sequence are skipped.">
-                    <USelect v-model="enrollSegment" :items="segmentItems" value-key="value" class="w-full" />
+                <template v-else>
+                    <UFormField
+                        v-if="segments.length > 0"
+                        label="Segment"
+                        name="segment"
+                        :help="
+                            selectedSegment && selectedSegment.skipped > 0
+                                ? `${plural(selectedSegment.skipped, 'contact')} will be skipped: already in an active sequence, suppressed, or owned by someone without a connected mailbox.`
+                                : undefined
+                        "
+                    >
+                        <USelect v-model="enrollForm.segment" :items="segmentItems" value-key="value" class="w-full" />
+                    </UFormField>
+                    <p v-else class="text-sm text-muted">
+                        No segments yet.
+                        <Link href="/lists" class="text-primary hover:underline">Create one in Lists and segments</Link>
+                        first.
+                    </p>
+                </template>
+                <UFormField label="Start on" name="start">
+                    <UInputDate v-model="enrollStart" />
                 </UFormField>
-                <UFormField label="Start on">
-                    <UInput v-model="enrollStart" type="date" />
-                </UFormField>
-                <div class="rounded-md border border-default bg-elevated/40 px-3 py-2.5 text-sm">
-                    <div class="text-xs text-muted">Sends from</div>
-                    <div class="font-mono text-[13px] text-highlighted">{{ mailbox }}</div>
-                </div>
-            </div>
+                <p class="flex items-start gap-2 text-sm text-muted">
+                    <UIcon name="i-lucide-mail" class="mt-0.5 size-4 shrink-0" />
+                    Emails send from each contact owner's mailbox, during their business hours. Tasks go to the owner
+                    too.
+                </p>
+            </UForm>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="enrollOpen = false" />
-                <UButton
-                    :label="enrollSource === 'contacts' ? `Enroll ${enrollContacts.length} contacts` : 'Enroll segment'"
-                    @click="enrollOpen = false"
-                />
-            </div>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="enrollOpen = false" />
+            <UButton
+                type="submit"
+                form="enroll-form"
+                :label="`Enroll ${plural(enrollCount, 'contact')}`"
+                :disabled="enrollCount === 0"
+                :loading="enrolling"
+            />
         </template>
     </UModal>
 
-    <UModal v-model:open="reassignOpen" title="Reassign enrollments">
+    <UModal
+        v-model:open="reassignOpen"
+        :title="reassignTarget ? `Reassign ${reassignTarget.contact.name}` : 'Reassign contacts'"
+        :ui="{ footer: 'justify-end' }"
+    >
         <template #body>
             <div class="flex flex-col gap-4">
-                <p v-if="pausedForDeparture" class="text-sm text-muted">
-                    {{ pausedForDeparture.count }} enrollments from {{ pausedForDeparture.user.name }} will resume from
-                    the new rep's mailbox, starting at the step where they paused.
+                <p v-if="reassignTarget" class="text-sm text-muted">
+                    {{ reassignTarget.contact.name }} gets a new owner. The enrollment resumes at step
+                    {{ reassignTarget.current_step }} from the new owner's mailbox, as a new email thread.
                 </p>
-                <UFormField label="New rep">
-                    <USelect v-model="reassignTo" :items="repItems" value-key="value" class="w-full" />
+                <p v-else-if="pausedForDeparture" class="text-sm text-muted">
+                    {{ plural(pausedForDeparture.count, 'contact') }} owned by {{ pausedForDeparture.user.name }} get a
+                    new owner. Their enrollments resume where they paused, from the new owner's mailbox, as new email
+                    threads.
+                </p>
+                <UFormField label="New owner">
+                    <USelect
+                        v-model="reassignTo"
+                        :items="repItems"
+                        value-key="value"
+                        placeholder="Choose a rep…"
+                        class="w-full"
+                    />
                 </UFormField>
             </div>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="reassignOpen = false" />
-                <UButton label="Reassign and resume" @click="reassignOpen = false" />
-            </div>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="reassignOpen = false" />
+            <UButton label="Reassign and resume" :disabled="reassignTo === undefined" @click="reassign" />
         </template>
     </UModal>
 </template>

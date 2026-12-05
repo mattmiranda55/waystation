@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
-import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { Head, Link } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import TablePagination from '@/components/TablePagination.vue';
-import { formatDateTime, formatNumber, formatPercent, sequenceStatuses } from '@/lib/format';
+import { formatDateTime, formatNumber, formatPercent, plural, sequenceStatuses } from '@/lib/format';
+import { useServerTable } from '@/lib/serverTable';
 import type { Paginated, SequenceStatus } from '@/types';
 
 interface Sequence {
@@ -25,16 +26,22 @@ interface Sequence {
 type StatusFilter = 'all' | SequenceStatus;
 
 const props = defineProps<{
-    filters: { status: StatusFilter; search: string };
+    filters: { status: StatusFilter; search: string; sort: string };
     counts: Record<StatusFilter, number>;
     sequences: Paginated & { data: Sequence[] };
 }>();
 
 const status = ref(props.filters.status);
 const search = ref(props.filters.search);
-const page = ref(props.sequences.page);
-const perPage = ref(props.sequences.per_page);
-const sorting = ref([{ id: 'updated_at', desc: true }]);
+
+const { page, perPage, sorting } = useServerTable({
+    url: () => '/sequences',
+    page: props.sequences.page,
+    perPage: props.sequences.per_page,
+    sort: props.filters.sort,
+    filters: { status },
+    search,
+});
 
 const statusLabels: Record<StatusFilter, string> = {
     all: 'All',
@@ -51,16 +58,14 @@ const tabs = computed(() =>
     })),
 );
 
-const rows = computed(() =>
-    props.sequences.data.filter((sequence) => status.value === 'all' || sequence.status === status.value),
-);
+const filtered = computed(() => status.value !== 'all' || search.value !== '');
 
 const right = { class: { th: 'text-right', td: 'text-right' } };
 
 const columns: TableColumn<Sequence>[] = [
     { accessorKey: 'name', header: 'Sequence' },
     { accessorKey: 'status', header: 'Status' },
-    { id: 'owner', header: 'Owner' },
+    { id: 'owner', header: 'Created by' },
     { accessorKey: 'steps_count', header: 'Steps', meta: right },
     { accessorKey: 'active_enrollments', header: 'Active', meta: right },
     { accessorKey: 'reply_rate', header: 'Reply rate', meta: right },
@@ -71,25 +76,16 @@ function href(sequence: Sequence) {
     return sequence.status === 'draft' ? `/sequences/${sequence.id}/edit` : `/sequences/${sequence.id}`;
 }
 
-let searchTimer: ReturnType<typeof setTimeout>;
-watch(search, () => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(applyFilters, 300);
-});
-watch([status, page, perPage, sorting], applyFilters, { deep: true });
-
-function applyFilters() {
-    const sort = sorting.value.map((rule) => (rule.desc ? `-${rule.id}` : rule.id)).join(',');
-    const query = { status: status.value, search: search.value, page: page.value, per_page: perPage.value, sort };
-
-    router.get('/sequences', query, { preserveState: true, replace: true });
+function clearFilters() {
+    status.value = 'all';
+    search.value = '';
 }
 </script>
 
 <template>
     <Head title="Sequences" />
 
-    <PageHeader title="Sequences" :description="`${formatNumber(sequences.total)} sequences`">
+    <PageHeader title="Sequences" :description="plural(counts.all, 'sequence')">
         <template #actions>
             <UButton label="New sequence" icon="i-lucide-plus" to="/sequences/9/edit" />
         </template>
@@ -98,17 +94,21 @@ function applyFilters() {
     <section class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <UTabs v-model="status" :items="tabs" :content="false" variant="link" size="sm" />
-            <UInput v-model="search" icon="i-lucide-search" placeholder="Search sequences" class="w-full sm:w-72" />
+            <UInput
+                v-model="search"
+                icon="i-lucide-search"
+                placeholder="Search sequences…"
+                aria-label="Search sequences"
+                class="w-full sm:w-72"
+            />
         </div>
 
         <div class="overflow-hidden rounded-md border border-default bg-default">
             <UTable
                 v-model:sorting="sorting"
-                :data="rows"
+                :data="sequences.data"
                 :columns="columns"
                 :sorting-options="{ manualSorting: true }"
-                empty="No sequences match these filters."
-                :ui="{ th: 'py-2 text-xs', td: 'py-3 whitespace-nowrap', thead: 'bg-elevated/60' }"
             >
                 <template #name-header="{ column }"><SortHeader :column="column" label="Sequence" /></template>
                 <template #active_enrollments-header="{ column }">
@@ -145,10 +145,29 @@ function applyFilters() {
                     <span v-if="row.original.reply_rate !== null" class="tabular-nums">
                         {{ formatPercent(row.original.reply_rate) }}
                     </span>
-                    <span v-else class="text-dimmed">No sends yet</span>
+                    <span v-else class="text-muted">No sends yet</span>
                 </template>
                 <template #updated_at-cell="{ row }">
                     <span class="text-muted tabular-nums">{{ formatDateTime(row.original.updated_at) }}</span>
+                </template>
+
+                <template #empty>
+                    <div v-if="filtered" class="flex flex-col items-center gap-3">
+                        <p class="text-sm text-muted">No sequences match these filters.</p>
+                        <UButton
+                            label="Clear filters"
+                            color="neutral"
+                            variant="outline"
+                            size="sm"
+                            @click="clearFilters"
+                        />
+                    </div>
+                    <div v-else class="flex flex-col items-center gap-3">
+                        <p class="text-sm text-muted">
+                            No sequences yet. Create one to start following up with contacts.
+                        </p>
+                        <UButton label="New sequence" icon="i-lucide-plus" size="sm" to="/sequences/9/edit" />
+                    </div>
                 </template>
             </UTable>
             <TablePagination v-model:page="page" v-model:per-page="perPage" :total="sequences.total" />

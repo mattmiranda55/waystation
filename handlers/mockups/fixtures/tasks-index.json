@@ -2,12 +2,13 @@
     "filters": {
         "view": "today",
         "type": "all",
-        "team": false
+        "team": false,
+        "sort": ""
     },
     "counts": {
+        "overdue": 2,
         "today": 7,
         "upcoming": 18,
-        "overdue": 2,
         "completed": 143
     },
     "canViewTeam": true,
@@ -21,9 +22,14 @@
                 "type": "call",
                 "title": "Call to book the demo",
                 "note": "Asked about pallet tracking on the demo form.",
-                "contact": { "id": 42, "name": "Grace Kim" },
+                "contact": {
+                    "id": 42,
+                    "name": "Grace Kim",
+                    "email": "grace.kim@litware.com",
+                    "phone": "+1 614 555 0142"
+                },
                 "company": { "id": 6, "name": "Litware" },
-                "sequence": { "id": 1, "name": "Inbound demo request follow-up", "step": 3 },
+                "sequence": { "id": 1, "name": "Inbound demo request follow-up", "step": 3, "steps": 6 },
                 "owner": { "id": 1, "name": "Matt Miranda" },
                 "due_at": "2026-12-05T15:00:00Z",
                 "completed_at": null
@@ -33,9 +39,14 @@
                 "type": "call",
                 "title": "Call about the expo follow-up",
                 "note": "Met at booth 214. Runs three warehouses in Ohio.",
-                "contact": { "id": 80, "name": "Kevin Brooks" },
+                "contact": {
+                    "id": 80,
+                    "name": "Kevin Brooks",
+                    "email": "kbrooks@northwind.io",
+                    "phone": "+1 216 555 0180"
+                },
                 "company": { "id": 1, "name": "Northwind" },
-                "sequence": { "id": 2, "name": "Trade show leads, Logistics Expo", "step": 2 },
+                "sequence": { "id": 2, "name": "Trade show leads, Logistics Expo", "step": 2, "steps": 5 },
                 "owner": { "id": 1, "name": "Matt Miranda" },
                 "due_at": "2026-12-05T16:30:00Z",
                 "completed_at": null
@@ -45,7 +56,7 @@
                 "type": "email",
                 "title": "Send the pricing sheet",
                 "note": "Wants the per-site pricing, not per-user.",
-                "contact": { "id": 22, "name": "Marcus Webb" },
+                "contact": { "id": 22, "name": "Marcus Webb", "email": "m.webb@contoso.com", "phone": null },
                 "company": { "id": 2, "name": "Contoso" },
                 "sequence": null,
                 "owner": { "id": 1, "name": "Matt Miranda" },
@@ -57,7 +68,7 @@
                 "type": "todo",
                 "title": "Update the opportunity notes after Thursday's call",
                 "note": null,
-                "contact": { "id": 37, "name": "Diego Alvarez" },
+                "contact": { "id": 37, "name": "Diego Alvarez", "email": "diego.alvarez@adatum.net", "phone": null },
                 "company": { "id": 5, "name": "Adatum" },
                 "sequence": null,
                 "owner": { "id": 1, "name": "Matt Miranda" },
@@ -69,9 +80,14 @@
                 "type": "call",
                 "title": "Renewal check-in call",
                 "note": "Contract ends Feb 3. Ask about adding the Dallas site.",
-                "contact": { "id": 45, "name": "Tom Becker" },
+                "contact": {
+                    "id": 45,
+                    "name": "Tom Becker",
+                    "email": "tom.becker@northwind.io",
+                    "phone": "+1 312 555 0145"
+                },
                 "company": { "id": 1, "name": "Northwind" },
-                "sequence": { "id": 3, "name": "Renewal check-in, 60 days out", "step": 2 },
+                "sequence": { "id": 3, "name": "Renewal check-in, 60 days out", "step": 2, "steps": 4 },
                 "owner": { "id": 1, "name": "Matt Miranda" },
                 "due_at": "2026-12-05T19:00:00Z",
                 "completed_at": null
@@ -81,7 +97,7 @@
                 "type": "email",
                 "title": "Reply with the case study link",
                 "note": null,
-                "contact": { "id": 14, "name": "Elena Petrova" },
+                "contact": { "id": 14, "name": "Elena Petrova", "email": "elena.petrova@fabrikam.co", "phone": null },
                 "company": { "id": 3, "name": "Fabrikam" },
                 "sequence": null,
                 "owner": { "id": 1, "name": "Matt Miranda" },
@@ -93,13 +109,28 @@
                 "type": "call",
                 "title": "Call after the webinar",
                 "note": "Asked two questions about returns handling.",
-                "contact": { "id": 72, "name": "Chloe Martin" },
+                "contact": {
+                    "id": 72,
+                    "name": "Chloe Martin",
+                    "email": "chloe.martin@litware.com",
+                    "phone": "+1 614 555 0172"
+                },
                 "company": { "id": 6, "name": "Litware" },
-                "sequence": { "id": 4, "name": "Webinar attendees, warehouse automation", "step": 2 },
+                "sequence": { "id": 4, "name": "Webinar attendees, warehouse automation", "step": 2, "steps": 3 },
                 "owner": { "id": 1, "name": "Matt Miranda" },
                 "due_at": "2026-12-05T14:00:00Z",
                 "completed_at": "2026-12-05T13:52:00Z"
             }
         ]
-    }
+    },
+    "contactOptions": [
+        { "id": 14, "name": "Elena Petrova", "company": "Fabrikam", "owner": "Matt Miranda" },
+        { "id": 22, "name": "Marcus Webb", "company": "Contoso", "owner": "Matt Miranda" },
+        { "id": 37, "name": "Diego Alvarez", "company": "Adatum", "owner": "Matt Miranda" },
+        { "id": 42, "name": "Grace Kim", "company": "Litware", "owner": "Matt Miranda" },
+        { "id": 45, "name": "Tom Becker", "company": "Northwind", "owner": "Matt Miranda" },
+        { "id": 63, "name": "Sofia Rossi", "company": null, "owner": "Priya Shah" },
+        { "id": 72, "name": "Chloe Martin", "company": "Litware", "owner": "Matt Miranda" },
+        { "id": 80, "name": "Kevin Brooks", "company": "Northwind", "owner": "Matt Miranda" }
+    ]
 }

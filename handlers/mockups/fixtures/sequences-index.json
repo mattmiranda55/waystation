@@ -1,7 +1,8 @@
 {
     "filters": {
         "status": "all",
-        "search": ""
+        "search": "",
+        "sort": "-updated_at"
     },
     "counts": {
         "all": 8,
