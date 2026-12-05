@@ -4,6 +4,7 @@ import { Head, Link } from '@inertiajs/vue3';
 
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import SuppressedIcon from '@/components/SuppressedIcon.vue';
 import { formatDate, formatDateTime, formatNumber, lifecycleStages } from '@/lib/format';
 import type { LifecycleStage } from '@/types';
 
@@ -47,7 +48,7 @@ const columns: TableColumn<CompanyContact>[] = [
         <template #meta>
             <p class="mt-1 flex items-center gap-2 text-sm text-muted">
                 <UIcon name="i-lucide-globe" class="size-4" />
-                <span class="font-mono">{{ company.domain }}</span>
+                <span class="font-mono" translate="no">{{ company.domain }}</span>
             </p>
         </template>
         <template #actions>
@@ -67,7 +68,8 @@ const columns: TableColumn<CompanyContact>[] = [
                     </div>
                     <div class="flex justify-between gap-4 px-4 py-2.5">
                         <dt class="text-muted">Owner</dt>
-                        <dd>{{ company.owner ? company.owner.name : 'Unassigned' }}</dd>
+                        <dd v-if="company.owner">{{ company.owner.name }}</dd>
+                        <dd v-else class="text-muted">Unassigned</dd>
                     </div>
                     <div class="flex justify-between gap-4 px-4 py-2.5">
                         <dt class="text-muted">Contacts</dt>
@@ -112,23 +114,20 @@ const columns: TableColumn<CompanyContact>[] = [
                     </Link>
                 </div>
                 <div class="overflow-hidden rounded-md border border-default bg-default">
-                    <UTable
-                        :data="contacts"
-                        :columns="columns"
-                        :ui="{ th: 'py-2 text-xs', td: 'py-2.5 whitespace-nowrap', thead: 'bg-elevated/60' }"
-                    >
+                    <UTable :data="contacts" :columns="columns" :ui="{ td: 'py-2.5' }">
                         <template #name-cell="{ row }">
-                            <Link :href="`/contacts/${row.original.id}`" class="group block">
-                                <span
-                                    class="flex items-center gap-1.5 font-medium text-highlighted group-hover:underline"
+                            <span class="flex items-center gap-1.5">
+                                <Link
+                                    :href="`/contacts/${row.original.id}`"
+                                    class="font-medium text-highlighted hover:underline"
                                 >
                                     {{ row.original.name }}
-                                    <UTooltip v-if="row.original.suppressed" text="Suppressed: no email is sent">
-                                        <UIcon name="i-lucide-shield-ban" class="size-3.5 text-error" />
-                                    </UTooltip>
-                                </span>
-                                <span class="block font-mono text-xs text-muted">{{ row.original.email }}</span>
-                            </Link>
+                                </Link>
+                                <SuppressedIcon v-if="row.original.suppressed" />
+                            </span>
+                            <span class="block font-mono text-xs text-muted" translate="no">
+                                {{ row.original.email }}
+                            </span>
                         </template>
                         <template #lifecycle_stage-cell="{ row }">
                             <StatusBadge :tone="lifecycleStages[row.original.lifecycle_stage].tone">
@@ -136,13 +135,25 @@ const columns: TableColumn<CompanyContact>[] = [
                             </StatusBadge>
                         </template>
                         <template #owner-cell="{ row }">
-                            <span v-if="row.original.owner">{{ row.original.owner.name }}</span>
-                            <span v-else class="text-dimmed">Unassigned</span>
+                            <span v-if="row.original.owner" class="flex items-center gap-2">
+                                <UAvatar :alt="row.original.owner.name" size="2xs" />
+                                {{ row.original.owner.name }}
+                            </span>
+                            <span v-else class="text-muted">Unassigned</span>
                         </template>
                         <template #last_activity_at-cell="{ row }">
-                            <span class="text-muted tabular-nums">{{
-                                formatDateTime(row.original.last_activity_at)
-                            }}</span>
+                            <time :datetime="row.original.last_activity_at" class="text-muted tabular-nums">
+                                {{ formatDateTime(row.original.last_activity_at) }}
+                            </time>
+                        </template>
+                        <template #empty>
+                            <div class="flex flex-col items-center gap-3">
+                                <p class="text-sm text-muted">
+                                    No contacts at {{ company.name }} yet. Contacts with a {{ company.domain }} email
+                                    join automatically.
+                                </p>
+                                <UButton label="Add contact" icon="i-lucide-user-plus" size="sm" />
+                            </div>
                         </template>
                     </UTable>
                 </div>
@@ -150,7 +161,13 @@ const columns: TableColumn<CompanyContact>[] = [
 
             <div class="flex flex-col gap-3">
                 <h2 class="text-sm font-semibold text-highlighted">Recent activity</h2>
-                <ul class="divide-y divide-default rounded-md border border-default bg-default text-sm">
+                <p
+                    v-if="!activity.length"
+                    class="rounded-md border border-dashed border-default px-4 py-6 text-center text-sm text-muted"
+                >
+                    No activity at this company yet.
+                </p>
+                <ul v-else class="divide-y divide-default rounded-md border border-default bg-default text-sm">
                     <li
                         v-for="item in activity"
                         :key="item.id"
@@ -163,9 +180,12 @@ const columns: TableColumn<CompanyContact>[] = [
                             >
                                 {{ item.contact.name }}
                             </Link>
-                            <span class="text-muted">: {{ item.title }}</span>
+                            {{ ' ' }}
+                            <span class="text-muted">{{ item.title }}</span>
                         </span>
-                        <time class="shrink-0 text-xs text-muted tabular-nums">{{ formatDateTime(item.at) }}</time>
+                        <time :datetime="item.at" class="shrink-0 text-xs text-muted tabular-nums">
+                            {{ formatDateTime(item.at) }}
+                        </time>
                     </li>
                 </ul>
             </div>

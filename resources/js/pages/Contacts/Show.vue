@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import { useConfirm } from '@/lib/confirm';
 import { formatDate, formatDateTime, lifecycleStages, suppressionReasons } from '@/lib/format';
 import type { LifecycleStage, SuppressionReason } from '@/types';
 
@@ -40,9 +41,51 @@ const props = defineProps<{
     activity: Activity[];
 }>();
 
+const toast = useToast();
+const confirm = useConfirm();
+
 const stage = ref(props.contact.lifecycle_stage);
-const owner = ref(props.contact.owner?.id);
+const owner = ref(props.contact.owner ? props.contact.owner.id : undefined);
 const note = ref('');
+
+watch(stage, (value) => {
+    toast.add({
+        title: `Lifecycle stage set to ${lifecycleStages[value].label}`,
+        icon: 'i-lucide-check',
+        color: 'success',
+    });
+});
+
+watch(owner, (value) => {
+    const next = props.owners.find((item) => item.id === value);
+    toast.add({ title: `Owner set to ${next ? next.name : 'nobody'}`, icon: 'i-lucide-check', color: 'success' });
+});
+
+function saveNote() {
+    toast.add({ title: 'Note saved', icon: 'i-lucide-check', color: 'success' });
+    note.value = '';
+}
+
+async function deleteContact() {
+    const confirmed = await confirm({
+        title: `Delete ${props.contact.name}?`,
+        description:
+            'The contact, its notes and its activity are removed. If the address is on the suppression list, it stays there.',
+        confirmLabel: 'Delete contact',
+    });
+    if (!confirmed) {
+        return;
+    }
+    toast.add({ title: `Deleted ${props.contact.name}`, icon: 'i-lucide-trash-2' });
+    router.visit('/contacts');
+}
+
+const emptyActivity: Record<string, string> = {
+    all: 'No activity yet.',
+    email: 'No email activity yet.',
+    notes: 'No notes yet. Add one above.',
+    changes: 'No changes yet.',
+};
 const filter = ref('all');
 
 const stageOptions = Object.entries(lifecycleStages).map(([value, { label }]) => ({ value, label }));
@@ -82,9 +125,13 @@ const visibleActivity = computed(() => {
 const actions = [
     [
         { label: 'Add to list', icon: 'i-lucide-list-plus' },
-        { label: 'Export contact', icon: 'i-lucide-download' },
+        {
+            label: 'Export contact',
+            icon: 'i-lucide-download',
+            onSelect: () => toast.add({ title: 'Export started', icon: 'i-lucide-download' }),
+        },
     ],
-    [{ label: 'Delete contact', icon: 'i-lucide-trash-2', color: 'error' as const }],
+    [{ label: 'Delete contact', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: deleteContact }],
 ];
 
 function engagementDate(value: string | null) {
@@ -101,7 +148,7 @@ function engagementDate(value: string | null) {
         </template>
         <template #meta>
             <p class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
-                <span class="font-mono">{{ contact.email }}</span>
+                <span class="font-mono" translate="no">{{ contact.email }}</span>
                 <template v-if="contact.company">
                     <span aria-hidden="true">at</span>
                     <Link :href="`/companies/${contact.company.id}`" class="text-highlighted hover:underline">
@@ -111,20 +158,8 @@ function engagementDate(value: string | null) {
             </p>
         </template>
         <template #actions>
-            <UFormField label="Lifecycle stage" :ui="{ label: 'text-xs text-muted' }">
-                <USelect v-model="stage" :items="stageOptions" value-key="value" class="w-40" />
-            </UFormField>
-            <UFormField label="Owner" :ui="{ label: 'text-xs text-muted' }">
-                <USelect v-model="owner" :items="owners" value-key="id" label-key="name" class="w-40" />
-            </UFormField>
             <UDropdownMenu :items="actions" :content="{ align: 'end' }">
-                <UButton
-                    icon="i-lucide-ellipsis"
-                    color="neutral"
-                    variant="outline"
-                    class="self-end"
-                    aria-label="More"
-                />
+                <UButton icon="i-lucide-ellipsis" color="neutral" variant="outline" aria-label="More actions" />
             </UDropdownMenu>
         </template>
     </PageHeader>
@@ -134,7 +169,7 @@ function engagementDate(value: string | null) {
         color="error"
         variant="soft"
         icon="i-lucide-shield-ban"
-        :title="`Suppressed: ${suppressionReasons[suppression.reason].label.toLowerCase()} reported by ${suppression.source} on ${formatDate(suppression.suppressed_at)}`"
+        :title="`${suppressionReasons[suppression.reason].label} from ${suppression.source} on ${formatDate(suppression.suppressed_at)}`"
         description="No campaign or sequence email is sent to this address until someone removes it from the suppression list."
         :actions="[
             { label: 'View suppression', color: 'error', variant: 'outline', to: `/suppressions/${suppression.id}` },
@@ -146,9 +181,34 @@ function engagementDate(value: string | null) {
             <UCard :ui="{ body: 'p-0 sm:p-0' }">
                 <template #header><h2 class="text-sm font-semibold text-highlighted">Properties</h2></template>
                 <dl class="divide-y divide-default text-sm">
-                    <div class="flex justify-between gap-4 px-4 py-2.5">
-                        <dt class="text-muted">Email</dt>
-                        <dd class="truncate font-mono text-xs leading-5">{{ contact.email }}</dd>
+                    <div class="flex items-center justify-between gap-4 px-4 py-2">
+                        <dt id="stage-label" class="text-muted">Lifecycle stage</dt>
+                        <dd>
+                            <USelect
+                                v-model="stage"
+                                :items="stageOptions"
+                                value-key="value"
+                                size="sm"
+                                variant="ghost"
+                                aria-labelledby="stage-label"
+                                class="w-36"
+                            />
+                        </dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 px-4 py-2">
+                        <dt id="owner-label" class="text-muted">Owner</dt>
+                        <dd>
+                            <USelect
+                                v-model="owner"
+                                :items="owners"
+                                value-key="id"
+                                label-key="name"
+                                size="sm"
+                                variant="ghost"
+                                aria-labelledby="owner-label"
+                                class="w-36"
+                            />
+                        </dd>
                     </div>
                     <div class="flex justify-between gap-4 px-4 py-2.5">
                         <dt class="text-muted">Company</dt>
@@ -156,11 +216,11 @@ function engagementDate(value: string | null) {
                             <Link
                                 v-if="contact.company"
                                 :href="`/companies/${contact.company.id}`"
-                                class="text-primary hover:underline"
+                                class="text-highlighted hover:underline"
                             >
                                 {{ contact.company.name }}
                             </Link>
-                            <span v-else class="text-dimmed">None</span>
+                            <span v-else class="text-muted">None</span>
                         </dd>
                     </div>
                     <div class="flex justify-between gap-4 px-4 py-2.5">
@@ -218,7 +278,8 @@ function engagementDate(value: string | null) {
 
             <UCard :ui="{ body: 'p-0 sm:p-0' }">
                 <template #header><h2 class="text-sm font-semibold text-highlighted">Subscriptions</h2></template>
-                <ul class="divide-y divide-default text-sm">
+                <p v-if="!subscriptions.length" class="px-4 py-3 text-sm text-muted">No subscription types yet.</p>
+                <ul v-else class="divide-y divide-default text-sm">
                     <li
                         v-for="subscription in subscriptions"
                         :key="subscription.id"
@@ -237,7 +298,8 @@ function engagementDate(value: string | null) {
 
             <UCard :ui="{ body: 'p-0 sm:p-0' }">
                 <template #header><h2 class="text-sm font-semibold text-highlighted">Lists and segments</h2></template>
-                <ul class="divide-y divide-default text-sm">
+                <p v-if="!memberships.length" class="px-4 py-3 text-sm text-muted">Not in any list or segment.</p>
+                <ul v-else class="divide-y divide-default text-sm">
                     <li
                         v-for="membership in memberships"
                         :key="`${membership.type}-${membership.id}`"
@@ -269,12 +331,13 @@ function engagementDate(value: string | null) {
                     <UTextarea
                         v-model="note"
                         :rows="3"
-                        placeholder="Add a note about this contact"
+                        placeholder="Add a note about this contact…"
+                        aria-label="Note"
                         class="w-full"
                         autoresize
                     />
                     <div class="flex justify-end">
-                        <UButton label="Save note" :disabled="!note.trim()" @click="note = ''" />
+                        <UButton label="Save note" :disabled="!note.trim()" @click="saveNote" />
                     </div>
                 </div>
             </UCard>
@@ -284,7 +347,13 @@ function engagementDate(value: string | null) {
                 <UTabs v-model="filter" :items="filterTabs" :content="false" size="xs" variant="pill" />
             </div>
 
-            <ol class="relative flex flex-col">
+            <p
+                v-if="!visibleActivity.length"
+                class="rounded-md border border-dashed border-default px-4 py-6 text-center text-sm text-muted"
+            >
+                {{ emptyActivity[filter] }}
+            </p>
+            <ol v-else class="relative flex flex-col">
                 <li v-for="(item, index) in visibleActivity" :key="item.id" class="relative flex gap-3 pb-5">
                     <span
                         v-if="index < visibleActivity.length - 1"
@@ -300,11 +369,13 @@ function engagementDate(value: string | null) {
                     <div class="min-w-0 flex-1 pt-1">
                         <div class="flex flex-wrap items-baseline justify-between gap-x-4">
                             <p class="text-sm font-medium text-highlighted">{{ item.title }}</p>
-                            <time class="text-xs text-muted tabular-nums">{{ formatDateTime(item.at) }}</time>
+                            <time :datetime="item.at" class="text-xs text-muted tabular-nums">
+                                {{ formatDateTime(item.at) }}
+                            </time>
                         </div>
                         <p
                             v-if="item.detail"
-                            class="mt-1 text-sm text-muted"
+                            class="mt-1 text-sm break-words text-muted"
                             :class="
                                 item.type === 'note' && 'rounded-md border border-default bg-default p-3 text-default'
                             "

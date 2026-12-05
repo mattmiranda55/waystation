@@ -72,31 +72,31 @@
         {
             "id": 5,
             "contact": { "id": 1042, "name": "Javier Alvarez" },
-            "title": "Added to the suppression list after a hard bounce",
+            "title": "was suppressed after a hard bounce",
             "at": "2026-12-04T14:22:00Z"
         },
         {
             "id": 4,
             "contact": { "id": 1042, "name": "Javier Alvarez" },
-            "title": "Clicked a link in Q4 product update",
+            "title": "clicked a link in Q4 product update",
             "at": "2026-12-04T14:02:00Z"
         },
         {
             "id": 3,
             "contact": { "id": 1044, "name": "Peter Okafor" },
-            "title": "Clicked a link in November newsletter",
+            "title": "clicked a link in November newsletter",
             "at": "2026-11-28T18:20:00Z"
         },
         {
             "id": 2,
             "contact": { "id": 1042, "name": "Javier Alvarez" },
-            "title": "Note added by Priya Shah",
+            "title": "got a note from Priya Shah",
             "at": "2026-11-30T16:15:00Z"
         },
         {
             "id": 1,
             "contact": { "id": 1061, "name": "Sofia Herrera" },
-            "title": "Lifecycle stage changed to Customer",
+            "title": "moved to the Customer stage",
             "at": "2026-11-14T09:12:00Z"
         }
     ]

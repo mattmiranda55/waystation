@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
-import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { Head, Link } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
-import TablePagination from '@/components/TablePagination.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
-import { formatDate, formatDateTime, formatNumber, lifecycleStages } from '@/lib/format';
+import SuppressedIcon from '@/components/SuppressedIcon.vue';
+import TablePagination from '@/components/TablePagination.vue';
+import { useConfirm } from '@/lib/confirm';
+import { formatDate, formatDateTime, formatNumber, lifecycleStages, plural } from '@/lib/format';
+import { useServerTable } from '@/lib/serverTable';
 import type { LifecycleStage, Paginated } from '@/types';
 
 interface Member {
@@ -30,6 +33,7 @@ interface MembershipEvent {
 }
 
 const props = defineProps<{
+    filters: { search: string };
     list: {
         id: number;
         name: string;
@@ -44,37 +48,34 @@ const props = defineProps<{
     history: MembershipEvent[];
 }>();
 
+const toast = useToast();
+const confirm = useConfirm();
+
 const tab = ref('members');
 const tabs = [
     { label: 'Members', value: 'members', icon: 'i-lucide-users' },
     { label: 'History', value: 'history', icon: 'i-lucide-history' },
 ];
 
-const search = ref('');
-const page = ref(props.members.page);
-const perPage = ref(props.members.per_page);
+const search = ref(props.filters.search);
 
-watch([page, perPage], () => {
-    router.get(
-        `/lists/${props.list.id}`,
-        { search: search.value, page: page.value, per_page: perPage.value },
-        { preserveState: true, preserveScroll: true, replace: true },
-    );
+const { page, perPage, rowSelection, selectedIds, getRowId } = useServerTable({
+    url: () => `/lists/${props.list.id}`,
+    page: props.members.page,
+    perPage: props.members.per_page,
+    sort: '',
+    search,
+    filters: {},
 });
-const rowSelection = ref<Record<string, boolean>>({});
-const selectedCount = computed(() => Object.values(rowSelection.value).filter(Boolean).length);
 
-const counts = props.stats.growth.map((point) => point.count);
-const peak = Math.max(...counts);
-// Start the bars just under the smallest non-empty week so small changes on a large list stay visible...
-const floor = Math.min(...counts.filter((count) => count > 0)) * 0.97;
+const netChange = computed(() => props.stats.joined_30d - props.stats.left_30d);
 
-function barHeight(count: number) {
-    if (count === 0) {
-        return 2;
+function signed(value: number) {
+    if (value > 0) {
+        return `+${formatNumber(value)}`;
     }
 
-    return 8 + ((count - floor) / (peak - floor)) * 80;
+    return formatNumber(value);
 }
 
 const columns: TableColumn<Member>[] = [
@@ -85,10 +86,50 @@ const columns: TableColumn<Member>[] = [
     { accessorKey: 'joined_at', header: 'Joined list' },
 ];
 
+function exportList() {
+    toast.add({
+        title: 'Export started',
+        description: `${plural(props.list.member_count, 'member')} will download as a CSV file.`,
+        icon: 'i-lucide-download',
+    });
+}
+
+async function removeSelected() {
+    const count = selectedIds.value.length;
+    const confirmed = await confirm({
+        title: `Remove ${plural(count, 'contact')} from ${props.list.name}?`,
+        description: 'The contacts stay in Waystation, and the removal is kept in the list history.',
+        confirmLabel: `Remove ${plural(count, 'contact')}`,
+        color: 'error',
+    });
+    if (!confirmed) {
+        return;
+    }
+    rowSelection.value = {};
+    toast.add({
+        title: `Removed ${plural(count, 'contact')} from ${props.list.name}`,
+        icon: 'i-lucide-check',
+        color: 'success',
+    });
+}
+
 const addOpen = ref(false);
 const addEmails = ref('');
 const addCount = computed(() => addEmails.value.split(/[\s,;]+/).filter((line) => line.includes('@')).length);
-const removeOpen = ref(false);
+
+function validateAdd() {
+    return addCount.value ? [] : [{ name: 'emails', message: 'Enter at least one email address.' }];
+}
+
+function addContacts() {
+    toast.add({
+        title: `Added ${plural(addCount.value, 'contact')} to ${props.list.name}`,
+        icon: 'i-lucide-check',
+        color: 'success',
+    });
+    addOpen.value = false;
+    addEmails.value = '';
+}
 </script>
 
 <template>
@@ -102,25 +143,39 @@ const removeOpen = ref(false);
         <template #badges><StatusBadge tone="neutral">Static list</StatusBadge></template>
         <template #meta>
             <p class="mt-2 text-xs text-muted">
-                Owned by {{ list.owner.name }}. Created {{ formatDate(list.created_at) }}. Used by
-                <template v-for="(campaign, index) in list.used_by" :key="campaign.id">
-                    <Link :href="`/campaigns/${campaign.id}`" class="text-primary hover:underline">{{
-                        campaign.name
-                    }}</Link
-                    ><span>{{ index < list.used_by.length - 1 ? ', ' : '.' }}</span>
+                Owned by {{ list.owner.name }}. Created
+                <time :datetime="list.created_at">{{ formatDate(list.created_at) }}</time>.
+                <template v-if="list.used_by.length">
+                    Used by
+                    <template v-for="(campaign, index) in list.used_by" :key="campaign.id">
+                        <Link :href="`/campaigns/${campaign.id}`" class="text-primary hover:underline">{{
+                            campaign.name
+                        }}</Link
+                        ><span>{{ index < list.used_by.length - 1 ? ', ' : '.' }}</span>
+                    </template>
                 </template>
+                <template v-else>Not used by any campaign.</template>
             </p>
         </template>
         <template #actions>
-            <UButton label="Export CSV" icon="i-lucide-download" color="neutral" variant="outline" />
+            <UButton
+                label="Export CSV"
+                icon="i-lucide-download"
+                color="neutral"
+                variant="outline"
+                @click="exportList"
+            />
             <UButton label="Add contacts" icon="i-lucide-user-plus" @click="addOpen = true" />
         </template>
     </PageHeader>
 
-    <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <section class="grid gap-3 lg:grid-cols-[2fr_1fr_1fr]">
         <StatCard label="Members" :value="formatNumber(list.member_count)" />
-        <StatCard label="Joined, last 30 days" :value="`+${formatNumber(stats.joined_30d)}`" />
-        <StatCard label="Left, last 30 days" :value="formatNumber(stats.left_30d)" />
+        <StatCard
+            label="Net change, last 30 days"
+            :value="signed(netChange)"
+            :hint="`${formatNumber(stats.joined_30d)} joined, ${formatNumber(stats.left_30d)} left`"
+        />
         <StatCard
             label="Suppressed members"
             :value="formatNumber(stats.suppressed)"
@@ -128,22 +183,21 @@ const removeOpen = ref(false);
         />
     </section>
 
-    <section class="rounded-md border border-default bg-default p-4">
-        <div class="mb-3 flex items-baseline justify-between">
-            <h2 class="text-sm font-medium text-highlighted">List size over time</h2>
-            <span class="text-xs text-muted">From membership history. Axis starts near the lowest week.</span>
-        </div>
-        <div class="flex h-28 items-end gap-2">
-            <div v-for="point in stats.growth" :key="point.label" class="flex flex-1 flex-col items-center gap-1.5">
-                <div
-                    class="w-full rounded-sm bg-primary/70"
-                    :style="{ height: `${barHeight(point.count)}px` }"
-                    :title="`${point.label}: ${formatNumber(point.count)}`"
-                />
-                <span class="text-[11px] text-muted">{{ point.label }}</span>
-            </div>
-        </div>
-    </section>
+    <UCard>
+        <template #header>
+            <h2 class="text-sm font-semibold text-highlighted">List size over time</h2>
+        </template>
+        <UChart
+            type="area"
+            :data="stats.growth"
+            index="label"
+            :categories="[{ key: 'count', label: 'Members' }]"
+            :height="180"
+            :format="formatNumber"
+            aria-label="List size over time"
+            :aria-description="`Weekly member count since ${formatDate(list.created_at)}.`"
+        />
+    </UCard>
 
     <section class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -152,25 +206,35 @@ const removeOpen = ref(false);
                 v-if="tab === 'members'"
                 v-model="search"
                 icon="i-lucide-search"
-                placeholder="Search members"
+                placeholder="Search name or email…"
+                aria-label="Search members"
                 class="w-full sm:w-64"
             />
         </div>
 
         <template v-if="tab === 'members'">
             <div
-                v-if="selectedCount"
+                v-if="selectedIds.length"
                 class="flex items-center justify-between rounded-md border border-primary/25 bg-primary/10 px-4 py-1.5 text-sm text-primary"
             >
-                <span>{{ selectedCount }} selected</span>
-                <UButton
-                    label="Remove from list"
-                    icon="i-lucide-user-minus"
-                    color="error"
-                    variant="ghost"
-                    size="sm"
-                    @click="removeOpen = true"
-                />
+                <span>{{ formatNumber(selectedIds.length) }} selected</span>
+                <div class="flex items-center gap-1">
+                    <UButton
+                        label="Remove from list"
+                        icon="i-lucide-user-minus"
+                        color="error"
+                        variant="ghost"
+                        size="sm"
+                        @click="removeSelected"
+                    />
+                    <UButton
+                        label="Clear selection"
+                        color="neutral"
+                        variant="ghost"
+                        size="sm"
+                        @click="rowSelection = {}"
+                    />
+                </div>
             </div>
 
             <div class="overflow-hidden rounded-md border border-default bg-default">
@@ -178,44 +242,40 @@ const removeOpen = ref(false);
                     v-model:row-selection="rowSelection"
                     :data="members.data"
                     :columns="columns"
-                    :ui="{ th: 'py-2 text-xs', td: 'py-2.5 whitespace-nowrap', thead: 'bg-elevated/60' }"
+                    :get-row-id="getRowId"
+                    :ui="{ td: 'py-2.5' }"
                 >
                     <template #select-header="{ table }">
                         <UCheckbox
                             :model-value="
                                 table.getIsSomePageRowsSelected() ? 'indeterminate' : table.getIsAllPageRowsSelected()
                             "
-                            aria-label="Select all"
+                            aria-label="Select all on this page"
                             @update:model-value="(value) => table.toggleAllPageRowsSelected(!!value)"
                         />
                     </template>
                     <template #select-cell="{ row }">
                         <UCheckbox
                             :model-value="row.getIsSelected()"
-                            aria-label="Select row"
+                            :aria-label="`Select ${row.original.name}`"
                             @update:model-value="(value) => row.toggleSelected(!!value)"
                         />
                     </template>
                     <template #name-cell="{ row }">
-                        <div class="flex items-center gap-2">
+                        <span class="flex items-center gap-1.5">
                             <Link
                                 :href="`/contacts/${row.original.id}`"
                                 class="font-medium text-highlighted hover:underline"
                             >
                                 {{ row.original.name }}
                             </Link>
-                            <UTooltip
-                                v-if="row.original.suppressed"
-                                text="Suppressed. Sends to this address are skipped."
-                            >
-                                <UIcon name="i-lucide-shield-ban" class="size-3.5 text-error" />
-                            </UTooltip>
-                        </div>
-                        <div class="font-mono text-xs text-muted">{{ row.original.email }}</div>
+                            <SuppressedIcon v-if="row.original.suppressed" />
+                        </span>
+                        <span class="block font-mono text-xs text-muted" translate="no">{{ row.original.email }}</span>
                     </template>
                     <template #company-cell="{ row }">
                         <span v-if="row.original.company">{{ row.original.company }}</span>
-                        <span v-else class="text-dimmed">None</span>
+                        <span v-else class="text-muted">None</span>
                     </template>
                     <template #lifecycle_stage-cell="{ row }">
                         <StatusBadge :tone="lifecycleStages[row.original.lifecycle_stage].tone">
@@ -223,51 +283,92 @@ const removeOpen = ref(false);
                         </StatusBadge>
                     </template>
                     <template #joined_at-cell="{ row }">
-                        <span class="text-muted tabular-nums">{{ formatDate(row.original.joined_at) }}</span>
+                        <time :datetime="row.original.joined_at" class="text-muted tabular-nums">
+                            {{ formatDate(row.original.joined_at) }}
+                        </time>
+                    </template>
+                    <template #empty>
+                        <div v-if="search" class="flex flex-col items-center gap-3">
+                            <p class="text-sm text-muted">No members match "{{ search }}".</p>
+                            <UButton
+                                label="Clear search"
+                                color="neutral"
+                                variant="outline"
+                                size="sm"
+                                @click="search = ''"
+                            />
+                        </div>
+                        <div v-else class="flex flex-col items-center gap-3">
+                            <p class="text-sm text-muted">This list has no members yet.</p>
+                            <UButton label="Add contacts" icon="i-lucide-user-plus" size="sm" @click="addOpen = true" />
+                        </div>
                     </template>
                 </UTable>
                 <TablePagination v-model:page="page" v-model:per-page="perPage" :total="members.total" />
             </div>
         </template>
 
-        <ol v-else class="divide-y divide-default overflow-hidden rounded-md border border-default bg-default">
-            <li v-for="event in history" :key="event.id" class="flex items-center gap-3 px-4 py-3 text-sm">
-                <span
-                    class="grid size-7 shrink-0 place-items-center rounded-full"
-                    :class="event.action === 'joined' ? 'bg-success/10 text-success' : 'bg-error/10 text-error'"
-                >
-                    <UIcon
-                        :name="event.action === 'joined' ? 'i-lucide-log-in' : 'i-lucide-log-out'"
-                        class="size-3.5"
-                    />
-                </span>
-                <div class="min-w-0 flex-1">
-                    <Link :href="`/contacts/${event.contact.id}`" class="font-medium text-highlighted hover:underline">
-                        {{ event.contact.name }}
-                    </Link>
-                    {{ event.action === 'joined' ? 'joined' : 'left' }}
-                    <span class="text-muted">
-                        · {{ event.via }}<template v-if="event.user"> by {{ event.user.name }}</template>
+        <template v-else>
+            <p
+                v-if="!history.length"
+                class="rounded-md border border-dashed border-default px-4 py-6 text-center text-sm text-muted"
+            >
+                No one has joined or left this list yet.
+            </p>
+            <ol v-else class="divide-y divide-default overflow-hidden rounded-md border border-default bg-default">
+                <li v-for="event in history" :key="event.id" class="flex items-center gap-3 px-4 py-3 text-sm">
+                    <span
+                        class="grid size-7 shrink-0 place-items-center rounded-full"
+                        :class="event.action === 'joined' ? 'bg-success/10 text-success' : 'bg-elevated text-muted'"
+                    >
+                        <UIcon
+                            :name="event.action === 'joined' ? 'i-lucide-log-in' : 'i-lucide-log-out'"
+                            class="size-3.5"
+                        />
                     </span>
-                    <div class="font-mono text-xs text-muted">{{ event.contact.email }}</div>
-                </div>
-                <span class="shrink-0 text-xs text-muted tabular-nums">{{ formatDateTime(event.at) }}</span>
-            </li>
-        </ol>
+                    <div class="min-w-0 flex-1">
+                        <Link
+                            :href="`/contacts/${event.contact.id}`"
+                            class="font-medium text-highlighted hover:underline"
+                        >
+                            {{ event.contact.name }}
+                        </Link>
+                        {{ event.action === 'joined' ? 'joined' : 'left' }}
+                        <span class="text-muted">
+                            · {{ event.via }}<template v-if="event.user"> by {{ event.user.name }}</template>
+                        </span>
+                        <div class="font-mono text-xs text-muted" translate="no">{{ event.contact.email }}</div>
+                    </div>
+                    <time :datetime="event.at" class="shrink-0 text-xs text-muted tabular-nums">
+                        {{ formatDateTime(event.at) }}
+                    </time>
+                </li>
+            </ol>
+        </template>
     </section>
 
-    <UModal v-model:open="addOpen" title="Add contacts to this list">
+    <UModal v-model:open="addOpen" title="Add contacts to this list" :ui="{ footer: 'justify-end' }">
         <template #body>
-            <div class="flex flex-col gap-4">
+            <UForm
+                id="add-contacts"
+                :state="{ emails: addEmails }"
+                :validate="validateAdd"
+                class="flex flex-col gap-4"
+                @submit="addContacts"
+            >
                 <UFormField
                     label="Email addresses"
-                    :hint="`${addCount} found`"
+                    name="emails"
+                    :hint="plural(addCount, 'address', 'addresses')"
                     help="New addresses are created as contacts."
                 >
                     <UTextarea
                         v-model="addEmails"
+                        name="emails"
                         :rows="6"
-                        placeholder="One per line, or separated by commas"
+                        placeholder="One per line, or separated by commas…"
+                        spellcheck="false"
+                        autocomplete="off"
                         class="w-full"
                         :ui="{ base: 'font-mono text-sm' }"
                     />
@@ -279,28 +380,15 @@ const removeOpen = ref(false);
                     variant="link"
                     class="self-start px-0"
                 />
-            </div>
+            </UForm>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="addOpen = false" />
-                <UButton :label="`Add ${addCount} contacts`" :disabled="addCount === 0" @click="addOpen = false" />
-            </div>
-        </template>
-    </UModal>
-
-    <UModal v-model:open="removeOpen" title="Remove from list">
-        <template #body>
-            <p class="text-sm">
-                {{ selectedCount }} contacts will leave {{ list.name }}. The contacts stay in Waystation, and the
-                removal is kept in the list history.
-            </p>
-        </template>
-        <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="removeOpen = false" />
-                <UButton :label="`Remove ${selectedCount} contacts`" color="error" @click="removeOpen = false" />
-            </div>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="addOpen = false" />
+            <UButton
+                type="submit"
+                form="add-contacts"
+                :label="addCount ? `Add ${plural(addCount, 'contact')}` : 'Add contacts'"
+            />
         </template>
     </UModal>
 </template>

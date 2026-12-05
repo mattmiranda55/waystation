@@ -6,7 +6,7 @@ import { computed, ref } from 'vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, plural } from '@/lib/format';
 
 interface AudienceList {
     id: number;
@@ -62,14 +62,41 @@ function signed(value: number) {
     return formatNumber(value);
 }
 
+function trendSummary(trend: number[]) {
+    const first = trend[0];
+    const last = trend[trend.length - 1];
+    if (last > first) {
+        return 'Growing over 12 weeks';
+    }
+    if (last < first) {
+        return 'Shrinking over 12 weeks';
+    }
+    return 'Flat over 12 weeks';
+}
+
+const toast = useToast();
+
 const newListOpen = ref(false);
-const newListName = ref('');
+const newList = ref({ name: '' });
+
+function validateList(state: typeof newList.value) {
+    return state.name.trim() ? [] : [{ name: 'name', message: 'Enter a name for the list.' }];
+}
+
+function createList() {
+    toast.add({ title: `Created ${newList.value.name}`, icon: 'i-lucide-check', color: 'success' });
+    newListOpen.value = false;
+    newList.value = { name: '' };
+}
 </script>
 
 <template>
     <Head title="Lists and segments" />
 
-    <PageHeader title="Lists and segments">
+    <PageHeader
+        title="Lists and segments"
+        :description="`${plural(tabs[1].badge, 'list')}, ${plural(tabs[2].badge, 'segment')}`"
+    >
         <template #actions>
             <UButton
                 label="New list"
@@ -78,23 +105,24 @@ const newListName = ref('');
                 variant="outline"
                 @click="newListOpen = true"
             />
-            <UButton label="New segment" icon="i-lucide-filter" to="/segments/5/edit" />
+            <UButton label="New segment" icon="i-lucide-filter" to="/segments/new/edit" />
         </template>
     </PageHeader>
 
     <section class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <UTabs v-model="tab" :items="tabs" :content="false" variant="pill" size="sm" />
-            <UInput v-model="search" icon="i-lucide-search" placeholder="Search by name" class="w-full sm:w-64" />
+            <UInput
+                v-model="search"
+                icon="i-lucide-search"
+                placeholder="Search by name…"
+                aria-label="Search lists and segments"
+                class="w-full sm:w-64"
+            />
         </div>
 
         <div class="overflow-hidden rounded-md border border-default bg-default">
-            <UTable
-                v-model:sorting="sorting"
-                :data="rows"
-                :columns="columns"
-                :ui="{ th: 'py-2 text-xs', td: 'py-3 whitespace-nowrap', thead: 'bg-elevated/60' }"
-            >
+            <UTable v-model:sorting="sorting" :data="rows" :columns="columns">
                 <template #name-header="{ column }"><SortHeader :column="column" label="Name" /></template>
                 <template #member_count-header="{ column }"><SortHeader :column="column" label="Members" /></template>
                 <template #change_30d-header="{ column }"><SortHeader :column="column" label="30 days" /></template>
@@ -120,7 +148,7 @@ const newListName = ref('');
                         :class="{
                             'text-success': row.original.change_30d > 0,
                             'text-error': row.original.change_30d < 0,
-                            'text-dimmed': row.original.change_30d === 0,
+                            'text-muted': row.original.change_30d === 0,
                         }"
                     >
                         {{ signed(row.original.change_30d) }}
@@ -136,6 +164,7 @@ const newListName = ref('');
                             :style="{ height: `${Math.max(point, 4)}%` }"
                         />
                     </div>
+                    <span class="sr-only">{{ trendSummary(row.original.trend) }}</span>
                 </template>
                 <template #owner-cell="{ row }">
                     <span class="flex items-center gap-2">
@@ -144,30 +173,52 @@ const newListName = ref('');
                     </span>
                 </template>
                 <template #updated_at-cell="{ row }">
-                    <span class="text-muted">{{ formatDate(row.original.updated_at) }}</span>
+                    <time :datetime="row.original.updated_at" class="text-muted">
+                        {{ formatDate(row.original.updated_at) }}
+                    </time>
                 </template>
                 <template #empty>
-                    <div class="py-10 text-center text-sm text-muted">
-                        No lists match that name. Clear the search to see all.
+                    <div v-if="search" class="flex flex-col items-center gap-3">
+                        <p class="text-sm text-muted">Nothing matches "{{ search }}".</p>
+                        <UButton
+                            label="Clear search"
+                            color="neutral"
+                            variant="outline"
+                            size="sm"
+                            @click="search = ''"
+                        />
+                    </div>
+                    <div v-else-if="tab === 'segment'" class="flex flex-col items-center gap-3">
+                        <p class="text-sm text-muted">No segments yet.</p>
+                        <UButton label="New segment" icon="i-lucide-filter" size="sm" to="/segments/new/edit" />
+                    </div>
+                    <div v-else class="flex flex-col items-center gap-3">
+                        <p class="text-sm text-muted">No static lists yet.</p>
+                        <UButton label="New list" icon="i-lucide-list-plus" size="sm" @click="newListOpen = true" />
                     </div>
                 </template>
             </UTable>
         </div>
     </section>
 
-    <UModal v-model:open="newListOpen" title="New static list">
+    <UModal v-model:open="newListOpen" title="New static list" :ui="{ footer: 'justify-end' }">
         <template #body>
-            <div class="flex flex-col gap-4">
-                <UFormField label="Name" required>
-                    <UInput v-model="newListName" placeholder="Trade show: Web Summit" class="w-full" autofocus />
+            <UForm id="new-list" :state="newList" :validate="validateList" @submit="createList">
+                <UFormField label="Name" name="name" required>
+                    <UInput
+                        v-model="newList.name"
+                        name="name"
+                        placeholder="Trade show: Web Summit"
+                        autocomplete="off"
+                        class="w-full"
+                        autofocus
+                    />
                 </UFormField>
-            </div>
+            </UForm>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="newListOpen = false" />
-                <UButton label="Create list" :disabled="!newListName.trim()" @click="newListOpen = false" />
-            </div>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="newListOpen = false" />
+            <UButton type="submit" form="new-list" label="Create list" />
         </template>
     </UModal>
 </template>

@@ -1,6 +1,7 @@
 {
     "filters": {
-        "search": ""
+        "search": "",
+        "sort": "name"
     },
     "companies": {
         "total": 31882,

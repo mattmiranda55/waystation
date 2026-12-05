@@ -6,6 +6,7 @@
         "domain": "northwind.io",
         "reason": "hard_bounce",
         "source": "Transactional email",
+        "source_type": "webhook",
         "suppressed_at": "2026-12-04T14:22:00Z",
         "contact": { "id": 1042, "name": "Javier Alvarez", "company": { "id": 12, "name": "Northwind" } },
         "trigger": { "type": "campaign", "id": 31, "name": "Q4 product update" },

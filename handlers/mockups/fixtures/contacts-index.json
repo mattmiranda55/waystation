@@ -1,10 +1,11 @@
 {
     "filters": {
         "search": "",
-        "stages": [],
+        "stage": "",
         "owners": [],
         "tags": [],
-        "companies": []
+        "companies": [],
+        "sort": "-last_activity_at"
     },
     "owners": [
         { "id": 1, "name": "Matt Miranda" },

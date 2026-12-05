@@ -1,9 +1,11 @@
 {
+    "canRemove": true,
     "filters": {
         "search": "",
         "reasons": [],
         "sources": [],
-        "period": "all"
+        "period": "all",
+        "sort": "-suppressed_at"
     },
     "sources": [
         {

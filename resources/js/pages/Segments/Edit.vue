@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { SelectMenuItem } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import type { FormError, SelectMenuItem } from '@nuxt/ui';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
-import { formatDateTime, formatNumber, lifecycleStages } from '@/lib/format';
+import { formatDateTime, formatNumber, lifecycleStages, plural } from '@/lib/format';
 import type { LifecycleStage } from '@/types';
 
 type FieldType = 'text' | 'select' | 'tags' | 'number' | 'campaign' | 'days' | 'flag';
@@ -21,6 +21,16 @@ interface Condition {
 interface Group {
     match: Match;
     conditions: Condition[];
+}
+
+interface KeyedCondition extends Condition {
+    key: number;
+}
+
+interface KeyedGroup {
+    key: number;
+    match: Match;
+    conditions: KeyedCondition[];
 }
 
 interface Field {
@@ -54,6 +64,8 @@ const props = defineProps<{
     };
 }>();
 
+const toast = useToast();
+
 const operators: Record<FieldType, { value: string; label: string }[]> = {
     text: [
         { value: 'contains', label: 'contains' },
@@ -86,15 +98,42 @@ const operators: Record<FieldType, { value: string; label: string }[]> = {
     ],
 };
 
-const name = ref(props.segment.name);
-const description = ref(props.segment.description);
-const match = ref<Match>(props.segment.match);
-const groups = ref<Group[]>(JSON.parse(JSON.stringify(props.segment.groups)));
+let nextKey = 1;
+
+function keyed(groups: Group[]): KeyedGroup[] {
+    return groups.map((group) => ({
+        key: nextKey++,
+        match: group.match,
+        conditions: group.conditions.map((condition) => ({ ...condition, key: nextKey++ })),
+    }));
+}
+
+function snapshot() {
+    return JSON.stringify({
+        name: form.value.name,
+        description: form.value.description,
+        match: form.value.match,
+        groups: groups.value.map((group) => ({
+            match: group.match,
+            conditions: group.conditions.map(({ field, operator, value }) => ({ field, operator, value })),
+        })),
+    });
+}
+
+const form = ref({ name: props.segment.name, description: props.segment.description, match: props.segment.match });
+const groups = ref<KeyedGroup[]>(keyed(JSON.parse(JSON.stringify(props.segment.groups))));
+
+const savedName = ref(props.segment.name);
+const saved = ref(snapshot());
+const dirty = computed(() => snapshot() !== saved.value);
+const saving = ref(false);
 
 const matchOptions = [
     { value: 'all', label: 'all' },
     { value: 'any', label: 'any' },
 ];
+
+const fieldsByValue = computed(() => new Map(props.fields.map((field) => [field.value, field])));
 
 const fieldItems = computed<SelectMenuItem[][]>(() => {
     const byGroup = new Map<string, Field[]>();
@@ -109,7 +148,7 @@ const fieldItems = computed<SelectMenuItem[][]>(() => {
 });
 
 function fieldFor(condition: Condition) {
-    const field = props.fields.find((candidate) => candidate.value === condition.field);
+    const field = fieldsByValue.value.get(condition.field);
     if (!field) {
         throw new Error(`Unknown segment field ${condition.field}`);
     }
@@ -131,6 +170,10 @@ function emptyValue(type: FieldType): ConditionValue {
     return '';
 }
 
+function newCondition(): KeyedCondition {
+    return { key: nextKey++, field: 'lifecycle_stage', operator: 'in', value: [] };
+}
+
 function changeField(condition: Condition, value: string) {
     condition.field = value;
     const type = fieldFor(condition).type;
@@ -138,11 +181,11 @@ function changeField(condition: Condition, value: string) {
     condition.value = emptyValue(type);
 }
 
-function addCondition(group: Group) {
-    group.conditions.push({ field: 'lifecycle_stage', operator: 'in', value: [] });
+function addCondition(group: KeyedGroup) {
+    group.conditions.push(newCondition());
 }
 
-function removeCondition(group: Group, index: number) {
+function removeCondition(group: KeyedGroup, index: number) {
     group.conditions.splice(index, 1);
     if (group.conditions.length === 0) {
         groups.value.splice(groups.value.indexOf(group), 1);
@@ -150,53 +193,137 @@ function removeCondition(group: Group, index: number) {
 }
 
 function addGroup() {
-    groups.value.push({ match: 'all', conditions: [{ field: 'lifecycle_stage', operator: 'in', value: [] }] });
+    groups.value.push({ key: nextKey++, match: 'all', conditions: [newCondition()] });
 }
 
 const conditionCount = computed(() => groups.value.reduce((sum, group) => sum + group.conditions.length, 0));
-const delta = props.preview.count - props.preview.saved_count;
+const delta = computed(() => props.preview.count - props.preview.saved_count);
+
+const previewUpdating = ref(false);
+let previewTimer: ReturnType<typeof setTimeout>;
+watch(
+    [groups, () => form.value.match],
+    () => {
+        previewUpdating.value = true;
+        clearTimeout(previewTimer);
+        previewTimer = setTimeout(() => (previewUpdating.value = false), 500);
+    },
+    { deep: true },
+);
+
+function validate(state: typeof form.value): FormError[] {
+    return state.name.trim() ? [] : [{ name: 'name', message: 'Enter a name for the segment.' }];
+}
+
+function save() {
+    saving.value = true;
+    setTimeout(() => {
+        saved.value = snapshot();
+        savedName.value = form.value.name;
+        saving.value = false;
+        toast.add({ title: `Saved ${form.value.name}`, icon: 'i-lucide-check', color: 'success' });
+    }, 400);
+}
+
+function discard() {
+    const original = JSON.parse(saved.value);
+    form.value = { name: original.name, description: original.description, match: original.match };
+    groups.value = keyed(original.groups);
+}
+
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+    if (dirty.value) {
+        event.preventDefault();
+    }
+}
+
+const removeRouterGuard = router.on('before', (event) => {
+    if (event.detail.visit.method === 'get' && dirty.value) {
+        return window.confirm('You have unsaved changes. Leave without saving?');
+    }
+});
+
+onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload));
+onBeforeUnmount(() => {
+    window.removeEventListener('beforeunload', warnBeforeUnload);
+    removeRouterGuard();
+    clearTimeout(previewTimer);
+});
 </script>
 
 <template>
-    <Head :title="`Edit ${segment.name}`" />
+    <Head :title="`Edit ${savedName}`" />
 
-    <PageHeader :title="name" :back="{ href: '/lists', label: 'Lists and segments' }">
-        <template #badges><StatusBadge tone="accent">Segment</StatusBadge></template>
+    <PageHeader :title="savedName" :back="{ href: '/lists', label: 'Lists and segments' }">
+        <template #badges>
+            <StatusBadge tone="accent">Segment</StatusBadge>
+            <StatusBadge v-if="dirty" tone="warn">Unsaved changes</StatusBadge>
+        </template>
         <template #meta>
             <p class="mt-1 text-xs text-muted">
-                Owned by {{ segment.owner.name }}. Last saved {{ formatDateTime(segment.updated_at) }}.
+                Owned by {{ segment.owner.name }}. Last saved
+                <time :datetime="segment.updated_at">{{ formatDateTime(segment.updated_at) }}</time>.
             </p>
         </template>
         <template #actions>
-            <UButton label="Discard changes" color="neutral" variant="ghost" />
-            <UButton label="Save segment" icon="i-lucide-check" />
+            <UButton label="Discard changes" color="neutral" variant="ghost" :disabled="!dirty" @click="discard" />
+            <UButton
+                type="submit"
+                form="segment"
+                label="Save segment"
+                icon="i-lucide-check"
+                :disabled="!dirty"
+                :loading="saving"
+            />
         </template>
     </PageHeader>
 
     <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div class="flex flex-col gap-4">
-            <section class="grid gap-4 rounded-md border border-default bg-default p-4 sm:grid-cols-2">
-                <UFormField label="Name" required>
-                    <UInput v-model="name" class="w-full" />
+            <UForm
+                id="segment"
+                :state="form"
+                :validate="validate"
+                class="grid gap-4 rounded-md border border-default bg-default p-4 sm:grid-cols-2"
+                @submit="save"
+            >
+                <UFormField label="Name" name="name" required>
+                    <UInput v-model="form.name" name="name" autocomplete="off" class="w-full" />
                 </UFormField>
-                <UFormField label="Description">
-                    <UInput v-model="description" class="w-full" />
+                <UFormField label="Description" name="description">
+                    <UInput v-model="form.description" name="description" autocomplete="off" class="w-full" />
                 </UFormField>
-            </section>
+            </UForm>
 
             <section class="flex flex-col gap-3">
-                <div class="flex items-center gap-2 text-sm">
-                    <span class="text-muted">Contacts must match</span>
-                    <USelect v-model="match" :items="matchOptions" size="sm" class="w-20" />
-                    <span class="text-muted">of these groups</span>
-                    <span class="ml-auto text-xs text-muted">{{ conditionCount }} conditions</span>
+                <div class="flex min-h-8 items-center gap-2 text-sm">
+                    <template v-if="groups.length > 1">
+                        <span class="text-muted">Contacts must match</span>
+                        <USelect
+                            v-model="form.match"
+                            :items="matchOptions"
+                            size="sm"
+                            aria-label="How groups combine"
+                            class="w-20"
+                        />
+                        <span class="text-muted">of these groups</span>
+                    </template>
+                    <span class="ml-auto text-xs text-muted">{{ plural(conditionCount, 'condition') }}</span>
                 </div>
 
-                <template v-for="(group, groupIndex) in groups" :key="groupIndex">
+                <div
+                    v-if="!groups.length"
+                    class="flex flex-col items-center gap-3 rounded-md border border-dashed border-default px-4 py-10 text-center"
+                >
+                    <p class="text-sm text-muted">No conditions yet. Add one to choose which contacts belong here.</p>
+                    <UButton label="Add condition" icon="i-lucide-plus" size="sm" @click="addGroup" />
+                </div>
+
+                <template v-for="(group, groupIndex) in groups" :key="group.key">
                     <div v-if="groupIndex > 0" class="flex items-center gap-3" aria-hidden="true">
                         <span class="h-px flex-1 bg-(--ui-border)" />
                         <span class="rounded-full bg-elevated px-2.5 py-0.5 font-mono text-[11px] text-muted uppercase">
-                            {{ match === 'all' ? 'and' : 'or' }}
+                            {{ form.match === 'all' ? 'and' : 'or' }}
                         </span>
                         <span class="h-px flex-1 bg-(--ui-border)" />
                     </div>
@@ -204,16 +331,24 @@ const delta = props.preview.count - props.preview.saved_count;
                     <div class="rounded-md border border-default bg-default">
                         <div class="flex items-center gap-2 border-b border-default px-4 py-2.5 text-sm">
                             <span class="font-medium text-highlighted">Group {{ groupIndex + 1 }}</span>
-                            <span class="text-muted">matches</span>
-                            <USelect v-model="group.match" :items="matchOptions" size="xs" class="w-18" />
-                            <span class="text-muted">of these conditions</span>
+                            <template v-if="group.conditions.length > 1">
+                                <span class="text-muted">matches</span>
+                                <USelect
+                                    v-model="group.match"
+                                    :items="matchOptions"
+                                    size="xs"
+                                    :aria-label="`How conditions in group ${groupIndex + 1} combine`"
+                                    class="w-18"
+                                />
+                                <span class="text-muted">of these conditions</span>
+                            </template>
                         </div>
 
                         <div class="flex flex-col gap-2 p-3">
                             <div
                                 v-for="(condition, index) in group.conditions"
-                                :key="index"
-                                class="flex flex-wrap items-center gap-2 rounded-md px-1 py-1 hover:bg-elevated/50"
+                                :key="condition.key"
+                                class="flex flex-wrap items-center gap-2 px-1 py-1"
                             >
                                 <span class="w-10 text-right font-mono text-[11px] text-muted uppercase">
                                     {{ index === 0 ? 'where' : group.match === 'all' ? 'and' : 'or' }}
@@ -222,12 +357,14 @@ const delta = props.preview.count - props.preview.saved_count;
                                     :model-value="condition.field"
                                     :items="fieldItems"
                                     value-key="value"
+                                    :aria-label="`Field, condition ${index + 1}`"
                                     class="w-52"
                                     @update:model-value="(value: string) => changeField(condition, value)"
                                 />
                                 <USelect
                                     v-model="condition.operator"
                                     :items="operators[fieldFor(condition).type]"
+                                    :aria-label="`Comparison, condition ${index + 1}`"
                                     class="w-44"
                                 />
 
@@ -239,7 +376,8 @@ const delta = props.preview.count - props.preview.saved_count;
                                         :items="fieldFor(condition).options"
                                         value-key="value"
                                         multiple
-                                        placeholder="Choose values"
+                                        placeholder="Choose values…"
+                                        :aria-label="`Values, condition ${index + 1}`"
                                         class="min-w-56 flex-1"
                                         @update:model-value="(value: string[]) => (condition.value = value)"
                                     />
@@ -248,7 +386,8 @@ const delta = props.preview.count - props.preview.saved_count;
                                     <USelect
                                         :model-value="condition.value as string"
                                         :items="fieldFor(condition).options"
-                                        placeholder="Choose a campaign"
+                                        placeholder="Choose a campaign…"
+                                        :aria-label="`Campaign, condition ${index + 1}`"
                                         class="min-w-56 flex-1"
                                         @update:model-value="(value: string) => (condition.value = value)"
                                     />
@@ -257,6 +396,7 @@ const delta = props.preview.count - props.preview.saved_count;
                                     <UInputNumber
                                         :model-value="condition.value as number"
                                         :min="1"
+                                        :aria-label="`Days, condition ${index + 1}`"
                                         class="w-28"
                                         @update:model-value="(value: number | null) => (condition.value = value)"
                                     />
@@ -265,6 +405,7 @@ const delta = props.preview.count - props.preview.saved_count;
                                 <template v-else-if="fieldFor(condition).type === 'number'">
                                     <UInputNumber
                                         :model-value="condition.value as number"
+                                        :aria-label="`Number, condition ${index + 1}`"
                                         class="w-32"
                                         @update:model-value="(value: number | null) => (condition.value = value)"
                                     />
@@ -274,7 +415,9 @@ const delta = props.preview.count - props.preview.saved_count;
                                 >
                                     <UInput
                                         :model-value="condition.value as string"
-                                        placeholder="Value"
+                                        placeholder="Value…"
+                                        :aria-label="`Value, condition ${index + 1}`"
+                                        autocomplete="off"
                                         class="min-w-56 flex-1"
                                         @update:model-value="(value: string) => (condition.value = value)"
                                     />
@@ -286,7 +429,7 @@ const delta = props.preview.count - props.preview.saved_count;
                                     color="neutral"
                                     variant="ghost"
                                     size="sm"
-                                    aria-label="Remove condition"
+                                    :aria-label="`Remove condition ${index + 1} from group ${groupIndex + 1}`"
                                     class="ml-auto"
                                     @click="removeCondition(group, index)"
                                 />
@@ -305,6 +448,7 @@ const delta = props.preview.count - props.preview.saved_count;
                 </template>
 
                 <UButton
+                    v-if="groups.length"
                     label="Add group"
                     icon="i-lucide-square-plus"
                     color="neutral"
@@ -316,14 +460,28 @@ const delta = props.preview.count - props.preview.saved_count;
         </div>
 
         <aside class="flex flex-col gap-4 lg:sticky lg:top-4">
-            <section class="rounded-md border border-default bg-default p-4">
-                <div class="text-[13px] text-muted">Matching contacts</div>
+            <section
+                class="rounded-md border border-default bg-default p-4 transition-opacity"
+                :class="{ 'opacity-60': previewUpdating }"
+                :aria-busy="previewUpdating"
+            >
+                <div class="flex items-center justify-between text-[13px] text-muted">
+                    <span>Matching contacts</span>
+                    <span v-if="previewUpdating" class="flex items-center gap-1.5 text-xs" aria-live="polite">
+                        <UIcon name="i-lucide-loader-circle" class="size-3.5 animate-spin" />
+                        Updating…
+                    </span>
+                </div>
                 <div class="mt-1 flex items-baseline gap-2">
                     <span class="text-3xl font-semibold text-highlighted tabular-nums">{{
                         formatNumber(preview.count)
                     }}</span>
-                    <span class="text-sm tabular-nums" :class="delta >= 0 ? 'text-success' : 'text-error'">
-                        {{ delta >= 0 ? '+' : '' }}{{ formatNumber(delta) }} vs saved
+                    <span
+                        v-if="delta !== 0"
+                        class="text-sm tabular-nums"
+                        :class="delta > 0 ? 'text-success' : 'text-error'"
+                    >
+                        {{ delta > 0 ? '+' : '' }}{{ formatNumber(delta) }} vs saved
                     </span>
                 </div>
                 <UProgress
@@ -333,30 +491,35 @@ const delta = props.preview.count - props.preview.saved_count;
                     aria-label="Share of all contacts"
                 />
                 <p class="mt-2 text-xs text-muted">
-                    {{ formatNumber(preview.count) }} of {{ formatNumber(preview.total_contacts) }} contacts.
-                    {{ formatNumber(preview.suppressed) }} of them are suppressed and will be skipped on sends.
+                    {{ formatNumber(preview.count) }} of {{ plural(preview.total_contacts, 'contact') }}.
+                    <template v-if="preview.suppressed">
+                        {{ formatNumber(preview.suppressed) }} of them
+                        {{ preview.suppressed === 1 ? 'is' : 'are' }} suppressed and will be skipped on sends.
+                    </template>
                 </p>
 
-                <USeparator class="my-4" />
+                <template v-if="preview.sample.length">
+                    <USeparator class="my-4" />
 
-                <div class="mb-2 text-xs font-medium text-muted">Sample</div>
-                <ul class="flex flex-col gap-2.5">
-                    <li v-for="contact in preview.sample" :key="contact.id" class="flex items-center gap-2.5">
-                        <UAvatar :alt="contact.name" size="xs" />
-                        <div class="min-w-0 flex-1">
-                            <Link
-                                :href="`/contacts/${contact.id}`"
-                                class="block truncate text-sm text-highlighted hover:underline"
-                            >
-                                {{ contact.name }}
-                            </Link>
-                            <div class="truncate text-xs text-muted">{{ contact.company }}</div>
-                        </div>
-                        <StatusBadge :tone="lifecycleStages[contact.lifecycle_stage].tone" :dot="false">
-                            {{ lifecycleStages[contact.lifecycle_stage].label }}
-                        </StatusBadge>
-                    </li>
-                </ul>
+                    <h2 class="mb-2 text-xs font-medium text-muted">Sample</h2>
+                    <ul class="flex flex-col gap-2.5">
+                        <li v-for="contact in preview.sample" :key="contact.id" class="flex items-center gap-2.5">
+                            <UAvatar :alt="contact.name" size="xs" />
+                            <div class="min-w-0 flex-1">
+                                <Link
+                                    :href="`/contacts/${contact.id}`"
+                                    class="block truncate text-sm text-highlighted hover:underline"
+                                >
+                                    {{ contact.name }}
+                                </Link>
+                                <div class="truncate text-xs text-muted">{{ contact.company }}</div>
+                            </div>
+                            <StatusBadge :tone="lifecycleStages[contact.lifecycle_stage].tone" :dot="false">
+                                {{ lifecycleStages[contact.lifecycle_stage].label }}
+                            </StatusBadge>
+                        </li>
+                    </ul>
+                </template>
             </section>
 
             <UAlert
@@ -368,7 +531,8 @@ const delta = props.preview.count - props.preview.saved_count;
             />
 
             <section class="rounded-md border border-default bg-default p-4 text-sm">
-                <div class="mb-2 text-xs font-medium text-muted">Used by</div>
+                <h2 class="mb-2 text-xs font-medium text-muted">Used by</h2>
+                <p v-if="!segment.used_by.length" class="text-muted">Not used by any campaign.</p>
                 <Link
                     v-for="campaign in segment.used_by"
                     :key="campaign.id"

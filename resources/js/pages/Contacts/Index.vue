@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import type { TableColumn } from '@nuxt/ui';
-import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import type { FormError, TableColumn } from '@nuxt/ui';
+import { Head, Link } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
-import TablePagination from '@/components/TablePagination.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
-import { formatDateTime, formatNumber, initials, lifecycleStages } from '@/lib/format';
+import SuppressedIcon from '@/components/SuppressedIcon.vue';
+import TablePagination from '@/components/TablePagination.vue';
+import { formatDateTime, formatNumber, lifecycleStages, plural } from '@/lib/format';
+import { useServerTable } from '@/lib/serverTable';
 import type { LifecycleStage, Paginated } from '@/types';
 
 interface Contact {
@@ -29,7 +31,14 @@ interface Option {
 }
 
 const props = defineProps<{
-    filters: { search: string; stages: LifecycleStage[]; owners: number[]; tags: string[]; companies: number[] };
+    filters: {
+        search: string;
+        stage: LifecycleStage | '';
+        owners: number[];
+        tags: string[];
+        companies: number[];
+        sort: string;
+    };
     owners: Option[];
     tags: string[];
     companies: Option[];
@@ -38,16 +47,39 @@ const props = defineProps<{
     contacts: Paginated & { data: Contact[] };
 }>();
 
+const toast = useToast();
+
 const search = ref(props.filters.search);
-const selectedStages = ref(props.filters.stages);
+const stage = ref(props.filters.stage);
 const selectedOwners = ref(props.filters.owners);
 const selectedTags = ref(props.filters.tags);
 const selectedCompanies = ref(props.filters.companies);
-const page = ref(props.contacts.page);
-const perPage = ref(props.contacts.per_page);
-const sorting = ref([{ id: 'last_activity_at', desc: true }]);
-const rowSelection = ref<Record<string, boolean>>({});
-const selectedCount = computed(() => Object.values(rowSelection.value).filter(Boolean).length);
+
+const { page, perPage, sorting, rowSelection, selectedIds, getRowId } = useServerTable({
+    url: () => '/contacts',
+    page: props.contacts.page,
+    perPage: props.contacts.per_page,
+    sort: props.filters.sort,
+    search,
+    filters: { stage, owners: selectedOwners, tags: selectedTags, companies: selectedCompanies },
+});
+
+const filtered = computed(
+    () =>
+        search.value !== '' ||
+        stage.value !== '' ||
+        selectedOwners.value.length > 0 ||
+        selectedTags.value.length > 0 ||
+        selectedCompanies.value.length > 0,
+);
+
+function clearFilters() {
+    search.value = '';
+    stage.value = '';
+    selectedOwners.value = [];
+    selectedTags.value = [];
+    selectedCompanies.value = [];
+}
 
 const stageOptions = Object.entries(lifecycleStages).map(([value, { label }]) => ({ value, label }));
 
@@ -61,72 +93,110 @@ const columns: TableColumn<Contact>[] = [
     { accessorKey: 'last_activity_at', header: 'Last activity' },
 ];
 
-function toggleStage(stage: LifecycleStage | null) {
-    selectedStages.value = stage === null ? [] : [stage];
-}
-
-let searchTimer: ReturnType<typeof setTimeout>;
-watch(search, () => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(applyFilters, 300);
-});
-watch([selectedStages, selectedOwners, selectedTags, selectedCompanies, page, perPage, sorting], applyFilters, {
-    deep: true,
-});
-
-function applyFilters() {
-    const sort = sorting.value.map((column) => (column.desc ? `-${column.id}` : column.id)).join(',');
-    const query = {
-        search: search.value,
-        stages: selectedStages.value,
-        owners: selectedOwners.value,
-        tags: selectedTags.value,
-        companies: selectedCompanies.value,
-        page: page.value,
-        per_page: perPage.value,
-        sort,
-    };
-
-    router.get('/contacts', query, { preserveState: true, replace: true });
+function exportContacts() {
+    toast.add({
+        title: 'Export started',
+        description: `${plural(props.contacts.total, 'contact')} will download as a CSV file.`,
+        icon: 'i-lucide-download',
+    });
 }
 
 const listOpen = ref(false);
 const targetList = ref<number>();
 
+function addToList() {
+    const list = props.lists.find((item) => item.id === targetList.value);
+    toast.add({
+        title: `Added ${plural(selectedIds.value.length, 'contact')} to ${list ? list.name : 'the list'}`,
+        icon: 'i-lucide-check',
+        color: 'success',
+    });
+    listOpen.value = false;
+    rowSelection.value = {};
+    targetList.value = undefined;
+}
+
+const ownerOpen = ref(false);
+const targetOwner = ref<number>();
+
+function changeOwner() {
+    const owner = props.owners.find((item) => item.id === targetOwner.value);
+    toast.add({
+        title: `${plural(selectedIds.value.length, 'contact')} now owned by ${owner ? owner.name : 'the new owner'}`,
+        icon: 'i-lucide-check',
+        color: 'success',
+    });
+    ownerOpen.value = false;
+    rowSelection.value = {};
+    targetOwner.value = undefined;
+}
+
 const newOpen = ref(false);
+const creating = ref(false);
 const newContact = ref({ name: '', email: '', owner: 1, stage: 'lead' });
-const newDomain = computed(() => newContact.value.email.split('@')[1]);
+const newDomain = computed(() => {
+    const parts = newContact.value.email.split('@');
+    return parts.length === 2 && parts[1].includes('.') ? parts[1] : '';
+});
+
+function validateContact(state: typeof newContact.value): FormError[] {
+    if (!state.email) {
+        return [{ name: 'email', message: 'Enter an email address.' }];
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email)) {
+        return [{ name: 'email', message: 'Enter a full email address, like name@company.com.' }];
+    }
+    return [];
+}
+
+function createContact() {
+    creating.value = true;
+    toast.add({ title: `Created ${newContact.value.email}`, icon: 'i-lucide-check', color: 'success' });
+    creating.value = false;
+    newOpen.value = false;
+    newContact.value = { name: '', email: '', owner: 1, stage: 'lead' };
+}
 </script>
 
 <template>
     <Head title="Contacts" />
 
-    <PageHeader title="Contacts" :description="`${formatNumber(contacts.total)} contacts`">
+    <PageHeader title="Contacts" :description="plural(contacts.total, 'contact')">
         <template #actions>
             <UButton label="Import" icon="i-lucide-upload" color="neutral" variant="outline" to="/settings/imports" />
-            <UButton label="Export CSV" icon="i-lucide-download" color="neutral" variant="outline" />
+            <UButton
+                label="Export CSV"
+                icon="i-lucide-download"
+                color="neutral"
+                variant="outline"
+                @click="exportContacts"
+            />
             <UButton label="New contact" icon="i-lucide-plus" @click="newOpen = true" />
         </template>
     </PageHeader>
 
-    <div class="flex flex-wrap gap-1.5">
+    <div class="flex flex-wrap gap-1.5" role="group" aria-label="Filter by lifecycle stage">
         <UButton
-            :label="`All ${formatNumber(contacts.total)}`"
             size="sm"
-            :color="selectedStages.length ? 'neutral' : 'primary'"
-            :variant="selectedStages.length ? 'ghost' : 'soft'"
-            @click="toggleStage(null)"
-        />
+            :color="stage === '' ? 'primary' : 'neutral'"
+            :variant="stage === '' ? 'soft' : 'ghost'"
+            :aria-pressed="stage === ''"
+            @click="stage = ''"
+        >
+            All
+            <span class="text-xs text-muted tabular-nums">{{ formatNumber(contacts.total) }}</span>
+        </UButton>
         <UButton
             v-for="row in stageCounts"
             :key="row.stage"
             size="sm"
-            :color="selectedStages.includes(row.stage) ? 'primary' : 'neutral'"
-            :variant="selectedStages.includes(row.stage) ? 'soft' : 'ghost'"
-            @click="toggleStage(row.stage)"
+            :color="stage === row.stage ? 'primary' : 'neutral'"
+            :variant="stage === row.stage ? 'soft' : 'ghost'"
+            :aria-pressed="stage === row.stage"
+            @click="stage = row.stage"
         >
             {{ lifecycleStages[row.stage].label }}
-            <span class="font-mono text-xs text-muted">{{ formatNumber(row.count) }}</span>
+            <span class="text-xs text-muted tabular-nums">{{ formatNumber(row.count) }}</span>
         </UButton>
     </div>
 
@@ -135,17 +205,9 @@ const newDomain = computed(() => newContact.value.email.split('@')[1]);
             <UInput
                 v-model="search"
                 icon="i-lucide-search"
-                placeholder="Search name, email or company"
+                placeholder="Search name, email or company…"
+                aria-label="Search contacts"
                 class="w-full sm:w-72"
-            />
-            <USelectMenu
-                v-model="selectedStages"
-                :items="stageOptions"
-                value-key="value"
-                multiple
-                placeholder="Lifecycle stage"
-                :search-input="false"
-                class="w-44"
             />
             <USelectMenu
                 v-model="selectedOwners"
@@ -154,9 +216,17 @@ const newDomain = computed(() => newContact.value.email.split('@')[1]);
                 label-key="name"
                 multiple
                 placeholder="Owner"
+                aria-label="Filter by owner"
                 class="w-40"
             />
-            <USelectMenu v-model="selectedTags" :items="tags" multiple placeholder="Tag" class="w-36" />
+            <USelectMenu
+                v-model="selectedTags"
+                :items="tags"
+                multiple
+                placeholder="Tag"
+                aria-label="Filter by tag"
+                class="w-36"
+            />
             <USelectMenu
                 v-model="selectedCompanies"
                 :items="companies"
@@ -164,15 +234,25 @@ const newDomain = computed(() => newContact.value.email.split('@')[1]);
                 label-key="name"
                 multiple
                 placeholder="Company"
+                aria-label="Filter by company"
                 class="w-40"
+            />
+            <UButton
+                v-if="filtered"
+                label="Clear filters"
+                icon="i-lucide-x"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                @click="clearFilters"
             />
         </div>
 
         <div
-            v-if="selectedCount"
+            v-if="selectedIds.length"
             class="flex items-center justify-between rounded-md border border-primary/25 bg-primary/10 px-4 py-1.5 text-sm text-primary"
         >
-            <span>{{ selectedCount }} selected</span>
+            <span>{{ selectedIds.length }} selected</span>
             <div class="flex gap-1">
                 <UButton
                     label="Add to list"
@@ -188,7 +268,9 @@ const newDomain = computed(() => newContact.value.email.split('@')[1]);
                     color="primary"
                     variant="ghost"
                     size="sm"
+                    @click="ownerOpen = true"
                 />
+                <UButton label="Clear selection" color="neutral" variant="ghost" size="sm" @click="rowSelection = {}" />
             </div>
         </div>
 
@@ -198,22 +280,23 @@ const newDomain = computed(() => newContact.value.email.split('@')[1]);
                 v-model:sorting="sorting"
                 :data="contacts.data"
                 :columns="columns"
+                :get-row-id="getRowId"
                 :sorting-options="{ manualSorting: true }"
-                :ui="{ th: 'py-2 text-xs', td: 'py-2.5 whitespace-nowrap', thead: 'bg-elevated/60' }"
+                :ui="{ td: 'py-2.5' }"
             >
                 <template #select-header="{ table }">
                     <UCheckbox
                         :model-value="
                             table.getIsSomePageRowsSelected() ? 'indeterminate' : table.getIsAllPageRowsSelected()
                         "
-                        aria-label="Select all"
+                        aria-label="Select all contacts on this page"
                         @update:model-value="(value) => table.toggleAllPageRowsSelected(!!value)"
                     />
                 </template>
                 <template #select-cell="{ row }">
                     <UCheckbox
                         :model-value="row.getIsSelected()"
-                        aria-label="Select row"
+                        :aria-label="`Select ${row.original.name}`"
                         @update:model-value="(value) => row.toggleSelected(!!value)"
                     />
                 </template>
@@ -226,18 +309,23 @@ const newDomain = computed(() => newContact.value.email.split('@')[1]);
                 </template>
 
                 <template #name-cell="{ row }">
-                    <Link :href="`/contacts/${row.original.id}`" class="group flex items-center gap-3">
+                    <div class="flex items-center gap-3">
                         <UAvatar :alt="row.original.name" size="sm" class="bg-primary/10 text-primary" />
                         <span class="min-w-0">
-                            <span class="flex items-center gap-1.5 font-medium text-highlighted group-hover:underline">
-                                {{ row.original.name }}
-                                <UTooltip v-if="row.original.suppressed" text="Suppressed: no email is sent">
-                                    <UIcon name="i-lucide-shield-ban" class="size-3.5 text-error" />
-                                </UTooltip>
+                            <span class="flex items-center gap-1.5">
+                                <Link
+                                    :href="`/contacts/${row.original.id}`"
+                                    class="font-medium text-highlighted hover:underline"
+                                >
+                                    {{ row.original.name }}
+                                </Link>
+                                <SuppressedIcon v-if="row.original.suppressed" />
                             </span>
-                            <span class="block font-mono text-xs text-muted">{{ row.original.email }}</span>
+                            <span class="block font-mono text-xs text-muted" translate="no">
+                                {{ row.original.email }}
+                            </span>
                         </span>
-                    </Link>
+                    </div>
                 </template>
                 <template #company-cell="{ row }">
                     <Link
@@ -247,7 +335,7 @@ const newDomain = computed(() => newContact.value.email.split('@')[1]);
                     >
                         {{ row.original.company.name }}
                     </Link>
-                    <span v-else class="text-dimmed">None</span>
+                    <span v-else class="text-muted">None</span>
                 </template>
                 <template #lifecycle_stage-cell="{ row }">
                     <StatusBadge :tone="lifecycleStages[row.original.lifecycle_stage].tone">
@@ -256,32 +344,65 @@ const newDomain = computed(() => newContact.value.email.split('@')[1]);
                 </template>
                 <template #owner-cell="{ row }">
                     <span v-if="row.original.owner" class="flex items-center gap-2">
-                        <span
-                            class="grid size-5 place-items-center rounded-full bg-elevated text-[10px] font-semibold text-muted"
-                        >
-                            {{ initials(row.original.owner.name) }}
-                        </span>
+                        <UAvatar :alt="row.original.owner.name" size="2xs" />
                         {{ row.original.owner.name }}
                     </span>
-                    <span v-else class="text-dimmed">Unassigned</span>
+                    <span v-else class="text-muted">Unassigned</span>
                 </template>
                 <template #tags-cell="{ row }">
                     <div class="flex gap-1">
                         <UBadge
-                            v-for="tag in row.original.tags"
+                            v-for="tag in row.original.tags.slice(0, 2)"
                             :key="tag"
                             :label="tag"
                             color="neutral"
                             variant="outline"
                             size="sm"
                         />
+                        <UTooltip v-if="row.original.tags.length > 2" :text="row.original.tags.slice(2).join(', ')">
+                            <UBadge
+                                :label="`+${row.original.tags.length - 2}`"
+                                color="neutral"
+                                variant="soft"
+                                size="sm"
+                                tabindex="0"
+                                :aria-label="`${row.original.tags.length - 2} more tags: ${row.original.tags.slice(2).join(', ')}`"
+                            />
+                        </UTooltip>
                     </div>
                 </template>
                 <template #last_activity_at-cell="{ row }">
                     <div class="max-w-60">
                         <div class="truncate text-sm">{{ row.original.last_activity }}</div>
-                        <div class="text-xs text-muted tabular-nums">
+                        <time :datetime="row.original.last_activity_at" class="text-xs text-muted tabular-nums">
                             {{ formatDateTime(row.original.last_activity_at) }}
+                        </time>
+                    </div>
+                </template>
+
+                <template #empty>
+                    <div v-if="filtered" class="flex flex-col items-center gap-3">
+                        <p class="text-sm text-muted">No contacts match these filters.</p>
+                        <UButton
+                            label="Clear filters"
+                            color="neutral"
+                            variant="outline"
+                            size="sm"
+                            @click="clearFilters"
+                        />
+                    </div>
+                    <div v-else class="flex flex-col items-center gap-3">
+                        <p class="text-sm text-muted">No contacts yet. Add one or import a file.</p>
+                        <div class="flex gap-2">
+                            <UButton label="New contact" icon="i-lucide-plus" size="sm" @click="newOpen = true" />
+                            <UButton
+                                label="Import"
+                                icon="i-lucide-upload"
+                                color="neutral"
+                                variant="outline"
+                                size="sm"
+                                to="/settings/imports"
+                            />
                         </div>
                     </div>
                 </template>
@@ -290,10 +411,15 @@ const newDomain = computed(() => newContact.value.email.split('@')[1]);
         </div>
     </section>
 
-    <UModal v-model:open="listOpen" title="Add to list" :description="`${selectedCount} contacts selected`">
+    <UModal
+        v-model:open="listOpen"
+        title="Add to list"
+        :description="`${plural(selectedIds.length, 'contact')} selected`"
+        :ui="{ footer: 'justify-end' }"
+    >
         <template #body>
             <UFormField label="Static list">
-                <USelect
+                <USelectMenu
                     v-model="targetList"
                     :items="lists"
                     value-key="id"
@@ -304,24 +430,64 @@ const newDomain = computed(() => newContact.value.email.split('@')[1]);
             </UFormField>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="listOpen = false" />
-                <UButton :label="`Add ${selectedCount} contacts`" :disabled="!targetList" @click="listOpen = false" />
-            </div>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="listOpen = false" />
+            <UButton
+                :label="`Add ${plural(selectedIds.length, 'contact')}`"
+                :disabled="!targetList"
+                @click="addToList"
+            />
         </template>
     </UModal>
 
-    <UModal v-model:open="newOpen" title="New contact">
+    <UModal
+        v-model:open="ownerOpen"
+        title="Change owner"
+        :description="`${plural(selectedIds.length, 'contact')} selected`"
+        :ui="{ footer: 'justify-end' }"
+    >
         <template #body>
-            <div class="flex flex-col gap-4">
-                <UFormField label="Email" required>
-                    <UInput v-model="newContact.email" type="email" placeholder="name@company.com" class="w-full" />
+            <UFormField label="New owner">
+                <USelectMenu
+                    v-model="targetOwner"
+                    :items="owners"
+                    value-key="id"
+                    label-key="name"
+                    placeholder="Choose an owner"
+                    class="w-full"
+                />
+            </UFormField>
+        </template>
+        <template #footer>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="ownerOpen = false" />
+            <UButton label="Change owner" :disabled="!targetOwner" @click="changeOwner" />
+        </template>
+    </UModal>
+
+    <UModal v-model:open="newOpen" title="New contact" :ui="{ footer: 'justify-end' }">
+        <template #body>
+            <UForm
+                id="new-contact"
+                :state="newContact"
+                :validate="validateContact"
+                class="flex flex-col gap-4"
+                @submit="createContact"
+            >
+                <UFormField label="Email" name="email" required>
+                    <UInput
+                        v-model="newContact.email"
+                        type="email"
+                        name="email"
+                        autocomplete="off"
+                        spellcheck="false"
+                        placeholder="name@company.com"
+                        class="w-full"
+                    />
                 </UFormField>
-                <UFormField label="Name">
-                    <UInput v-model="newContact.name" class="w-full" />
+                <UFormField label="Name" name="name">
+                    <UInput v-model="newContact.name" name="name" autocomplete="off" class="w-full" />
                 </UFormField>
                 <div class="grid grid-cols-2 gap-4">
-                    <UFormField label="Owner">
+                    <UFormField label="Owner" name="owner">
                         <USelect
                             v-model="newContact.owner"
                             :items="owners"
@@ -330,20 +496,18 @@ const newDomain = computed(() => newContact.value.email.split('@')[1]);
                             class="w-full"
                         />
                     </UFormField>
-                    <UFormField label="Lifecycle stage">
+                    <UFormField label="Lifecycle stage" name="stage">
                         <USelect v-model="newContact.stage" :items="stageOptions" value-key="value" class="w-full" />
                     </UFormField>
                 </div>
                 <p v-if="newDomain" class="text-xs text-muted">
-                    The contact is linked to the company with the domain {{ newDomain }}, if one exists.
+                    The contact joins the company with the domain {{ newDomain }}, if one exists.
                 </p>
-            </div>
+            </UForm>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="newOpen = false" />
-                <UButton label="Create contact" :disabled="!newContact.email.includes('@')" @click="newOpen = false" />
-            </div>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="newOpen = false" />
+            <UButton type="submit" form="new-contact" label="Create contact" :loading="creating" />
         </template>
     </UModal>
 </template>
