@@ -1,0 +1,112 @@
+# Features
+
+Everything Waystation plans to ship, grouped by milestone. Nothing here is released yet; see the [changelog](changelog.md) for what exists today. The [scope document](waystation-scope.md) has the reasoning and open questions behind each item.
+
+## v0.1: Contacts and campaigns
+
+### Contacts and companies
+
+- Contacts and companies with tags and custom fields
+- Email is required and unique on every contact. Creating and importing contacts dedupes on the normalized email.
+- Each contact has an owner and a lifecycle stage: subscriber, lead, MQL, SQL, opportunity, customer, evangelist or other
+- Every lifecycle stage change is stored with its time, for funnel reporting later
+- A contact belongs to one company at most. Companies are unique by domain.
+- New contacts join the company that matches their email domain, skipping free-mail domains. This can be turned off.
+- Activity timeline per contact: emails sent, opens, clicks and notes
+- CSV import and export
+
+### Importers
+
+- **HubSpot:** contacts, companies, custom properties, notes, owners (matched to users by email) and static lists. Contacts without an email are skipped and listed in the import report.
+- **Sendy:** lists, subscribers and templates. Each Sendy list becomes a static list, and Sendy unsubscribes, bounces and complaints go to the suppression list.
+
+### Lists and segments
+
+- Static lists
+- Dynamic segments filtered on fields, tags, custom fields and engagement
+- Engagement filters: opened, clicked or didn't open a campaign; last opened or clicked within N days; never opened; bounced
+- Membership is stored with join and leave dates, so list growth can be charted over time
+- Segment membership is recomputed on a schedule and right before a campaign sends
+
+### Campaigns
+
+- HTML template editor with a plain-text part and merge fields
+- Test sends to chosen addresses
+- Scheduling in the install's timezone
+- Sending to a list or segment through Amazon SES, throttled to the account's send rate across every worker and server
+- Each campaign has a subscription type, and contacts who opted out of that type are skipped
+- Unsubscribe link and the one-click List-Unsubscribe header that Gmail and Yahoo require
+- Bounce and complaint handling through SES and SNS, with automatic suppression
+- Open and click tracking, on by default and optional per campaign. Likely machine opens are flagged.
+- A report for each campaign
+
+### Subscription preferences
+
+- Admin-defined subscription types, such as Newsletter or Product updates
+- A preference center where a contact can opt out of single types or unsubscribe from all
+- Unsubscribing from all adds the contact to the suppression list
+
+### Suppression list
+
+- Suppressions are permanent until someone removes them in Waystation. Nothing expires, and no outside service can remove them.
+- Search by full or partial email, or by domain
+- Filter by reason, source, date range and the campaign or sequence that caused it. Filters are kept in the URL so a view can be bookmarked or shared.
+- Summary counts by reason and source, and suppressions over time
+- A detail page per address with every add and remove, who or what did it, and the raw provider payload
+- Bulk add from a paste or CSV, export of the filtered view, and removal of selected addresses
+- Removing a suppression requires a note and is limited to managers and admins
+
+### Webhooks
+
+- Incoming webhooks add to the suppression list and never remove from it. Sources use either the generic signed JSON format or Mandrill's own format.
+- Outgoing webhooks send `suppression.added`, `suppression.removed` and `subscription.changed` to URLs an admin registers, each signed with its own secret
+- Every delivery and its response is stored and can be resent
+- An event from a source is never sent back to that same source
+
+### Accounts and settings
+
+- Sign in with Microsoft or with email and password
+- Password reset by email, with throttled login attempts
+- Roles: admin, manager and member. Everyone can view all contacts; members edit the contacts they own.
+- Sending-domain setup that shows the DKIM, SPF and DMARC records to add and checks them
+- Install timezone for campaign scheduling
+
+## v0.2: Sequences
+
+- Connect a rep's Microsoft 365 inbox through Microsoft Graph
+- Sequence builder with email, wait and task steps, and stop-on-reply
+- Enroll contacts by hand or from a segment. A contact can be in one active sequence at a time.
+- Emails go from the rep's own mailbox, threaded as replies
+- Every send checks the suppression list. The unsubscribe link is optional, as in HubSpot.
+- Replies unenroll the contact. Out-of-office replies don't.
+- Optionally unenroll other contacts at the same company when one replies
+- Replies and other mail from known contacts appear on the contact's timeline
+- Per-mailbox daily send limits and business-hours sending in the rep's timezone
+- Tasks for calls, emails and to-dos, with a task list per user
+- When a rep leaves, their enrollments pause until an admin reassigns them
+- Sequence reports: enrolled, replied, bounced and finished
+
+## v0.3: Leads, integrations and reporting
+
+- **Sales hierarchy:** users have managers, which form teams. Managers edit contacts owned by their team, and reports roll up by team.
+- **Contact org chart:** job titles and a "reports to" link between contacts at the same company
+- **Inbound leads:** embedded forms and an API create or update contacts, land in a lead inbox and are routed to an owner or team
+- **Embedding:** signup forms on external sites, and contact, company and dashboard views inside other apps through signed embed tokens
+- **Slack:** channel notifications, contact lookup commands and actions such as claiming a lead
+- **Public API:** a documented REST API with personal access tokens
+- **MCP server:** read CRM data and write contacts, companies, notes and tasks from MCP clients, with OAuth sign-in. It can't send campaigns or enroll contacts.
+- **Analytics and dashboards:** email trends, audience growth, rep activity and the lifecycle funnel, on per-user and shared dashboards
+
+## Later
+
+- Gmail inbox connection
+- More sign-in methods, such as Google
+- Event-triggered drips
+- Double opt-in, consent records, and GDPR export and delete
+- A/B subject-line tests
+- Manual contact merge
+- Custom tracking domains
+- Audit log
+- Deals and pipeline
+- Lead scoring
+- Sync with other CRMs

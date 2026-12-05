@@ -1,0 +1,57 @@
+# Design
+
+Waystation's brand is called Junction. It's meant for companies running their own CRM, so it aims to look like a dependable business tool with a little character from the name. The three directions considered are in [brand-directions.html](design/brand-directions.html); open it in a browser to compare them in light and dark.
+
+## Logo
+
+A station marker: a white stop on a green track, ringed in signal orange. The wordmark is "Waystation" in Instrument Serif. The mark is in [design/logo.svg](design/logo.svg) and the `AppLogo` component.
+
+## Color
+
+| Name | Light | Dark | Used for |
+| --- | --- | --- | --- |
+| Station green | `#1F5C45` | `#4FB38A` | Primary buttons, links, focus, selection |
+| Signal orange | `#C2410C` | `#F06A2F` | Logo, active navigation marker, page-load bar. Nothing else. |
+| Ink | `#0F1211` | `#F7F7F5` | Headings and highlighted text |
+| Canvas | `#F7F7F5` | `#0F1211` | Page background |
+| Panel | `#FFFFFF` | `#161A18` | Cards, tables, sidebar |
+
+Full scales live in `resources/css/app.css`: `station` (primary), `signal` (secondary) and a gray scale that replaces Tailwind's `mist` (neutral). Status colors use Tailwind's emerald, blue, amber and red through Nuxt UI's success, info, warning and error.
+
+Status badges use the `StatusBadge` component with a tone:
+
+| Tone | Color | Examples |
+| --- | --- | --- |
+| `accent` | Primary | SQL |
+| `ok` | Success | Customer, Sent, Verified |
+| `info` | Info | Lead, Scheduled, Manual |
+| `warn` | Warning | Spam complaint, Sending, Opportunity |
+| `danger` | Error | Hard bounce, Failed |
+| `neutral` | Gray | Unsubscribe, Draft |
+
+## Type
+
+- **Geist** for all interface text and headings
+- **Geist Mono** for email addresses, IDs, headers, code and section labels in the sidebar
+- **Instrument Serif** for the wordmark only
+
+Fonts are bundled through Fontsource, so nothing loads from a font CDN. Icons are Lucide, bundled at build time from `@iconify-json/lucide`.
+
+## Themes
+
+Light and dark are both supported. The default follows the operating system, and the toggle at the bottom of the sidebar switches between Light, Dark and System. The choice is saved in the browser.
+
+## Components
+
+The UI is built on [Nuxt UI](https://ui.nuxt.com), which is MIT licensed and runs on Tailwind v4 and Reka UI. Its components are auto-imported with a `U` prefix (`UButton`, `UTable`, `UModal`). Waystation adds a few of its own in `resources/js/components/`:
+
+- `PageHeader`: page title, description, back link and actions
+- `StatusBadge`: colored badge with a dot, by tone
+- `StatCard`: a number with a label and an optional trend bar
+- `SortHeader`: sortable table column header
+- `CopyTextButton`: copy a value with a confirmation tooltip
+- `CampaignStatusBadge`: draft, scheduled, sending or sent
+
+## Writing
+
+Interface copy should read like a person wrote it: plain, specific and short. Buttons name the action ("Save segment", not "Done"). Empty states and errors say what happened and what to do next. No em dashes, exclamation marks or emoji.
