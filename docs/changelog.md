@@ -14,6 +14,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Mockups for the v0.2 sequence screens: sequence list, builder and report, task list, and the Account page with the Microsoft 365 mailbox connection
 - Rows-per-page menu on every paginated table, 25 by default
 - Collapsible sidebar with hover menus
+- Mockups for password reset, accepting an invite, first-run setup, the Fields and tags settings tab, and the error page
 
 ### Changed
 

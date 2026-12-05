@@ -7,6 +7,8 @@ Everything Waystation plans to ship, grouped by milestone. Nothing here is relea
 ### Contacts and companies
 
 - Contacts and companies with tags and custom fields
+- Admins define custom fields in Settings: text, number, date, dropdown or yes/no. A field's type is locked once records have a value, and its merge field keeps its name after a rename.
+- Tags are created where they're used. Admins can rename and delete them in Settings, and renaming a tag to an existing name merges the two.
 - Email is required and unique on every contact. Creating and importing contacts dedupes on the normalized email.
 - Each contact has an owner and a lifecycle stage: subscriber, lead, MQL, SQL, opportunity, customer, evangelist or other
 - Every lifecycle stage change is stored with its time, for funnel reporting later
@@ -66,7 +68,9 @@ Everything Waystation plans to ship, grouped by milestone. Nothing here is relea
 ### Accounts and settings
 
 - Sign in with Microsoft or with email and password. People who sign in with Microsoft have no Waystation password.
-- Password reset by email, with throttled login attempts
+- First-run setup creates the first admin. It asks for a one-time setup code printed in the server log, so nobody else can claim a new install.
+- Invites by email, valid for 7 days. The invited person signs in with Microsoft or sets a password.
+- Password reset by email, with throttled login attempts. Reset links work once, for 60 minutes.
 - Roles: admin, manager and member. Everyone can view all contacts; members edit the contacts they own.
 - Sending-domain setup that shows the DKIM, SPF and DMARC records to add and checks them
 - Install timezone for campaign scheduling
