@@ -1,12 +1,14 @@
 <script setup lang="ts">
+import type { FormError } from '@nuxt/ui';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 import CopyTextButton from '@/components/CopyTextButton.vue';
+import SecretField from '@/components/SecretField.vue';
 import SettingsLayout from '@/components/SettingsLayout.vue';
 import SettingsSection from '@/components/SettingsSection.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
-import { formatDateTime, formatNumber } from '@/lib/format';
+import { formatDateTime, formatNumber, plural } from '@/lib/format';
 
 interface Source {
     id: number;
@@ -37,37 +39,85 @@ const props = defineProps<{
     newSource: { url: string; secret: string };
 }>();
 
-const revealedSecrets = ref<number[]>([]);
-const revealedKeys = ref<number[]>([]);
-const senderKeys = ref(
+const toast = useToast();
+
+const savedKeys = ref(
     Object.fromEntries(props.sources.map((source) => [source.id, source.sender_key ? source.sender_key : ''])),
 );
+const senderKeys = ref({ ...savedKeys.value });
+const revealedKeys = ref<number[]>([]);
 
-function masked(secret: string) {
-    return `${'•'.repeat(20)}${secret.slice(-4)}`;
+function toggleKey(id: number) {
+    revealedKeys.value = revealedKeys.value.includes(id)
+        ? revealedKeys.value.filter((item) => item !== id)
+        : [...revealedKeys.value, id];
 }
 
-function toggle(list: number[], id: number) {
-    return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+function saveKey(source: Source) {
+    savedKeys.value[source.id] = senderKeys.value[source.id];
+    toast.add({ title: `Signing key saved for ${source.name}`, color: 'success', icon: 'i-lucide-check' });
 }
 
 const sourceOpen = ref(false);
 const sourceCreated = ref(false);
-const sourceName = ref('');
+const creatingSource = ref(false);
+const sourceForm = ref({ name: '' });
 
 function openSource() {
-    sourceName.value = '';
+    sourceForm.value = { name: '' };
     sourceCreated.value = false;
     sourceOpen.value = true;
 }
 
+function validateSource(state: { name: string }): FormError[] {
+    return state.name.trim() ? [] : [{ name: 'name', message: 'Name the system that sends these events.' }];
+}
+
+function createSource() {
+    creatingSource.value = true;
+    setTimeout(() => {
+        creatingSource.value = false;
+        sourceCreated.value = true;
+    }, 400);
+}
+
 const endpointOpen = ref(false);
+const creatingEndpoint = ref(false);
 const newEndpoint = ref({ name: '', url: '', events: props.events.map((event) => event.value) });
 const eventOptions = props.events.map((event) => ({
     value: event.value,
     label: event.value,
     description: event.description,
 }));
+
+function openEndpoint() {
+    newEndpoint.value = { name: '', url: '', events: props.events.map((event) => event.value) };
+    endpointOpen.value = true;
+}
+
+function validateEndpoint(state: typeof newEndpoint.value): FormError[] {
+    const errors: FormError[] = [];
+    if (!state.name.trim()) {
+        errors.push({ name: 'name', message: 'Enter a name.' });
+    }
+    if (!/^https:\/\/\S+$/.test(state.url)) {
+        errors.push({ name: 'url', message: 'Enter an https:// URL.' });
+    }
+    if (!state.events.length) {
+        errors.push({ name: 'events', message: 'Pick at least one event.' });
+    }
+
+    return errors;
+}
+
+function createEndpoint() {
+    creatingEndpoint.value = true;
+    setTimeout(() => {
+        creatingEndpoint.value = false;
+        endpointOpen.value = false;
+        toast.add({ title: `${newEndpoint.value.name} added`, color: 'success', icon: 'i-lucide-check' });
+    }, 400);
+}
 </script>
 
 <template>
@@ -78,70 +128,62 @@ const eventOptions = props.events.map((event) => ({
             <SettingsSection
                 title="Incoming sources"
                 description="Other systems that send email report bounces, complaints and unsubscribes here. Incoming events only add suppressions. They never remove one."
+                stacked
             >
-                <template #aside>
-                    <UButton
-                        label="Add source"
-                        icon="i-lucide-plus"
-                        color="neutral"
-                        variant="outline"
-                        @click="openSource"
-                    />
+                <template #actions>
+                    <UButton label="Add source" icon="i-lucide-plus" @click="openSource" />
                 </template>
 
-                <div class="grid gap-4 xl:grid-cols-2">
-                    <UCard v-for="source in sources" :key="source.id" :ui="{ body: 'flex flex-col gap-4' }">
+                <div
+                    v-if="!sources.length"
+                    class="flex flex-col items-center gap-3 rounded-md border border-dashed border-default px-6 py-12 text-center"
+                >
+                    <UIcon name="i-lucide-arrow-down-to-line" class="size-6 text-muted" />
+                    <p class="text-sm text-muted">
+                        No incoming sources yet. Add one for each system that sends email for your company.
+                    </p>
+                    <UButton label="Add source" icon="i-lucide-plus" @click="openSource" />
+                </div>
+
+                <div v-else class="grid gap-4 xl:grid-cols-2">
+                    <article
+                        v-for="source in sources"
+                        :key="source.id"
+                        class="flex flex-col gap-4 rounded-md border border-default bg-default p-4"
+                    >
                         <div class="flex items-start justify-between gap-3">
-                            <div class="flex items-center gap-3">
-                                <span class="grid size-9 place-items-center rounded-md bg-primary/10 text-primary">
+                            <div class="flex min-w-0 items-center gap-3">
+                                <span
+                                    class="grid size-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary"
+                                >
                                     <UIcon name="i-lucide-arrow-down-to-line" class="size-5" />
                                 </span>
-                                <h3 class="font-semibold text-highlighted">{{ source.name }}</h3>
+                                <h3 class="truncate text-sm font-semibold text-highlighted">{{ source.name }}</h3>
                             </div>
                             <StatusBadge :tone="source.active ? 'ok' : 'neutral'">
                                 {{ source.active ? 'Active' : 'Paused' }}
                             </StatusBadge>
                         </div>
 
-                        <dl class="flex flex-col gap-3 text-sm">
+                        <div class="flex flex-col gap-3 text-sm">
                             <div>
-                                <dt class="text-xs text-muted">Endpoint URL</dt>
-                                <dd class="mt-1 flex items-center gap-1 rounded-md bg-elevated px-2.5 py-1">
-                                    <span class="min-w-0 flex-1 truncate font-mono text-xs">{{ source.url }}</span>
+                                <div class="text-xs text-muted">Endpoint URL</div>
+                                <div class="mt-1 flex items-center gap-1 rounded-md bg-elevated/60 px-2.5 py-1.5">
+                                    <code class="min-w-0 flex-1 truncate font-mono text-xs" translate="no">
+                                        {{ source.url }}
+                                    </code>
                                     <CopyTextButton :value="source.url" label="Copy URL" />
-                                </dd>
+                                </div>
                             </div>
                             <div>
-                                <dt class="text-xs text-muted">Signing secret</dt>
-                                <dd class="mt-1 flex items-center gap-1 rounded-md bg-elevated px-2.5 py-1">
-                                    <span class="min-w-0 flex-1 truncate font-mono text-xs">
-                                        {{
-                                            revealedSecrets.includes(source.id) ? source.secret : masked(source.secret)
-                                        }}
-                                    </span>
-                                    <UTooltip :text="revealedSecrets.includes(source.id) ? 'Hide' : 'Reveal'">
-                                        <UButton
-                                            :icon="
-                                                revealedSecrets.includes(source.id)
-                                                    ? 'i-lucide-eye-off'
-                                                    : 'i-lucide-eye'
-                                            "
-                                            color="neutral"
-                                            variant="ghost"
-                                            size="xs"
-                                            :aria-label="
-                                                revealedSecrets.includes(source.id) ? 'Hide secret' : 'Reveal secret'
-                                            "
-                                            @click="revealedSecrets = toggle(revealedSecrets, source.id)"
-                                        />
-                                    </UTooltip>
-                                    <CopyTextButton :value="source.secret" label="Copy secret" />
-                                </dd>
+                                <div class="text-xs text-muted">Signing secret</div>
+                                <SecretField :value="source.secret" label="Signing secret" class="mt-1" />
                             </div>
-                        </dl>
+                        </div>
 
                         <UFormField
                             label="Sender's signing key"
+                            :name="`sender_key_${source.id}`"
                             help="Only needed when the sending service signs requests with its own key."
                             :ui="{ label: 'text-xs font-normal text-muted' }"
                         >
@@ -151,6 +193,8 @@ const eventOptions = props.events.map((event) => ({
                                     :type="revealedKeys.includes(source.id) ? 'text' : 'password'"
                                     placeholder="Not set"
                                     class="min-w-0 flex-1"
+                                    autocomplete="new-password"
+                                    spellcheck="false"
                                     :ui="{ base: 'font-mono text-xs', trailing: 'pe-1' }"
                                 >
                                     <template v-if="senderKeys[source.id]" #trailing>
@@ -161,108 +205,144 @@ const eventOptions = props.events.map((event) => ({
                                             color="neutral"
                                             variant="link"
                                             size="xs"
-                                            :aria-label="revealedKeys.includes(source.id) ? 'Hide key' : 'Reveal key'"
-                                            @click="revealedKeys = toggle(revealedKeys, source.id)"
+                                            :aria-label="revealedKeys.includes(source.id) ? 'Hide key' : 'Show key'"
+                                            :aria-pressed="revealedKeys.includes(source.id)"
+                                            @click="toggleKey(source.id)"
                                         />
                                     </template>
                                 </UInput>
-                                <UButton label="Save" color="neutral" variant="outline" />
+                                <UButton
+                                    label="Save key"
+                                    color="neutral"
+                                    variant="outline"
+                                    :disabled="senderKeys[source.id] === savedKeys[source.id]"
+                                    @click="saveKey(source)"
+                                />
                             </div>
                         </UFormField>
 
-                        <div class="grid grid-cols-3 gap-3 border-t border-default pt-4 text-sm">
+                        <dl class="grid grid-cols-1 gap-3 border-t border-default pt-4 text-sm sm:grid-cols-3">
                             <div>
-                                <div class="text-xs text-muted">Last received</div>
-                                <div class="mt-0.5 tabular-nums">
+                                <dt class="text-xs text-muted">Last received</dt>
+                                <dd class="mt-0.5 tabular-nums">
                                     {{ source.last_received_at ? formatDateTime(source.last_received_at) : 'Never' }}
-                                </div>
+                                </dd>
                             </div>
                             <div>
-                                <div class="text-xs text-muted">Events received</div>
-                                <div class="mt-0.5 tabular-nums">{{ formatNumber(source.events_received) }}</div>
+                                <dt class="text-xs text-muted">Events received</dt>
+                                <dd class="mt-0.5 tabular-nums">{{ formatNumber(source.events_received) }}</dd>
                             </div>
                             <div>
-                                <div class="text-xs text-muted">Suppressions added</div>
-                                <Link
-                                    :href="`/suppressions?sources[]=webhook:${source.id}`"
-                                    class="mt-0.5 block text-primary tabular-nums hover:underline"
-                                >
-                                    {{ formatNumber(source.suppressions_added) }}
-                                </Link>
+                                <dt class="text-xs text-muted">Suppressions added</dt>
+                                <dd class="mt-0.5">
+                                    <Link
+                                        :href="`/suppressions?sources[]=webhook:${source.id}`"
+                                        class="text-primary tabular-nums hover:underline"
+                                    >
+                                        {{ formatNumber(source.suppressions_added) }}
+                                    </Link>
+                                </dd>
                             </div>
-                        </div>
-                    </UCard>
+                        </dl>
+                    </article>
                 </div>
             </SettingsSection>
 
             <SettingsSection
                 title="Outgoing endpoints"
                 description="Waystation sends signed events to these URLs. An event never goes back to the source it came from."
+                stacked
             >
-                <template #aside>
-                    <UButton
-                        label="Add endpoint"
-                        icon="i-lucide-plus"
-                        color="neutral"
-                        variant="outline"
-                        @click="endpointOpen = true"
-                    />
+                <template #actions>
+                    <UButton label="Add endpoint" icon="i-lucide-plus" @click="openEndpoint" />
                 </template>
 
-                <div class="divide-y divide-default overflow-hidden rounded-md border border-default bg-default">
-                    <Link
-                        v-for="endpoint in endpoints"
-                        :key="endpoint.id"
-                        :href="`/settings/webhooks/endpoints/${endpoint.id}`"
-                        class="flex flex-col gap-3 px-5 py-4 transition hover:bg-elevated/50 md:flex-row md:items-center"
-                    >
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-2">
-                                <span class="font-medium text-highlighted">{{ endpoint.name }}</span>
-                                <StatusBadge v-if="!endpoint.active" tone="neutral">Disabled</StatusBadge>
-                                <StatusBadge v-else-if="endpoint.failed_24h" tone="danger">
-                                    {{ endpoint.failed_24h }} failed in 24 hours
-                                </StatusBadge>
-                            </div>
-                            <div class="mt-0.5 truncate font-mono text-xs text-muted">{{ endpoint.url }}</div>
-                            <div class="mt-2 flex flex-wrap gap-1.5">
-                                <UBadge
-                                    v-for="event in endpoint.events"
-                                    :key="event"
-                                    color="neutral"
-                                    variant="outline"
-                                    class="font-mono font-normal"
-                                >
-                                    {{ event }}
-                                </UBadge>
-                            </div>
-                        </div>
-                        <div class="shrink-0 text-sm md:w-56 md:text-right">
-                            <template v-if="endpoint.last_delivery">
-                                <div class="text-xs text-muted">Last delivery</div>
-                                <div class="mt-0.5 flex items-center gap-2 md:justify-end">
-                                    <StatusBadge :tone="endpoint.last_delivery.status < 300 ? 'ok' : 'danger'">
-                                        {{ endpoint.last_delivery.status }}
-                                    </StatusBadge>
-                                    <span class="text-muted tabular-nums">
-                                        {{ formatDateTime(endpoint.last_delivery.at) }}
-                                    </span>
-                                </div>
-                            </template>
-                            <span v-else class="text-dimmed">No deliveries yet</span>
-                        </div>
-                        <UIcon name="i-lucide-chevron-right" class="hidden size-4 text-dimmed md:block" />
-                    </Link>
+                <div
+                    v-if="!endpoints.length"
+                    class="flex flex-col items-center gap-3 rounded-md border border-dashed border-default px-6 py-12 text-center"
+                >
+                    <UIcon name="i-lucide-arrow-up-from-line" class="size-6 text-muted" />
+                    <p class="text-sm text-muted">
+                        No outgoing endpoints yet. Add one to send suppression and subscription changes to another
+                        system.
+                    </p>
+                    <UButton label="Add endpoint" icon="i-lucide-plus" @click="openEndpoint" />
                 </div>
+
+                <ul v-else class="divide-y divide-default overflow-hidden rounded-md border border-default bg-default">
+                    <li v-for="endpoint in endpoints" :key="endpoint.id">
+                        <Link
+                            :href="`/settings/webhooks/endpoints/${endpoint.id}`"
+                            class="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-elevated/50 focus-visible:bg-elevated/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary md:flex-row md:items-center"
+                        >
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-medium text-highlighted">{{ endpoint.name }}</span>
+                                    <StatusBadge v-if="!endpoint.active" tone="neutral">Disabled</StatusBadge>
+                                    <StatusBadge v-else-if="endpoint.failed_24h" tone="danger">
+                                        {{ plural(endpoint.failed_24h, 'failure') }} in 24 hours
+                                    </StatusBadge>
+                                </div>
+                                <div class="mt-0.5 truncate font-mono text-xs text-muted" translate="no">
+                                    {{ endpoint.url }}
+                                </div>
+                                <div class="mt-2 flex flex-wrap gap-1.5">
+                                    <UBadge
+                                        v-for="event in endpoint.events"
+                                        :key="event"
+                                        color="neutral"
+                                        variant="outline"
+                                        class="font-mono font-normal"
+                                        translate="no"
+                                    >
+                                        {{ event }}
+                                    </UBadge>
+                                </div>
+                            </div>
+                            <div class="shrink-0 text-sm md:w-56 md:text-right">
+                                <template v-if="endpoint.last_delivery">
+                                    <div class="text-xs text-muted">Last delivery</div>
+                                    <div class="mt-0.5 flex items-center gap-2 md:justify-end">
+                                        <StatusBadge :tone="endpoint.last_delivery.status < 300 ? 'ok' : 'danger'">
+                                            {{ endpoint.last_delivery.status }}
+                                        </StatusBadge>
+                                        <span class="text-muted tabular-nums">
+                                            {{ formatDateTime(endpoint.last_delivery.at) }}
+                                        </span>
+                                    </div>
+                                </template>
+                                <span v-else class="text-muted">No deliveries yet</span>
+                            </div>
+                            <UIcon name="i-lucide-chevron-right" class="hidden size-4 text-muted md:block" />
+                        </Link>
+                    </li>
+                </ul>
             </SettingsSection>
         </div>
     </SettingsLayout>
 
-    <UModal v-model:open="sourceOpen" :title="sourceCreated ? 'Source created' : 'Add incoming source'">
+    <UModal
+        v-model:open="sourceOpen"
+        :title="sourceCreated ? 'Source created' : 'Add incoming source'"
+        :ui="{ footer: 'justify-end' }"
+    >
         <template #body>
-            <UFormField v-if="!sourceCreated" label="Name" required>
-                <UInput v-model="sourceName" placeholder="For example, Billing app" class="w-full" />
-            </UFormField>
+            <UForm
+                v-if="!sourceCreated"
+                id="source-form"
+                :state="sourceForm"
+                :validate="validateSource"
+                @submit="createSource"
+            >
+                <UFormField label="Name" name="name" required>
+                    <UInput
+                        v-model="sourceForm.name"
+                        placeholder="For example, Billing app"
+                        class="w-full"
+                        autocomplete="off"
+                    />
+                </UFormField>
+            </UForm>
             <div v-else class="flex flex-col gap-4 text-sm">
                 <p class="text-muted">
                     Add this URL and secret to the system that sends the events. The secret is shown again on the
@@ -270,54 +350,65 @@ const eventOptions = props.events.map((event) => ({
                 </p>
                 <div>
                     <div class="text-xs text-muted">Endpoint URL</div>
-                    <div class="mt-1 flex items-center gap-1 rounded-md bg-elevated px-2.5 py-1">
-                        <span class="min-w-0 flex-1 truncate font-mono text-xs">{{ newSource.url }}</span>
+                    <div class="mt-1 flex items-center gap-1 rounded-md bg-elevated/60 px-2.5 py-1.5">
+                        <code class="min-w-0 flex-1 truncate font-mono text-xs" translate="no">{{
+                            newSource.url
+                        }}</code>
                         <CopyTextButton :value="newSource.url" label="Copy URL" />
                     </div>
                 </div>
                 <div>
                     <div class="text-xs text-muted">Signing secret</div>
-                    <div class="mt-1 flex items-center gap-1 rounded-md bg-elevated px-2.5 py-1">
-                        <span class="min-w-0 flex-1 truncate font-mono text-xs">{{ newSource.secret }}</span>
-                        <CopyTextButton :value="newSource.secret" label="Copy secret" />
-                    </div>
+                    <SecretField :value="newSource.secret" label="Signing secret" class="mt-1" />
                 </div>
             </div>
         </template>
         <template #footer>
-            <div v-if="!sourceCreated" class="flex w-full justify-end gap-2">
+            <template v-if="!sourceCreated">
                 <UButton label="Cancel" color="neutral" variant="ghost" @click="sourceOpen = false" />
-                <UButton label="Add source" :disabled="!sourceName.trim()" @click="sourceCreated = true" />
-            </div>
-            <div v-else class="flex w-full justify-end">
-                <UButton label="Done" @click="sourceOpen = false" />
-            </div>
+                <UButton type="submit" form="source-form" label="Add source" :loading="creatingSource" />
+            </template>
+            <UButton v-else label="Done" @click="sourceOpen = false" />
         </template>
     </UModal>
 
-    <UModal v-model:open="endpointOpen" title="Add outgoing endpoint">
+    <UModal v-model:open="endpointOpen" title="Add outgoing endpoint" :ui="{ footer: 'justify-end' }">
         <template #body>
-            <div class="flex flex-col gap-5">
-                <UFormField label="Name" required>
-                    <UInput v-model="newEndpoint.name" placeholder="For example, Data warehouse" class="w-full" />
+            <UForm
+                id="endpoint-form"
+                :state="newEndpoint"
+                :validate="validateEndpoint"
+                class="flex flex-col gap-5"
+                @submit="createEndpoint"
+            >
+                <UFormField label="Name" name="name" required>
+                    <UInput
+                        v-model="newEndpoint.name"
+                        placeholder="For example, Data warehouse"
+                        class="w-full"
+                        autocomplete="off"
+                    />
                 </UFormField>
-                <UFormField label="URL" required help="Waystation sends a POST request here for each event.">
-                    <UInput v-model="newEndpoint.url" type="url" placeholder="https://" class="w-full" />
+                <UFormField label="URL" name="url" required help="Waystation sends a POST request here for each event.">
+                    <UInput
+                        v-model="newEndpoint.url"
+                        type="url"
+                        placeholder="https://…"
+                        class="w-full"
+                        autocomplete="off"
+                        spellcheck="false"
+                        inputmode="url"
+                        :ui="{ base: 'font-mono' }"
+                    />
                 </UFormField>
-                <UFormField label="Events">
+                <UFormField label="Events" name="events" required>
                     <UCheckboxGroup v-model="newEndpoint.events" :items="eventOptions" :ui="{ label: 'font-mono' }" />
                 </UFormField>
-            </div>
+            </UForm>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="endpointOpen = false" />
-                <UButton
-                    label="Add endpoint"
-                    :disabled="!newEndpoint.name || !newEndpoint.url || !newEndpoint.events.length"
-                    @click="endpointOpen = false"
-                />
-            </div>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="endpointOpen = false" />
+            <UButton type="submit" form="endpoint-form" label="Add endpoint" :loading="creatingEndpoint" />
         </template>
     </UModal>
 </template>

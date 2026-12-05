@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import type { TableColumn } from '@nuxt/ui';
+import type { FormError, TableColumn } from '@nuxt/ui';
 import { Head } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 import SettingsLayout from '@/components/SettingsLayout.vue';
 import SettingsSection from '@/components/SettingsSection.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
-import { formatDateTime, formatNumber } from '@/lib/format';
+import { useConfirm } from '@/lib/confirm';
+import { formatDateTime, formatNumber, formatPercent } from '@/lib/format';
 import type { Tone } from '@/types';
 
 type Source = 'hubspot' | 'sendy' | 'csv';
@@ -25,7 +26,10 @@ interface Import {
     error?: string;
 }
 
-defineProps<{ imports: Import[] }>();
+const props = defineProps<{ imports: Import[]; lists: string[] }>();
+
+const confirm = useConfirm();
+const toast = useToast();
 
 const sources: Record<
     Source,
@@ -94,9 +98,35 @@ const columns: TableColumn<Import>[] = [
 ];
 
 const open = ref<Source | null>(null);
+const starting = ref(false);
 
-const hubspotToken = ref('');
-const hubspotParts = ref(['contacts', 'companies', 'properties', 'notes', 'owners', 'lists']);
+function start() {
+    const label = open.value ? sources[open.value].label : '';
+    starting.value = true;
+    setTimeout(() => {
+        starting.value = false;
+        open.value = null;
+        toast.add({
+            title: `${label} import started`,
+            description: 'It shows in the history below while it runs.',
+            color: 'success',
+            icon: 'i-lucide-check',
+        });
+    }, 400);
+}
+
+async function cancelImport(item: Import) {
+    const approved = await confirm({
+        title: `Cancel ${item.name}?`,
+        description: `Records saved so far stay. The rest of the ${sources[item.source].label} import is skipped.`,
+        confirmLabel: 'Cancel import',
+    });
+    if (approved) {
+        toast.add({ title: 'Import canceled', color: 'success', icon: 'i-lucide-check' });
+    }
+}
+
+const hubspot = ref({ token: '', parts: ['contacts', 'companies', 'properties', 'notes', 'owners', 'lists'] });
 const hubspotOptions = [
     { value: 'contacts', label: 'Contacts' },
     { value: 'companies', label: 'Companies' },
@@ -106,9 +136,44 @@ const hubspotOptions = [
     { value: 'lists', label: 'Static lists' },
 ];
 
-const sendy = ref({ host: '', port: '3306', database: 'sendy', username: '', password: '' });
+function validateHubspot(state: typeof hubspot.value): FormError[] {
+    const errors: FormError[] = [];
+    if (!state.token.trim()) {
+        errors.push({ name: 'token', message: 'Paste the access token from your HubSpot private app.' });
+    }
+    if (!state.parts.length) {
+        errors.push({ name: 'parts', message: 'Pick at least one thing to import.' });
+    }
 
-const csvFile = ref<File | null>(null);
+    return errors;
+}
+
+const sendy = ref({ host: '', port: 3306, database: 'sendy', username: '', password: '' });
+const testing = ref(false);
+
+function validateSendy(state: typeof sendy.value): FormError[] {
+    const required = {
+        host: 'Enter the database host.',
+        database: 'Enter the database name.',
+        username: 'Enter a username.',
+        password: 'Enter the password.',
+    };
+
+    return Object.entries(required)
+        .filter(([field]) => !String(state[field as keyof typeof required]).trim())
+        .map(([name, message]) => ({ name, message }));
+}
+
+function testConnection() {
+    testing.value = true;
+    setTimeout(() => {
+        testing.value = false;
+        toast.add({ title: `Connected to ${sendy.value.database}`, color: 'success', icon: 'i-lucide-plug' });
+    }, 600);
+}
+
+const csv = ref({ file: null as File | null, updateExisting: true, list: '' });
+const listOptions = ref([...props.lists]);
 const fieldOptions = [
     { value: 'email', label: 'Email' },
     { value: 'first_name', label: 'First name' },
@@ -127,8 +192,22 @@ const mapping = ref([
     { column: 'Industry', sample: 'Logistics', field: 'custom.industry' },
     { column: 'Badge Scanned', sample: 'Yes', field: 'skip' },
 ]);
-const updateExisting = ref(true);
-const addToList = ref('');
+
+function createList(name: string) {
+    listOptions.value.push(name);
+    csv.value.list = name;
+}
+
+function validateCsv(state: typeof csv.value): FormError[] {
+    if (!state.file) {
+        return [{ name: 'file', message: 'Choose a CSV file.' }];
+    }
+    if (!mapping.value.some((row) => row.field === 'email')) {
+        return [{ name: 'mapping', message: 'Map one column to Email.' }];
+    }
+
+    return [];
+}
 </script>
 
 <template>
@@ -139,6 +218,7 @@ const addToList = ref('');
             <SettingsSection
                 title="Start an import"
                 description="Contacts are matched on email, so running an import again updates them."
+                stacked
             >
                 <ul class="divide-y divide-default rounded-md border border-default bg-default">
                     <li v-for="(source, key) in sources" :key="key" class="flex flex-wrap items-center gap-4 px-4 py-3">
@@ -149,8 +229,14 @@ const addToList = ref('');
                             <div class="font-medium text-highlighted">{{ source.label }}</div>
                             <p class="text-sm text-muted">{{ source.description }}</p>
                         </div>
-                        <UPopover mode="hover" :content="{ align: 'end' }">
-                            <UButton label="What's imported" color="neutral" variant="link" size="sm" />
+                        <UPopover :content="{ align: 'end' }">
+                            <UButton
+                                label="What's imported"
+                                color="neutral"
+                                variant="link"
+                                size="sm"
+                                :aria-label="`What's imported from ${source.label}`"
+                            />
                             <template #content>
                                 <div class="flex w-80 flex-col gap-3 p-4 text-sm">
                                     <ul class="flex flex-col gap-1.5">
@@ -175,110 +261,136 @@ const addToList = ref('');
                     </li>
                 </ul>
             </SettingsSection>
-        </div>
 
-        <section class="flex flex-col gap-3">
-            <h2 class="font-semibold text-highlighted">History</h2>
-            <div class="overflow-hidden rounded-md border border-default bg-default">
-                <UTable
-                    :data="imports"
-                    :columns="columns"
-                    :ui="{ th: 'py-2 text-xs', td: 'py-3 whitespace-nowrap', thead: 'bg-elevated/60' }"
-                >
-                    <template #name-cell="{ row }">
-                        <div class="flex items-center gap-3">
-                            <UIcon :name="sources[row.original.source].icon" class="size-4 text-muted" />
-                            <div>
-                                <div class="font-medium text-highlighted">{{ row.original.name }}</div>
-                                <div class="text-xs text-muted">{{ sources[row.original.source].label }}</div>
+            <SettingsSection title="History" stacked>
+                <div class="overflow-hidden rounded-md border border-default bg-default">
+                    <UTable :data="imports" :columns="columns">
+                        <template #name-cell="{ row }">
+                            <div class="flex items-center gap-3">
+                                <UIcon :name="sources[row.original.source].icon" class="size-4 text-muted" />
+                                <div>
+                                    <div class="font-medium text-highlighted" translate="no">
+                                        {{ row.original.name }}
+                                    </div>
+                                    <div class="text-xs text-muted">{{ sources[row.original.source].label }}</div>
+                                </div>
                             </div>
-                        </div>
-                    </template>
-                    <template #status-cell="{ row }">
-                        <div class="flex flex-col gap-1.5">
-                            <StatusBadge :tone="statuses[row.original.status].tone" class="self-start">
-                                {{ statuses[row.original.status].label }}
-                            </StatusBadge>
-                            <UProgress
-                                v-if="row.original.status === 'running'"
-                                :model-value="row.original.progress * 100"
-                                size="xs"
-                                class="w-32"
-                            />
+                        </template>
+                        <template #status-cell="{ row }">
+                            <div class="flex flex-col gap-1.5">
+                                <StatusBadge :tone="statuses[row.original.status].tone" class="self-start">
+                                    {{ statuses[row.original.status].label }}
+                                </StatusBadge>
+                                <UProgress
+                                    v-if="row.original.status === 'running'"
+                                    :model-value="row.original.progress * 100"
+                                    size="xs"
+                                    class="w-32"
+                                    :aria-label="`${formatPercent(row.original.progress)} imported`"
+                                />
+                                <span
+                                    v-if="row.original.error"
+                                    class="max-w-64 truncate text-xs text-error"
+                                    :title="row.original.error"
+                                >
+                                    {{ row.original.error }}
+                                </span>
+                            </div>
+                        </template>
+                        <template #created-cell="{ row }">
+                            <span class="tabular-nums">{{ formatNumber(row.original.counts.created) }}</span>
+                        </template>
+                        <template #updated-cell="{ row }">
+                            <span class="tabular-nums">{{ formatNumber(row.original.counts.updated) }}</span>
+                        </template>
+                        <template #skipped-cell="{ row }">
                             <span
-                                v-if="row.original.error"
-                                class="max-w-64 truncate text-xs text-error"
-                                :title="row.original.error"
+                                class="tabular-nums"
+                                :class="row.original.counts.skipped ? 'text-warning' : 'text-muted'"
                             >
-                                {{ row.original.error }}
+                                {{ formatNumber(row.original.counts.skipped) }}
                             </span>
-                        </div>
-                    </template>
-                    <template #created-cell="{ row }">
-                        <span class="tabular-nums">{{ formatNumber(row.original.counts.created) }}</span>
-                    </template>
-                    <template #updated-cell="{ row }">
-                        <span class="tabular-nums">{{ formatNumber(row.original.counts.updated) }}</span>
-                    </template>
-                    <template #skipped-cell="{ row }">
-                        <span
-                            class="tabular-nums"
-                            :class="row.original.counts.skipped ? 'text-warning' : 'text-dimmed'"
-                        >
-                            {{ formatNumber(row.original.counts.skipped) }}
-                        </span>
-                    </template>
-                    <template #suppressed-cell="{ row }">
-                        <span class="tabular-nums" :class="!row.original.counts.suppressed && 'text-dimmed'">
-                            {{ formatNumber(row.original.counts.suppressed) }}
-                        </span>
-                    </template>
-                    <template #started-cell="{ row }">
-                        <div class="text-muted tabular-nums">{{ formatDateTime(row.original.started_at) }}</div>
-                        <div class="text-xs text-dimmed">{{ row.original.started_by.name }}</div>
-                    </template>
-                    <template #actions-cell="{ row }">
-                        <div class="flex justify-end">
-                            <UButton
-                                v-if="row.original.status !== 'running'"
-                                label="View report"
-                                color="neutral"
-                                variant="ghost"
-                                size="sm"
-                                trailing-icon="i-lucide-chevron-right"
-                            />
-                            <UButton v-else label="Cancel" color="neutral" variant="ghost" size="sm" />
-                        </div>
-                    </template>
-                </UTable>
-            </div>
-        </section>
+                        </template>
+                        <template #suppressed-cell="{ row }">
+                            <span class="tabular-nums" :class="!row.original.counts.suppressed && 'text-muted'">
+                                {{ formatNumber(row.original.counts.suppressed) }}
+                            </span>
+                        </template>
+                        <template #started-cell="{ row }">
+                            <div class="text-muted tabular-nums">{{ formatDateTime(row.original.started_at) }}</div>
+                            <div class="text-xs text-muted">{{ row.original.started_by.name }}</div>
+                        </template>
+                        <template #actions-cell="{ row }">
+                            <div class="flex justify-end">
+                                <UButton
+                                    v-if="row.original.status === 'running'"
+                                    label="Cancel import"
+                                    color="error"
+                                    variant="soft"
+                                    size="sm"
+                                    @click="cancelImport(row.original)"
+                                />
+                                <UButton
+                                    v-else
+                                    label="View report"
+                                    color="neutral"
+                                    variant="ghost"
+                                    size="sm"
+                                    trailing-icon="i-lucide-chevron-right"
+                                    :aria-label="`View report for ${row.original.name}`"
+                                />
+                            </div>
+                        </template>
+                        <template #empty>
+                            <p class="text-sm text-muted">No imports yet. Pick a source above to bring in contacts.</p>
+                        </template>
+                    </UTable>
+                </div>
+            </SettingsSection>
+        </div>
     </SettingsLayout>
 
     <UModal
         :open="open === 'hubspot'"
         title="Import from HubSpot"
         description="Create a private app in HubSpot with read access to CRM objects, lists and owners."
+        :ui="{ footer: 'justify-end' }"
         @update:open="open = null"
     >
         <template #body>
-            <div class="flex flex-col gap-5">
-                <UFormField label="Private app access token" required>
-                    <UInput v-model="hubspotToken" type="password" placeholder="pat-na1-..." class="w-full" />
+            <UForm
+                id="hubspot-form"
+                :state="hubspot"
+                :validate="validateHubspot"
+                class="flex flex-col gap-5"
+                @submit="start"
+            >
+                <UFormField label="Private app access token" name="token" required>
+                    <UInput
+                        v-model="hubspot.token"
+                        type="password"
+                        placeholder="pat-na1-…"
+                        class="w-full"
+                        autocomplete="off"
+                        spellcheck="false"
+                        :ui="{ base: 'font-mono' }"
+                    />
                 </UFormField>
-                <UFormField label="What to import">
-                    <UCheckboxGroup v-model="hubspotParts" :items="hubspotOptions" class="grid grid-cols-2 gap-2" />
+                <UFormField label="What to import" name="parts">
+                    <UCheckboxGroup
+                        v-model="hubspot.parts"
+                        :items="hubspotOptions"
+                        :ui="{ fieldset: 'grid grid-cols-2 gap-2' }"
+                    />
                 </UFormField>
                 <p class="text-xs text-muted">
                     You can leave this page while the import runs. The report lists every skipped record.
                 </p>
-            </div>
+            </UForm>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="open = null" />
-                <UButton label="Start import" :disabled="!hubspotToken" @click="open = null" />
-            </div>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="open = null" />
+            <UButton type="submit" form="hubspot-form" label="Start import" :loading="starting" />
         </template>
     </UModal>
 
@@ -286,82 +398,137 @@ const addToList = ref('');
         :open="open === 'sendy'"
         title="Import from Sendy"
         description="A read-only database user is enough."
+        :ui="{ footer: 'justify-between' }"
         @update:open="open = null"
     >
         <template #body>
-            <div class="grid grid-cols-3 gap-4">
-                <UFormField label="Host" class="col-span-2" required>
-                    <UInput v-model="sendy.host" placeholder="db.internal.example.com" class="w-full" />
+            <UForm
+                id="sendy-form"
+                :state="sendy"
+                :validate="validateSendy"
+                class="grid grid-cols-3 gap-4"
+                @submit="start"
+            >
+                <UFormField label="Host" name="host" class="col-span-3 sm:col-span-2" required>
+                    <UInput
+                        v-model="sendy.host"
+                        placeholder="db.internal.example.com"
+                        class="w-full"
+                        autocomplete="off"
+                        spellcheck="false"
+                        inputmode="url"
+                    />
                 </UFormField>
-                <UFormField label="Port">
-                    <UInput v-model="sendy.port" class="w-full" />
+                <UFormField label="Port" name="port" class="col-span-3 sm:col-span-1">
+                    <UInputNumber
+                        v-model="sendy.port"
+                        :min="1"
+                        :max="65535"
+                        :format-options="{ useGrouping: false }"
+                        class="w-full"
+                    />
                 </UFormField>
-                <UFormField label="Database" class="col-span-3" required>
-                    <UInput v-model="sendy.database" class="w-full" />
+                <UFormField label="Database" name="database" class="col-span-3" required>
+                    <UInput v-model="sendy.database" class="w-full" autocomplete="off" spellcheck="false" />
                 </UFormField>
-                <UFormField label="Username" class="col-span-3 sm:col-span-1" required>
-                    <UInput v-model="sendy.username" class="w-full" />
+                <UFormField label="Username" name="username" class="col-span-3 sm:col-span-1" required>
+                    <UInput v-model="sendy.username" class="w-full" autocomplete="off" spellcheck="false" />
                 </UFormField>
-                <UFormField label="Password" class="col-span-3 sm:col-span-2" required>
-                    <UInput v-model="sendy.password" type="password" class="w-full" />
+                <UFormField label="Password" name="password" class="col-span-3 sm:col-span-2" required>
+                    <UInput v-model="sendy.password" type="password" class="w-full" autocomplete="new-password" />
                 </UFormField>
-            </div>
+            </UForm>
         </template>
         <template #footer>
-            <div class="flex w-full justify-between gap-2">
-                <UButton label="Test connection" color="neutral" variant="outline" icon="i-lucide-plug" />
-                <div class="flex gap-2">
-                    <UButton label="Cancel" color="neutral" variant="ghost" @click="open = null" />
-                    <UButton label="Start import" @click="open = null" />
-                </div>
+            <UButton
+                label="Test connection"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-plug"
+                :loading="testing"
+                @click="testConnection"
+            />
+            <div class="flex gap-2">
+                <UButton label="Cancel" color="neutral" variant="ghost" @click="open = null" />
+                <UButton type="submit" form="sendy-form" label="Start import" :loading="starting" />
             </div>
         </template>
     </UModal>
 
-    <UModal :open="open === 'csv'" title="Upload CSV" :ui="{ content: 'sm:max-w-2xl' }" @update:open="open = null">
+    <UModal
+        :open="open === 'csv'"
+        title="Upload CSV"
+        :ui="{ content: 'sm:max-w-2xl', footer: 'justify-end' }"
+        @update:open="open = null"
+    >
         <template #body>
-            <div class="flex flex-col gap-5">
-                <UFileUpload
-                    v-model="csvFile"
-                    accept=".csv"
-                    label="Drop a CSV file here"
-                    description="The first row must hold column names."
-                    class="min-h-32 w-full"
-                />
-                <div>
+            <UForm id="csv-form" :state="csv" :validate="validateCsv" class="flex flex-col gap-5" @submit="start">
+                <UFormField name="file">
+                    <UFileUpload
+                        v-model="csv.file"
+                        accept=".csv"
+                        label="Drop a CSV file here"
+                        description="The first row must hold column names."
+                        class="min-h-32 w-full"
+                    />
+                </UFormField>
+
+                <UFormField name="mapping">
                     <h3 class="text-sm font-medium text-highlighted">Map columns</h3>
-                    <p class="text-xs text-muted">
-                        Preview from trade-show-leads-dec.csv. One column must map to Email.
-                    </p>
-                    <div class="mt-3 divide-y divide-default rounded-md border border-default">
-                        <div
-                            v-for="row in mapping"
-                            :key="row.column"
-                            class="grid grid-cols-[1fr_1fr_14rem] items-center gap-3 px-3 py-2 text-sm"
-                        >
-                            <span class="font-medium text-highlighted">{{ row.column }}</span>
-                            <span class="truncate font-mono text-xs text-muted">{{ row.sample }}</span>
-                            <USelect v-model="row.field" :items="fieldOptions" size="sm" class="w-full" />
+                    <template v-if="csv.file">
+                        <p class="text-xs text-muted">
+                            Preview from <span translate="no">{{ csv.file.name }}</span>. One column must map to Email.
+                        </p>
+                        <div class="mt-3 divide-y divide-default rounded-md border border-default">
+                            <div
+                                v-for="row in mapping"
+                                :key="row.column"
+                                class="grid grid-cols-1 gap-1.5 px-3 py-2 text-sm sm:grid-cols-[1fr_1fr_14rem] sm:items-center sm:gap-3"
+                            >
+                                <span class="font-medium text-highlighted" translate="no">{{ row.column }}</span>
+                                <span class="truncate font-mono text-xs text-muted" translate="no">
+                                    {{ row.sample }}
+                                </span>
+                                <USelect
+                                    v-model="row.field"
+                                    :items="fieldOptions"
+                                    size="sm"
+                                    class="w-full"
+                                    :aria-label="`Field for ${row.column}`"
+                                />
+                            </div>
                         </div>
-                    </div>
-                </div>
+                    </template>
+                    <p
+                        v-else
+                        class="mt-2 rounded-md border border-dashed border-default px-4 py-6 text-center text-sm text-muted"
+                    >
+                        Choose a file to see its columns here.
+                    </p>
+                </UFormField>
+
                 <div class="flex flex-col gap-3">
                     <UCheckbox
-                        v-model="updateExisting"
+                        v-model="csv.updateExisting"
                         label="Update contacts that already exist"
                         description="Empty cells never clear a field that has a value."
                     />
-                    <UFormField label="Add every imported contact to a static list" hint="Optional">
-                        <UInput v-model="addToList" placeholder="List name" class="w-full" />
+                    <UFormField label="Add every imported contact to a static list" name="list" hint="Optional">
+                        <UInputMenu
+                            v-model="csv.list"
+                            :items="listOptions"
+                            create-item
+                            placeholder="Pick a list or type a new name"
+                            class="w-full"
+                            @create="createList"
+                        />
                     </UFormField>
                 </div>
-            </div>
+            </UForm>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="open = null" />
-                <UButton label="Start import" @click="open = null" />
-            </div>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="open = null" />
+            <UButton type="submit" form="csv-form" label="Start import" :loading="starting" />
         </template>
     </UModal>
 </template>

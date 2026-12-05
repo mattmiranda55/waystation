@@ -38,7 +38,7 @@
                             "email": "m.sato@fabrikam.co",
                             "reason": "hard_bounce",
                             "source": "webhook",
-                            "source_name": "Mandrill",
+                            "source_name": "Transactional mail",
                             "contact_id": 2244
                         }
                     }
@@ -159,7 +159,7 @@
                             "email": "j.alvarez@northwind.io",
                             "reason": "hard_bounce",
                             "source": "webhook",
-                            "source_name": "Mandrill",
+                            "source_name": "Transactional mail",
                             "contact_id": 1042
                         }
                     }

@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import type { TableColumn, TableRow } from '@nuxt/ui';
-import { Head, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { Head } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 import CopyTextButton from '@/components/CopyTextButton.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import SecretField from '@/components/SecretField.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import TablePagination from '@/components/TablePagination.vue';
-import { formatDateTime, formatNumber } from '@/lib/format';
+import { useConfirm } from '@/lib/confirm';
+import { formatDateTime, formatNumber, plural } from '@/lib/format';
+import { useServerTable } from '@/lib/serverTable';
 import type { Paginated } from '@/types';
 
 interface Delivery {
@@ -38,11 +41,19 @@ const props = defineProps<{
     deliveries: Paginated & { data: Delivery[] };
 }>();
 
+const confirm = useConfirm();
+const toast = useToast();
+
 const active = ref(props.endpoint.active);
-const secretVisible = ref(false);
-const page = ref(props.deliveries.page);
-const perPage = ref(props.deliveries.per_page);
 const selected = ref<Delivery | null>(null);
+
+const { page, perPage, getRowId } = useServerTable({
+    url: () => `/settings/webhooks/endpoints/${props.endpoint.id}`,
+    page: props.deliveries.page,
+    perPage: props.deliveries.per_page,
+    sort: '',
+    filters: {},
+});
 
 const columns: TableColumn<Delivery>[] = [
     { accessorKey: 'event', header: 'Event' },
@@ -59,16 +70,53 @@ function delivered(delivery: Delivery) {
     return delivery.status_code !== null && delivery.status_code < 300;
 }
 
-watch([page, perPage], () => {
-    router.get(
-        `/settings/webhooks/endpoints/${props.endpoint.id}`,
-        { page: page.value, per_page: perPage.value },
-        { preserveState: true, preserveScroll: true, replace: true },
-    );
-});
-
 function select(_event: Event, row: TableRow<Delivery>) {
     selected.value = row.original;
+}
+
+async function setActive(value: boolean) {
+    if (!value) {
+        const approved = await confirm({
+            title: `Stop sending events to ${props.endpoint.name}?`,
+            description: 'Events that happen while sending is off are not queued. They are never delivered here.',
+            confirmLabel: 'Stop sending',
+        });
+        if (!approved) {
+            return;
+        }
+    }
+
+    active.value = value;
+    toast.add({
+        title: value ? `Sending events to ${props.endpoint.name}` : `Stopped sending to ${props.endpoint.name}`,
+        color: 'success',
+        icon: 'i-lucide-check',
+    });
+}
+
+async function rotateSecret() {
+    const approved = await confirm({
+        title: 'Rotate the signing secret?',
+        description: `The current secret stops working right away. ${props.endpoint.name} rejects every delivery until you give it the new secret.`,
+        confirmLabel: 'Rotate secret',
+        color: 'warning',
+    });
+    if (approved) {
+        toast.add({
+            title: 'Signing secret rotated',
+            description: 'Copy the new secret to the receiving system.',
+            color: 'success',
+            icon: 'i-lucide-check',
+        });
+    }
+}
+
+function resend(delivery: Delivery) {
+    toast.add({ title: `Delivery ${delivery.id} queued to resend`, color: 'success', icon: 'i-lucide-rotate-cw' });
+}
+
+function sendTest() {
+    toast.add({ title: `Test event sent to ${props.endpoint.name}`, color: 'success', icon: 'i-lucide-send' });
 }
 </script>
 
@@ -80,84 +128,109 @@ function select(_event: Event, row: TableRow<Delivery>) {
             <StatusBadge :tone="active ? 'ok' : 'neutral'">{{ active ? 'Active' : 'Disabled' }}</StatusBadge>
         </template>
         <template #meta>
-            <div class="mt-1 flex items-center gap-1">
-                <span class="font-mono text-sm text-muted">{{ endpoint.url }}</span>
+            <div class="mt-1 flex min-w-0 items-center gap-1">
+                <span class="min-w-0 font-mono text-sm break-all text-muted" translate="no">{{ endpoint.url }}</span>
                 <CopyTextButton :value="endpoint.url" label="Copy URL" />
             </div>
         </template>
         <template #actions>
-            <USwitch v-model="active" label="Send events" class="mr-2" />
+            <USwitch :model-value="active" label="Send events" class="mr-2" @update:model-value="setActive" />
             <UButton label="Edit endpoint" icon="i-lucide-pencil" color="neutral" variant="outline" />
-            <UButton label="Send test event" icon="i-lucide-send" color="neutral" variant="outline" />
+            <UButton
+                label="Send test event"
+                icon="i-lucide-send"
+                color="neutral"
+                variant="outline"
+                :disabled="!active"
+                @click="sendTest"
+            />
         </template>
     </PageHeader>
 
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="flex min-w-0 flex-col gap-6 lg:col-span-2">
-            <section class="grid grid-cols-3 gap-3">
+            <section class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <StatCard label="Delivered, last 24 hours" :value="formatNumber(stats.delivered_24h)" />
-                <StatCard
-                    label="Failed, last 24 hours"
-                    :value="formatNumber(stats.failed_24h)"
-                    hint="Retried with backoff"
-                />
-                <StatCard label="Average response" :value="`${stats.average_ms} ms`" />
+                <div class="rounded-md border border-default bg-default px-4 py-3">
+                    <div class="text-[13px] text-muted">Failed, last 24 hours</div>
+                    <div
+                        class="mt-1.5 text-2xl font-semibold tabular-nums"
+                        :class="stats.failed_24h ? 'text-error' : 'text-highlighted'"
+                    >
+                        {{ formatNumber(stats.failed_24h) }}
+                    </div>
+                    <div class="mt-0.5 text-xs text-muted">Retried with backoff</div>
+                </div>
+                <StatCard label="Average response" :value="`${formatNumber(stats.average_ms)} ms`" />
             </section>
 
-            <section class="flex flex-col gap-3">
-                <div class="flex items-baseline justify-between gap-3">
-                    <h2 class="font-semibold text-highlighted">Deliveries</h2>
-                    <span class="text-sm text-muted">Select a delivery to see its payload.</span>
-                </div>
-                <div class="overflow-hidden rounded-md border border-default bg-default">
-                    <UTable
-                        :data="deliveries.data"
-                        :columns="columns"
-                        :on-select="select"
-                        :ui="{ th: 'py-2 text-xs', td: 'py-2.5 whitespace-nowrap', thead: 'bg-elevated/60' }"
-                    >
-                        <template #event-cell="{ row }">
-                            <span class="font-mono text-[13px] text-highlighted">{{ row.original.event }}</span>
-                        </template>
-                        <template #status_code-cell="{ row }">
-                            <StatusBadge :tone="delivered(row.original) ? 'ok' : 'danger'">
-                                <template v-if="row.original.status_code">{{ row.original.status_code }}</template>
-                                <template v-else>No response</template>
-                            </StatusBadge>
-                        </template>
-                        <template #attempts-cell="{ row }">
-                            <span class="tabular-nums">{{ row.original.attempts }}</span>
-                            <span v-if="row.original.next_retry_at" class="ml-2 text-xs text-muted">
-                                retry {{ formatDateTime(row.original.next_retry_at) }}
-                            </span>
-                        </template>
-                        <template #duration_ms-cell="{ row }">
-                            <span class="text-muted tabular-nums">{{ formatNumber(row.original.duration_ms) }} ms</span>
-                        </template>
-                        <template #created_at-cell="{ row }">
-                            <span class="text-muted tabular-nums">{{ formatDateTime(row.original.created_at) }}</span>
-                        </template>
-                        <template #actions-cell>
-                            <div class="flex justify-end">
-                                <UButton
-                                    label="Resend"
-                                    icon="i-lucide-rotate-cw"
-                                    color="neutral"
-                                    variant="ghost"
-                                    size="sm"
-                                    @click.stop
-                                />
-                            </div>
-                        </template>
-                    </UTable>
-                    <TablePagination v-model:page="page" v-model:per-page="perPage" :total="deliveries.total" />
-                </div>
-            </section>
+            <UCard :ui="{ body: 'p-0 sm:p-0' }">
+                <template #header>
+                    <div class="flex flex-wrap items-baseline justify-between gap-3">
+                        <h2 class="text-sm font-semibold text-highlighted">Deliveries</h2>
+                        <span class="text-sm text-muted">Select a delivery to see its payload.</span>
+                    </div>
+                </template>
+                <UTable :data="deliveries.data" :columns="columns" :get-row-id="getRowId" :on-select="select">
+                    <template #event-cell="{ row }">
+                        <span class="font-mono text-[13px] text-highlighted" translate="no">
+                            {{ row.original.event }}
+                        </span>
+                    </template>
+                    <template #status_code-cell="{ row }">
+                        <StatusBadge :tone="delivered(row.original) ? 'ok' : 'danger'">
+                            <template v-if="row.original.status_code">{{ row.original.status_code }}</template>
+                            <template v-else>No response</template>
+                        </StatusBadge>
+                    </template>
+                    <template #attempts-cell="{ row }">
+                        <span class="tabular-nums">{{ row.original.attempts }}</span>
+                        <span v-if="row.original.next_retry_at" class="ml-2 text-xs text-muted">
+                            Retry {{ formatDateTime(row.original.next_retry_at) }}
+                        </span>
+                    </template>
+                    <template #duration_ms-cell="{ row }">
+                        <span class="text-muted tabular-nums">{{
+                            `${formatNumber(row.original.duration_ms)} ms`
+                        }}</span>
+                    </template>
+                    <template #created_at-cell="{ row }">
+                        <span class="text-muted tabular-nums">{{ formatDateTime(row.original.created_at) }}</span>
+                    </template>
+                    <template #actions-cell="{ row }">
+                        <div class="flex justify-end">
+                            <UButton
+                                label="Resend"
+                                icon="i-lucide-rotate-cw"
+                                color="neutral"
+                                variant="ghost"
+                                size="sm"
+                                :aria-label="`Resend delivery ${row.original.id}`"
+                                @click.stop="resend(row.original)"
+                            />
+                        </div>
+                    </template>
+                    <template #empty>
+                        <div class="flex flex-col items-center gap-3 text-sm text-muted">
+                            <p>No deliveries yet. Send a test event to check the endpoint responds.</p>
+                            <UButton
+                                label="Send test event"
+                                icon="i-lucide-send"
+                                color="neutral"
+                                variant="outline"
+                                :disabled="!active"
+                                @click="sendTest"
+                            />
+                        </div>
+                    </template>
+                </UTable>
+                <TablePagination v-model:page="page" v-model:per-page="perPage" :total="deliveries.total" />
+            </UCard>
         </div>
 
         <UCard class="self-start">
             <template #header>
-                <h2 class="font-semibold text-highlighted">Settings</h2>
+                <h2 class="text-sm font-semibold text-highlighted">Settings</h2>
             </template>
             <dl class="flex flex-col gap-5 text-sm">
                 <div>
@@ -169,6 +242,7 @@ function select(_event: Event, row: TableRow<Delivery>) {
                             color="neutral"
                             variant="outline"
                             class="font-mono font-normal"
+                            translate="no"
                         >
                             {{ event }}
                         </UBadge>
@@ -176,24 +250,13 @@ function select(_event: Event, row: TableRow<Delivery>) {
                 </div>
                 <div>
                     <dt class="text-muted">Signing secret</dt>
-                    <dd class="mt-1 flex items-center gap-1 rounded-md bg-elevated px-2.5 py-1">
-                        <span class="min-w-0 flex-1 truncate font-mono text-xs">
-                            {{ secretVisible ? endpoint.secret : `${'•'.repeat(20)}${endpoint.secret.slice(-4)}` }}
-                        </span>
-                        <UButton
-                            :icon="secretVisible ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-                            color="neutral"
-                            variant="ghost"
-                            size="xs"
-                            :aria-label="secretVisible ? 'Hide secret' : 'Reveal secret'"
-                            @click="secretVisible = !secretVisible"
-                        />
-                        <CopyTextButton :value="endpoint.secret" label="Copy secret" />
+                    <dd class="mt-1">
+                        <SecretField :value="endpoint.secret" label="Signing secret" />
+                        <p class="mt-2 text-xs text-muted">
+                            Each request carries a <code translate="no">Waystation-Signature</code> header: an
+                            HMAC-SHA256 of the timestamp and body, keyed with this secret.
+                        </p>
                     </dd>
-                    <p class="mt-2 text-xs text-muted">
-                        Each request carries a Waystation-Signature header: an HMAC-SHA256 of the timestamp and body,
-                        keyed with this secret.
-                    </p>
                 </div>
                 <div>
                     <dt class="text-muted">Retries</dt>
@@ -203,14 +266,16 @@ function select(_event: Event, row: TableRow<Delivery>) {
                     <dt class="text-muted">Created</dt>
                     <dd class="mt-1 tabular-nums">{{ formatDateTime(endpoint.created_at) }}</dd>
                 </div>
+            </dl>
+            <template #footer>
                 <UButton
                     label="Rotate secret"
                     icon="i-lucide-key-round"
                     color="neutral"
                     variant="outline"
-                    class="self-start"
+                    @click="rotateSecret"
                 />
-            </dl>
+            </template>
         </UCard>
     </div>
 
@@ -218,7 +283,7 @@ function select(_event: Event, row: TableRow<Delivery>) {
         :open="selected !== null"
         :title="selected ? `Delivery ${selected.id}` : 'Delivery'"
         :description="selected ? selected.event : ''"
-        :ui="{ content: 'sm:max-w-xl' }"
+        :ui="{ content: 'sm:max-w-xl', footer: 'justify-end' }"
         @update:open="selected = null"
     >
         <template #body>
@@ -227,9 +292,8 @@ function select(_event: Event, row: TableRow<Delivery>) {
                     <StatusBadge :tone="delivered(selected) ? 'ok' : 'danger'">
                         {{ delivered(selected) ? 'Delivered' : 'Failed' }}
                     </StatusBadge>
-                    <span class="text-muted">
-                        {{ selected.attempts }} {{ selected.attempts === 1 ? 'attempt' : 'attempts' }},
-                        {{ formatNumber(selected.duration_ms) }} ms
+                    <span class="text-muted tabular-nums">
+                        {{ plural(selected.attempts, 'attempt') }}, {{ `${formatNumber(selected.duration_ms)} ms` }}
                     </span>
                     <span v-if="selected.next_retry_at" class="text-muted">
                         Next retry {{ formatDateTime(selected.next_retry_at) }}
@@ -238,11 +302,14 @@ function select(_event: Event, row: TableRow<Delivery>) {
 
                 <section>
                     <h3 class="text-sm font-medium text-highlighted">Request headers</h3>
-                    <dl class="mt-2 divide-y divide-default rounded-md border border-default font-mono text-xs">
+                    <dl
+                        class="mt-2 divide-y divide-default rounded-md border border-default font-mono text-xs"
+                        translate="no"
+                    >
                         <div
                             v-for="(value, header) in selected.request.headers"
                             :key="header"
-                            class="grid grid-cols-[11rem_1fr] gap-3 px-3 py-1.5"
+                            class="grid grid-cols-1 gap-1 px-3 py-1.5 sm:grid-cols-[11rem_1fr] sm:gap-3"
                         >
                             <dt class="text-muted">{{ header }}</dt>
                             <dd class="break-all">{{ value }}</dd>
@@ -255,9 +322,10 @@ function select(_event: Event, row: TableRow<Delivery>) {
                         <h3 class="text-sm font-medium text-highlighted">Request body</h3>
                         <CopyTextButton :value="requestText" label="Copy body" />
                     </div>
-                    <pre class="mt-2 overflow-x-auto rounded-md bg-elevated p-3 font-mono text-xs leading-relaxed">{{
-                        requestText
-                    }}</pre>
+                    <pre
+                        class="mt-2 overflow-x-auto rounded-md bg-elevated p-3 font-mono text-xs leading-relaxed"
+                        translate="no"
+                        >{{ requestText }}</pre>
                 </section>
 
                 <section>
@@ -265,16 +333,15 @@ function select(_event: Event, row: TableRow<Delivery>) {
                     <pre
                         v-if="selected.response"
                         class="mt-2 overflow-x-auto rounded-md bg-elevated p-3 font-mono text-xs leading-relaxed"
+                        translate="no"
                         >{{ selected.response.status }}&#10;{{ selected.response.body }}</pre>
                     <p v-else class="mt-2 text-sm text-muted">The endpoint did not respond.</p>
                 </section>
             </div>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Close" color="neutral" variant="ghost" @click="selected = null" />
-                <UButton label="Resend" icon="i-lucide-rotate-cw" />
-            </div>
+            <UButton label="Close" color="neutral" variant="ghost" @click="selected = null" />
+            <UButton v-if="selected" label="Resend" icon="i-lucide-rotate-cw" @click="resend(selected)" />
         </template>
     </USlideover>
 </template>

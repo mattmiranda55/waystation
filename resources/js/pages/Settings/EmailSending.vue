@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import type { TableColumn } from '@nuxt/ui';
-import { Head } from '@inertiajs/vue3';
+import type { FormError, TableColumn, TableRow } from '@nuxt/ui';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import CopyTextButton from '@/components/CopyTextButton.vue';
 import SettingsLayout from '@/components/SettingsLayout.vue';
+import SettingsSection from '@/components/SettingsSection.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
-import { formatDate, formatDateTime, formatNumber } from '@/lib/format';
+import { useConfirm } from '@/lib/confirm';
+import { formatDate, formatDateTime, formatNumber, plural } from '@/lib/format';
 import type { Tone } from '@/types';
 
 type RecordStatus = 'verified' | 'pending' | 'failed';
@@ -52,9 +54,23 @@ const props = defineProps<{
     };
 }>();
 
-const selectedId = ref(props.domains[0].id);
-const selected = computed(() => props.domains.find((domain) => domain.id === selectedId.value) as Domain);
-const verifiedCount = computed(() => selected.value.records.filter((record) => record.status === 'verified').length);
+const page = usePage();
+const confirm = useConfirm();
+const toast = useToast();
+
+const requestedId = Number(new URL(page.url, 'http://localhost').searchParams.get('domain'));
+const selectedId = ref(
+    props.domains.some((domain) => domain.id === requestedId) ? requestedId : props.domains.at(0)?.id,
+);
+const selected = computed(() => props.domains.find((domain) => domain.id === selectedId.value));
+const verifiedCount = computed(() =>
+    selected.value ? selected.value.records.filter((record) => record.status === 'verified').length : 0,
+);
+
+function select(domain: Domain) {
+    selectedId.value = domain.id;
+    router.replace({ url: `/settings/email-sending?domain=${domain.id}`, preserveState: true, preserveScroll: true });
+}
 
 const recordStatuses: Record<RecordStatus, { label: string; tone: Tone }> = {
     verified: { label: 'Verified', tone: 'ok' },
@@ -72,8 +88,8 @@ const purposes: Record<Purpose, string> = {
 const recordColumns: TableColumn<DnsRecord>[] = [
     { accessorKey: 'purpose', header: 'Purpose' },
     { accessorKey: 'type', header: 'Type' },
-    { accessorKey: 'name', header: 'Name' },
-    { accessorKey: 'value', header: 'Value' },
+    { accessorKey: 'name', header: 'Name', meta: { class: { td: 'align-top whitespace-normal' } } },
+    { accessorKey: 'value', header: 'Value', meta: { class: { td: 'align-top whitespace-normal' } } },
     { accessorKey: 'status', header: 'Status' },
 ];
 
@@ -88,265 +104,399 @@ const mailboxColumns: TableColumn<Mailbox>[] = [
     { accessorKey: 'status', header: 'Mailbox' },
     { accessorKey: 'daily_limit', header: 'Daily limit' },
     { accessorKey: 'sent_today', header: 'Sent today' },
-    { id: 'actions' },
+    { id: 'actions', header: '' },
 ];
+
+const mailboxMeta = {
+    class: {
+        tr: (row: TableRow<Mailbox>) => (row.original.status === 'needs_reconnect' ? 'bg-warning/5' : ''),
+    },
+};
 
 const connectedCount = computed(
     () => props.microsoft.mailboxes.filter((mailbox) => mailbox.status === 'connected').length,
 );
+const reconnectCount = computed(
+    () => props.microsoft.mailboxes.filter((mailbox) => mailbox.status === 'needs_reconnect').length,
+);
+
+function usage(mailbox: Mailbox) {
+    return mailbox.daily_limit === 0 ? 0 : (mailbox.sent_today / mailbox.daily_limit) * 100;
+}
+
+async function verify() {
+    toast.add({
+        title: 'Checking DNS records',
+        description: 'Results update in a few seconds.',
+        icon: 'i-lucide-refresh-cw',
+    });
+}
+
+async function remove(domain: Domain) {
+    const approved = await confirm({
+        title: `Remove ${domain.domain}?`,
+        description:
+            'Draft and scheduled campaigns that send from this domain need a new from address before they send.',
+        confirmLabel: 'Remove domain',
+    });
+    if (approved) {
+        toast.add({ title: `${domain.domain} removed`, color: 'success', icon: 'i-lucide-check' });
+    }
+}
+
+function remind(mailbox: Mailbox) {
+    toast.add({ title: `Reminder sent to ${mailbox.name}`, color: 'success', icon: 'i-lucide-check' });
+}
 
 const addOpen = ref(false);
-const newDomain = ref('');
+const adding = ref(false);
+const newDomain = ref({ domain: '' });
+
+function validateDomain(state: { domain: string }): FormError[] {
+    if (!/^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(state.domain.trim())) {
+        return [{ name: 'domain', message: 'Enter a domain such as mail.example.com.' }];
+    }
+
+    return [];
+}
+
+function addDomain() {
+    adding.value = true;
+    setTimeout(() => {
+        adding.value = false;
+        addOpen.value = false;
+        toast.add({
+            title: `${newDomain.value.domain} added`,
+            description: 'Add the DNS records shown to verify it.',
+            color: 'success',
+            icon: 'i-lucide-check',
+        });
+        newDomain.value = { domain: '' };
+    }, 400);
+}
 </script>
 
 <template>
     <Head title="Email sending" />
 
     <SettingsLayout>
-        <section class="flex flex-col gap-4">
-            <div class="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                    <h2 class="font-semibold text-highlighted">Campaigns</h2>
-                    <p class="text-sm text-muted">Domains campaigns can send from.</p>
+        <div>
+            <SettingsSection title="Campaigns" description="Domains campaigns can send from." stacked>
+                <template #actions>
+                    <UButton label="Add domain" icon="i-lucide-plus" @click="addOpen = true" />
+                </template>
+
+                <div
+                    v-if="!selected"
+                    class="flex flex-col items-center gap-3 rounded-md border border-dashed border-default px-6 py-12 text-center"
+                >
+                    <UIcon name="i-lucide-globe" class="size-6 text-muted" />
+                    <p class="text-sm text-muted">No sending domains yet. Add a domain to start sending campaigns.</p>
+                    <UButton label="Add domain" icon="i-lucide-plus" @click="addOpen = true" />
                 </div>
-                <UButton
-                    label="Add domain"
-                    icon="i-lucide-plus"
-                    color="neutral"
-                    variant="outline"
-                    @click="addOpen = true"
-                />
-            </div>
 
-            <div class="grid gap-6 lg:grid-cols-[16rem_1fr]">
-                <nav class="flex flex-col gap-2" aria-label="Sending domains">
-                    <button
-                        v-for="domain in domains"
-                        :key="domain.id"
-                        type="button"
-                        class="rounded-md border px-4 py-3 text-left transition"
-                        :class="
-                            domain.id === selectedId
-                                ? 'border-primary/40 bg-primary/5 ring-1 ring-primary/40'
-                                : 'border-default bg-default hover:bg-elevated/50'
-                        "
-                        @click="selectedId = domain.id"
-                    >
-                        <div class="font-mono text-sm break-all text-highlighted">{{ domain.domain }}</div>
-                        <div class="mt-2 flex items-center gap-2 text-xs text-muted">
-                            <StatusBadge :tone="domain.status === 'verified' ? 'ok' : 'warn'">
-                                {{ domain.status === 'verified' ? 'Verified' : 'Pending' }}
-                            </StatusBadge>
-                            <template v-if="domain.verified_at">since {{ formatDate(domain.verified_at) }}</template>
-                            <template v-else>waiting for DNS records</template>
+                <div v-else class="grid gap-6 lg:grid-cols-[16rem_1fr]">
+                    <div class="flex flex-col gap-2">
+                        <div class="flex flex-col gap-2" role="group" aria-label="Sending domains">
+                            <button
+                                v-for="domain in domains"
+                                :key="domain.id"
+                                type="button"
+                                class="rounded-md border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary"
+                                :class="
+                                    domain.id === selectedId
+                                        ? 'border-primary/40 bg-primary/5 ring-1 ring-primary/40'
+                                        : 'border-default bg-default hover:bg-elevated/50'
+                                "
+                                :aria-pressed="domain.id === selectedId"
+                                @click="select(domain)"
+                            >
+                                <span class="block font-mono text-sm break-all text-highlighted" translate="no">
+                                    {{ domain.domain }}
+                                </span>
+                                <span class="mt-2 flex items-center gap-2 text-xs text-muted">
+                                    <StatusBadge :tone="domain.status === 'verified' ? 'ok' : 'warn'">
+                                        {{ domain.status === 'verified' ? 'Verified' : 'Pending' }}
+                                    </StatusBadge>
+                                    <template v-if="domain.verified_at">
+                                        since {{ formatDate(domain.verified_at) }}
+                                    </template>
+                                    <template v-else>waiting for DNS records</template>
+                                </span>
+                            </button>
                         </div>
-                    </button>
-                    <p class="mt-2 text-xs text-muted">
-                        Send from a subdomain such as mail.example.com to keep your main domain's reputation separate.
-                    </p>
-                </nav>
-
-                <div class="flex min-w-0 flex-col gap-4">
-                    <div class="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                            <h3 class="font-mono text-lg font-medium text-highlighted">{{ selected.domain }}</h3>
-                            <p class="text-sm text-muted">
-                                {{ verifiedCount }} of {{ selected.records.length }} records verified. Last checked
-                                {{ formatDateTime(selected.checked_at) }}.
-                            </p>
-                        </div>
-                        <div class="flex gap-2">
-                            <UButton
-                                label="Verify again"
-                                icon="i-lucide-refresh-cw"
-                                color="neutral"
-                                variant="outline"
-                            />
-                            <UButton
-                                label="Remove domain"
-                                icon="i-lucide-trash-2"
-                                color="error"
-                                variant="ghost"
-                                :disabled="selected.campaigns_sent > 0"
-                            />
-                        </div>
+                        <p class="mt-2 text-xs text-muted">
+                            Send from a subdomain such as mail.example.com to keep your main domain's reputation
+                            separate.
+                        </p>
                     </div>
 
+                    <div class="flex min-w-0 flex-col gap-4">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <h3 class="font-mono text-base font-medium break-all text-highlighted" translate="no">
+                                    {{ selected.domain }}
+                                </h3>
+                                <p class="text-sm text-muted">
+                                    {{ verifiedCount }} of {{ plural(selected.records.length, 'record') }} verified.
+                                    Last checked {{ formatDateTime(selected.checked_at) }}.
+                                </p>
+                            </div>
+                            <div class="flex gap-2">
+                                <UButton
+                                    label="Verify again"
+                                    icon="i-lucide-refresh-cw"
+                                    color="neutral"
+                                    variant="outline"
+                                    @click="verify"
+                                />
+                                <UTooltip
+                                    v-if="selected.campaigns_sent > 0"
+                                    text="Domains that have sent campaigns can't be removed."
+                                >
+                                    <span tabindex="0" class="inline-flex rounded-md">
+                                        <UButton
+                                            label="Remove domain"
+                                            icon="i-lucide-trash-2"
+                                            color="error"
+                                            variant="ghost"
+                                            disabled
+                                        />
+                                    </span>
+                                </UTooltip>
+                                <UButton
+                                    v-else
+                                    label="Remove domain"
+                                    icon="i-lucide-trash-2"
+                                    color="error"
+                                    variant="ghost"
+                                    @click="remove(selected)"
+                                />
+                            </div>
+                        </div>
+
+                        <UAlert
+                            v-if="selected.status === 'pending'"
+                            color="warning"
+                            variant="subtle"
+                            icon="i-lucide-clock"
+                            title="Campaigns can't send from this domain yet"
+                            description="Gmail and Yahoo require DKIM, SPF and DMARC for bulk senders. DNS changes can take a few hours to show up."
+                        />
+                        <UAlert
+                            v-else
+                            color="success"
+                            variant="subtle"
+                            icon="i-lucide-badge-check"
+                            title="Ready to send"
+                            description="DKIM, SPF and DMARC are in place."
+                        />
+
+                        <div class="overflow-hidden rounded-md border border-default bg-default">
+                            <UTable :data="selected.records" :columns="recordColumns" :ui="{ td: 'py-2.5' }">
+                                <template #purpose-cell="{ row }">
+                                    <span class="font-medium whitespace-nowrap text-highlighted">
+                                        {{ purposes[row.original.purpose] }}
+                                    </span>
+                                </template>
+                                <template #type-cell="{ row }">
+                                    <span class="font-mono text-xs" translate="no">{{ row.original.type }}</span>
+                                </template>
+                                <template #name-cell="{ row }">
+                                    <div class="flex items-start gap-1">
+                                        <span class="font-mono text-xs break-all" translate="no">
+                                            {{ row.original.name }}
+                                        </span>
+                                        <CopyTextButton :value="row.original.name" label="Copy name" class="-mt-1" />
+                                    </div>
+                                </template>
+                                <template #value-cell="{ row }">
+                                    <div class="flex items-start gap-1">
+                                        <span class="font-mono text-xs break-all" translate="no">
+                                            {{ row.original.value }}
+                                        </span>
+                                        <CopyTextButton :value="row.original.value" label="Copy value" class="-mt-1" />
+                                    </div>
+                                    <p v-if="row.original.found" class="mt-1 text-xs text-error">
+                                        Found instead:
+                                        <span class="font-mono break-all" translate="no">{{ row.original.found }}</span>
+                                    </p>
+                                </template>
+                                <template #status-cell="{ row }">
+                                    <StatusBadge :tone="recordStatuses[row.original.status].tone">
+                                        {{ recordStatuses[row.original.status].label }}
+                                    </StatusBadge>
+                                </template>
+                            </UTable>
+                        </div>
+                    </div>
+                </div>
+            </SettingsSection>
+
+            <SettingsSection
+                title="Sequences"
+                description="Sequence emails go out from each contact owner's own Microsoft 365 mailbox."
+                stacked
+            >
+                <template #actions>
+                    <UButton
+                        label="Review permissions"
+                        icon="i-lucide-shield-check"
+                        color="neutral"
+                        variant="outline"
+                    />
+                </template>
+
+                <div class="flex flex-col gap-4">
                     <UAlert
-                        v-if="selected.status === 'pending'"
+                        v-if="!microsoft.consent.granted"
                         color="warning"
                         variant="subtle"
-                        icon="i-lucide-clock"
-                        title="Campaigns can't send from this domain yet"
-                        description="Gmail and Yahoo require DKIM, SPF and DMARC for bulk senders. DNS changes can take a few hours to show up."
-                    />
-                    <UAlert
-                        v-else
-                        color="success"
-                        variant="subtle"
-                        icon="i-lucide-badge-check"
-                        title="Ready to send"
-                        description="DKIM, SPF and DMARC are in place."
+                        icon="i-lucide-shield-alert"
+                        title="Sequences can't send until an admin grants consent"
+                        description="A Microsoft 365 admin needs to approve Waystation's mail permissions for this tenant."
+                        :actions="[{ label: 'Grant consent', color: 'warning', variant: 'solid' }]"
                     />
 
-                    <div class="overflow-hidden rounded-md border border-default bg-default">
-                        <UTable
-                            :data="selected.records"
-                            :columns="recordColumns"
-                            :ui="{
-                                th: 'py-2 text-xs',
-                                td: 'py-2.5 align-top whitespace-normal',
-                                thead: 'bg-elevated/60',
-                            }"
-                        >
-                            <template #purpose-cell="{ row }">
-                                <span class="font-medium whitespace-nowrap text-highlighted">
-                                    {{ purposes[row.original.purpose] }}
+                    <dl
+                        class="grid divide-y divide-default rounded-md border border-default bg-default md:grid-cols-3 md:divide-x md:divide-y-0"
+                    >
+                        <div class="flex flex-col gap-1.5 px-4 py-3">
+                            <dt class="text-xs text-muted">Admin consent</dt>
+                            <dd>
+                                <StatusBadge :tone="microsoft.consent.granted ? 'ok' : 'warn'">
+                                    {{ microsoft.consent.granted ? 'Granted' : 'Not granted' }}
+                                </StatusBadge>
+                            </dd>
+                            <dd v-if="microsoft.consent.granted" class="text-xs text-muted">
+                                By {{ microsoft.consent.granted_by }} on {{ formatDate(microsoft.consent.granted_at) }}
+                            </dd>
+                        </div>
+                        <div class="flex min-w-0 flex-col gap-1.5 px-4 py-3">
+                            <dt class="text-xs text-muted">Microsoft 365 tenant</dt>
+                            <dd class="text-sm font-medium text-highlighted">{{ microsoft.tenant_name }}</dd>
+                            <dd class="flex min-w-0 items-center gap-1">
+                                <span class="truncate font-mono text-xs text-muted" translate="no">
+                                    {{ microsoft.tenant_id }}
                                 </span>
-                            </template>
-                            <template #type-cell="{ row }">
-                                <span class="font-mono text-xs">{{ row.original.type }}</span>
-                            </template>
+                                <CopyTextButton :value="microsoft.tenant_id" label="Copy tenant ID" />
+                            </dd>
+                        </div>
+                        <div class="flex flex-col gap-1.5 px-4 py-3">
+                            <dt class="text-xs text-muted">Domains in this tenant</dt>
+                            <dd>
+                                <ul class="flex flex-wrap gap-1.5">
+                                    <li v-for="domain in microsoft.domains" :key="domain.domain">
+                                        <UBadge color="neutral" variant="outline" class="font-mono font-normal">
+                                            <span translate="no">{{ domain.domain }}</span>
+                                            <span v-if="domain.default" class="font-sans text-muted">default</span>
+                                        </UBadge>
+                                    </li>
+                                </ul>
+                            </dd>
+                        </div>
+                    </dl>
+
+                    <div class="overflow-hidden rounded-md border border-default bg-default">
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-2 border-b border-default px-4 py-2.5 text-sm"
+                        >
+                            <h3 class="font-medium text-highlighted">Rep mailboxes</h3>
+                            <div class="flex items-center gap-3 text-muted tabular-nums">
+                                <span v-if="reconnectCount" class="inline-flex items-center gap-1 text-warning">
+                                    <UIcon name="i-lucide-triangle-alert" class="size-4" />
+                                    {{ plural(reconnectCount, 'mailbox', 'mailboxes') }} need reconnecting
+                                </span>
+                                <span>{{ connectedCount }} of {{ microsoft.mailboxes.length }} connected</span>
+                            </div>
+                        </div>
+                        <UTable :data="microsoft.mailboxes" :columns="mailboxColumns" :meta="mailboxMeta">
                             <template #name-cell="{ row }">
-                                <div class="flex items-start gap-1">
-                                    <span class="font-mono text-xs break-all">{{ row.original.name }}</span>
-                                    <CopyTextButton :value="row.original.name" label="Copy name" class="-mt-1" />
+                                <div class="flex items-center gap-3">
+                                    <UAvatar :alt="row.original.name" size="sm" class="bg-primary/10 text-primary" />
+                                    <div class="min-w-0">
+                                        <div class="font-medium text-highlighted">{{ row.original.name }}</div>
+                                        <div class="truncate font-mono text-xs text-muted" translate="no">
+                                            {{ row.original.email }}
+                                        </div>
+                                    </div>
                                 </div>
-                            </template>
-                            <template #value-cell="{ row }">
-                                <div class="flex items-start gap-1">
-                                    <span class="font-mono text-xs break-all">{{ row.original.value }}</span>
-                                    <CopyTextButton :value="row.original.value" label="Copy value" class="-mt-1" />
-                                </div>
-                                <p v-if="row.original.found" class="mt-1 text-xs text-error">
-                                    Found instead: <span class="font-mono">{{ row.original.found }}</span>
-                                </p>
                             </template>
                             <template #status-cell="{ row }">
-                                <StatusBadge :tone="recordStatuses[row.original.status].tone">
-                                    {{ recordStatuses[row.original.status].label }}
+                                <StatusBadge :tone="mailboxStatuses[row.original.status].tone">
+                                    {{ mailboxStatuses[row.original.status].label }}
                                 </StatusBadge>
+                            </template>
+                            <template #daily_limit-cell="{ row }">
+                                <span class="tabular-nums">{{ formatNumber(row.original.daily_limit) }}</span>
+                            </template>
+                            <template #sent_today-cell="{ row }">
+                                <div v-if="row.original.status === 'connected'" class="flex items-center gap-2">
+                                    <UProgress
+                                        :model-value="usage(row.original)"
+                                        :color="usage(row.original) >= 90 ? 'warning' : 'primary'"
+                                        size="xs"
+                                        class="w-20"
+                                        :aria-label="`${row.original.sent_today} of ${row.original.daily_limit} sent today`"
+                                    />
+                                    <span class="text-muted tabular-nums">
+                                        {{ formatNumber(row.original.sent_today) }}
+                                    </span>
+                                </div>
+                                <span v-else class="text-muted">None</span>
+                            </template>
+                            <template #actions-cell="{ row }">
+                                <div class="flex justify-end">
+                                    <UButton
+                                        v-if="row.original.status !== 'connected'"
+                                        label="Send reminder"
+                                        icon="i-lucide-mail"
+                                        color="neutral"
+                                        variant="ghost"
+                                        size="sm"
+                                        :aria-label="`Send reminder to ${row.original.name}`"
+                                        @click="remind(row.original)"
+                                    />
+                                </div>
+                            </template>
+                            <template #empty>
+                                <p class="text-sm text-muted">No reps yet. Invite users from the Users tab.</p>
                             </template>
                         </UTable>
                     </div>
+                    <p class="text-sm text-muted">
+                        Reps connect their own mailbox from their account page. Sequence steps for contacts whose owner
+                        has no connected mailbox wait until the owner reconnects.
+                    </p>
                 </div>
-            </div>
-        </section>
-
-        <section class="flex flex-col gap-4 border-t border-default pt-6">
-            <div class="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                    <h2 class="font-semibold text-highlighted">Sequences</h2>
-                    <p class="text-sm text-muted">Sequence emails go out from each rep's own Microsoft 365 mailbox.</p>
-                </div>
-                <UButton label="Review permissions" icon="i-lucide-shield-check" color="neutral" variant="outline" />
-            </div>
-
-            <div class="grid gap-4 md:grid-cols-3">
-                <UCard :ui="{ body: 'flex flex-col gap-1.5' }">
-                    <div class="text-xs text-muted">Microsoft 365 tenant</div>
-                    <div class="font-medium text-highlighted">{{ microsoft.tenant_name }}</div>
-                    <div class="flex items-center gap-1">
-                        <span class="truncate font-mono text-xs text-muted">{{ microsoft.tenant_id }}</span>
-                        <CopyTextButton :value="microsoft.tenant_id" label="Copy tenant ID" />
-                    </div>
-                </UCard>
-                <UCard :ui="{ body: 'flex flex-col gap-1.5' }">
-                    <div class="text-xs text-muted">Admin consent</div>
-                    <div>
-                        <StatusBadge :tone="microsoft.consent.granted ? 'ok' : 'warn'">
-                            {{ microsoft.consent.granted ? 'Granted' : 'Not granted' }}
-                        </StatusBadge>
-                    </div>
-                    <div v-if="microsoft.consent.granted" class="text-xs text-muted">
-                        By {{ microsoft.consent.granted_by }} on {{ formatDate(microsoft.consent.granted_at) }}
-                    </div>
-                </UCard>
-                <UCard :ui="{ body: 'flex flex-col gap-1.5' }">
-                    <div class="text-xs text-muted">Domains in this tenant</div>
-                    <ul class="flex flex-wrap gap-1.5">
-                        <li v-for="domain in microsoft.domains" :key="domain.domain">
-                            <UBadge color="neutral" variant="outline" class="font-mono font-normal">
-                                {{ domain.domain }}
-                                <span v-if="domain.default" class="font-sans text-muted">default</span>
-                            </UBadge>
-                        </li>
-                    </ul>
-                </UCard>
-            </div>
-
-            <div class="overflow-hidden rounded-md border border-default bg-default">
-                <div class="flex items-center justify-between border-b border-default px-4 py-2.5 text-sm">
-                    <span class="font-medium text-highlighted">Rep mailboxes</span>
-                    <span class="text-muted tabular-nums">
-                        {{ connectedCount }} of {{ microsoft.mailboxes.length }} connected
-                    </span>
-                </div>
-                <UTable
-                    :data="microsoft.mailboxes"
-                    :columns="mailboxColumns"
-                    :ui="{ th: 'py-2 text-xs', td: 'py-3 whitespace-nowrap', thead: 'bg-elevated/60' }"
-                >
-                    <template #name-cell="{ row }">
-                        <div class="flex items-center gap-3">
-                            <UAvatar :alt="row.original.name" size="sm" class="bg-primary/10 text-primary" />
-                            <div>
-                                <div class="font-medium text-highlighted">{{ row.original.name }}</div>
-                                <div class="font-mono text-xs text-muted">{{ row.original.email }}</div>
-                            </div>
-                        </div>
-                    </template>
-                    <template #status-cell="{ row }">
-                        <StatusBadge :tone="mailboxStatuses[row.original.status].tone">
-                            {{ mailboxStatuses[row.original.status].label }}
-                        </StatusBadge>
-                    </template>
-                    <template #daily_limit-cell="{ row }">
-                        <span class="tabular-nums">{{ formatNumber(row.original.daily_limit) }}</span>
-                    </template>
-                    <template #sent_today-cell="{ row }">
-                        <div v-if="row.original.status === 'connected'" class="flex items-center gap-2">
-                            <UProgress
-                                :model-value="(row.original.sent_today / row.original.daily_limit) * 100"
-                                size="xs"
-                                class="w-20"
-                            />
-                            <span class="text-muted tabular-nums">{{ formatNumber(row.original.sent_today) }}</span>
-                        </div>
-                        <span v-else class="text-dimmed">None</span>
-                    </template>
-                    <template #actions-cell="{ row }">
-                        <div class="flex justify-end">
-                            <UButton
-                                v-if="row.original.status !== 'connected'"
-                                label="Send reminder"
-                                icon="i-lucide-mail"
-                                color="neutral"
-                                variant="ghost"
-                                size="sm"
-                            />
-                        </div>
-                    </template>
-                </UTable>
-            </div>
-            <p class="text-sm text-muted">
-                Reps connect their own mailbox from their account page. Sequence steps for a rep without a connected
-                mailbox wait until they reconnect.
-            </p>
-        </section>
+            </SettingsSection>
+        </div>
     </SettingsLayout>
 
-    <UModal v-model:open="addOpen" title="Add sending domain">
+    <UModal v-model:open="addOpen" title="Add sending domain" :ui="{ footer: 'justify-end' }">
         <template #body>
-            <UFormField label="Domain" help="Waystation shows the DNS records to add once you save." required>
-                <UInput v-model="newDomain" placeholder="mail.example.com" class="w-full" :ui="{ base: 'font-mono' }" />
-            </UFormField>
+            <UForm id="domain-form" :state="newDomain" :validate="validateDomain" @submit="addDomain">
+                <UFormField
+                    label="Domain"
+                    name="domain"
+                    help="Waystation shows the DNS records to add once you save."
+                    required
+                >
+                    <UInput
+                        v-model="newDomain.domain"
+                        placeholder="mail.example.com"
+                        class="w-full"
+                        :ui="{ base: 'font-mono' }"
+                        autocomplete="off"
+                        spellcheck="false"
+                        inputmode="url"
+                    />
+                </UFormField>
+            </UForm>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="addOpen = false" />
-                <UButton label="Add domain" :disabled="!newDomain" @click="addOpen = false" />
-            </div>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="addOpen = false" />
+            <UButton type="submit" form="domain-form" label="Add domain" :loading="adding" />
         </template>
     </UModal>
 </template>
