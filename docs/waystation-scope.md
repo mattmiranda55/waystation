@@ -34,7 +34,7 @@ Waystation is an open-source, self-hosted CRM that combines contacts, sales sequ
 | Database | PostgreSQL (primary dev), MySQL, SQLite | All three supported; CI runs the test suite against each. SQLite is for dev and single-server installs only. |
 | Queues | Redis (dev); Redis or SQS (prod) | Both are supported production queue drivers. Retries, backoff, failed-job inspection built in. |
 | Long-running flows | Laravel Go durable workflows | Backbone for sequences |
-| Frontend | Inertia + Vue 3 + PrimeVue | Laravel Go supports Inertia; its starter ships React, swapped for Vue 3. TypeScript, Tailwind v4, PrimeVue (Aura theme) for tables, forms, modals. |
+| Frontend | Inertia + Vue 3 + Nuxt UI | Laravel Go supports Inertia; its starter ships React, swapped for Vue 3. TypeScript, Tailwind v4, Nuxt UI (MIT, on Reka UI) for tables, forms, modals. PrimeVue was dropped: v5 moved to a commercial license. Brand and screens: `docs/design/`. |
 | Campaign sending | Amazon SES | Laravel Go's built-in `ses` mailer (`MAIL_MAILER=ses`). Messages support custom headers (List-Unsubscribe), raw `HTML`/`Text` bodies and provider tags; `SES_CONFIGURATION_SET` applies one configuration set to every send. |
 | Inbox sending | Microsoft Graph | Go SDK; Laravel Go social login covers Microsoft OAuth |
 | Distribution | Single Go binary (+ optional Docker image) | Everything compiles into one binary, including the built frontend assets. It serves the app, the tracking endpoint and the workers. Runs as a systemd service; no Docker required. |
@@ -400,7 +400,7 @@ erDiagram
 | --- | --- |
 | Laravel Go is days old; APIs may change | Pin versions, keep domain logic in plain Go packages, follow releases |
 | SES deliverability / account suspension | Build bounce/complaint handling and suppression in v0.1, before the first real send |
-| No Laravel-specific admin kit | PrimeVue covers tables, forms and modals |
+| No Laravel-specific admin kit | Nuxt UI covers tables, forms and modals |
 | Three database dialects | Laravel Go models, which are portable across all three; JSON filters via built-in JSON paths; CI matrix on Postgres, MySQL, SQLite |
 | No contact limits means very large lists | Chunked queries, batched sends, streaming CSV import/export; no full-table loads in memory |
 | Graph subscriptions need a public HTTPS URL | Polling fallback for self-hosters behind firewalls |
@@ -416,7 +416,7 @@ erDiagram
 | --- | --- |
 | Name | Waystation |
 | Framework | Laravel Go |
-| Frontend | Inertia + Vue 3 + PrimeVue |
+| Frontend | Inertia + Vue 3 + Nuxt UI. Brand: Junction (station green, signal orange, Geist). Theme follows the OS by default. |
 | Databases | PostgreSQL, MySQL, SQLite (Postgres for primary development). SQLite for dev and single-server only. |
 | Data access | Laravel Go models (Eloquent-style); query builder only where a model doesn't fit |
 | Contacts | Email required and unique; one company per contact |
