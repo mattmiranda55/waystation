@@ -63,3 +63,10 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - `testing-laravel-go-apps`: Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
 - `inertia-frontend`: Building Inertia v3 pages, forms, shared props, and Vite Plus assets. Its examples use React; this app uses Vue 3 (`@inertiajs/vue3`) with Nuxt UI (`U*` components, auto-imported), so translate them.
 - `upgrading-laravel-go`: Upgrading `go.laravel.com` to the latest release and applying applicable changes from the bundled `docs/upgrade.md`.
+
+Third-party skills from skills.sh live under `.claude/skills/`, pinned in `skills-lock.json` (restore with `npx skills install`):
+
+- `nuxt-ui`: Nuxt UI components, layouts, theming and data tables.
+- `vue-best-practices`: Vue 3 Composition API and `<script setup lang="ts">` conventions. Where it asks for more type annotations than the project's code style allows, follow the project.
+- `interface-design`: Design process for dashboards, admin panels and settings pages.
+- `web-design-guidelines`: Reviews UI files against Vercel's interface and accessibility guidelines.
