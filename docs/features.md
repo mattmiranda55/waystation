@@ -65,7 +65,7 @@ Everything Waystation plans to ship, grouped by milestone. Nothing here is relea
 
 ### Accounts and settings
 
-- Sign in with Microsoft or with email and password
+- Sign in with Microsoft or with email and password. People who sign in with Microsoft have no Waystation password.
 - Password reset by email, with throttled login attempts
 - Roles: admin, manager and member. Everyone can view all contacts; members edit the contacts they own.
 - Sending-domain setup that shows the DKIM, SPF and DMARC records to add and checks them
@@ -75,16 +75,18 @@ Everything Waystation plans to ship, grouped by milestone. Nothing here is relea
 
 - An admin connects the company's Microsoft 365 tenant once through an Entra app with admin consent. Each rep then connects their own mailbox through Microsoft Graph.
 - Sequences send from any domain verified in the Microsoft 365 tenant. No extra DNS setup in Waystation.
-- Sequence builder with email, wait and task steps, and stop-on-reply
+- Sequence builder with email, wait and task steps, and stop-on-reply. Waits sit between steps and count business days; only email and task steps are numbered.
 - Enroll contacts by hand or from a segment. A contact can be in one active sequence at a time.
-- Emails go from the rep's own mailbox, threaded as replies
+- Everything in a sequence belongs to the contact's owner: emails send from the owner's mailbox, tasks go to the owner, and sends follow the owner's business hours. Contacts whose owner hasn't connected a mailbox are skipped at enrollment.
+- If a contact's owner changes mid-sequence, the remaining steps move to the new owner, and the next email starts a new thread from their mailbox.
+- Emails are threaded as replies
 - Every send checks the suppression list. The unsubscribe link is optional, as in HubSpot.
 - Replies unenroll the contact. Out-of-office replies don't.
 - Optionally unenroll other contacts at the same company when one replies
 - Replies and other mail from known contacts appear on the contact's timeline
 - Per-mailbox daily send limits and business-hours sending in the rep's timezone
 - Tasks for calls, emails and to-dos, with a task list per user
-- When a rep leaves, their enrollments pause until an admin reassigns them
+- When a rep leaves, enrollments for their contacts pause until an admin reassigns the contacts
 - Sequence reports: enrolled, replied, bounced and finished
 
 ## v0.3: Leads, integrations and reporting

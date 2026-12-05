@@ -168,14 +168,14 @@ Keeps the suppression list identical across every service that sends mail for th
 - Sequence builder: email step, wait step, task step, stop-on-reply
 - Enroll contacts manually or from a segment
 - A contact can be in only one active sequence at a time *(proposed)*
-- Send from the rep's own mailbox, threaded as replies
+- Send from the contact owner's mailbox, threaded as replies. Tasks go to the owner too.
 - Every send checks the suppression list
 - Unsubscribe link is optional on sequence emails, as in HubSpot
 - Reply detection (Graph change notifications, polling fallback) → auto-unenroll
 - Per-sequence option to also unenroll other contacts at the same company when one replies; off by default *(proposed)*
 - Auto-replies (out-of-office) are detected by their headers and do not unenroll *(proposed)*
 - Replies and other inbound mail from known contacts are logged on the contact's activity timeline
-- Per-mailbox daily send limits and business-hours sending, in the rep's timezone *(proposed)*
+- Per-mailbox daily send limits and business-hours sending, in the owner's timezone. No per-sequence send window.
 - Tasks: assignee, contact, type (call, email, to-do), due date, completed. Each user has a task list. A task step waits until the task is done before the next step runs *(proposed)*. Tasks ship in v0.2 but are built last; email and wait steps come first.
 - Disconnecting a mailbox or deactivating a user pauses its enrollments. An admin reassigns them to another rep's mailbox, which resumes them.
 - Sequence reports: enrolled, replied, bounced, finished
