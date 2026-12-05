@@ -1,0 +1,61 @@
+{
+    "filters": {
+        "search": ""
+    },
+    "templates": [
+        {
+            "id": 7,
+            "name": "Monthly newsletter",
+            "subject": "{{campaign.subject}}",
+            "has_text_part": true,
+            "campaigns_count": 14,
+            "updated_at": "2026-12-03T11:20:00Z",
+            "updated_by": { "id": 1, "name": "Matt Miranda" }
+        },
+        {
+            "id": 6,
+            "name": "Product announcement",
+            "subject": "New in Northwind: {{campaign.subject}}",
+            "has_text_part": true,
+            "campaigns_count": 9,
+            "updated_at": "2026-11-28T15:02:00Z",
+            "updated_by": { "id": 2, "name": "Priya Shah" }
+        },
+        {
+            "id": 5,
+            "name": "Webinar invite",
+            "subject": "You're invited: {{campaign.subject}}",
+            "has_text_part": true,
+            "campaigns_count": 6,
+            "updated_at": "2026-11-02T09:45:00Z",
+            "updated_by": { "id": 4, "name": "Ana Costa" }
+        },
+        {
+            "id": 4,
+            "name": "Plain letter",
+            "subject": "{{campaign.subject}}",
+            "has_text_part": true,
+            "campaigns_count": 3,
+            "updated_at": "2026-10-20T13:10:00Z",
+            "updated_by": { "id": 3, "name": "Leo Martins" }
+        },
+        {
+            "id": 3,
+            "name": "Pricing offer",
+            "subject": "{{campaign.subject}}",
+            "has_text_part": false,
+            "campaigns_count": 2,
+            "updated_at": "2026-10-11T08:30:00Z",
+            "updated_by": { "id": 3, "name": "Leo Martins" }
+        },
+        {
+            "id": 2,
+            "name": "Sendy import: Newsletter v2",
+            "subject": "{{campaign.subject}}",
+            "has_text_part": false,
+            "campaigns_count": 0,
+            "updated_at": "2026-09-30T17:00:00Z",
+            "updated_by": { "id": 1, "name": "Matt Miranda" }
+        }
+    ]
+}

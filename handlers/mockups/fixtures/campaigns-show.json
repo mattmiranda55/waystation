@@ -1,0 +1,162 @@
+{
+    "campaign": {
+        "id": 31,
+        "name": "Q4 product update",
+        "status": "sent",
+        "subject": "Q4 at Northwind: faster imports and a new suppression list",
+        "from": "Northwind <news@mail.northwind-crm.com>",
+        "audience": { "type": "list", "id": 3, "name": "Newsletter (Sendy)" },
+        "subscription_type": { "id": 2, "name": "Product updates" },
+        "template": { "id": 6, "name": "Product announcement" },
+        "sent_at": "2026-12-01T14:00:00Z",
+        "finished_at": "2026-12-01T14:52:00Z",
+        "track_opens": true,
+        "track_clicks": true,
+        "sent_by": { "id": 2, "name": "Priya Shah" }
+    },
+    "timezone": "America/New_York",
+    "stats": {
+        "sent": 18240,
+        "delivered": 17912,
+        "skipped": 1716,
+        "unique_opens": 7140,
+        "unique_opens_human": 4980,
+        "unique_clicks": 1288,
+        "hard_bounces": 210,
+        "soft_bounces": 118,
+        "unsubscribes": 96,
+        "complaints": 4
+    },
+    "timeline": [
+        { "label": "Dec 1, 9 AM", "opens": 1980, "opens_human": 820, "clicks": 212 },
+        { "label": "11 AM", "opens": 1410, "opens_human": 1010, "clicks": 288 },
+        { "label": "1 PM", "opens": 920, "opens_human": 760, "clicks": 196 },
+        { "label": "3 PM", "opens": 610, "opens_human": 520, "clicks": 141 },
+        { "label": "5 PM", "opens": 430, "opens_human": 380, "clicks": 92 },
+        { "label": "7 PM", "opens": 360, "opens_human": 310, "clicks": 74 },
+        { "label": "9 PM", "opens": 240, "opens_human": 200, "clicks": 41 },
+        { "label": "Dec 2, 9 AM", "opens": 520, "opens_human": 450, "clicks": 102 },
+        { "label": "1 PM", "opens": 310, "opens_human": 260, "clicks": 63 },
+        { "label": "5 PM", "opens": 160, "opens_human": 130, "clicks": 38 },
+        { "label": "Dec 3", "opens": 120, "opens_human": 90, "clicks": 26 },
+        { "label": "Dec 4", "opens": 80, "opens_human": 50, "clicks": 15 }
+    ],
+    "links": [
+        { "url": "https://northwind.io/changelog/q4", "clicks": 902, "unique_clicks": 744 },
+        { "url": "https://northwind.io/docs/suppressions", "clicks": 341, "unique_clicks": 290 },
+        { "url": "https://northwind.io/pricing", "clicks": 188, "unique_clicks": 160 },
+        { "url": "https://northwind.io/blog/data-residency", "clicks": 97, "unique_clicks": 84 },
+        { "url": "https://northwind.io/webinars", "clicks": 21, "unique_clicks": 10 }
+    ],
+    "filters": {
+        "activity": "all",
+        "search": ""
+    },
+    "recipients": {
+        "total": 18240,
+        "page": 1,
+        "per_page": 25,
+        "data": [
+            {
+                "id": 90812,
+                "contact": { "id": 1042, "name": "Javier Alvarez" },
+                "email": "j.alvarez@northwind.io",
+                "status": "bounced",
+                "opened_at": null,
+                "machine_open": false,
+                "clicks": 0,
+                "detail": "550 5.1.1 The email account that you tried to reach does not exist"
+            },
+            {
+                "id": 90813,
+                "contact": { "id": 877, "name": "Dana Kim" },
+                "email": "dana.kim@contoso.com",
+                "status": "unsubscribed",
+                "opened_at": "2026-12-01T14:08:00Z",
+                "machine_open": false,
+                "clicks": 1,
+                "detail": "Unsubscribed from all email"
+            },
+            {
+                "id": 90814,
+                "contact": { "id": 2210, "name": "Priya Raman" },
+                "email": "priya.raman@fabrikam.co",
+                "status": "delivered",
+                "opened_at": "2026-12-01T14:03:00Z",
+                "machine_open": false,
+                "clicks": 3,
+                "detail": null
+            },
+            {
+                "id": 90815,
+                "contact": { "id": 3120, "name": "Tom Becker" },
+                "email": "tom@tailspin.dev",
+                "status": "delivered",
+                "opened_at": "2026-12-01T14:00:00Z",
+                "machine_open": true,
+                "clicks": 0,
+                "detail": "Opened within seconds of delivery by a mail privacy proxy"
+            },
+            {
+                "id": 90816,
+                "contact": { "id": 612, "name": "Lena Fischer" },
+                "email": "lena.fischer@adatum.net",
+                "status": "delivered",
+                "opened_at": "2026-12-01T15:22:00Z",
+                "machine_open": false,
+                "clicks": 1,
+                "detail": null
+            },
+            {
+                "id": 90817,
+                "contact": { "id": 4501, "name": "Sam Ortiz" },
+                "email": "sam.ortiz@gmail.com",
+                "status": "complained",
+                "opened_at": "2026-12-01T16:40:00Z",
+                "machine_open": false,
+                "clicks": 0,
+                "detail": "abuse complaint via Gmail feedback loop"
+            },
+            {
+                "id": 90818,
+                "contact": { "id": 3890, "name": "Chen Wu" },
+                "email": "c.wu@adventure-works.com",
+                "status": "delivered",
+                "opened_at": null,
+                "machine_open": false,
+                "clicks": 0,
+                "detail": null
+            },
+            {
+                "id": 90819,
+                "contact": { "id": 5102, "name": "Grace Liu" },
+                "email": "grace@litware.com",
+                "status": "delivered",
+                "opened_at": "2026-12-02T09:12:00Z",
+                "machine_open": false,
+                "clicks": 2,
+                "detail": null
+            },
+            {
+                "id": 90820,
+                "contact": { "id": 5230, "name": "Omar Haddad" },
+                "email": "omar.haddad@contoso.com",
+                "status": "delivered",
+                "opened_at": "2026-12-01T14:00:00Z",
+                "machine_open": true,
+                "clicks": 0,
+                "detail": "Opened within seconds of delivery by a mail privacy proxy"
+            },
+            {
+                "id": 90821,
+                "contact": { "id": 5311, "name": "Marta Nowak" },
+                "email": "m.nowak@fabrikam.co",
+                "status": "delivered",
+                "opened_at": "2026-12-01T18:31:00Z",
+                "machine_open": false,
+                "clicks": 1,
+                "detail": null
+            }
+        ]
+    }
+}
