@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waystation brand directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #e9e9e7; color: #1a1a1a; }
+.page-head { max-width: 1240px; margin: 0 auto; padding: 48px 24px 8px; }
+.page-head h1 { margin: 0 0 8px; font-size: 28px; }
+.page-head p { margin: 0; color: #555; max-width: 720px; line-height: 1.5; }
+
+/* Direction A: Platform */
+.dir-a {
+  --font-sans: 'Geist', system-ui, sans-serif;
+  --font-head: 'Geist', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+  --head-weight: 600; --head-tracking: -0.02em; --head-size: 24px;
+  --radius: 6px;
+  --bg: #F7F8FA; --surface: #FFFFFF; --surface-2: #F1F3F6; --border: #E3E6EB;
+  --text: #14171C; --muted: #5E6673;
+  --accent: #2F5BEA; --accent-hover: #2449C9; --accent-text: #FFFFFF; --accent-soft: #E8EEFD; --accent-soft-text: #1E3FAE;
+  --side-bg: #FFFFFF; --side-text: #3A414C; --side-active-bg: #EEF1F5; --side-active-text: #14171C; --side-border: #E3E6EB;
+  --danger-soft: #FDECEC; --danger-text: #B42318; --danger: #D92D20;
+  --warn-soft: #FEF4E6; --warn-text: #A15C07;
+  --ok-soft: #E8F6EF; --ok-text: #157347;
+  --neutral-soft: #EEF0F3; --neutral-text: #3A414C;
+}
+.dir-a.dark {
+  --bg: #0E1014; --surface: #15181D; --surface-2: #1B1F25; --border: #262B33;
+  --text: #E8EBEF; --muted: #8B93A0;
+  --accent: #6D8DF5; --accent-hover: #8AA3F7; --accent-text: #0B1020; --accent-soft: #1C2647; --accent-soft-text: #B3C4FA;
+  --side-bg: #111317; --side-text: #A8B0BC; --side-active-bg: #1E232A; --side-active-text: #F2F4F7; --side-border: #20242B;
+  --danger-soft: #3A1715; --danger-text: #F9A39B; --danger: #F04438;
+  --warn-soft: #36260C; --warn-text: #F5C36B;
+  --ok-soft: #10301F; --ok-text: #7BD3A2;
+  --neutral-soft: #22262D; --neutral-text: #C3C9D2;
+}
+
+/* Direction B: Timetable */
+.dir-b {
+  --font-sans: 'Instrument Sans', system-ui, sans-serif;
+  --font-head: 'Instrument Serif', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --head-weight: 400; --head-tracking: 0; --head-size: 32px;
+  --radius: 4px;
+  --bg: #F6F3EE; --surface: #FFFDF9; --surface-2: #EFEAE2; --border: #E2DACE;
+  --text: #1E1B16; --muted: #6B6358;
+  --accent: #C2410C; --accent-hover: #A3360A; --accent-text: #FFFFFF; --accent-soft: #FBE9DF; --accent-soft-text: #9A3412;
+  --side-bg: #1F3D31; --side-text: #C9D6CC; --side-active-bg: #2C5242; --side-active-text: #FFFDF9; --side-border: #1F3D31;
+  --danger-soft: #F9E3DE; --danger-text: #A12A18; --danger: #B93420;
+  --warn-soft: #F7ECD3; --warn-text: #8A5A06;
+  --ok-soft: #E2EEE6; --ok-text: #1F5C3F;
+  --neutral-soft: #ECE6DC; --neutral-text: #4A443B;
+}
+.dir-b.dark {
+  --bg: #14120F; --surface: #1C1915; --surface-2: #24201B; --border: #332D26;
+  --text: #EEE7DC; --muted: #A39888;
+  --accent: #F06A2F; --accent-hover: #F4834F; --accent-text: #1A0A02; --accent-soft: #3A1E10; --accent-soft-text: #F8B08C;
+  --side-bg: #102019; --side-text: #9DB3A5; --side-active-bg: #1C3529; --side-active-text: #EEE7DC; --side-border: #102019;
+  --danger-soft: #3B1912; --danger-text: #F2A08E; --danger: #E5533A;
+  --warn-soft: #33270F; --warn-text: #E8C077;
+  --ok-soft: #15291F; --ok-text: #8CC7A4;
+  --neutral-soft: #2A251F; --neutral-text: #CFC6B8;
+}
+
+/* Direction C: Switchyard */
+.dir-c {
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-head: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --head-weight: 600; --head-tracking: -0.01em; --head-size: 22px;
+  --radius: 2px;
+  --bg: #0A0B0D; --surface: #111317; --surface-2: #171A1F; --border: #23272E;
+  --text: #E6E8EB; --muted: #7D8590;
+  --accent: #F5A524; --accent-hover: #F7B54D; --accent-text: #1A1200; --accent-soft: #2A2110; --accent-soft-text: #F8C46A;
+  --side-bg: #0A0B0D; --side-text: #9AA1AB; --side-active-bg: #171A1F; --side-active-text: #F5A524; --side-border: #1B1E24;
+  --danger-soft: #2E1414; --danger-text: #FF8A80; --danger: #FF5A4E;
+  --warn-soft: #2A2110; --warn-text: #F8C46A;
+  --ok-soft: #0F2A1E; --ok-text: #6EE0A6;
+  --neutral-soft: #1D2026; --neutral-text: #B8BEC7;
+}
+.dir-c.light {
+  --bg: #FAFAF9; --surface: #FFFFFF; --surface-2: #F2F2F0; --border: #E4E4E1;
+  --text: #0A0B0D; --muted: #5F646B;
+  --accent: #E8960C; --accent-hover: #D18400; --accent-text: #1A1200; --accent-soft: #FDF1DC; --accent-soft-text: #8A5300;
+  --side-bg: #0A0B0D; --side-text: #9AA1AB; --side-active-bg: #1B1E24; --side-active-text: #F5A524; --side-border: #0A0B0D;
+  --danger-soft: #FDECEA; --danger-text: #B3261E; --danger: #D93025;
+  --warn-soft: #FDF1DC; --warn-text: #8A5300;
+  --ok-soft: #E6F5EC; --ok-text: #146C43;
+  --neutral-soft: #EFEFEC; --neutral-text: #3B3F45;
+}
+
+.direction { max-width: 1240px; margin: 32px auto 64px; padding: 0 24px; }
+.dir-card { background: var(--bg); color: var(--text); font-family: var(--font-sans); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.08); transition: background .2s, color .2s; }
+.dir-intro { display: grid; grid-template-columns: 1.1fr 1fr; gap: 32px; padding: 32px; border-bottom: 1px solid var(--border); }
+.dir-label { font: 500 12px/1 var(--font-mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+.dir-name { font-family: var(--font-head); font-weight: var(--head-weight); letter-spacing: var(--head-tracking); font-size: 40px; margin: 0 0 12px; line-height: 1.05; }
+.dir-desc { color: var(--muted); line-height: 1.55; margin: 0 0 20px; font-size: 15px; max-width: 520px; }
+.toggle { font: 500 12px var(--font-sans); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.lockup { display: flex; align-items: center; gap: 12px; margin: 8px 0 24px; }
+.lockup .wordmark { font-size: 28px; }
+.wordmark { font-family: var(--font-head); font-weight: var(--head-weight); letter-spacing: var(--head-tracking); color: var(--text); }
+.dir-b .wordmark { font-style: normal; }
+.dir-c .wordmark { text-transform: lowercase; }
+
+.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.sw { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.sw .chip { height: 44px; }
+.sw .meta { padding: 6px 8px; font: 11px/1.35 var(--font-mono); color: var(--muted); }
+.sw .meta b { display: block; color: var(--text); font: 500 12px var(--font-sans); }
+
+.type-spec { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+.type-spec .h { font-family: var(--font-head); font-weight: var(--head-weight); letter-spacing: var(--head-tracking); font-size: var(--head-size); margin: 0 0 6px; }
+.type-spec .b { font-size: 14px; line-height: 1.55; margin: 0 0 10px; }
+.type-spec .m { font: 13px var(--font-mono); color: var(--muted); margin: 0; }
+.type-spec .fonts { font: 11px var(--font-mono); color: var(--muted); margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+
+.components { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: 500 13px var(--font-sans); border-radius: var(--radius); padding: 7px 12px; border: 1px solid transparent; cursor: pointer; line-height: 1.2; }
+.btn.primary { background: var(--accent); color: var(--accent-text); }
+.btn.primary:hover { background: var(--accent-hover); }
+.btn.secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
+.btn.danger { background: transparent; color: var(--danger-text); border-color: var(--border); }
+.input { font: 13px var(--font-sans); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 7px 10px; outline: none; min-width: 0; }
+.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.badge { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1 var(--font-sans); padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
+.dir-c .badge { border-radius: var(--radius); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+.badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.badge.danger { background: var(--danger-soft); color: var(--danger-text); }
+.badge.warn { background: var(--warn-soft); color: var(--warn-text); }
+.badge.ok { background: var(--ok-soft); color: var(--ok-text); }
+.badge.neutral { background: var(--neutral-soft); color: var(--neutral-text); }
+.badge.accent { background: var(--accent-soft); color: var(--accent-soft-text); }
+
+/* Sample screen */
+.app { display: grid; grid-template-columns: 220px 1fr; min-height: 600px; }
+.side { background: var(--side-bg); border-right: 1px solid var(--side-border); padding: 16px 12px; display: flex; flex-direction: column; gap: 20px; }
+.side .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px; }
+.side .brand .wordmark { font-size: 18px; color: var(--side-active-text); }
+.dir-a:not(.dark) .side .brand .wordmark { color: var(--text); }
+.side nav { display: flex; flex-direction: column; gap: 2px; }
+.side .group { font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--side-text); opacity: .7; padding: 12px 10px 6px; }
+.side a { display: flex; justify-content: space-between; align-items: center; color: var(--side-text); text-decoration: none; font-size: 13.5px; padding: 7px 10px; border-radius: var(--radius); }
+.side a span { font: 11px var(--font-mono); opacity: .7; }
+.side a.active { background: var(--side-active-bg); color: var(--side-active-text); font-weight: 500; }
+.dir-c .side a.active { box-shadow: inset 2px 0 0 var(--accent); }
+.side .me { margin-top: auto; display: flex; gap: 10px; align-items: center; padding: 8px; color: var(--side-text); font-size: 13px; }
+.avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-soft-text); display: grid; place-items: center; font: 600 11px var(--font-sans); flex: none; }
+.dir-c .avatar { border-radius: var(--radius); }
+
+.main { padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.page-title { font-family: var(--font-head); font-weight: var(--head-weight); letter-spacing: var(--head-tracking); font-size: var(--head-size); margin: 0; line-height: 1.1; }
+.sub { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; }
+.actions { display: flex; gap: 8px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+.stat .k { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.stat .k i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.stat .v { font: 600 22px var(--font-sans); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.dir-c .stat .v { font-family: var(--font-mono); font-weight: 500; }
+.spark { display: flex; align-items: flex-end; gap: 2px; height: 22px; margin-top: 8px; }
+.spark b { flex: 1; background: var(--accent); opacity: .35; border-radius: 1px; }
+.spark b:last-child { opacity: 1; }
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.toolbar .input { width: 280px; }
+.chip-filter { font: 12.5px var(--font-sans); display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px 5px 10px; border-radius: var(--radius); background: var(--accent-soft); color: var(--accent-soft-text); }
+.chip-filter b { font-weight: 600; }
+.chip-filter x { opacity: .7; cursor: pointer; padding: 0 2px; }
+.chip-add { font: 12.5px var(--font-sans); padding: 5px 10px; border-radius: var(--radius); border: 1px dashed var(--border); color: var(--muted); background: transparent; }
+.table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { text-align: left; font: 500 12px var(--font-sans); color: var(--muted); padding: 10px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.dir-c th { font-family: var(--font-mono); text-transform: uppercase; font-size: 11px; letter-spacing: .05em; }
+td { padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: var(--surface-2); }
+td.email { font-family: var(--font-mono); font-size: 12.5px; }
+td.muted { color: var(--muted); }
+td a { color: var(--accent-soft-text); text-decoration: none; }
+.dir-c td a { color: var(--accent); }
+.foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--border); background: var(--surface); }
+
+@media (max-width: 1000px) {
+  .dir-intro { grid-template-columns: 1fr; }
+  .app { grid-template-columns: 1fr; }
+  .side { display: none; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>Waystation brand directions</h1>
+  <p>Three directions for the same product. Each shows a logo mark, palette, type, core components and the suppression list screen. Every direction has a light and dark theme: use the toggle on each card. Pick one, or name the parts you want to mix.</p>
+</div>
+
+<section class="direction">
+  <div class="dir-card dir-a" data-dir="a">
+    <div class="dir-intro">
+      <div>
+        <div class="dir-label"><span>Direction A</span><button class="toggle">Switch to dark</button></div>
+        <h2 class="dir-name">Platform</h2>
+        <p class="dir-desc">Calm and utilitarian. Neutral grays, one cobalt accent, tight type. The UI stays out of the way so dense tables and long lists are easy to scan. Closest to tools like Linear or a modern admin panel. Safe, familiar, low risk of feeling dated.</p>
+        <div class="lockup"><span class="slot-logo"></span><span class="wordmark">waystation</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#2F5BEA"></div><div class="meta"><b>Cobalt</b>#2F5BEA</div></div>
+          <div class="sw"><div class="chip" style="background:#14171C"></div><div class="meta"><b>Ink</b>#14171C</div></div>
+          <div class="sw"><div class="chip" style="background:#5E6673"></div><div class="meta"><b>Slate</b>#5E6673</div></div>
+          <div class="sw"><div class="chip" style="background:#F7F8FA"></div><div class="meta"><b>Mist</b>#F7F8FA</div></div>
+          <div class="sw"><div class="chip" style="background:#D92D20"></div><div class="meta"><b>Danger</b>#D92D20</div></div>
+          <div class="sw"><div class="chip" style="background:#DC8A0E"></div><div class="meta"><b>Warning</b>#DC8A0E</div></div>
+          <div class="sw"><div class="chip" style="background:#1F9D61"></div><div class="meta"><b>Success</b>#1F9D61</div></div>
+          <div class="sw"><div class="chip" style="background:#0E1014"></div><div class="meta"><b>Night</b>#0E1014</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="type-spec">
+          <p class="h">Contacts</p>
+          <p class="b">Sarah Chen moved from Northwind to Contoso. Her company was updated and the change is on her timeline.</p>
+          <p class="m">List-Unsubscribe-Post: List-Unsubscribe=One-Click</p>
+          <div class="fonts">Geist 400/500/600 for UI and headings. Geist Mono for emails, IDs, headers and numbers.</div>
+        </div>
+        <div class="components">
+          <button class="btn primary">Send campaign</button>
+          <button class="btn secondary">Send test</button>
+          <button class="btn danger">Remove suppression</button>
+          <input class="input" placeholder="Search contacts">
+        </div>
+        <div class="components" style="margin-top:10px">
+          <span class="badge accent">Lead</span><span class="badge ok">Customer</span><span class="badge warn">Complaint</span><span class="badge danger">Hard bounce</span><span class="badge neutral">Unsubscribed</span>
+        </div>
+      </div>
+    </div>
+    <div class="slot-screen"></div>
+  </div>
+</section>
+
+<section class="direction">
+  <div class="dir-card dir-b" data-dir="b">
+    <div class="dir-intro">
+      <div>
+        <div class="dir-label"><span>Direction B</span><button class="toggle">Switch to dark</button></div>
+        <h2 class="dir-name">Timetable</h2>
+        <p class="dir-desc">Warm and editorial. Leans on the name: station green, signal orange and warm paper neutrals, with a serif for page titles like a printed timetable. The data areas stay plain sans-serif. Feels like an independent, opinionated product rather than another SaaS dashboard.</p>
+        <div class="lockup"><span class="slot-logo"></span><span class="wordmark">Waystation</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#C2410C"></div><div class="meta"><b>Signal</b>#C2410C</div></div>
+          <div class="sw"><div class="chip" style="background:#1F3D31"></div><div class="meta"><b>Station green</b>#1F3D31</div></div>
+          <div class="sw"><div class="chip" style="background:#1E1B16"></div><div class="meta"><b>Ink</b>#1E1B16</div></div>
+          <div class="sw"><div class="chip" style="background:#F6F3EE"></div><div class="meta"><b>Paper</b>#F6F3EE</div></div>
+          <div class="sw"><div class="chip" style="background:#B93420"></div><div class="meta"><b>Danger</b>#B93420</div></div>
+          <div class="sw"><div class="chip" style="background:#C98A10"></div><div class="meta"><b>Lamp</b>#C98A10</div></div>
+          <div class="sw"><div class="chip" style="background:#2F7A55"></div><div class="meta"><b>Clear</b>#2F7A55</div></div>
+          <div class="sw"><div class="chip" style="background:#14120F"></div><div class="meta"><b>Night</b>#14120F</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="type-spec">
+          <p class="h">Contacts</p>
+          <p class="b">Sarah Chen moved from Northwind to Contoso. Her company was updated and the change is on her timeline.</p>
+          <p class="m">List-Unsubscribe-Post: List-Unsubscribe=One-Click</p>
+          <div class="fonts">Instrument Serif for page titles and the wordmark only. Instrument Sans 400/500/600 for UI. IBM Plex Mono for emails, IDs and headers.</div>
+        </div>
+        <div class="components">
+          <button class="btn primary">Send campaign</button>
+          <button class="btn secondary">Send test</button>
+          <button class="btn danger">Remove suppression</button>
+          <input class="input" placeholder="Search contacts">
+        </div>
+        <div class="components" style="margin-top:10px">
+          <span class="badge accent">Lead</span><span class="badge ok">Customer</span><span class="badge warn">Complaint</span><span class="badge danger">Hard bounce</span><span class="badge neutral">Unsubscribed</span>
+        </div>
+      </div>
+    </div>
+    <div class="slot-screen"></div>
+  </div>
+</section>
+
+<section class="direction">
+  <div class="dir-card dir-c" data-dir="c">
+    <div class="dir-intro">
+      <div>
+        <div class="dir-label"><span>Direction C</span><button class="toggle">Switch to light</button></div>
+        <h2 class="dir-name">Switchyard</h2>
+        <p class="dir-desc">Bold and technical. Dark first, with an amber signal-lamp accent and monospace headings, labels and numbers. Square corners. Speaks to the self-hosting, single-binary audience who run it on their own servers. The sidebar stays dark in light mode.</p>
+        <div class="lockup"><span class="slot-logo"></span><span class="wordmark">waystation</span></div>
+        <div class="swatches">
+          <div class="sw"><div class="chip" style="background:#F5A524"></div><div class="meta"><b>Amber</b>#F5A524</div></div>
+          <div class="sw"><div class="chip" style="background:#0A0B0D"></div><div class="meta"><b>Yard</b>#0A0B0D</div></div>
+          <div class="sw"><div class="chip" style="background:#7D8590"></div><div class="meta"><b>Ballast</b>#7D8590</div></div>
+          <div class="sw"><div class="chip" style="background:#E6E8EB"></div><div class="meta"><b>Rail</b>#E6E8EB</div></div>
+          <div class="sw"><div class="chip" style="background:#FF5A4E"></div><div class="meta"><b>Stop</b>#FF5A4E</div></div>
+          <div class="sw"><div class="chip" style="background:#F8C46A"></div><div class="meta"><b>Caution</b>#F8C46A</div></div>
+          <div class="sw"><div class="chip" style="background:#3DD68C"></div><div class="meta"><b>Go</b>#3DD68C</div></div>
+          <div class="sw"><div class="chip" style="background:#FAFAF9"></div><div class="meta"><b>Daylight</b>#FAFAF9</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="type-spec">
+          <p class="h">Contacts</p>
+          <p class="b">Sarah Chen moved from Northwind to Contoso. Her company was updated and the change is on her timeline.</p>
+          <p class="m">List-Unsubscribe-Post: List-Unsubscribe=One-Click</p>
+          <div class="fonts">IBM Plex Mono 500/600 for headings, labels and numbers. IBM Plex Sans 400/500/600 for body text and forms.</div>
+        </div>
+        <div class="components">
+          <button class="btn primary">Send campaign</button>
+          <button class="btn secondary">Send test</button>
+          <button class="btn danger">Remove suppression</button>
+          <input class="input" placeholder="Search contacts">
+        </div>
+        <div class="components" style="margin-top:10px">
+          <span class="badge accent">Lead</span><span class="badge ok">Customer</span><span class="badge warn">Complaint</span><span class="badge danger">Hard bounce</span><span class="badge neutral">Unsubscribed</span>
+        </div>
+      </div>
+    </div>
+    <div class="slot-screen"></div>
+  </div>
+</section>
+
+<template id="logo-a">
+  <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+    <rect width="32" height="32" rx="8" fill="var(--accent)"/>
+    <rect x="7" y="20" width="18" height="3" rx="1.5" fill="var(--accent-text)"/>
+    <circle cx="12" cy="13" r="3.5" fill="var(--accent-text)"/>
+  </svg>
+</template>
+
+<template id="logo-b">
+  <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+    <rect width="32" height="32" rx="4" fill="#1F3D31"/>
+    <rect x="14" y="4" width="4" height="24" fill="#C9D6CC"/>
+    <circle cx="16" cy="16" r="6.5" fill="#FFFDF9" stroke="#C2410C" stroke-width="3.5"/>
+  </svg>
+</template>
+
+<template id="logo-c">
+  <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+    <rect width="32" height="32" rx="2" fill="#171A1F"/>
+    <path d="M8 26 V18 Q8 14 12 12 L24 6" fill="none" stroke="#F5A524" stroke-width="3" stroke-linecap="square"/>
+    <path d="M8 26 V6" fill="none" stroke="#E6E8EB" stroke-width="3" stroke-linecap="square"/>
+    <rect x="21" y="22" width="4" height="4" fill="#F5A524"/>
+  </svg>
+</template>
+
+<template id="screen">
+  <div class="app">
+    <aside class="side">
+      <div class="brand"><span class="slot-logo"></span><span class="wordmark"></span></div>
+      <nav>
+        <a href="#">Contacts <span>12,480</span></a>
+        <a href="#">Companies <span>3,102</span></a>
+        <a href="#">Lists and segments</a>
+        <div class="group">Email</div>
+        <a href="#">Campaigns</a>
+        <a href="#">Templates</a>
+        <a href="#" class="active">Suppressions <span>48,212</span></a>
+        <a href="#">Subscription types</a>
+        <div class="group">Admin</div>
+        <a href="#">Webhooks</a>
+        <a href="#">Sending domains</a>
+        <a href="#">Settings</a>
+      </nav>
+      <div class="me"><span class="avatar">MM</span>Matt Miranda</div>
+    </aside>
+    <div class="main">
+      <div class="top">
+        <div>
+          <h1 class="page-title">Suppressions</h1>
+          <p class="sub">48,212 addresses. Every campaign and sequence send checks this list first.</p>
+        </div>
+        <div class="actions">
+          <button class="btn secondary">Export CSV</button>
+          <button class="btn primary">Add suppressions</button>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k"><i style="background:var(--neutral-text)"></i>Unsubscribe</div><div class="v">31,904</div><div class="spark"><b style="height:40%"></b><b style="height:55%"></b><b style="height:45%"></b><b style="height:60%"></b><b style="height:52%"></b><b style="height:70%"></b><b style="height:64%"></b><b style="height:80%"></b></div></div>
+        <div class="stat"><div class="k"><i style="background:var(--danger-text)"></i>Hard bounce</div><div class="v">12,377</div><div class="spark"><b style="height:30%"></b><b style="height:35%"></b><b style="height:90%"></b><b style="height:40%"></b><b style="height:38%"></b><b style="height:42%"></b><b style="height:36%"></b><b style="height:44%"></b></div></div>
+        <div class="stat"><div class="k"><i style="background:var(--warn-text)"></i>Spam complaint</div><div class="v">2,018</div><div class="spark"><b style="height:20%"></b><b style="height:25%"></b><b style="height:22%"></b><b style="height:30%"></b><b style="height:28%"></b><b style="height:26%"></b><b style="height:35%"></b><b style="height:30%"></b></div></div>
+        <div class="stat"><div class="k"><i style="background:var(--muted)"></i>Manual</div><div class="v">1,913</div><div class="spark"><b style="height:10%"></b><b style="height:60%"></b><b style="height:12%"></b><b style="height:15%"></b><b style="height:10%"></b><b style="height:14%"></b><b style="height:12%"></b><b style="height:18%"></b></div></div>
+      </div>
+      <div class="toolbar">
+        <input class="input" placeholder="Search email or domain" value="@northwind">
+        <span class="chip-filter">Reason <b>Hard bounce</b> <x>×</x></span>
+        <span class="chip-filter">Source <b>Mandrill</b> <x>×</x></span>
+        <button class="chip-add">Add filter</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Email</th><th>Reason</th><th>Source</th><th>Suppressed</th><th>Triggered by</th></tr></thead>
+          <tbody>
+            <tr><td class="email">j.alvarez@northwind.io</td><td><span class="badge danger">Hard bounce</span></td><td>Mandrill</td><td class="muted">Dec 4, 14:22</td><td><a href="#">Q4 product update</a></td></tr>
+            <tr><td class="email">billing@northwind.io</td><td><span class="badge danger">Hard bounce</span></td><td>Mandrill</td><td class="muted">Dec 3, 09:10</td><td class="muted">Transactional</td></tr>
+            <tr><td class="email">p.okafor@northwind.io</td><td><span class="badge danger">Hard bounce</span></td><td>Mandrill</td><td class="muted">Nov 28, 18:47</td><td class="muted">Transactional</td></tr>
+            <tr><td class="email">sales@eu.northwind.io</td><td><span class="badge danger">Hard bounce</span></td><td>Mandrill</td><td class="muted">Nov 21, 11:03</td><td class="muted">Transactional</td></tr>
+            <tr><td class="email">r.lindqvist@northwind.io</td><td><span class="badge danger">Hard bounce</span></td><td>Mandrill</td><td class="muted">Nov 12, 07:56</td><td><a href="#">November newsletter</a></td></tr>
+          </tbody>
+        </table>
+        <div class="foot"><span>5 of 5 matching</span><span>Sorted by suppressed, newest first</span></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+document.querySelectorAll('.dir-card').forEach((card) => {
+  const dir = card.dataset.dir;
+  card.querySelector('.slot-screen').replaceWith(document.getElementById('screen').content.cloneNode(true));
+  const logo = document.getElementById('logo-' + dir).innerHTML;
+  card.querySelectorAll('.slot-logo').forEach((slot) => { slot.innerHTML = logo; slot.style.display = 'inline-flex'; });
+  const word = card.querySelector('.lockup .wordmark').textContent;
+  card.querySelector('.side .wordmark').textContent = word;
+  card.querySelector('.side .slot-logo svg').setAttribute('width', 26);
+  card.querySelector('.side .slot-logo svg').setAttribute('height', 26);
+
+  const toggle = card.querySelector('.toggle');
+  const alt = dir === 'c' ? 'light' : 'dark';
+  toggle.addEventListener('click', () => {
+    const on = card.classList.toggle(alt);
+    const base = dir === 'c' ? 'dark' : 'light';
+    toggle.textContent = 'Switch to ' + (on ? base : alt);
+  });
+});
+</script>
+</body>
+</html>
