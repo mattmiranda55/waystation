@@ -1,5 +1,4 @@
 {
-    "region": "us-east-1",
     "domains": [
         {
             "id": 1,
@@ -106,5 +105,66 @@
                 }
             ]
         }
-    ]
+    ],
+    "microsoft": {
+        "tenant_name": "Northwind Traders",
+        "tenant_id": "3f2a8c1e-6b4d-4e9a-9c7f-1d2e3b4a5c6d",
+        "consent": {
+            "granted": true,
+            "granted_at": "2026-09-30T15:12:00Z",
+            "granted_by": "Matt Miranda"
+        },
+        "domains": [
+            {
+                "domain": "northwind.io",
+                "default": true
+            },
+            {
+                "domain": "northwind-crm.com",
+                "default": false
+            }
+        ],
+        "mailboxes": [
+            {
+                "id": 1,
+                "name": "Matt Miranda",
+                "email": "matt@northwind.io",
+                "status": "connected",
+                "daily_limit": 200,
+                "sent_today": 46
+            },
+            {
+                "id": 2,
+                "name": "Priya Shah",
+                "email": "priya.shah@northwind.io",
+                "status": "connected",
+                "daily_limit": 200,
+                "sent_today": 131
+            },
+            {
+                "id": 3,
+                "name": "Leo Martins",
+                "email": "leo.martins@northwind.io",
+                "status": "needs_reconnect",
+                "daily_limit": 150,
+                "sent_today": 0
+            },
+            {
+                "id": 4,
+                "name": "Ana Costa",
+                "email": "ana.costa@northwind.io",
+                "status": "connected",
+                "daily_limit": 150,
+                "sent_today": 88
+            },
+            {
+                "id": 5,
+                "name": "Sofia Reyes",
+                "email": "sofia.reyes@northwind.io",
+                "status": "not_connected",
+                "daily_limit": 150,
+                "sent_today": 0
+            }
+        ]
+    }
 }

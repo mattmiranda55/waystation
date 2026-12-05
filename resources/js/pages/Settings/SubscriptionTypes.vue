@@ -3,7 +3,7 @@ import type { TableColumn } from '@nuxt/ui';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
-import PageHeader from '@/components/PageHeader.vue';
+import SettingsLayout from '@/components/SettingsLayout.vue';
 import { formatDate, formatNumber, formatPercent } from '@/lib/format';
 
 interface SubscriptionType {
@@ -49,10 +49,7 @@ function optOutRate(type: SubscriptionType) {
 <template>
     <Head title="Subscription types" />
 
-    <PageHeader
-        title="Subscription types"
-        description="Each campaign is sent under one type. Contacts can opt out of a single type from the preference center."
-    >
+    <SettingsLayout>
         <template #actions>
             <UButton
                 label="Preview preference center"
@@ -63,59 +60,70 @@ function optOutRate(type: SubscriptionType) {
             />
             <UButton label="New type" icon="i-lucide-plus" @click="openForm(null)" />
         </template>
-    </PageHeader>
 
-    <div class="overflow-hidden rounded-md border border-default bg-default">
-        <UTable
-            :data="subscriptionTypes"
-            :columns="columns"
-            :ui="{ th: 'py-2 text-xs', td: 'py-3 whitespace-nowrap', thead: 'bg-elevated/60' }"
-        >
-            <template #name-cell="{ row }">
-                <div class="font-medium text-highlighted">{{ row.original.name }}</div>
-                <p class="max-w-md truncate text-xs text-muted">{{ row.original.description }}</p>
-            </template>
-            <template #subscribed_count-cell="{ row }">
-                <span class="text-highlighted tabular-nums">{{ formatNumber(row.original.subscribed_count) }}</span>
-            </template>
-            <template #opted_out_count-cell="{ row }">
-                <span class="tabular-nums">{{ formatNumber(row.original.opted_out_count) }}</span>
-            </template>
-            <template #opt_out_rate-cell="{ row }">
-                <div class="flex items-center gap-2">
-                    <UProgress :model-value="optOutRate(row.original) * 100" size="xs" color="neutral" class="w-20" />
-                    <span class="text-muted tabular-nums">{{ formatPercent(optOutRate(row.original)) }}</span>
-                </div>
-            </template>
-            <template #campaign_count-cell="{ row }">
-                <Link href="/campaigns" class="text-primary tabular-nums hover:underline">
-                    {{ row.original.campaign_count }}
-                </Link>
-            </template>
-            <template #last_sent_at-cell="{ row }">
-                <span v-if="row.original.last_sent_at" class="text-muted">{{
-                    formatDate(row.original.last_sent_at)
-                }}</span>
-                <span v-else class="text-dimmed">Never</span>
-            </template>
-            <template #actions-cell="{ row }">
-                <div class="flex justify-end">
-                    <UButton label="Edit" color="neutral" variant="ghost" size="sm" @click="openForm(row.original)" />
-                </div>
-            </template>
-        </UTable>
-    </div>
+        <div class="overflow-hidden rounded-md border border-default bg-default">
+            <UTable
+                :data="subscriptionTypes"
+                :columns="columns"
+                :ui="{ th: 'py-2 text-xs', td: 'py-3 whitespace-nowrap', thead: 'bg-elevated/60' }"
+            >
+                <template #name-cell="{ row }">
+                    <div class="font-medium text-highlighted">{{ row.original.name }}</div>
+                    <p class="max-w-md truncate text-xs text-muted">{{ row.original.description }}</p>
+                </template>
+                <template #subscribed_count-cell="{ row }">
+                    <span class="text-highlighted tabular-nums">{{ formatNumber(row.original.subscribed_count) }}</span>
+                </template>
+                <template #opted_out_count-cell="{ row }">
+                    <span class="tabular-nums">{{ formatNumber(row.original.opted_out_count) }}</span>
+                </template>
+                <template #opt_out_rate-cell="{ row }">
+                    <div class="flex items-center gap-2">
+                        <UProgress
+                            :model-value="optOutRate(row.original) * 100"
+                            size="xs"
+                            color="neutral"
+                            class="w-20"
+                        />
+                        <span class="text-muted tabular-nums">{{ formatPercent(optOutRate(row.original)) }}</span>
+                    </div>
+                </template>
+                <template #campaign_count-cell="{ row }">
+                    <Link href="/campaigns" class="text-primary tabular-nums hover:underline">
+                        {{ row.original.campaign_count }}
+                    </Link>
+                </template>
+                <template #last_sent_at-cell="{ row }">
+                    <span v-if="row.original.last_sent_at" class="text-muted">{{
+                        formatDate(row.original.last_sent_at)
+                    }}</span>
+                    <span v-else class="text-dimmed">Never</span>
+                </template>
+                <template #actions-cell="{ row }">
+                    <div class="flex justify-end">
+                        <UButton
+                            label="Edit"
+                            color="neutral"
+                            variant="ghost"
+                            size="sm"
+                            @click="openForm(row.original)"
+                        />
+                    </div>
+                </template>
+            </UTable>
+        </div>
 
-    <UAlert
-        icon="i-lucide-shield-ban"
-        color="neutral"
-        variant="subtle"
-        title="Unsubscribe from all"
-        :description="`${formatNumber(unsubscribedFromAll)} contacts chose Unsubscribe from all. They are on the suppression list and get no campaign or sequence email, whatever their type settings.`"
-        :actions="[
-            { label: 'View suppressions', to: '/suppressions', color: 'neutral', variant: 'outline', size: 'xs' },
-        ]"
-    />
+        <UAlert
+            icon="i-lucide-shield-ban"
+            color="neutral"
+            variant="subtle"
+            title="Unsubscribe from all"
+            :description="`${formatNumber(unsubscribedFromAll)} contacts are on the suppression list and get no campaign or sequence email.`"
+            :actions="[
+                { label: 'View suppressions', to: '/suppressions', color: 'neutral', variant: 'outline', size: 'xs' },
+            ]"
+        />
+    </SettingsLayout>
 
     <UModal v-model:open="formOpen" :title="editing ? `Edit ${editing.name}` : 'New subscription type'">
         <template #body>

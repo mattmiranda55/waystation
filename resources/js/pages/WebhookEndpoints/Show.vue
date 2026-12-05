@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { TableColumn, TableRow } from '@nuxt/ui';
-import { Head } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { Head, router } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
 
 import CopyTextButton from '@/components/CopyTextButton.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import TablePagination from '@/components/TablePagination.vue';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import type { Paginated } from '@/types';
 
@@ -40,6 +41,7 @@ const props = defineProps<{
 const active = ref(props.endpoint.active);
 const secretVisible = ref(false);
 const page = ref(props.deliveries.page);
+const perPage = ref(props.deliveries.per_page);
 const selected = ref<Delivery | null>(null);
 
 const columns: TableColumn<Delivery>[] = [
@@ -57,6 +59,14 @@ function delivered(delivery: Delivery) {
     return delivery.status_code !== null && delivery.status_code < 300;
 }
 
+watch([page, perPage], () => {
+    router.get(
+        `/settings/webhooks/endpoints/${props.endpoint.id}`,
+        { page: page.value, per_page: perPage.value },
+        { preserveState: true, preserveScroll: true, replace: true },
+    );
+});
+
 function select(_event: Event, row: TableRow<Delivery>) {
     selected.value = row.original;
 }
@@ -65,7 +75,7 @@ function select(_event: Event, row: TableRow<Delivery>) {
 <template>
     <Head :title="endpoint.name" />
 
-    <PageHeader :title="endpoint.name" :back="{ href: '/webhooks', label: 'Webhooks' }">
+    <PageHeader :title="endpoint.name" :back="{ href: '/settings/webhooks', label: 'Webhooks' }">
         <template #badges>
             <StatusBadge :tone="active ? 'ok' : 'neutral'">{{ active ? 'Active' : 'Disabled' }}</StatusBadge>
         </template>
@@ -95,7 +105,10 @@ function select(_event: Event, row: TableRow<Delivery>) {
             </section>
 
             <section class="flex flex-col gap-3">
-                <h2 class="font-semibold text-highlighted">Deliveries</h2>
+                <div class="flex items-baseline justify-between gap-3">
+                    <h2 class="font-semibold text-highlighted">Deliveries</h2>
+                    <span class="text-sm text-muted">Select a delivery to see its payload.</span>
+                </div>
                 <div class="overflow-hidden rounded-md border border-default bg-default">
                     <UTable
                         :data="deliveries.data"
@@ -137,17 +150,7 @@ function select(_event: Event, row: TableRow<Delivery>) {
                             </div>
                         </template>
                     </UTable>
-                    <div
-                        class="flex items-center justify-between border-t border-default px-4 py-2.5 text-sm text-muted"
-                    >
-                        <span>{{ formatNumber(deliveries.total) }} deliveries. Select one to see its payload.</span>
-                        <UPagination
-                            v-model:page="page"
-                            :total="deliveries.total"
-                            :items-per-page="deliveries.per_page"
-                            size="sm"
-                        />
-                    </div>
+                    <TablePagination v-model:page="page" v-model:per-page="perPage" :total="deliveries.total" />
                 </div>
             </section>
         </div>

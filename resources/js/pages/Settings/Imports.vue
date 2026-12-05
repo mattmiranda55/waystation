@@ -3,7 +3,8 @@ import type { TableColumn } from '@nuxt/ui';
 import { Head } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
-import PageHeader from '@/components/PageHeader.vue';
+import SettingsLayout from '@/components/SettingsLayout.vue';
+import SettingsSection from '@/components/SettingsSection.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import type { Tone } from '@/types';
@@ -33,7 +34,7 @@ const sources: Record<
     hubspot: {
         label: 'HubSpot',
         icon: 'i-lucide-cloud-download',
-        description: 'Copy your CRM data out of a HubSpot account with a private app token.',
+        description: 'Contacts, companies, notes and lists, using a private app token.',
         imports: [
             'Contacts and companies',
             'Custom properties',
@@ -50,7 +51,7 @@ const sources: Record<
     sendy: {
         label: 'Sendy',
         icon: 'i-lucide-mail',
-        description: 'Read lists, subscribers and templates straight from your Sendy database.',
+        description: 'Lists, subscribers, templates and suppressions, read from its database.',
         imports: [
             'Each list becomes a static list',
             'Subscribers',
@@ -63,7 +64,7 @@ const sources: Record<
     csv: {
         label: 'CSV file',
         icon: 'i-lucide-file-spreadsheet',
-        description: 'Upload contacts from any system. You map each column before anything is saved.',
+        description: 'Contacts from any system. You map each column before anything is saved.',
         imports: [
             'Contacts, matched by email',
             'Companies, matched by domain',
@@ -133,131 +134,131 @@ const addToList = ref('');
 <template>
     <Head title="Imports" />
 
-    <PageHeader
-        title="Imports"
-        description="Bring contacts in from HubSpot, Sendy or a CSV file. Contacts are matched on email, so running an import twice updates instead of duplicating."
-    />
-
-    <section class="grid gap-4 lg:grid-cols-3">
-        <UCard
-            v-for="(source, key) in sources"
-            :key="key"
-            :ui="{ root: 'flex flex-col', body: 'flex flex-1 flex-col gap-4' }"
-        >
-            <div class="flex items-center gap-3">
-                <span class="grid size-9 place-items-center rounded-md bg-primary/10 text-primary">
-                    <UIcon :name="source.icon" class="size-5" />
-                </span>
-                <h2 class="font-semibold text-highlighted">{{ source.label }}</h2>
-            </div>
-            <p class="text-sm text-muted">{{ source.description }}</p>
-            <div>
-                <h3 class="text-xs font-medium tracking-wide text-muted uppercase">Imported</h3>
-                <ul class="mt-2 flex flex-col gap-1.5 text-sm">
-                    <li v-for="item in source.imports" :key="item" class="flex gap-2">
-                        <UIcon name="i-lucide-check" class="mt-0.5 size-4 shrink-0 text-success" />
-                        {{ item }}
-                    </li>
-                </ul>
-            </div>
-            <div>
-                <h3 class="text-xs font-medium tracking-wide text-muted uppercase">Not imported</h3>
-                <ul class="mt-2 flex flex-col gap-1.5 text-sm text-muted">
-                    <li v-for="item in source.skips" :key="item" class="flex gap-2">
-                        <UIcon name="i-lucide-minus" class="mt-0.5 size-4 shrink-0" />
-                        {{ item }}
-                    </li>
-                </ul>
-            </div>
-            <UButton
-                :label="source.action"
-                color="neutral"
-                variant="outline"
-                block
-                class="mt-auto"
-                @click="open = key"
-            />
-        </UCard>
-    </section>
-
-    <section class="flex flex-col gap-3">
-        <h2 class="font-semibold text-highlighted">History</h2>
-        <div class="overflow-hidden rounded-md border border-default bg-default">
-            <UTable
-                :data="imports"
-                :columns="columns"
-                :ui="{ th: 'py-2 text-xs', td: 'py-3 whitespace-nowrap', thead: 'bg-elevated/60' }"
+    <SettingsLayout>
+        <div>
+            <SettingsSection
+                title="Start an import"
+                description="Contacts are matched on email, so running an import again updates them."
             >
-                <template #name-cell="{ row }">
-                    <div class="flex items-center gap-3">
-                        <UIcon :name="sources[row.original.source].icon" class="size-4 text-muted" />
-                        <div>
-                            <div class="font-medium text-highlighted">{{ row.original.name }}</div>
-                            <div class="text-xs text-muted">{{ sources[row.original.source].label }}</div>
-                        </div>
-                    </div>
-                </template>
-                <template #status-cell="{ row }">
-                    <div class="flex flex-col gap-1.5">
-                        <StatusBadge :tone="statuses[row.original.status].tone" class="self-start">
-                            {{ statuses[row.original.status].label }}
-                        </StatusBadge>
-                        <UProgress
-                            v-if="row.original.status === 'running'"
-                            :model-value="row.original.progress * 100"
-                            size="xs"
-                            class="w-32"
-                        />
-                        <span
-                            v-if="row.original.error"
-                            class="max-w-64 truncate text-xs text-error"
-                            :title="row.original.error"
-                        >
-                            {{ row.original.error }}
+                <ul class="divide-y divide-default rounded-md border border-default bg-default">
+                    <li v-for="(source, key) in sources" :key="key" class="flex flex-wrap items-center gap-4 px-4 py-3">
+                        <span class="grid size-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+                            <UIcon :name="source.icon" class="size-5" />
                         </span>
-                    </div>
-                </template>
-                <template #created-cell="{ row }">
-                    <span class="tabular-nums">{{ formatNumber(row.original.counts.created) }}</span>
-                </template>
-                <template #updated-cell="{ row }">
-                    <span class="tabular-nums">{{ formatNumber(row.original.counts.updated) }}</span>
-                </template>
-                <template #skipped-cell="{ row }">
-                    <span class="tabular-nums" :class="row.original.counts.skipped ? 'text-warning' : 'text-dimmed'">
-                        {{ formatNumber(row.original.counts.skipped) }}
-                    </span>
-                </template>
-                <template #suppressed-cell="{ row }">
-                    <span class="tabular-nums" :class="!row.original.counts.suppressed && 'text-dimmed'">
-                        {{ formatNumber(row.original.counts.suppressed) }}
-                    </span>
-                </template>
-                <template #started-cell="{ row }">
-                    <div class="text-muted tabular-nums">{{ formatDateTime(row.original.started_at) }}</div>
-                    <div class="text-xs text-dimmed">{{ row.original.started_by.name }}</div>
-                </template>
-                <template #actions-cell="{ row }">
-                    <div class="flex justify-end">
-                        <UButton
-                            v-if="row.original.status !== 'running'"
-                            label="View report"
-                            color="neutral"
-                            variant="ghost"
-                            size="sm"
-                            trailing-icon="i-lucide-chevron-right"
-                        />
-                        <UButton v-else label="Cancel" color="neutral" variant="ghost" size="sm" />
-                    </div>
-                </template>
-            </UTable>
+                        <div class="min-w-0 flex-1">
+                            <div class="font-medium text-highlighted">{{ source.label }}</div>
+                            <p class="text-sm text-muted">{{ source.description }}</p>
+                        </div>
+                        <UPopover mode="hover" :content="{ align: 'end' }">
+                            <UButton label="What's imported" color="neutral" variant="link" size="sm" />
+                            <template #content>
+                                <div class="flex w-80 flex-col gap-3 p-4 text-sm">
+                                    <ul class="flex flex-col gap-1.5">
+                                        <li v-for="item in source.imports" :key="item" class="flex gap-2">
+                                            <UIcon name="i-lucide-check" class="mt-0.5 size-4 shrink-0 text-success" />
+                                            {{ item }}
+                                        </li>
+                                    </ul>
+                                    <div class="border-t border-default pt-3">
+                                        <h3 class="text-xs font-medium text-muted">Not imported</h3>
+                                        <ul class="mt-1.5 flex flex-col gap-1.5 text-muted">
+                                            <li v-for="item in source.skips" :key="item" class="flex gap-2">
+                                                <UIcon name="i-lucide-minus" class="mt-0.5 size-4 shrink-0" />
+                                                {{ item }}
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </template>
+                        </UPopover>
+                        <UButton :label="source.action" color="neutral" variant="outline" @click="open = key" />
+                    </li>
+                </ul>
+            </SettingsSection>
         </div>
-    </section>
+
+        <section class="flex flex-col gap-3">
+            <h2 class="font-semibold text-highlighted">History</h2>
+            <div class="overflow-hidden rounded-md border border-default bg-default">
+                <UTable
+                    :data="imports"
+                    :columns="columns"
+                    :ui="{ th: 'py-2 text-xs', td: 'py-3 whitespace-nowrap', thead: 'bg-elevated/60' }"
+                >
+                    <template #name-cell="{ row }">
+                        <div class="flex items-center gap-3">
+                            <UIcon :name="sources[row.original.source].icon" class="size-4 text-muted" />
+                            <div>
+                                <div class="font-medium text-highlighted">{{ row.original.name }}</div>
+                                <div class="text-xs text-muted">{{ sources[row.original.source].label }}</div>
+                            </div>
+                        </div>
+                    </template>
+                    <template #status-cell="{ row }">
+                        <div class="flex flex-col gap-1.5">
+                            <StatusBadge :tone="statuses[row.original.status].tone" class="self-start">
+                                {{ statuses[row.original.status].label }}
+                            </StatusBadge>
+                            <UProgress
+                                v-if="row.original.status === 'running'"
+                                :model-value="row.original.progress * 100"
+                                size="xs"
+                                class="w-32"
+                            />
+                            <span
+                                v-if="row.original.error"
+                                class="max-w-64 truncate text-xs text-error"
+                                :title="row.original.error"
+                            >
+                                {{ row.original.error }}
+                            </span>
+                        </div>
+                    </template>
+                    <template #created-cell="{ row }">
+                        <span class="tabular-nums">{{ formatNumber(row.original.counts.created) }}</span>
+                    </template>
+                    <template #updated-cell="{ row }">
+                        <span class="tabular-nums">{{ formatNumber(row.original.counts.updated) }}</span>
+                    </template>
+                    <template #skipped-cell="{ row }">
+                        <span
+                            class="tabular-nums"
+                            :class="row.original.counts.skipped ? 'text-warning' : 'text-dimmed'"
+                        >
+                            {{ formatNumber(row.original.counts.skipped) }}
+                        </span>
+                    </template>
+                    <template #suppressed-cell="{ row }">
+                        <span class="tabular-nums" :class="!row.original.counts.suppressed && 'text-dimmed'">
+                            {{ formatNumber(row.original.counts.suppressed) }}
+                        </span>
+                    </template>
+                    <template #started-cell="{ row }">
+                        <div class="text-muted tabular-nums">{{ formatDateTime(row.original.started_at) }}</div>
+                        <div class="text-xs text-dimmed">{{ row.original.started_by.name }}</div>
+                    </template>
+                    <template #actions-cell="{ row }">
+                        <div class="flex justify-end">
+                            <UButton
+                                v-if="row.original.status !== 'running'"
+                                label="View report"
+                                color="neutral"
+                                variant="ghost"
+                                size="sm"
+                                trailing-icon="i-lucide-chevron-right"
+                            />
+                            <UButton v-else label="Cancel" color="neutral" variant="ghost" size="sm" />
+                        </div>
+                    </template>
+                </UTable>
+            </div>
+        </section>
+    </SettingsLayout>
 
     <UModal
         :open="open === 'hubspot'"
         title="Import from HubSpot"
-        description="Create a private app in HubSpot with read access to CRM objects, lists and owners, then paste its token."
+        description="Create a private app in HubSpot with read access to CRM objects, lists and owners."
         @update:open="open = null"
     >
         <template #body>
@@ -269,8 +270,7 @@ const addToList = ref('');
                     <UCheckboxGroup v-model="hubspotParts" :items="hubspotOptions" class="grid grid-cols-2 gap-2" />
                 </UFormField>
                 <p class="text-xs text-muted">
-                    Large accounts take a while. You can leave this page; the import keeps running and the report shows
-                    every skipped record.
+                    You can leave this page while the import runs. The report lists every skipped record.
                 </p>
             </div>
         </template>
@@ -285,7 +285,7 @@ const addToList = ref('');
     <UModal
         :open="open === 'sendy'"
         title="Import from Sendy"
-        description="Waystation reads Sendy's MySQL database. A read-only database user is enough."
+        description="A read-only database user is enough."
         @update:open="open = null"
     >
         <template #body>
@@ -325,7 +325,7 @@ const addToList = ref('');
                     v-model="csvFile"
                     accept=".csv"
                     label="Drop a CSV file here"
-                    description="The first row must hold column names. Files of any size are processed in chunks."
+                    description="The first row must hold column names."
                     class="min-h-32 w-full"
                 />
                 <div>
