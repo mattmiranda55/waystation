@@ -1,8 +1,8 @@
 # Waystation: Scope & Features
 
-As of 2026-12-04
+As of 2026-12-05
 
-Items marked *(proposed)* follow HubSpot's behavior by default and are not yet confirmed.
+Items marked *(proposed)* are not yet confirmed. Most follow HubSpot's behavior.
 
 ## Overview
 
@@ -23,7 +23,7 @@ Waystation is an open-source, self-hosted CRM that combines contacts, sales sequ
 - Teams on traditional PHP/Apache hosting with no container setup
 - Possible first user: the author's company (HubSpot + Sendy today). Not a requirement; the project stands on its own as an open-source Laravel Go app.
 
-**Non-goals for v1:** landing-page builder, lead scoring, Gmail, sign-in methods other than Microsoft, hosted SaaS, HubSpot feature parity.
+**Non-goals for v1:** landing-page builder, lead scoring, Gmail, sign-in methods other than Microsoft and email/password, hosted SaaS, HubSpot feature parity.
 
 ## Stack and dev environment
 
@@ -55,7 +55,7 @@ Docker is optional. The primary install path is the binary itself, so it fits ho
 
 **Single server**
 1. Download the release binary for the platform (linux/amd64, linux/arm64, darwin/arm64).
-2. Set config in a `.env` file (DB, Redis and/or SQS, SES, Entra app, timezone).
+2. Set config in a `.env` file (DB, Redis and/or SQS, SES, timezone, and the Entra app if the install uses Microsoft sign-in or sequences).
 3. Run migrations with the binary's migrate command.
 4. Create the first admin with the binary's CLI command *(proposed)*.
 5. Run the web process and the queue worker as two systemd services.
@@ -84,6 +84,7 @@ Docker is optional. The primary install path is the binary itself, so it fits ho
 - Email is required and unique on every contact; create and import dedupe on the normalized email
 - Contact owner (a user)
 - Lifecycle stage using HubSpot's default stages: subscriber, lead, MQL, SQL, opportunity, customer, evangelist, other *(proposed)*
+- Every lifecycle stage change is stored with its time, so the v0.3 lifecycle funnel has history from the first day *(proposed)*
 - A contact belongs to one company at most. When someone changes jobs, the contact's company is updated.
 - Companies are unique by domain; new contacts are auto-associated to the company matching their email domain, skipping free-mail domains. On by default, can be turned off in settings *(proposed)*
 - Activity timeline per contact (emails sent, opens, clicks, notes)
@@ -153,9 +154,11 @@ Keeps the suppression list identical across every service that sends mail for th
 - Each suppression records its source (SES, incoming webhook, Waystation unsubscribe, manual).
 
 **Accounts and settings**
-- Microsoft OAuth sign-in only (no email/password in v1). Every install needs an Entra app, even if it only uses campaigns.
+- Two sign-in methods, both available in production: Microsoft OAuth and email/password.
+- An Entra app is needed only for Microsoft sign-in and for sequences (v0.2). A campaigns-only install that uses password login doesn't need one.
+- Password reset by email. Login attempts are throttled *(proposed)*.
 - First admin created with a CLI command; other users are invited by an admin *(proposed)*
-- Users and roles (admin, manager, member). Everyone can view all contacts. Members can edit only the contacts they own; managers and admins can edit any contact.
+- Users and roles (admin, manager, member). Everyone can view all contacts. Members can edit only the contacts they own; managers and admins can edit any contact. v0.3 limits managers to their own team (see Sales hierarchy).
 - Admins also manage users, settings, sending domains, subscription types, imports and deletes. Companies, lists and campaigns are editable by every role *(proposed)*
 - Install timezone setting, used for campaign scheduling
 - Sending-domain setup screen that shows the DKIM/SPF/DMARC records to add and verifies them. Multiple sending domains per install, one SES account and region *(proposed)*
@@ -178,12 +181,82 @@ Keeps the suppression list identical across every service that sends mail for th
 - Disconnecting a mailbox or deactivating a user pauses its enrollments. An admin reassigns them to another rep's mailbox, which resumes them.
 - Sequence reports: enrolled, replied, bounced, finished
 
+### v0.3 — Leads, integrations and reporting
+
+**Sales hierarchy**
+- Each user has an optional manager (another user). Users and their managers form a team tree.
+- Everyone still views all contacts. Members edit the contacts they own, managers edit contacts owned by anyone in their team tree, and admins edit any contact. This replaces the v0.1 rule that managers edit any contact.
+- Analytics and dashboards roll up by manager and team.
+- Lead routing rules can target a team.
+- Org chart screen showing users and their managers.
+
+**Contact org chart**
+- Contacts get a job title (free text; reps enter whatever they know) and an optional "reports to" contact at the same company.
+- The company view shows an org chart of its contacts, built from "reports to". The job title is display only.
+- When a contact moves to another company, their "reports to" link is cleared and contacts that reported to them are unlinked *(proposed)*.
+
+**Inbound leads**
+- Leads come in from embedded forms and from API/webhook intake. Each intake source has its own API key.
+- Submissions create or update the contact by normalized email, the same dedupe as import, and record the source.
+- New inbound contacts appear in a lead inbox, where someone qualifies or rejects them *(proposed)*.
+- Routing rules assign an owner: round robin within a team, or a fixed user or team chosen by field conditions *(proposed)*. The new owner is notified in the app and in Slack.
+
+**Embedding**
+- Signup forms embeddable on external websites (JS snippet or iframe). Submissions feed inbound leads. A form can add contacts to a static list and opt them in to subscription types *(proposed)*.
+- Waystation views embeddable in other apps:
+  - Contact card and timeline, looked up by email or ID
+  - Company view: details, its contacts and the contact org chart
+  - A shared dashboard or a single widget
+- Embedded views authenticate with signed embed tokens. The host app's backend signs a short-lived token with a shared secret, scoped to a Waystation user (whose permissions apply) or to read-only.
+- Admins register each host app with its own signing secret and allowed origins. Origins are enforced with CSP `frame-ancestors` *(proposed)*.
+
+**Slack**
+- One Slack workspace per install. Slack users are matched to Waystation users by email.
+- Channel notifications: admins choose which events post to which channels, e.g. new lead, reply received, campaign sent, suppression added *(proposed event list)*.
+- Lookup commands: a slash command looks up a contact or company and shows a summary with recent timeline.
+- Interactive actions: claim or assign a lead, complete a task, enroll a contact in a sequence. Actions run as the matched Waystation user and follow their permissions.
+- No personal DMs.
+
+**Public API**
+- Documented REST API, moved up from Later. The MCP server and lead intake are built on it.
+- Calls act as the token's user and follow their role and team permissions.
+
+**MCP server**
+- Remote MCP server served by the main binary.
+- Read: contacts, companies, lists, segments, campaigns, sequences and reports.
+- Write: create and update contacts, companies, notes and tasks.
+- No sending: it can't send or schedule campaigns or enroll contacts in sequences.
+
+**API authentication**
+- One token table and one request guard (`auth.Via`) serve both the API and the MCP server. Laravel Go v0.2.0 has request guards for stateless auth but no OAuth server.
+- Personal access tokens, for scripts and headless agents: users create and revoke them on a settings page. Only a SHA-256 hash of each token is stored.
+- OAuth 2.1, for interactive MCP clients such as Claude and IDEs. Waystation runs its own authorization server, compiled into the binary:
+  - Metadata endpoints under `/.well-known/` that tell clients where to sign in
+  - Client self-registration, so MCP clients need no manual setup
+  - Authorize page using the normal Waystation login (Microsoft or password), then a consent screen
+  - Token endpoint that exchanges the one-time code for an access token and refresh token. PKCE is required.
+  - The flow ends by issuing a token in the same token table as personal access tokens
+- Connected OAuth apps are listed next to personal access tokens; users can revoke either.
+- Lead intake uses one API key per source, not OAuth.
+- Ruled out: Entra as the authorization server (password users have no Entra account, and Entra doesn't support client self-registration); Keycloak or Authentik (an extra service breaks the single-binary goal).
+- Writing the OAuth server by hand vs using `ory/fosite` is decided when v0.3 starts, after checking the current MCP auth spec and the official Go MCP SDK.
+
+**Analytics**
+- Email trends across all campaigns over time: sends, opens, clicks, bounces, unsubscribes. Likely machine opens can be excluded.
+- Audience growth: contact, list and segment size over time, from membership history.
+- Rep activity: sequence emails sent, replies, tasks completed and leads worked, per rep and rolled up by team.
+- Lifecycle funnel: conversion between lifecycle stages and time in each stage, from stored stage changes.
+
+**Dashboards**
+- Dashboards are built from widgets that show the analytics above.
+- Each user builds their own dashboards. Managers and admins can also publish shared dashboards.
+- Shared dashboards and single widgets are embeddable (see Embedding).
+
 ### Later
 
 - Gmail inbox connection
-- Sign-in methods other than Microsoft
+- Sign-in methods beyond Microsoft and email/password (e.g. Google)
 - Event-triggered drips (signed up, tag added, field changed)
-- Forms / embeddable signup
 - Double opt-in, consent records, GDPR export/delete
 - A/B subject-line tests
 - Manual contact merge
@@ -191,7 +264,6 @@ Keeps the suppression list identical across every service that sends mail for th
 - Audit log
 - Deals and pipeline
 - Lead scoring
-- Public API
 - Integrations with existing CRMs (Twenty, HubSpot two-way sync)
 
 ## Email architecture
@@ -280,12 +352,22 @@ erDiagram
     SUPPRESSION ||--o{ SUPPRESSION_EVENT : history
     WEBHOOK_SOURCE ||--o{ SUPPRESSION : reports
     WEBHOOK_ENDPOINT ||--o{ WEBHOOK_DELIVERY : receives
+    USER ||--o{ USER : manages
+    CONTACT ||--o{ CONTACT : "reports to"
+    CONTACT ||--o{ LIFECYCLE_CHANGE : history
+    USER ||--o{ API_TOKEN : owns
+    OAUTH_CLIENT ||--o{ API_TOKEN : "issued to"
+    LEAD_SOURCE ||--o{ CONTACT : brings
+    ROUTING_RULE }o--o| USER : "assigns to"
+    USER ||--o{ DASHBOARD : owns
+    DASHBOARD ||--o{ WIDGET : has
 ```
 
 | Entity | Key fields |
 | --- | --- |
-| User | name, email, role (admin, manager, member), timezone, status (active, deactivated) |
-| Contact | email (required, unique), normalized email, name, company_id, owner_id, lifecycle_stage, custom fields (JSON), source, engagement rollups (last sent / opened / clicked) |
+| User | name, email, password hash (null for users who only sign in with Microsoft), role (admin, manager, member), manager_id (v0.3), timezone, status (active, deactivated) |
+| Contact | email (required, unique), normalized email, name, job_title (v0.3), reports_to_id (v0.3, a contact at the same company), company_id, owner_id, lifecycle_stage, custom fields (JSON), source, lead_source_id and triage status (v0.3, inbound only), engagement rollups (last sent / opened / clicked) |
+| Lifecycle change | contact_id, from stage, to stage, user_id (optional), at |
 | Company | name, domain (unique), custom fields |
 | List / Segment | name; segment stores a filter definition |
 | List / Segment membership | list_id or segment_id, contact_id, joined_at, left_at (null while a member); rows are kept after leaving |
@@ -304,6 +386,13 @@ erDiagram
 | Webhook source | name, format (generic, mandrill), encrypted signing secret, registered URL (mandrill only), active |
 | Webhook endpoint | url, events, encrypted signing secret, active |
 | Webhook delivery | webhook_endpoint_id, event, payload, attempts, last response status, delivered_at |
+| API token (v0.3) | user_id, kind (personal, oauth), name, token hash (SHA-256), refresh token hash (oauth only), oauth_client_id (oauth only), scopes, expires_at, last_used_at, revoked_at |
+| OAuth client (v0.3) | client_id, name, redirect URIs, registered_at |
+| Lead source (v0.3) | name, kind (form, api), form fields (form only), API key hash (api only), target static list (optional), subscription types |
+| Routing rule (v0.3) | name, order, conditions, method (round robin, fixed), target user or team manager |
+| Embed app (v0.3) | name, encrypted signing secret, allowed origins |
+| Slack channel (v0.3) | Slack channel id, events |
+| Dashboard / Widget (v0.3) | dashboard: owner_id, name, shared; widget: dashboard_id, type, config, position |
 
 ## Risks
 
@@ -315,7 +404,9 @@ erDiagram
 | Three database dialects | Laravel Go models, which are portable across all three; JSON filters via built-in JSON paths; CI matrix on Postgres, MySQL, SQLite |
 | No contact limits means very large lists | Chunked queries, batched sends, streaming CSV import/export; no full-table loads in memory |
 | Graph subscriptions need a public HTTPS URL | Polling fallback for self-hosters behind firewalls |
-| Microsoft-only sign-in excludes Google Workspace teams | Accepted for v1; other sign-in methods listed under Later |
+| Password login means storing credentials | Hashed passwords, throttled logins, reset by email. Google sign-in stays Later; Google Workspace teams use password login meanwhile. |
+| Laravel Go has no OAuth server, so Waystation builds its own | Narrow scope: one sign-in flow, MCP clients only, tokens shared with personal access tokens. Decide hand-written vs `ory/fosite` when v0.3 starts. |
+| Embedded views expose CRM data inside other apps | Short-lived signed embed tokens, a secret per host app, allowed origins via `frame-ancestors` |
 | Small, price-sensitive self-host market | HubSpot/Sendy importers lower switching cost; being an early flagship Laravel Go app brings visibility |
 | Twenty adds sequences | Lead with SES campaigns + no per-contact pricing, not sequences alone |
 
@@ -329,14 +420,23 @@ erDiagram
 | Databases | PostgreSQL, MySQL, SQLite (Postgres for primary development). SQLite for dev and single-server only. |
 | Data access | Laravel Go models (Eloquent-style); query builder only where a model doesn't fit |
 | Contacts | Email required and unique; one company per contact |
-| Permissions | Everyone views all contacts; members edit only contacts they own; managers and admins edit any |
-| Webhooks | In v0.1: incoming webhooks (generic by default, Mandrill as an optional format) feed the suppression list; outgoing webhooks publish suppression and subscription changes. Public API stays Later. |
+| Permissions | Everyone views all contacts; members edit only contacts they own; admins edit any. Managers edit any in v0.1–v0.2, then only their team tree's contacts from v0.3. |
+| Webhooks | In v0.1: incoming webhooks (generic by default, Mandrill as an optional format) feed the suppression list; outgoing webhooks publish suppression and subscription changes. |
+| Public API | Documented REST API in v0.3; the MCP server and lead intake build on it |
+| API auth | Personal access tokens plus a built-in OAuth 2.1 server for MCP clients, sharing one token table. Lead intake uses per-source API keys. Entra, Keycloak and Authentik ruled out as authorization servers. |
+| MCP server | Read plus CRM writes (contacts, companies, notes, tasks); no campaign sending or sequence enrollment |
+| Embedding | Signup forms on external sites; contact, company and dashboard views in other apps via signed embed tokens |
+| Slack | One workspace per install, users matched by email; channel notifications, lookup commands, interactive actions; no DMs |
+| Sales hierarchy | User manager tree drives edit permissions, team reporting, lead routing and an org chart screen |
+| Contact org chart | Free-text job title plus "reports to" a contact at the same company; the chart is built from "reports to" |
+| Dashboards | Per-user dashboards, plus shared ones published by managers and admins |
+| v0.3 | Leads, embedding, Slack, Public API, MCP, analytics, dashboards, sales hierarchy |
 | History | Store data in the database, including list and segment membership history, for historical analytics |
 | Queues | Redis or SQS in production |
 | Deployment | Binary + systemd first; Docker optional. Everything, including tracking, ships in one binary. |
 | Dev machine | Apple Silicon Mac (current Herd dropped Intel Mac support) |
 | Tenancy | Single-tenant per install for v1; one install = one organization. Workspaces later if demand appears. |
-| Sign-in | Microsoft OAuth only for v1 |
+| Sign-in | Microsoft OAuth and email/password, both in production from v0.1. Entra app needed only for Microsoft sign-in and sequences. |
 | Unsubscribes | Preference center with subscription types, HubSpot-style |
 | Suppression | Checked on every send, campaigns and sequences. Permanent until removed in Waystation; outside services can add but never remove. |
 | Suppression list screen | Searchable and filterable at any size; a headline feature over SES and Mandrill |
@@ -357,3 +457,5 @@ erDiagram
 ## Open questions
 
 - Review every *(proposed)* item above and confirm or change it.
+- What happens to a rejected inbound lead: deleted, kept but hidden, or suppressed?
+- Can an admin turn off either sign-in method (Microsoft or password)?
