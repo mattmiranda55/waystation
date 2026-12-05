@@ -1,0 +1,17 @@
+{
+    "version": "0.0.1",
+    "configurations": [
+        {
+            "name": "vite",
+            "runtimeExecutable": "npm",
+            "runtimeArgs": ["run", "dev:vite"],
+            "port": 5173
+        },
+        {
+            "name": "mockups",
+            "runtimeExecutable": "env",
+            "runtimeArgs": ["SESSION_DRIVER=memory", "CACHE_STORE=memory", "QUEUE_CONNECTION=sync", "go", "run", "."],
+            "port": 8000
+        }
+    ]
+}

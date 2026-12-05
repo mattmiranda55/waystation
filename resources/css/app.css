@@ -1,14 +1,98 @@
+@layer theme, base, primevue, components, utilities;
+
 @import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import '@fontsource/instrument-serif';
 
 @source '../js';
 
 @source not '../../storage';
 
-@source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+    --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font-brand: 'Instrument Serif', Georgia, serif;
+}
+
+@theme inline {
+    --color-canvas: var(--ws-canvas);
+    --color-panel: var(--ws-panel);
+    --color-subtle: var(--ws-subtle);
+    --color-line: var(--ws-line);
+    --color-ink: var(--ws-ink);
+    --color-muted: var(--ws-muted);
+    --color-accent: var(--p-primary-color);
+    --color-accent-hover: var(--p-primary-hover-color);
+    --color-accent-contrast: var(--p-primary-contrast-color);
+    --color-accent-soft: var(--p-highlight-background);
+    --color-accent-soft-ink: var(--p-highlight-color);
+    --color-signal: var(--ws-signal);
+    --color-danger-soft: var(--ws-danger-soft);
+    --color-danger-ink: var(--ws-danger-ink);
+    --color-warn-soft: var(--ws-warn-soft);
+    --color-warn-ink: var(--ws-warn-ink);
+    --color-ok-soft: var(--ws-ok-soft);
+    --color-ok-ink: var(--ws-ok-ink);
+    --color-info-soft: var(--ws-info-soft);
+    --color-info-ink: var(--ws-info-ink);
+    --color-neutral-soft: var(--ws-neutral-soft);
+    --color-neutral-ink: var(--ws-neutral-ink);
+}
+
+:root {
+    --ws-canvas: var(--p-surface-50);
+    --ws-panel: var(--p-surface-0);
+    --ws-subtle: var(--p-surface-100);
+    --ws-line: var(--p-surface-200);
+    --ws-ink: var(--p-surface-950);
+    --ws-muted: var(--p-surface-600);
+    --ws-signal: #c2410c;
+    --ws-danger-soft: #fdecec;
+    --ws-danger-ink: #b42318;
+    --ws-warn-soft: #fef4e6;
+    --ws-warn-ink: #a15c07;
+    --ws-ok-soft: #e4f0ea;
+    --ws-ok-ink: #1a6b4a;
+    --ws-info-soft: #e8eefd;
+    --ws-info-ink: #1e3fae;
+    --ws-neutral-soft: #efefec;
+    --ws-neutral-ink: #3e4441;
+}
+
+.dark {
+    --ws-canvas: var(--p-surface-950);
+    --ws-panel: var(--p-surface-900);
+    --ws-subtle: var(--p-surface-800);
+    --ws-line: var(--p-surface-700);
+    --ws-ink: var(--p-surface-50);
+    --ws-muted: var(--p-surface-300);
+    --ws-signal: #f06a2f;
+    --ws-danger-soft: #3a1715;
+    --ws-danger-ink: #f9a39b;
+    --ws-warn-soft: #36260c;
+    --ws-warn-ink: #f5c36b;
+    --ws-ok-soft: #14302a;
+    --ws-ok-ink: #8cd3b2;
+    --ws-info-soft: #1c2647;
+    --ws-info-ink: #b3c4fa;
+    --ws-neutral-soft: #232826;
+    --ws-neutral-ink: #c5ccc8;
+}
+
+@layer base {
+    html {
+        color-scheme: light;
+    }
+
+    html.dark {
+        color-scheme: dark;
+    }
+
+    body {
+        @apply bg-canvas font-sans text-ink antialiased;
+        font-feature-settings: 'cv11', 'ss01';
+    }
 }

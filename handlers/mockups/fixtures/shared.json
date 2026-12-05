@@ -1,0 +1,10 @@
+{
+    "auth": {
+        "user": {
+            "id": 1,
+            "name": "Matt Miranda",
+            "email": "matt@example.com",
+            "role": "admin"
+        }
+    }
+}

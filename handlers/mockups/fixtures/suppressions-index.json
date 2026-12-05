@@ -1,0 +1,172 @@
+{
+    "filters": {
+        "search": "",
+        "reasons": [],
+        "sources": [],
+        "from": null,
+        "to": null
+    },
+    "sources": [
+        { "value": "ses", "label": "SES" },
+        { "value": "webhook:1", "label": "Mandrill" },
+        { "value": "webhook:2", "label": "Billing app" },
+        { "value": "unsubscribe", "label": "Waystation unsubscribe" },
+        { "value": "import", "label": "Import" },
+        { "value": "manual", "label": "Manual" }
+    ],
+    "summary": {
+        "total": 48212,
+        "reasons": [
+            { "reason": "unsubscribe", "count": 31904, "trend": [40, 55, 45, 60, 52, 70, 64, 80, 72, 68, 75, 88] },
+            { "reason": "hard_bounce", "count": 12377, "trend": [30, 35, 90, 40, 38, 42, 36, 44, 39, 41, 37, 46] },
+            { "reason": "complaint", "count": 2018, "trend": [20, 25, 22, 30, 28, 26, 35, 30, 24, 27, 31, 29] },
+            { "reason": "manual", "count": 1913, "trend": [10, 60, 12, 15, 10, 14, 12, 18, 11, 9, 13, 16] }
+        ],
+        "sources": [
+            { "label": "Waystation unsubscribe", "count": 22410 },
+            { "label": "SES", "count": 11920 },
+            { "label": "Import", "count": 9480 },
+            { "label": "Mandrill", "count": 2489 },
+            { "label": "Manual", "count": 1913 }
+        ]
+    },
+    "suppressions": {
+        "total": 48212,
+        "page": 1,
+        "per_page": 25,
+        "data": [
+            {
+                "id": 48212,
+                "email": "j.alvarez@northwind.io",
+                "domain": "northwind.io",
+                "reason": "hard_bounce",
+                "source": "Mandrill",
+                "suppressed_at": "2026-12-04T14:22:00Z",
+                "contact": { "id": 1042, "name": "Javier Alvarez" },
+                "trigger": { "type": "campaign", "id": 31, "name": "Q4 product update" },
+                "detail": "550 5.1.1 The email account that you tried to reach does not exist"
+            },
+            {
+                "id": 48211,
+                "email": "dana.kim@contoso.com",
+                "domain": "contoso.com",
+                "reason": "unsubscribe",
+                "source": "Waystation unsubscribe",
+                "suppressed_at": "2026-12-04T11:05:00Z",
+                "contact": { "id": 877, "name": "Dana Kim" },
+                "trigger": { "type": "campaign", "id": 31, "name": "Q4 product update" },
+                "detail": "Unsubscribed from all email"
+            },
+            {
+                "id": 48210,
+                "email": "billing@northwind.io",
+                "domain": "northwind.io",
+                "reason": "hard_bounce",
+                "source": "Mandrill",
+                "suppressed_at": "2026-12-03T09:10:00Z",
+                "contact": null,
+                "trigger": null,
+                "detail": "550 5.1.1 User unknown"
+            },
+            {
+                "id": 48209,
+                "email": "marketing@fabrikam.co",
+                "domain": "fabrikam.co",
+                "reason": "complaint",
+                "source": "SES",
+                "suppressed_at": "2026-12-02T16:41:00Z",
+                "contact": { "id": 2210, "name": "Priya Raman" },
+                "trigger": { "type": "campaign", "id": 30, "name": "November newsletter" },
+                "detail": "abuse complaint via Yahoo feedback loop"
+            },
+            {
+                "id": 48208,
+                "email": "tom@tailspin.dev",
+                "domain": "tailspin.dev",
+                "reason": "unsubscribe",
+                "source": "Waystation unsubscribe",
+                "suppressed_at": "2026-12-02T08:12:00Z",
+                "contact": { "id": 3120, "name": "Tom Becker" },
+                "trigger": { "type": "sequence", "id": 4, "name": "Trial follow-up" },
+                "detail": "One-click List-Unsubscribe"
+            },
+            {
+                "id": 48207,
+                "email": "old.address@adatum.net",
+                "domain": "adatum.net",
+                "reason": "manual",
+                "source": "Manual",
+                "suppressed_at": "2026-12-01T13:30:00Z",
+                "contact": { "id": 612, "name": "Lena Fischer" },
+                "trigger": null,
+                "detail": "Asked by phone not to be emailed. Added by Matt Miranda."
+            },
+            {
+                "id": 48206,
+                "email": "p.okafor@northwind.io",
+                "domain": "northwind.io",
+                "reason": "hard_bounce",
+                "source": "SES",
+                "suppressed_at": "2026-11-28T18:47:00Z",
+                "contact": { "id": 1044, "name": "Peter Okafor" },
+                "trigger": { "type": "campaign", "id": 30, "name": "November newsletter" },
+                "detail": "smtp; 550 5.4.1 Recipient address rejected: Access denied"
+            },
+            {
+                "id": 48205,
+                "email": "hello@litware.com",
+                "domain": "litware.com",
+                "reason": "unsubscribe",
+                "source": "Billing app",
+                "suppressed_at": "2026-11-27T10:02:00Z",
+                "contact": null,
+                "trigger": null,
+                "detail": "Reported by webhook source Billing app"
+            },
+            {
+                "id": 48204,
+                "email": "sam.ortiz@gmail.com",
+                "domain": "gmail.com",
+                "reason": "complaint",
+                "source": "SES",
+                "suppressed_at": "2026-11-25T21:15:00Z",
+                "contact": { "id": 4501, "name": "Sam Ortiz" },
+                "trigger": { "type": "campaign", "id": 29, "name": "Black Friday pricing" },
+                "detail": "abuse complaint via Gmail feedback loop"
+            },
+            {
+                "id": 48203,
+                "email": "r.lindqvist@northwind.io",
+                "domain": "northwind.io",
+                "reason": "hard_bounce",
+                "source": "Mandrill",
+                "suppressed_at": "2026-11-12T07:56:00Z",
+                "contact": { "id": 1050, "name": "Rasmus Lindqvist" },
+                "trigger": null,
+                "detail": "550 5.1.1 Mailbox unavailable"
+            },
+            {
+                "id": 48202,
+                "email": "info@wingtiptoys.com",
+                "domain": "wingtiptoys.com",
+                "reason": "unsubscribe",
+                "source": "Import",
+                "suppressed_at": "2026-11-10T09:00:00Z",
+                "contact": null,
+                "trigger": null,
+                "detail": "Imported from Sendy list Newsletter"
+            },
+            {
+                "id": 48201,
+                "email": "c.wu@adventure-works.com",
+                "domain": "adventure-works.com",
+                "reason": "unsubscribe",
+                "source": "Waystation unsubscribe",
+                "suppressed_at": "2026-11-08T15:27:00Z",
+                "contact": { "id": 3890, "name": "Chen Wu" },
+                "trigger": { "type": "campaign", "id": 28, "name": "Webinar invite: data residency" },
+                "detail": "Unsubscribed from all email"
+            }
+        ]
+    }
+}
