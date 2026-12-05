@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
+import TablePagination from '@/components/TablePagination.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDate, formatDateTime, formatNumber, lifecycleStages } from '@/lib/format';
@@ -51,6 +52,15 @@ const tabs = [
 
 const search = ref('');
 const page = ref(props.members.page);
+const perPage = ref(props.members.per_page);
+
+watch([page, perPage], () => {
+    router.get(
+        `/lists/${props.list.id}`,
+        { search: search.value, page: page.value, per_page: perPage.value },
+        { preserveState: true, preserveScroll: true, replace: true },
+    );
+});
 const rowSelection = ref<Record<string, boolean>>({});
 const selectedCount = computed(() => Object.values(rowSelection.value).filter(Boolean).length);
 
@@ -216,15 +226,7 @@ const removeOpen = ref(false);
                         <span class="text-muted tabular-nums">{{ formatDate(row.original.joined_at) }}</span>
                     </template>
                 </UTable>
-                <div class="flex items-center justify-between border-t border-default px-4 py-2.5 text-sm text-muted">
-                    <span>{{ formatNumber(members.total) }} members</span>
-                    <UPagination
-                        v-model:page="page"
-                        :total="members.total"
-                        :items-per-page="members.per_page"
-                        size="sm"
-                    />
-                </div>
+                <TablePagination v-model:page="page" v-model:per-page="perPage" :total="members.total" />
             </div>
         </template>
 

@@ -130,8 +130,7 @@ const removeNote = ref('');
                                 {{ entry.note }}
                             </blockquote>
                             <p class="mt-1.5 text-xs text-dimmed">
-                                Sent to {{ entry.webhooks_sent }} outgoing webhooks as
-                                <code class="font-mono">suppression.{{ entry.action }}</code>
+                                Sent to {{ entry.webhooks_sent }} outgoing webhooks
                             </p>
                         </div>
                     </li>
@@ -220,9 +219,8 @@ const removeNote = ref('');
         <template #body>
             <div class="flex flex-col gap-4">
                 <p class="text-sm">
-                    <span class="font-mono">{{ suppression.email }}</span> will be able to receive email again. The
-                    removal and your note are kept in this address's history and sent to outgoing webhooks as
-                    suppression.removed.
+                    <span class="font-mono">{{ suppression.email }}</span> will be able to receive email again. Your
+                    note is kept in this address's history.
                 </p>
                 <UAlert
                     color="warning"

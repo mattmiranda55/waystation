@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
+import TablePagination from '@/components/TablePagination.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
@@ -31,6 +32,7 @@ const props = defineProps<{
         sources: { label: string; count: number }[];
     };
     suppressions: Paginated & { data: Suppression[] };
+    triggers: { type: 'campaign' | 'sequence'; id: number; name: string }[];
 }>();
 
 const search = ref(props.filters.search);
@@ -38,6 +40,7 @@ const selectedReasons = ref(props.filters.reasons);
 const selectedSources = ref(props.filters.sources);
 const period = ref(props.filters.period);
 const page = ref(props.suppressions.page);
+const perPage = ref(props.suppressions.per_page);
 const sorting = ref([{ id: 'suppressed_at', desc: true }]);
 const rowSelection = ref<Record<string, boolean>>({});
 const selectedCount = computed(() => Object.values(rowSelection.value).filter(Boolean).length);
@@ -73,7 +76,7 @@ watch(search, () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(applyFilters, 300);
 });
-watch([selectedReasons, selectedSources, period, page, sorting], applyFilters, { deep: true });
+watch([selectedReasons, selectedSources, period, page, perPage, sorting], applyFilters, { deep: true });
 
 function applyFilters() {
     router.get(
@@ -84,6 +87,7 @@ function applyFilters() {
             sources: selectedSources.value,
             period: period.value,
             page: page.value,
+            per_page: perPage.value,
             sort: sorting.value.map((sort) => (sort.desc ? `-${sort.id}` : sort.id)).join(','),
         },
         { preserveState: true, replace: true },
@@ -93,6 +97,13 @@ function applyFilters() {
 const addOpen = ref(false);
 const addEmails = ref('');
 const addNote = ref('');
+const addReason = ref<SuppressionReason>('manual');
+const addTrigger = ref<string>();
+const triggerOptions = props.triggers.map((trigger) => ({
+    value: `${trigger.type}:${trigger.id}`,
+    label: trigger.name,
+    icon: trigger.type === 'campaign' ? 'i-lucide-send' : 'i-lucide-route',
+}));
 const addCount = computed(() => addEmails.value.split(/[\s,;]+/).filter((line) => line.includes('@')).length);
 
 const removeOpen = ref(false);
@@ -102,10 +113,7 @@ const removeNote = ref('');
 <template>
     <Head title="Suppressions" />
 
-    <PageHeader
-        title="Suppressions"
-        :description="`${formatNumber(summary.total)} addresses. Every campaign and sequence send checks this list first.`"
-    >
+    <PageHeader title="Suppressions" :description="`${formatNumber(summary.total)} addresses`">
         <template #actions>
             <UButton label="Export CSV" icon="i-lucide-download" color="neutral" variant="outline" />
             <UButton label="Add suppressions" icon="i-lucide-plus" @click="addOpen = true" />
@@ -242,19 +250,7 @@ const removeNote = ref('');
                     <span v-else class="text-dimmed">None</span>
                 </template>
             </UTable>
-            <div class="flex items-center justify-between border-t border-default px-4 py-2.5 text-sm text-muted">
-                <span>
-                    {{ formatNumber((page - 1) * suppressions.per_page + 1) }} to
-                    {{ formatNumber(Math.min(page * suppressions.per_page, suppressions.total)) }} of
-                    {{ formatNumber(suppressions.total) }}
-                </span>
-                <UPagination
-                    v-model:page="page"
-                    :total="suppressions.total"
-                    :items-per-page="suppressions.per_page"
-                    size="sm"
-                />
-            </div>
+            <TablePagination v-model:page="page" v-model:per-page="perPage" :total="suppressions.total" />
         </div>
     </section>
 
@@ -277,12 +273,23 @@ const removeNote = ref('');
                     variant="link"
                     class="self-start px-0"
                 />
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <UFormField label="Reason">
+                        <USelect v-model="addReason" :items="reasonOptions" class="w-full" />
+                    </UFormField>
+                    <UFormField label="Campaign or sequence" hint="Optional">
+                        <USelectMenu
+                            v-model="addTrigger"
+                            :items="triggerOptions"
+                            value-key="value"
+                            placeholder="None"
+                            class="w-full"
+                        />
+                    </UFormField>
+                </div>
                 <UFormField label="Note">
                     <UInput v-model="addNote" placeholder="Why these addresses are being suppressed" class="w-full" />
                 </UFormField>
-                <p class="text-xs text-muted">
-                    They are added with the reason Manual and sent to outgoing webhooks as suppression.added.
-                </p>
             </div>
         </template>
         <template #footer>
@@ -297,8 +304,8 @@ const removeNote = ref('');
         <template #body>
             <div class="flex flex-col gap-4">
                 <p class="text-sm">
-                    {{ selectedCount }} addresses will be able to receive email again. The removal and your note are
-                    kept in each address's history and sent to outgoing webhooks as suppression.removed.
+                    {{ selectedCount }} addresses will be able to receive email again. Your note is kept in each
+                    address's history.
                 </p>
                 <UFormField label="Note" required>
                     <UTextarea

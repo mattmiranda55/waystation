@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 
 import CampaignStatusBadge, { type CampaignStatus } from '@/components/CampaignStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import TablePagination from '@/components/TablePagination.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDateTime, formatNumber, formatPercent } from '@/lib/format';
@@ -63,6 +64,7 @@ const excludeMachine = ref(true);
 const activity = ref(props.filters.activity);
 const search = ref(props.filters.search);
 const page = ref(props.recipients.page);
+const perPage = ref(props.recipients.per_page);
 
 const opens = computed(() => (excludeMachine.value ? props.stats.unique_opens_human : props.stats.unique_opens));
 const duration = computed(() =>
@@ -123,10 +125,10 @@ watch(search, () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(applyFilters, 300);
 });
-watch([activity, page], applyFilters);
+watch([activity, page, perPage], applyFilters);
 
 function applyFilters() {
-    const query = { activity: activity.value, search: search.value, page: page.value };
+    const query = { activity: activity.value, search: search.value, page: page.value, per_page: perPage.value };
 
     router.get(`/campaigns/${props.campaign.id}`, query, { preserveState: true, preserveScroll: true, replace: true });
 }
@@ -361,15 +363,7 @@ function applyFilters() {
                     </span>
                 </template>
             </UTable>
-            <div class="flex items-center justify-between border-t border-default px-4 py-2.5 text-sm text-muted">
-                <span>{{ formatNumber(recipients.total) }} recipients</span>
-                <UPagination
-                    v-model:page="page"
-                    :total="recipients.total"
-                    :items-per-page="recipients.per_page"
-                    size="sm"
-                />
-            </div>
+            <TablePagination v-model:page="page" v-model:per-page="perPage" :total="recipients.total" />
         </div>
     </section>
 </template>

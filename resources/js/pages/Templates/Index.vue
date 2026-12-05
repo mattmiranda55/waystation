@@ -58,10 +58,7 @@ function actions(template: Template): DropdownMenuItem[] {
 <template>
     <Head title="Templates" />
 
-    <PageHeader
-        title="Templates"
-        description="HTML email templates with a plain-text part and merge fields. Campaigns pick one when they are created."
-    >
+    <PageHeader title="Templates">
         <template #actions>
             <UButton label="New template" icon="i-lucide-plus" to="/templates/7/edit" />
         </template>
@@ -94,7 +91,7 @@ function actions(template: Template): DropdownMenuItem[] {
                     </Link>
                 </template>
                 <template #subject-cell="{ row }">
-                    <span class="font-mono text-[13px] text-muted">{{ row.original.subject }}</span>
+                    <span class="text-muted">{{ row.original.subject }}</span>
                 </template>
                 <template #parts-cell="{ row }">
                     <div class="flex gap-1.5">

@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
+import TablePagination from '@/components/TablePagination.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDateTime, formatNumber, initials, lifecycleStages } from '@/lib/format';
@@ -43,6 +44,7 @@ const selectedOwners = ref(props.filters.owners);
 const selectedTags = ref(props.filters.tags);
 const selectedCompanies = ref(props.filters.companies);
 const page = ref(props.contacts.page);
+const perPage = ref(props.contacts.per_page);
 const sorting = ref([{ id: 'last_activity_at', desc: true }]);
 const rowSelection = ref<Record<string, boolean>>({});
 const selectedCount = computed(() => Object.values(rowSelection.value).filter(Boolean).length);
@@ -68,7 +70,9 @@ watch(search, () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(applyFilters, 300);
 });
-watch([selectedStages, selectedOwners, selectedTags, selectedCompanies, page, sorting], applyFilters, { deep: true });
+watch([selectedStages, selectedOwners, selectedTags, selectedCompanies, page, perPage, sorting], applyFilters, {
+    deep: true,
+});
 
 function applyFilters() {
     const sort = sorting.value.map((column) => (column.desc ? `-${column.id}` : column.id)).join(',');
@@ -79,6 +83,7 @@ function applyFilters() {
         tags: selectedTags.value,
         companies: selectedCompanies.value,
         page: page.value,
+        per_page: perPage.value,
         sort,
     };
 
@@ -96,12 +101,9 @@ const newDomain = computed(() => newContact.value.email.split('@')[1]);
 <template>
     <Head title="Contacts" />
 
-    <PageHeader
-        title="Contacts"
-        :description="`${formatNumber(contacts.total)} contacts. No limit on how many you keep.`"
-    >
+    <PageHeader title="Contacts" :description="`${formatNumber(contacts.total)} contacts`">
         <template #actions>
-            <UButton label="Import" icon="i-lucide-upload" color="neutral" variant="outline" to="/imports" />
+            <UButton label="Import" icon="i-lucide-upload" color="neutral" variant="outline" to="/settings/imports" />
             <UButton label="Export CSV" icon="i-lucide-download" color="neutral" variant="outline" />
             <UButton label="New contact" icon="i-lucide-plus" @click="newOpen = true" />
         </template>
@@ -284,19 +286,7 @@ const newDomain = computed(() => newContact.value.email.split('@')[1]);
                     </div>
                 </template>
             </UTable>
-            <div class="flex items-center justify-between border-t border-default px-4 py-2.5 text-sm text-muted">
-                <span>
-                    {{ formatNumber((page - 1) * contacts.per_page + 1) }} to
-                    {{ formatNumber(Math.min(page * contacts.per_page, contacts.total)) }} of
-                    {{ formatNumber(contacts.total) }}
-                </span>
-                <UPagination
-                    v-model:page="page"
-                    :total="contacts.total"
-                    :items-per-page="contacts.per_page"
-                    size="sm"
-                />
-            </div>
+            <TablePagination v-model:page="page" v-model:per-page="perPage" :total="contacts.total" />
         </div>
     </section>
 

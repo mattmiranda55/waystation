@@ -69,10 +69,7 @@ const newListName = ref('');
 <template>
     <Head title="Lists and segments" />
 
-    <PageHeader
-        title="Lists and segments"
-        description="Static lists hold the contacts you add. Segments update on their own from filters."
-    >
+    <PageHeader title="Lists and segments">
         <template #actions>
             <UButton
                 label="New list"
@@ -156,10 +153,6 @@ const newListName = ref('');
                 </template>
             </UTable>
         </div>
-        <p class="text-xs text-muted">
-            Segments are recomputed every hour and again right before a campaign sends to them. Growth uses stored
-            membership history.
-        </p>
     </section>
 
     <UModal v-model:open="newListOpen" title="New static list">
@@ -168,9 +161,6 @@ const newListName = ref('');
                 <UFormField label="Name" required>
                     <UInput v-model="newListName" placeholder="Trade show: Web Summit" class="w-full" autofocus />
                 </UFormField>
-                <p class="text-xs text-muted">
-                    Add contacts from the list page, from a CSV import, or from a selection on the contacts page.
-                </p>
             </div>
         </template>
         <template #footer>

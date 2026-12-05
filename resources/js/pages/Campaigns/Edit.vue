@@ -113,7 +113,7 @@ const checklist = computed(() => [
 const ready = computed(() => checklist.value.every((item) => item.ok));
 
 const deliveryItems = [
-    { value: 'now', label: 'Send now', description: 'Starts as soon as you confirm, throttled to the SES send rate.' },
+    { value: 'now', label: 'Send now', description: 'Starts as soon as you confirm.' },
     { value: 'later', label: 'Schedule for later', description: 'Pick a date and time in the install timezone.' },
 ];
 
@@ -255,7 +255,7 @@ const sendLabel = computed(() => (delivery.value === 'now' ? 'Send campaign' : '
                     variant="subtle"
                     icon="i-lucide-triangle-alert"
                     title="This template has no unsubscribe link"
-                    description="Add {{unsubscribe_url}} to the template. Gmail and Yahoo require it for bulk mail."
+                    description="Add an unsubscribe link to the template. Campaigns can't send without one."
                 />
                 <div class="mt-4 overflow-hidden rounded-md border border-default bg-elevated/60 p-3">
                     <iframe
@@ -272,12 +272,12 @@ const sendLabel = computed(() => (delivery.value === 'now' ? 'Send campaign' : '
                 <USwitch
                     v-model="form.track_opens"
                     label="Track opens"
-                    description="Adds a tracking pixel. Likely machine opens, such as Apple Mail Privacy Protection, are flagged in the report."
+                    description="Likely machine opens are flagged in the report."
                 />
                 <USwitch
                     v-model="form.track_clicks"
                     label="Track clicks"
-                    description="Rewrites links to pass through Waystation before reaching their destination."
+                    description="Links pass through Waystation so clicks can be counted."
                 />
             </UCard>
 

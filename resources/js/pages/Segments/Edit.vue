@@ -363,8 +363,8 @@ const delta = props.preview.count - props.preview.saved_count;
                 icon="i-lucide-refresh-cw"
                 color="neutral"
                 variant="subtle"
-                title="When membership updates"
-                :description="`Recomputed every hour and right before a campaign sends to this segment. Last run ${formatDateTime(preview.last_computed_at)}, next ${formatDateTime(preview.next_computed_at)}.`"
+                title="Membership updates hourly and before each send"
+                :description="`Last run ${formatDateTime(preview.last_computed_at)}, next ${formatDateTime(preview.next_computed_at)}.`"
             />
 
             <section class="rounded-md border border-default bg-default p-4 text-sm">

@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
+import TablePagination from '@/components/TablePagination.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import type { Paginated } from '@/types';
@@ -25,6 +26,7 @@ const props = defineProps<{
 
 const search = ref(props.filters.search);
 const page = ref(props.companies.page);
+const perPage = ref(props.companies.per_page);
 const sorting = ref([{ id: 'name', desc: false }]);
 
 const columns: TableColumn<Company>[] = [
@@ -41,12 +43,16 @@ watch(search, () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(applyFilters, 300);
 });
-watch([page, sorting], applyFilters, { deep: true });
+watch([page, perPage, sorting], applyFilters, { deep: true });
 
 function applyFilters() {
     const sort = sorting.value.map((column) => (column.desc ? `-${column.id}` : column.id)).join(',');
 
-    router.get('/companies', { search: search.value, page: page.value, sort }, { preserveState: true, replace: true });
+    router.get(
+        '/companies',
+        { search: search.value, page: page.value, per_page: perPage.value, sort },
+        { preserveState: true, replace: true },
+    );
 }
 
 const newOpen = ref(false);
@@ -56,10 +62,7 @@ const newCompany = ref({ name: '', domain: '' });
 <template>
     <Head title="Companies" />
 
-    <PageHeader
-        title="Companies"
-        :description="`${formatNumber(companies.total)} companies. Contacts are linked by email domain.`"
-    >
+    <PageHeader title="Companies" :description="`${formatNumber(companies.total)} companies`">
         <template #actions>
             <UButton label="Export CSV" icon="i-lucide-download" color="neutral" variant="outline" />
             <UButton label="New company" icon="i-lucide-plus" @click="newOpen = true" />
@@ -105,19 +108,7 @@ const newCompany = ref({ name: '', domain: '' });
                     <span class="text-muted tabular-nums">{{ formatDateTime(row.original.last_activity_at) }}</span>
                 </template>
             </UTable>
-            <div class="flex items-center justify-between border-t border-default px-4 py-2.5 text-sm text-muted">
-                <span>
-                    {{ formatNumber((page - 1) * companies.per_page + 1) }} to
-                    {{ formatNumber(Math.min(page * companies.per_page, companies.total)) }} of
-                    {{ formatNumber(companies.total) }}
-                </span>
-                <UPagination
-                    v-model:page="page"
-                    :total="companies.total"
-                    :items-per-page="companies.per_page"
-                    size="sm"
-                />
-            </div>
+            <TablePagination v-model:page="page" v-model:per-page="perPage" :total="companies.total" />
         </div>
     </section>
 

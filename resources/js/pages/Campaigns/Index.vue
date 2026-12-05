@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 
 import CampaignStatusBadge, { type CampaignStatus } from '@/components/CampaignStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import TablePagination from '@/components/TablePagination.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import { formatDateTime, formatNumber, formatPercent } from '@/lib/format';
 import type { Paginated } from '@/types';
@@ -36,6 +37,7 @@ const props = defineProps<{
 const status = ref(props.filters.status);
 const search = ref(props.filters.search);
 const page = ref(props.campaigns.page);
+const perPage = ref(props.campaigns.per_page);
 const sorting = ref([{ id: 'when', desc: true }]);
 
 const statusLabels: Record<StatusFilter, string> = {
@@ -90,11 +92,11 @@ watch(search, () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(applyFilters, 300);
 });
-watch([status, page, sorting], applyFilters, { deep: true });
+watch([status, page, perPage, sorting], applyFilters, { deep: true });
 
 function applyFilters() {
     const sort = sorting.value.map((rule) => (rule.desc ? `-${rule.id}` : rule.id)).join(',');
-    const query = { status: status.value, search: search.value, page: page.value, sort };
+    const query = { status: status.value, search: search.value, page: page.value, per_page: perPage.value, sort };
 
     router.get('/campaigns', query, { preserveState: true, replace: true });
 }
@@ -103,7 +105,7 @@ function applyFilters() {
 <template>
     <Head title="Campaigns" />
 
-    <PageHeader title="Campaigns" description="Broadcast email sent through SES to a list or segment.">
+    <PageHeader title="Campaigns">
         <template #actions>
             <UButton label="New campaign" icon="i-lucide-plus" to="/campaigns/32/edit" />
         </template>
@@ -179,15 +181,7 @@ function applyFilters() {
                     </div>
                 </template>
             </UTable>
-            <div class="flex items-center justify-between border-t border-default px-4 py-2.5 text-sm text-muted">
-                <span>{{ formatNumber(campaigns.total) }} campaigns</span>
-                <UPagination
-                    v-model:page="page"
-                    :total="campaigns.total"
-                    :items-per-page="campaigns.per_page"
-                    size="sm"
-                />
-            </div>
+            <TablePagination v-model:page="page" v-model:per-page="perPage" :total="campaigns.total" />
         </div>
     </section>
 </template>

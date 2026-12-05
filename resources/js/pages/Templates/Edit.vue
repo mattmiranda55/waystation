@@ -75,12 +75,23 @@ const previewDoc = computed(() => {
     return withSamples(html.value);
 });
 
-const checks = computed(() => [
-    { label: 'Unsubscribe link in HTML', ok: html.value.includes('{{unsubscribe_url}}') },
-    { label: 'Unsubscribe link in plain text', ok: text.value.includes('{{unsubscribe_url}}') },
-    { label: 'Preferences link', ok: html.value.includes('{{preferences_url}}') },
-    { label: 'Plain-text part filled in', ok: text.value.trim().length > 0 },
-]);
+const problems = computed(() => {
+    const missing: string[] = [];
+
+    if (!html.value.includes('{{unsubscribe_url}}')) {
+        missing.push('Add an unsubscribe link to the HTML version.');
+    }
+    if (text.value.trim().length === 0) {
+        missing.push('Add a plain-text version. Some mail apps and spam filters expect one.');
+    } else if (!text.value.includes('{{unsubscribe_url}}')) {
+        missing.push('Add an unsubscribe link to the plain-text version.');
+    }
+    if (!html.value.includes('{{preferences_url}}')) {
+        missing.push('Add a link to the email preferences page so contacts can opt out of one type of email.');
+    }
+
+    return missing;
+});
 
 async function insert(key: string) {
     const target = editor.value;
@@ -127,9 +138,23 @@ async function insert(key: string) {
             <UInput v-model="name" class="w-full" />
         </UFormField>
         <UFormField label="Default subject" hint="Campaigns can override it">
-            <UInput v-model="subject" class="w-full" :ui="{ base: 'font-mono text-sm' }" />
+            <UInput v-model="subject" class="w-full" />
         </UFormField>
     </div>
+
+    <UAlert
+        v-if="problems.length"
+        color="warning"
+        variant="subtle"
+        icon="i-lucide-triangle-alert"
+        title="Campaigns can't use this template until these are fixed"
+    >
+        <template #description>
+            <ul class="list-disc pl-4">
+                <li v-for="problem in problems" :key="problem">{{ problem }}</li>
+            </ul>
+        </template>
+    </UAlert>
 
     <div class="grid gap-4 xl:grid-cols-2">
         <section class="flex min-w-0 flex-col overflow-hidden rounded-md border border-default bg-default">
@@ -156,26 +181,15 @@ async function insert(key: string) {
                 v-model="html"
                 spellcheck="false"
                 aria-label="HTML part"
-                class="h-[560px] w-full resize-none bg-elevated/40 p-4 font-mono text-[12.5px] leading-relaxed whitespace-pre text-highlighted outline-none"
+                class="h-[600px] w-full resize-none bg-elevated/40 p-4 font-mono text-[12.5px] leading-relaxed whitespace-pre text-highlighted outline-none"
             />
             <textarea
                 v-else
                 ref="editor"
                 v-model="text"
                 aria-label="Plain-text part"
-                class="h-[560px] w-full resize-none bg-elevated/40 p-4 font-mono text-[12.5px] leading-relaxed text-highlighted outline-none"
+                class="h-[600px] w-full resize-none bg-elevated/40 p-4 font-mono text-[12.5px] leading-relaxed text-highlighted outline-none"
             />
-            <div class="flex flex-wrap gap-x-4 gap-y-1 border-t border-default px-4 py-2.5 text-xs">
-                <span
-                    v-for="check in checks"
-                    :key="check.label"
-                    class="inline-flex items-center gap-1.5"
-                    :class="check.ok ? 'text-muted' : 'text-warning'"
-                >
-                    <UIcon :name="check.ok ? 'i-lucide-circle-check' : 'i-lucide-circle-alert'" class="size-3.5" />
-                    {{ check.label }}
-                </span>
-            </div>
         </section>
 
         <section class="flex min-w-0 flex-col overflow-hidden rounded-md border border-default bg-default">
@@ -201,9 +215,7 @@ async function insert(key: string) {
                 <UFormField label="Send to" help="Separate addresses with commas. Merge fields use the sample contact.">
                     <UInput v-model="testRecipients" class="w-full" />
                 </UFormField>
-                <p class="text-xs text-muted">
-                    Test emails go through SES like a real send, skip tracking and are marked [Test] in the subject.
-                </p>
+                <p class="text-xs text-muted">Test emails skip tracking and start with [Test] in the subject.</p>
             </div>
         </template>
         <template #footer>
