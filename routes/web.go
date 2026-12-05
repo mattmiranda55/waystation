@@ -28,6 +28,10 @@ func Mockups(route *routing.Router) {
 	for uri, component := range MockupPages {
 		route.Get(uri, mockups.Page(component))
 	}
+
+	route.Post("/logout", func(*web.Request) *web.Response {
+		return web.Redirect("/login")
+	})
 }
 
 var MockupPages = map[string]string{

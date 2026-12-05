@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui';
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import AppLogo from '@/components/AppLogo.vue';
@@ -86,6 +86,12 @@ const user = computed(() => page.props.auth.user);
 </script>
 
 <template>
+    <a
+        href="#main"
+        class="sr-only z-50 rounded-md bg-default px-3 py-2 text-sm font-medium text-highlighted ring ring-primary focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+    >
+        Skip to content
+    </a>
     <UDashboardGroup unit="rem">
         <UDashboardSidebar
             collapsible
@@ -96,7 +102,7 @@ const user = computed(() => page.props.auth.user);
             :ui="{ header: 'h-16', footer: 'flex-col items-stretch gap-3 border-t border-default py-3' }"
         >
             <template #header="{ collapsed }">
-                <Link href="/contacts" class="inline-flex px-1">
+                <Link href="/contacts" class="inline-flex px-1" aria-label="Waystation home">
                     <AppLogo :size="26" :wordmark="!collapsed" />
                 </Link>
             </template>
@@ -117,10 +123,10 @@ const user = computed(() => page.props.auth.user);
             </template>
 
             <template #footer="{ collapsed }">
-                <ThemeToggle v-if="!collapsed" />
+                <ThemeToggle :compact="collapsed" :class="collapsed && 'self-center'" />
                 <div v-if="user" class="flex items-center gap-2.5" :class="collapsed && 'justify-center'">
                     <UTooltip text="Your account" :content="{ side: 'right' }">
-                        <Link href="/account" class="shrink-0">
+                        <Link href="/account" class="shrink-0" aria-label="Your account">
                             <UAvatar :alt="user.name" size="sm" class="bg-primary/10 text-primary" />
                         </Link>
                     </UTooltip>
@@ -129,7 +135,14 @@ const user = computed(() => page.props.auth.user);
                         <div class="truncate text-xs text-muted capitalize">{{ user.role }}</div>
                     </Link>
                     <UTooltip v-if="!collapsed" text="Sign out">
-                        <UButton to="/login" icon="i-lucide-log-out" color="neutral" variant="ghost" size="sm" />
+                        <UButton
+                            icon="i-lucide-log-out"
+                            color="neutral"
+                            variant="ghost"
+                            size="sm"
+                            aria-label="Sign out"
+                            @click="router.post('/logout')"
+                        />
                     </UTooltip>
                 </div>
                 <UDashboardSidebarCollapse
@@ -146,9 +159,9 @@ const user = computed(() => page.props.auth.user);
                 </UDashboardNavbar>
             </template>
             <template #body>
-                <div class="mx-auto flex w-full max-w-7xl flex-col gap-6 py-2">
+                <main id="main" class="mx-auto flex w-full max-w-7xl flex-col gap-6 py-2" tabindex="-1">
                     <slot />
-                </div>
+                </main>
             </template>
         </UDashboardPanel>
     </UDashboardGroup>

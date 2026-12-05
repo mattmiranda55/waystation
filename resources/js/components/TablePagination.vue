@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue';
+import { computed } from 'vue';
 
 import { formatNumber } from '@/lib/format';
 
@@ -11,10 +11,6 @@ const sizes = [25, 50, 100, 250];
 
 const first = computed(() => (props.total === 0 ? 0 : (page.value - 1) * perPage.value + 1));
 const last = computed(() => Math.min(page.value * perPage.value, props.total));
-
-watch(perPage, () => {
-    page.value = 1;
-});
 </script>
 
 <template>
@@ -25,10 +21,10 @@ watch(perPage, () => {
             {{ formatNumber(first) }} to {{ formatNumber(last) }} of {{ formatNumber(total) }}
         </span>
         <div class="flex flex-wrap items-center gap-4">
-            <label class="flex items-center gap-2">
-                <span>Rows per page</span>
-                <USelect v-model="perPage" :items="sizes" size="sm" class="w-20" />
-            </label>
+            <div class="flex items-center gap-2">
+                <span aria-hidden="true">Rows per page</span>
+                <USelect v-model="perPage" :items="sizes" size="sm" class="w-20" aria-label="Rows per page" />
+            </div>
             <UPagination v-model:page="page" :total="total" :items-per-page="perPage" size="sm" />
         </div>
     </div>

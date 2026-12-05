@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onBeforeUnmount, ref } from 'vue';
 
 const props = withDefaults(defineProps<{ value: string; label?: string }>(), { label: 'Copy' });
 
 const copied = ref(false);
+let timer: ReturnType<typeof setTimeout>;
 
 async function copy() {
     await navigator.clipboard.writeText(props.value);
     copied.value = true;
-    setTimeout(() => (copied.value = false), 1500);
+    clearTimeout(timer);
+    timer = setTimeout(() => (copied.value = false), 1500);
 }
+
+onBeforeUnmount(() => clearTimeout(timer));
 </script>
 
 <template>
@@ -23,4 +27,5 @@ async function copy() {
             @click="copy"
         />
     </UTooltip>
+    <span class="sr-only" aria-live="polite">{{ copied ? 'Copied' : '' }}</span>
 </template>

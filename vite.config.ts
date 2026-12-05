@@ -36,6 +36,14 @@ export default defineConfig({
                     error: 'red',
                     neutral: 'mist',
                 },
+                table: {
+                    slots: {
+                        thead: 'bg-elevated/60',
+                        th: 'py-2 text-xs',
+                        td: 'py-3 whitespace-nowrap',
+                        empty: 'py-10',
+                    },
+                },
             },
             icon: { clientBundle: { scan: true } },
             autoImport: { dts: 'resources/js/types/auto-imports.d.ts' },

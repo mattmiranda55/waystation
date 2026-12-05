@@ -11,7 +11,7 @@ void createInertiaApp({
     serverHead: true,
     title: (title) => (title ? `${title} · Waystation` : 'Waystation'),
     progress: {
-        color: '#C2410C',
+        color: 'var(--ui-secondary)',
     },
     layout: (name) =>
         standalonePages.some((prefix) => name.startsWith(prefix)) ? RootLayout : [RootLayout, AppLayout],

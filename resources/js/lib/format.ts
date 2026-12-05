@@ -62,3 +62,11 @@ export const taskTypes: Record<TaskType, { label: string; icon: string }> = {
     email: { label: 'Email', icon: 'i-lucide-mail' },
     todo: { label: 'To-do', icon: 'i-lucide-square-check' },
 };
+
+export function plural(count: number, singular: string, pluralForm = `${singular}s`) {
+    return `${formatNumber(count)} ${count === 1 ? singular : pluralForm}`;
+}
+
+export function ratio(part: number, whole: number) {
+    return whole === 0 ? null : part / whole;
+}
