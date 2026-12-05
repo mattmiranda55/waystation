@@ -145,10 +145,7 @@ const user = computed(() => page.props.auth.user);
                         />
                     </UTooltip>
                 </div>
-                <UDashboardSidebarCollapse
-                    :class="collapsed ? 'self-center' : 'self-start'"
-                    :label="collapsed ? undefined : 'Collapse'"
-                />
+                <UDashboardSidebarCollapse :class="collapsed ? 'self-center' : 'self-start'" />
             </template>
         </UDashboardSidebar>
 
