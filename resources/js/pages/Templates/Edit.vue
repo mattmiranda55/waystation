@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { DropdownMenuItem } from '@nuxt/ui';
-import { Head } from '@inertiajs/vue3';
-import { computed, nextTick, ref, useTemplateRef } from 'vue';
+import type { DropdownMenuItem, FormError } from '@nuxt/ui';
+import { Head, router } from '@inertiajs/vue3';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, plural } from '@/lib/format';
 
 interface MergeField {
     group: string;
@@ -21,21 +21,104 @@ const props = defineProps<{
         html: string;
         text: string;
         campaigns_count: number;
+        active_campaigns: { id: number; name: string; status: string }[];
         updated_at: string;
         updated_by: { id: number; name: string };
     };
+    testRecipients: string[];
     mergeFields: MergeField[];
 }>();
 
-const name = ref(props.template.name);
-const subject = ref(props.template.subject);
-const html = ref(props.template.html);
-const text = ref(props.template.text);
+const toast = useToast();
+
+const form = ref({
+    name: props.template.name,
+    subject: props.template.subject,
+    html: props.template.html,
+    text: props.template.text,
+});
 const part = ref<'html' | 'text'>('html');
 const device = ref<'desktop' | 'mobile'>('desktop');
 const editor = useTemplateRef<HTMLTextAreaElement>('editor');
 const testOpen = ref(false);
-const testRecipients = ref('matt@example.com');
+const testRecipients = ref([...props.testRecipients]);
+
+const saved = ref(JSON.stringify(form.value));
+const dirty = computed(() => JSON.stringify(form.value) !== saved.value);
+
+const sampleName = computed(() =>
+    ['contact.first_name', 'contact.last_name']
+        .map((key) => props.mergeFields.find((field) => field.key === key)?.sample)
+        .filter(Boolean)
+        .join(' '),
+);
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validate(state: Partial<typeof form.value>): FormError[] {
+    if (!state.name || state.name.trim() === '') {
+        return [{ name: 'name', message: 'Give the template a name.' }];
+    }
+
+    return [];
+}
+
+function validateTest(): FormError[] {
+    if (testRecipients.value.length === 0) {
+        return [{ name: 'recipients', message: 'Add at least one address.' }];
+    }
+    const invalid = testRecipients.value.filter((email) => !emailPattern.test(email));
+    if (invalid.length > 0) {
+        return [{ name: 'recipients', message: `Check ${invalid.join(', ')}.` }];
+    }
+
+    return [];
+}
+
+function save() {
+    saved.value = JSON.stringify(form.value);
+    toast.add({ title: 'Template saved', icon: 'i-lucide-check' });
+}
+
+function discardChanges() {
+    form.value = {
+        name: props.template.name,
+        subject: props.template.subject,
+        html: props.template.html,
+        text: props.template.text,
+    };
+    saved.value = JSON.stringify(form.value);
+}
+
+function sendTest() {
+    testOpen.value = false;
+    toast.add({
+        title: 'Test sent',
+        description: `Sent to ${plural(testRecipients.value.length, 'address', 'addresses')}.`,
+    });
+}
+
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+    if (dirty.value) {
+        event.preventDefault();
+    }
+}
+
+let removeRouterGuard: () => void;
+
+onMounted(() => {
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    removeRouterGuard = router.on('before', () => {
+        if (dirty.value) {
+            return window.confirm('You have unsaved changes. Leave without saving?');
+        }
+    });
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('beforeunload', warnBeforeUnload);
+    removeRouterGuard();
+});
 
 const parts = [
     { value: 'html', label: 'HTML', icon: 'i-lucide-code' },
@@ -68,25 +151,26 @@ function withSamples(source: string) {
 
 const previewDoc = computed(() => {
     if (part.value === 'text') {
-        const escaped = withSamples(text.value).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+        const escaped = withSamples(form.value.text).replaceAll('&', '&amp;').replaceAll('<', '&lt;');
         return `<pre style="font:14px/1.6 ui-monospace,monospace;padding:24px;white-space:pre-wrap;margin:0">${escaped}</pre>`;
     }
 
-    return withSamples(html.value);
+    return withSamples(form.value.html);
 });
 
 const problems = computed(() => {
     const missing: string[] = [];
+    const { html, text } = form.value;
 
-    if (!html.value.includes('{{unsubscribe_url}}')) {
+    if (!html.includes('{{unsubscribe_url}}')) {
         missing.push('Add an unsubscribe link to the HTML version.');
     }
-    if (text.value.trim().length === 0) {
+    if (text.trim().length === 0) {
         missing.push('Add a plain-text version. Some mail apps and spam filters expect one.');
-    } else if (!text.value.includes('{{unsubscribe_url}}')) {
+    } else if (!text.includes('{{unsubscribe_url}}')) {
         missing.push('Add an unsubscribe link to the plain-text version.');
     }
-    if (!html.value.includes('{{preferences_url}}')) {
+    if (!html.includes('{{preferences_url}}')) {
         missing.push('Add a link to the email preferences page so contacts can opt out of one type of email.');
     }
 
@@ -102,8 +186,8 @@ async function insert(key: string) {
     const token = `{{${key}}}`;
     const start = target.selectionStart;
     const end = target.selectionEnd;
-    const source = part.value === 'html' ? html : text;
-    source.value = source.value.slice(0, start) + token + source.value.slice(end);
+    const field = part.value;
+    form.value[field] = form.value[field].slice(0, start) + token + form.value[field].slice(end);
 
     await nextTick();
     target.focus();
@@ -114,10 +198,13 @@ async function insert(key: string) {
 <template>
     <Head :title="`Edit ${template.name}`" />
 
-    <PageHeader :title="name" :back="{ href: '/templates', label: 'Templates' }">
+    <PageHeader :title="form.name" :back="{ href: '/templates', label: 'Templates' }">
+        <template #badges>
+            <UBadge v-if="dirty" label="Unsaved changes" color="warning" variant="subtle" size="sm" />
+        </template>
         <template #meta>
             <p class="mt-1 text-sm text-muted">
-                Used by {{ template.campaigns_count }} campaigns. Last saved
+                Used by {{ plural(template.campaigns_count, 'campaign') }}. Last saved
                 {{ formatDateTime(template.updated_at) }} by {{ template.updated_by.name }}.
             </p>
         </template>
@@ -129,18 +216,45 @@ async function insert(key: string) {
                 variant="outline"
                 @click="testOpen = true"
             />
-            <UButton label="Save template" icon="i-lucide-check" />
+            <UButton
+                label="Discard changes"
+                color="neutral"
+                variant="ghost"
+                :disabled="!dirty"
+                @click="discardChanges"
+            />
+            <UButton
+                type="submit"
+                form="template-form"
+                label="Save template"
+                icon="i-lucide-check"
+                loading-auto
+                :disabled="!dirty"
+            />
         </template>
     </PageHeader>
 
-    <div class="grid gap-4 md:grid-cols-2">
-        <UFormField label="Template name">
-            <UInput v-model="name" class="w-full" />
+    <UAlert
+        v-if="template.active_campaigns.length"
+        color="info"
+        variant="subtle"
+        icon="i-lucide-info"
+        title="Saving changes the email for campaigns that haven't sent yet"
+    >
+        <template #description>
+            {{ template.active_campaigns.map((campaign) => campaign.name).join(', ') }} will use the new version. Sent
+            campaigns keep the version they sent with.
+        </template>
+    </UAlert>
+
+    <UForm id="template-form" :state="form" :validate="validate" class="grid gap-4 md:grid-cols-2" @submit="save">
+        <UFormField label="Template name" name="name">
+            <UInput v-model="form.name" class="w-full" />
         </UFormField>
-        <UFormField label="Default subject" hint="Campaigns can override it">
-            <UInput v-model="subject" class="w-full" />
+        <UFormField label="Default subject" name="subject" hint="Campaigns can override it">
+            <UInput v-model="form.subject" class="w-full" />
         </UFormField>
-    </div>
+    </UForm>
 
     <UAlert
         v-if="problems.length"
@@ -157,7 +271,9 @@ async function insert(key: string) {
     </UAlert>
 
     <div class="grid gap-4 xl:grid-cols-2">
-        <section class="flex min-w-0 flex-col overflow-hidden rounded-md border border-default bg-default">
+        <section
+            class="flex min-w-0 flex-col overflow-hidden rounded-md border border-default bg-default focus-within:border-primary focus-within:ring-1 focus-within:ring-primary"
+        >
             <div class="flex items-center justify-between gap-2 border-b border-default px-3 py-2">
                 <UTabs v-model="part" :items="parts" :content="false" size="xs" />
                 <UDropdownMenu
@@ -178,7 +294,7 @@ async function insert(key: string) {
             <textarea
                 v-if="part === 'html'"
                 ref="editor"
-                v-model="html"
+                v-model="form.html"
                 spellcheck="false"
                 aria-label="HTML part"
                 class="h-[600px] w-full resize-none bg-elevated/40 p-4 font-mono text-[12.5px] leading-relaxed whitespace-pre text-highlighted outline-none"
@@ -186,7 +302,7 @@ async function insert(key: string) {
             <textarea
                 v-else
                 ref="editor"
-                v-model="text"
+                v-model="form.text"
                 aria-label="Plain-text part"
                 class="h-[600px] w-full resize-none bg-elevated/40 p-4 font-mono text-[12.5px] leading-relaxed text-highlighted outline-none"
             />
@@ -194,7 +310,7 @@ async function insert(key: string) {
 
         <section class="flex min-w-0 flex-col overflow-hidden rounded-md border border-default bg-default">
             <div class="flex items-center justify-between gap-2 border-b border-default px-3 py-2">
-                <span class="text-sm text-muted">Preview with sample data for Javier Alvarez</span>
+                <span class="text-sm text-muted">Preview with sample data for {{ sampleName }}</span>
                 <UTabs v-model="device" :items="devices" :content="false" size="xs" />
             </div>
             <div class="flex h-[600px] justify-center overflow-auto bg-elevated/60 p-4">
@@ -202,27 +318,45 @@ async function insert(key: string) {
                     :srcdoc="previewDoc"
                     title="Template preview"
                     sandbox=""
-                    class="h-full rounded-md border border-default bg-white shadow-sm transition-[width]"
+                    class="h-full rounded-md border border-default bg-white shadow-sm transition-[width] motion-reduce:transition-none"
                     :class="device === 'mobile' ? 'w-[375px]' : 'w-full'"
                 />
             </div>
         </section>
     </div>
 
-    <UModal v-model:open="testOpen" title="Send a test email">
+    <UModal v-model:open="testOpen" title="Send a test email" :ui="{ footer: 'justify-end' }">
         <template #body>
-            <div class="flex flex-col gap-4">
-                <UFormField label="Send to" help="Separate addresses with commas. Merge fields use the sample contact.">
-                    <UInput v-model="testRecipients" class="w-full" />
-                </UFormField>
-                <p class="text-xs text-muted">Test emails skip tracking and start with [Test] in the subject.</p>
-            </div>
+            <UForm
+                id="template-test-form"
+                :state="{ recipients: testRecipients }"
+                :validate="validateTest"
+                @submit="sendTest"
+            >
+                <div class="flex flex-col gap-4">
+                    <UFormField
+                        label="Send to"
+                        name="recipients"
+                        help="Press Enter or comma after each address. Merge fields use the sample contact."
+                    >
+                        <UInputTags
+                            v-model="testRecipients"
+                            placeholder="name@example.com"
+                            add-on-paste
+                            add-on-blur
+                            :delimiter="/[,\s]+/"
+                            class="w-full"
+                            autocomplete="off"
+                            spellcheck="false"
+                        />
+                    </UFormField>
+                    <p class="text-xs text-muted">Test emails skip tracking and start with [Test] in the subject.</p>
+                </div>
+            </UForm>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="testOpen = false" />
-                <UButton label="Send test" icon="i-lucide-send" @click="testOpen = false" />
-            </div>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="testOpen = false" />
+            <UButton type="submit" form="template-test-form" label="Send test" icon="i-lucide-send" loading-auto />
         </template>
     </UModal>
 </template>

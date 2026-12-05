@@ -20,6 +20,7 @@
         "updated_by": { "id": 1, "name": "Matt Miranda" }
     },
     "timezone": "America/New_York",
+    "testRecipients": ["matt@example.com", "priya@northwind.io"],
     "sendingDomains": [
         { "domain": "mail.northwind-crm.com", "verified": true },
         { "domain": "news.northwind.io", "verified": false }

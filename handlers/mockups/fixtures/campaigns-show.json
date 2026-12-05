@@ -50,7 +50,17 @@
     ],
     "filters": {
         "activity": "all",
-        "search": ""
+        "search": "",
+        "sort": ""
+    },
+    "activityCounts": {
+        "all": 18240,
+        "opened": 4980,
+        "clicked": 1288,
+        "not_opened": 12932,
+        "bounced": 328,
+        "unsubscribed": 96,
+        "complained": 4
     },
     "recipients": {
         "total": 18240,

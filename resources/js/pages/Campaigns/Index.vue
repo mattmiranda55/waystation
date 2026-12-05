@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
-import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { Head, Link } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 import CampaignStatusBadge, { type CampaignStatus } from '@/components/CampaignStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TablePagination from '@/components/TablePagination.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import { formatDateTime, formatNumber, formatPercent } from '@/lib/format';
+import { useServerTable } from '@/lib/serverTable';
 import type { Paginated } from '@/types';
 
 interface Campaign {
@@ -29,16 +30,22 @@ interface Campaign {
 type StatusFilter = 'all' | CampaignStatus;
 
 const props = defineProps<{
-    filters: { status: StatusFilter; search: string };
+    filters: { status: StatusFilter; search: string; sort: string };
     counts: Record<StatusFilter, number>;
     campaigns: Paginated & { data: Campaign[] };
 }>();
 
 const status = ref(props.filters.status);
 const search = ref(props.filters.search);
-const page = ref(props.campaigns.page);
-const perPage = ref(props.campaigns.per_page);
-const sorting = ref([{ id: 'when', desc: true }]);
+
+const { page, perPage, sorting } = useServerTable({
+    url: () => '/campaigns',
+    page: props.campaigns.page,
+    perPage: props.campaigns.per_page,
+    sort: props.filters.sort,
+    filters: { status },
+    search,
+});
 
 const statusLabels: Record<StatusFilter, string> = {
     all: 'All',
@@ -56,27 +63,7 @@ const tabs = computed(() =>
     })),
 );
 
-const rows = computed(() =>
-    props.campaigns.data.filter((campaign) => status.value === 'all' || campaign.status === status.value),
-);
-
-const right = { class: { th: 'text-right', td: 'text-right' } };
-
-const columns: TableColumn<Campaign>[] = [
-    { accessorKey: 'name', header: 'Campaign' },
-    { accessorKey: 'status', header: 'Status' },
-    { id: 'audience', header: 'Audience' },
-    { accessorKey: 'recipients', header: 'Recipients', meta: right },
-    { accessorKey: 'open_rate', header: 'Opens', meta: right },
-    { accessorKey: 'click_rate', header: 'Clicks', meta: right },
-    { id: 'when', header: 'Sent or scheduled' },
-];
-
-function href(campaign: Campaign) {
-    return campaign.status === 'draft' ? `/campaigns/${campaign.id}/edit` : `/campaigns/${campaign.id}`;
-}
-
-function when(campaign: Campaign) {
+function lastActivity(campaign: Campaign) {
     if (campaign.sent_at) {
         return { label: 'Sent', at: campaign.sent_at };
     }
@@ -87,18 +74,33 @@ function when(campaign: Campaign) {
     return { label: 'Edited', at: campaign.updated_at };
 }
 
-let searchTimer: ReturnType<typeof setTimeout>;
-watch(search, () => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(applyFilters, 300);
-});
-watch([status, page, perPage, sorting], applyFilters, { deep: true });
+const rows = computed(() =>
+    props.campaigns.data.map((campaign) => ({ ...campaign, activity: lastActivity(campaign) })),
+);
 
-function applyFilters() {
-    const sort = sorting.value.map((rule) => (rule.desc ? `-${rule.id}` : rule.id)).join(',');
-    const query = { status: status.value, search: search.value, page: page.value, per_page: perPage.value, sort };
+type Row = (typeof rows.value)[number];
 
-    router.get('/campaigns', query, { preserveState: true, replace: true });
+const right = { class: { th: 'text-right', td: 'text-right' } };
+
+const columns: TableColumn<Row>[] = [
+    { accessorKey: 'name', header: 'Campaign' },
+    { accessorKey: 'status', header: 'Status' },
+    { id: 'audience', header: 'Audience' },
+    { accessorKey: 'recipients', header: 'Recipients', meta: right },
+    { accessorKey: 'open_rate', header: 'Opens', meta: right },
+    { accessorKey: 'click_rate', header: 'Clicks', meta: right },
+    { id: 'when', header: 'Last activity' },
+];
+
+const filtered = computed(() => status.value !== 'all' || search.value !== '');
+
+function href(campaign: Campaign) {
+    return campaign.status === 'draft' ? `/campaigns/${campaign.id}/edit` : `/campaigns/${campaign.id}`;
+}
+
+function clearFilters() {
+    status.value = 'all';
+    search.value = '';
 }
 </script>
 
@@ -117,7 +119,8 @@ function applyFilters() {
             <UInput
                 v-model="search"
                 icon="i-lucide-search"
-                placeholder="Search name or subject"
+                placeholder="Search name or subject…"
+                aria-label="Search campaigns"
                 class="w-full sm:w-72"
             />
         </div>
@@ -128,8 +131,6 @@ function applyFilters() {
                 :data="rows"
                 :columns="columns"
                 :sorting-options="{ manualSorting: true }"
-                empty="No campaigns match these filters."
-                :ui="{ th: 'py-2 text-xs', td: 'py-3 whitespace-nowrap', thead: 'bg-elevated/60' }"
             >
                 <template #name-header="{ column }"><SortHeader :column="column" label="Campaign" /></template>
                 <template #recipients-header="{ column }">
@@ -137,6 +138,7 @@ function applyFilters() {
                 </template>
                 <template #open_rate-header="{ column }"><SortHeader :column="column" label="Opens" /></template>
                 <template #click_rate-header="{ column }"><SortHeader :column="column" label="Clicks" /></template>
+                <template #when-header="{ column }"><SortHeader :column="column" label="Last activity" /></template>
 
                 <template #name-cell="{ row }">
                     <Link :href="href(row.original)" class="group block max-w-md">
@@ -166,18 +168,35 @@ function applyFilters() {
                     <span v-if="row.original.open_rate !== null" class="tabular-nums">
                         {{ formatPercent(row.original.open_rate) }}
                     </span>
-                    <span v-else class="text-dimmed">Not sent</span>
+                    <span v-else class="text-muted">Not sent</span>
                 </template>
                 <template #click_rate-cell="{ row }">
                     <span v-if="row.original.click_rate !== null" class="tabular-nums">
                         {{ formatPercent(row.original.click_rate) }}
                     </span>
-                    <span v-else class="text-dimmed">Not sent</span>
+                    <span v-else class="text-muted">Not sent</span>
                 </template>
                 <template #when-cell="{ row }">
-                    <div class="text-highlighted tabular-nums">{{ formatDateTime(when(row.original).at) }}</div>
+                    <div class="text-highlighted tabular-nums">{{ formatDateTime(row.original.activity.at) }}</div>
                     <div class="text-xs text-muted">
-                        {{ when(row.original).label }} by {{ row.original.updated_by.name }}
+                        {{ row.original.activity.label }} by {{ row.original.updated_by.name }}
+                    </div>
+                </template>
+
+                <template #empty>
+                    <div v-if="filtered" class="flex flex-col items-center gap-3">
+                        <p class="text-sm text-muted">No campaigns match these filters.</p>
+                        <UButton
+                            label="Clear filters"
+                            color="neutral"
+                            variant="outline"
+                            size="sm"
+                            @click="clearFilters"
+                        />
+                    </div>
+                    <div v-else class="flex flex-col items-center gap-3">
+                        <p class="text-sm text-muted">No campaigns yet. Create one to send to a list or segment.</p>
+                        <UButton label="New campaign" icon="i-lucide-plus" size="sm" to="/campaigns/32/edit" />
                     </div>
                 </template>
             </UTable>

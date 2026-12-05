@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import type { FormError } from '@nuxt/ui';
+import { CalendarDate, DateFormatter, Time, toCalendarDateTime } from '@internationalized/date';
+import { Head, router } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 
 import CampaignStatusBadge, { type CampaignStatus } from '@/components/CampaignStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
-import { formatDateTime, formatNumber } from '@/lib/format';
+import { formatDateTime, formatNumber, plural } from '@/lib/format';
 
 interface Audience {
     key: string;
@@ -49,15 +51,25 @@ const props = defineProps<{
     audiences: Audience[];
     subscriptionTypes: { id: number; name: string; description: string }[];
     templates: Template[];
+    testRecipients: string[];
 }>();
+
+const toast = useToast();
 
 const form = ref({ ...props.campaign });
 const delivery = ref<'now' | 'later'>('later');
-const sendDate = ref('2026-12-10');
-const sendTime = ref('10:00');
+const sendDate = shallowRef(new CalendarDate(2026, 12, 10));
+const sendTime = shallowRef(new Time(10, 0));
 const testOpen = ref(false);
-const testRecipients = ref('matt@example.com, priya@northwind.io');
+const testRecipients = ref([...props.testRecipients]);
 const reviewOpen = ref(false);
+
+function snapshot() {
+    return JSON.stringify([form.value, delivery.value, sendDate.value.toString(), sendTime.value.toString()]);
+}
+
+const saved = ref(snapshot());
+const dirty = computed(() => snapshot() !== saved.value);
 
 const domainItems = computed(() =>
     props.sendingDomains.map((domain) => ({
@@ -117,7 +129,101 @@ const deliveryItems = [
     { value: 'later', label: 'Schedule for later', description: 'Pick a date and time in the install timezone.' },
 ];
 
-const sendLabel = computed(() => (delivery.value === 'now' ? 'Send campaign' : 'Schedule campaign'));
+const sendLabel = computed(() => (delivery.value === 'now' ? 'Review and send' : 'Review and schedule'));
+
+const scheduleFormat = computed(
+    () => new DateFormatter('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: props.timezone }),
+);
+const scheduleLabel = computed(() =>
+    scheduleFormat.value.format(toCalendarDateTime(sendDate.value, sendTime.value).toDate(props.timezone)),
+);
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const invalidTestRecipients = computed(() => testRecipients.value.filter((email) => !emailPattern.test(email)));
+
+function validate(state: Partial<typeof form.value>): FormError[] {
+    const errors: FormError[] = [];
+    if (!state.name || state.name.trim() === '') {
+        errors.push({ name: 'name', message: 'Give the campaign a name.' });
+    }
+    if (!state.subject || state.subject.trim() === '') {
+        errors.push({ name: 'subject', message: 'Add a subject line.' });
+    }
+    if (state.reply_to && !emailPattern.test(state.reply_to)) {
+        errors.push({ name: 'reply_to', message: 'Enter a valid email address.' });
+    }
+
+    return errors;
+}
+
+function validateTest(): FormError[] {
+    if (testRecipients.value.length === 0) {
+        return [{ name: 'recipients', message: 'Add at least one address.' }];
+    }
+    if (invalidTestRecipients.value.length > 0) {
+        return [{ name: 'recipients', message: `Check ${invalidTestRecipients.value.join(', ')}.` }];
+    }
+
+    return [];
+}
+
+function saveDraft() {
+    saved.value = snapshot();
+    toast.add({ title: 'Draft saved', icon: 'i-lucide-check' });
+}
+
+function discardChanges() {
+    form.value = { ...props.campaign };
+    delivery.value = 'later';
+    sendDate.value = new CalendarDate(2026, 12, 10);
+    sendTime.value = new Time(10, 0);
+    saved.value = snapshot();
+}
+
+function sendTest() {
+    form.value.last_test_sent_at = new Date().toISOString();
+    testOpen.value = false;
+    toast.add({
+        title: 'Test sent',
+        description: `Sent to ${plural(testRecipients.value.length, 'address', 'addresses')}.`,
+    });
+}
+
+function confirmSend() {
+    reviewOpen.value = false;
+    saved.value = snapshot();
+    toast.add({
+        title: delivery.value === 'now' ? 'Campaign is sending' : 'Campaign scheduled',
+        description:
+            delivery.value === 'now'
+                ? `Sending to ${plural(recipients.value, 'contact')}.`
+                : `Sending starts ${scheduleLabel.value}.`,
+    });
+}
+
+const unsavedMessage = 'You have unsaved changes. Leave without saving?';
+
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+    if (dirty.value) {
+        event.preventDefault();
+    }
+}
+
+let removeRouterGuard: () => void;
+
+onMounted(() => {
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    removeRouterGuard = router.on('before', () => {
+        if (dirty.value) {
+            return window.confirm(unsavedMessage);
+        }
+    });
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('beforeunload', warnBeforeUnload);
+    removeRouterGuard();
+});
 </script>
 
 <template>
@@ -126,6 +232,7 @@ const sendLabel = computed(() => (delivery.value === 'now' ? 'Send campaign' : '
     <PageHeader :title="form.name" :back="{ href: '/campaigns', label: 'Campaigns' }">
         <template #badges>
             <CampaignStatusBadge :status="campaign.status" />
+            <UBadge v-if="dirty" label="Unsaved changes" color="warning" variant="subtle" size="sm" />
         </template>
         <template #meta>
             <p class="mt-1 text-sm text-muted">
@@ -140,39 +247,69 @@ const sendLabel = computed(() => (delivery.value === 'now' ? 'Send campaign' : '
                 variant="outline"
                 @click="testOpen = true"
             />
-            <UButton label="Save draft" color="neutral" variant="outline" />
-            <UButton :label="`Review and ${delivery === 'now' ? 'send' : 'schedule'}`" @click="reviewOpen = true" />
+            <UButton
+                label="Discard changes"
+                color="neutral"
+                variant="ghost"
+                :disabled="!dirty"
+                @click="discardChanges"
+            />
+            <UButton
+                type="submit"
+                form="campaign-form"
+                label="Save draft"
+                color="neutral"
+                variant="outline"
+                loading-auto
+                :disabled="!dirty"
+            />
         </template>
     </PageHeader>
 
     <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div class="flex flex-col gap-6">
-            <UCard title="Details" :ui="{ body: 'grid gap-4 sm:grid-cols-2' }">
-                <UFormField label="Campaign name" help="Only your team sees this." class="sm:col-span-2">
+        <UForm id="campaign-form" :state="form" :validate="validate" class="flex flex-col gap-6" @submit="saveDraft">
+            <UCard :ui="{ body: 'grid gap-4 sm:grid-cols-2' }">
+                <template #header>
+                    <h2 class="text-sm font-semibold text-highlighted">Details</h2>
+                </template>
+                <UFormField label="Campaign name" name="name" help="Only your team sees this." class="sm:col-span-2">
                     <UInput v-model="form.name" class="w-full" />
                 </UFormField>
-                <UFormField label="From name">
+                <UFormField label="From name" name="from_name">
                     <UInput v-model="form.from_name" class="w-full" />
                 </UFormField>
-                <UFormField label="From address">
+                <UFormField label="From address" name="from_local">
                     <UFieldGroup class="w-full">
-                        <UInput v-model="form.from_local" class="w-28" />
+                        <UInput
+                            v-model="form.from_local"
+                            class="w-28"
+                            aria-label="Mailbox name"
+                            autocomplete="off"
+                            spellcheck="false"
+                        />
                         <USelect
                             v-model="form.from_domain"
                             :items="domainItems"
                             class="flex-1"
                             icon="i-lucide-at-sign"
+                            aria-label="Sending domain"
                         />
                     </UFieldGroup>
                 </UFormField>
-                <UFormField label="Reply-to" class="sm:col-span-2">
-                    <UInput v-model="form.reply_to" type="email" class="w-full" />
+                <UFormField label="Reply-to" name="reply_to" class="sm:col-span-2">
+                    <UInput v-model="form.reply_to" type="email" class="w-full" autocomplete="off" spellcheck="false" />
                 </UFormField>
-                <UFormField label="Subject" class="sm:col-span-2" :hint="`${form.subject.length} characters`">
+                <UFormField
+                    label="Subject"
+                    name="subject"
+                    class="sm:col-span-2"
+                    :hint="`${form.subject.length} characters`"
+                >
                     <UInput v-model="form.subject" class="w-full" />
                 </UFormField>
                 <UFormField
                     label="Preheader"
+                    name="preheader"
                     help="Shown after the subject in most inboxes."
                     class="sm:col-span-2"
                     :hint="`${form.preheader.length} characters`"
@@ -181,18 +318,25 @@ const sendLabel = computed(() => (delivery.value === 'now' ? 'Send campaign' : '
                 </UFormField>
             </UCard>
 
-            <UCard title="Audience">
+            <UCard>
+                <template #header>
+                    <h2 class="text-sm font-semibold text-highlighted">Audience</h2>
+                </template>
                 <div class="grid gap-4 sm:grid-cols-2">
-                    <UFormField label="Send to">
+                    <UFormField label="Send to" name="audience_key">
                         <USelectMenu
                             v-model="form.audience_key"
                             :items="audienceItems"
                             value-key="value"
                             class="w-full"
-                            :search-input="{ placeholder: 'Search lists and segments' }"
+                            :search-input="{ placeholder: 'Search lists and segments…' }"
                         />
                     </UFormField>
-                    <UFormField label="Subscription type" help="Contacts who opted out of this type are skipped.">
+                    <UFormField
+                        label="Subscription type"
+                        name="subscription_type_id"
+                        help="Contacts who opted out of this type are skipped."
+                    >
                         <USelect
                             v-model="form.subscription_type_id"
                             :items="subscriptionItems"
@@ -203,30 +347,26 @@ const sendLabel = computed(() => (delivery.value === 'now' ? 'Send campaign' : '
                 </div>
                 <dl
                     v-if="audience"
-                    class="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-default bg-(--ui-border) sm:grid-cols-4"
+                    class="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-md border border-default bg-(--ui-border)"
                 >
                     <div class="bg-default px-4 py-3">
                         <dt class="text-xs text-muted">In {{ audience.type === 'list' ? 'list' : 'segment' }}</dt>
-                        <dd class="mt-1 text-lg font-semibold text-highlighted tabular-nums">
+                        <dd class="mt-1 font-semibold text-highlighted tabular-nums">
                             {{ formatNumber(audience.contacts) }}
                         </dd>
                     </div>
                     <div class="bg-default px-4 py-3">
                         <dt class="text-xs text-muted">Suppressed</dt>
-                        <dd class="mt-1 text-lg font-semibold text-highlighted tabular-nums">
+                        <dd class="mt-1 font-semibold text-highlighted tabular-nums">
                             {{ formatNumber(audience.suppressed) }}
                         </dd>
                     </div>
                     <div class="bg-default px-4 py-3">
-                        <dt class="text-xs text-muted">Opted out of {{ subscriptionType?.name }}</dt>
-                        <dd class="mt-1 text-lg font-semibold text-highlighted tabular-nums">
+                        <dt class="text-xs text-muted">
+                            {{ subscriptionType ? `Opted out of ${subscriptionType.name}` : 'Opted out' }}
+                        </dt>
+                        <dd class="mt-1 font-semibold text-highlighted tabular-nums">
                             {{ formatNumber(audience.opted_out) }}
-                        </dd>
-                    </div>
-                    <div class="bg-primary/10 px-4 py-3">
-                        <dt class="text-xs text-primary">Will receive</dt>
-                        <dd class="mt-1 text-lg font-semibold text-primary tabular-nums">
-                            {{ formatNumber(recipients) }}
                         </dd>
                     </div>
                 </dl>
@@ -235,12 +375,16 @@ const sendLabel = computed(() => (delivery.value === 'now' ? 'Send campaign' : '
                 </p>
             </UCard>
 
-            <UCard title="Content">
+            <UCard>
+                <template #header>
+                    <h2 class="text-sm font-semibold text-highlighted">Content</h2>
+                </template>
                 <div class="flex flex-wrap items-end gap-3">
-                    <UFormField label="Template" class="min-w-64 flex-1">
+                    <UFormField label="Template" name="template_id" class="min-w-64 flex-1">
                         <USelect v-model="form.template_id" :items="templateItems" value-key="value" class="w-full" />
                     </UFormField>
                     <UButton
+                        v-if="template"
                         :to="`/templates/${form.template_id}/edit`"
                         label="Edit template"
                         icon="i-lucide-pencil"
@@ -265,10 +409,16 @@ const sendLabel = computed(() => (delivery.value === 'now' ? 'Send campaign' : '
                         sandbox=""
                         class="h-[440px] w-full rounded bg-white"
                     />
+                    <div v-else class="flex h-[440px] items-center justify-center text-sm text-muted">
+                        Choose a template to preview it.
+                    </div>
                 </div>
             </UCard>
 
-            <UCard title="Tracking" :ui="{ body: 'flex flex-col gap-4' }">
+            <UCard :ui="{ body: 'flex flex-col gap-4' }">
+                <template #header>
+                    <h2 class="text-sm font-semibold text-highlighted">Tracking</h2>
+                </template>
                 <USwitch
                     v-model="form.track_opens"
                     label="Track opens"
@@ -281,20 +431,25 @@ const sendLabel = computed(() => (delivery.value === 'now' ? 'Send campaign' : '
                 />
             </UCard>
 
-            <UCard title="Delivery">
+            <UCard>
+                <template #header>
+                    <h2 class="text-sm font-semibold text-highlighted">Delivery</h2>
+                </template>
                 <URadioGroup
                     v-model="delivery"
                     :items="deliveryItems"
                     value-key="value"
                     variant="card"
                     orientation="horizontal"
+                    legend="When to send"
+                    :ui="{ legend: 'sr-only' }"
                 />
                 <div v-if="delivery === 'later'" class="mt-4 flex flex-wrap items-end gap-3">
-                    <UFormField label="Date">
-                        <UInput v-model="sendDate" type="date" />
+                    <UFormField label="Date" name="send_date">
+                        <UInputDate v-model="sendDate" />
                     </UFormField>
-                    <UFormField label="Time">
-                        <UInput v-model="sendTime" type="time" />
+                    <UFormField label="Time" name="send_time">
+                        <UInputTime v-model="sendTime" />
                     </UFormField>
                     <p class="pb-2 text-sm text-muted">
                         <UIcon name="i-lucide-globe" class="mr-1 inline size-3.5 align-[-2px]" />
@@ -302,7 +457,7 @@ const sendLabel = computed(() => (delivery.value === 'now' ? 'Send campaign' : '
                     </p>
                 </div>
             </UCard>
-        </div>
+        </UForm>
 
         <aside class="flex flex-col gap-4 lg:sticky lg:top-4">
             <UCard :ui="{ body: 'flex flex-col gap-4' }">
@@ -311,7 +466,8 @@ const sendLabel = computed(() => (delivery.value === 'now' ? 'Send campaign' : '
                     <div class="text-3xl font-semibold text-highlighted tabular-nums">
                         {{ formatNumber(recipients) }}
                     </div>
-                    <div class="text-xs text-muted">contacts in {{ audience?.name }}</div>
+                    <div v-if="audience" class="text-xs text-muted">contacts in {{ audience.name }}</div>
+                    <div v-else class="text-xs text-muted">Choose an audience.</div>
                 </div>
                 <dl class="flex flex-col gap-2.5 text-sm">
                     <div>
@@ -326,77 +482,95 @@ const sendLabel = computed(() => (delivery.value === 'now' ? 'Send campaign' : '
                     </div>
                     <div>
                         <dt class="text-xs text-muted">Sent under</dt>
-                        <dd class="text-highlighted">{{ subscriptionType?.name }}</dd>
+                        <dd v-if="subscriptionType" class="text-highlighted">{{ subscriptionType.name }}</dd>
+                        <dd v-else class="text-muted">No subscription type</dd>
                     </div>
                     <div>
                         <dt class="text-xs text-muted">Delivery</dt>
                         <dd class="text-highlighted">
                             <template v-if="delivery === 'now'">As soon as you confirm</template>
-                            <template v-else>{{ sendDate }} at {{ sendTime }}, {{ timezone }}</template>
+                            <template v-else>{{ scheduleLabel }}</template>
                         </dd>
                     </div>
                 </dl>
             </UCard>
 
-            <UCard title="Before you send" :ui="{ body: 'flex flex-col gap-2.5' }">
+            <UCard :ui="{ body: 'flex flex-col gap-2.5' }">
+                <template #header>
+                    <h2 class="text-sm font-semibold text-highlighted">Before you send</h2>
+                </template>
                 <div v-for="item in checklist" :key="item.label" class="flex items-start gap-2 text-sm">
                     <UIcon
                         :name="item.ok ? 'i-lucide-circle-check' : 'i-lucide-circle-alert'"
                         class="mt-0.5 size-4 shrink-0"
                         :class="item.ok ? 'text-success' : 'text-warning'"
                     />
-                    <span :class="item.ok ? 'text-default' : 'text-highlighted'">{{ item.label }}</span>
+                    <span :class="item.ok ? 'text-default' : 'text-highlighted'">
+                        {{ item.label }}
+                        <span class="sr-only">{{ item.ok ? '(done)' : '(not done)' }}</span>
+                    </span>
                 </div>
-                <p v-if="campaign.last_test_sent_at" class="text-xs text-muted">
-                    Last test sent {{ formatDateTime(campaign.last_test_sent_at) }}.
+                <p v-if="form.last_test_sent_at" class="text-xs text-muted">
+                    Last test sent {{ formatDateTime(form.last_test_sent_at) }}.
                 </p>
                 <UButton :label="sendLabel" block class="mt-2" :disabled="!ready" @click="reviewOpen = true" />
             </UCard>
         </aside>
     </div>
 
-    <UModal v-model:open="testOpen" title="Send a test email">
+    <UModal v-model:open="testOpen" title="Send a test email" :ui="{ footer: 'justify-end' }">
         <template #body>
-            <div class="flex flex-col gap-4">
-                <UFormField label="Send to" help="Separate addresses with commas.">
-                    <UInput v-model="testRecipients" class="w-full" />
-                </UFormField>
-                <p class="text-xs text-muted">
-                    Merge fields are filled from the first contact in the audience. Tests skip tracking and the subject
-                    starts with [Test].
-                </p>
-            </div>
+            <UForm id="test-form" :state="{ recipients: testRecipients }" :validate="validateTest" @submit="sendTest">
+                <div class="flex flex-col gap-4">
+                    <UFormField label="Send to" name="recipients" help="Press Enter or comma after each address.">
+                        <UInputTags
+                            v-model="testRecipients"
+                            placeholder="name@example.com"
+                            add-on-paste
+                            add-on-blur
+                            :delimiter="/[,\s]+/"
+                            class="w-full"
+                            autocomplete="off"
+                            spellcheck="false"
+                        />
+                    </UFormField>
+                    <p class="text-xs text-muted">
+                        Merge fields are filled from the first contact in the audience. Tests skip tracking and the
+                        subject starts with [Test].
+                    </p>
+                </div>
+            </UForm>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="testOpen = false" />
-                <UButton label="Send test" icon="i-lucide-send" @click="testOpen = false" />
-            </div>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="testOpen = false" />
+            <UButton type="submit" form="test-form" label="Send test" icon="i-lucide-send" loading-auto />
         </template>
     </UModal>
 
-    <UModal v-model:open="reviewOpen" :title="delivery === 'now' ? 'Send this campaign' : 'Schedule this campaign'">
+    <UModal
+        v-model:open="reviewOpen"
+        :title="delivery === 'now' ? 'Send this campaign' : 'Schedule this campaign'"
+        :ui="{ footer: 'justify-end' }"
+    >
         <template #body>
             <div class="flex flex-col gap-3 text-sm">
                 <p>
                     <span class="font-semibold text-highlighted">{{ form.subject }}</span> goes to
-                    <span class="font-semibold text-highlighted">{{ formatNumber(recipients) }}</span> contacts in
+                    <span class="font-semibold text-highlighted">{{ plural(recipients, 'contact') }}</span> in
                     {{ audience?.name }}, under {{ subscriptionType?.name }}.
                 </p>
                 <p v-if="delivery === 'later'" class="text-muted">
-                    Sending starts {{ sendDate }} at {{ sendTime }} ({{ timezone }}). You can cancel until then.
+                    Sending starts {{ scheduleLabel }} ({{ timezone }}). You can cancel until then.
                 </p>
                 <p v-else class="text-muted">Sending starts right away. You can pause it while it is sending.</p>
             </div>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="reviewOpen = false" />
-                <UButton
-                    :label="delivery === 'now' ? `Send to ${formatNumber(recipients)} contacts` : 'Schedule campaign'"
-                    @click="reviewOpen = false"
-                />
-            </div>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="reviewOpen = false" />
+            <UButton
+                :label="delivery === 'now' ? `Send to ${plural(recipients, 'contact')}` : 'Schedule campaign'"
+                @click="confirmSend"
+            />
         </template>
     </UModal>
 </template>

@@ -57,28 +57,31 @@ function resubscribe() {
                 <span class="font-medium text-highlighted">{{ contact.email }}</span>.
             </p>
 
-            <UAlert
-                v-if="unsubscribedAll"
-                class="mt-6"
-                icon="i-lucide-mail-x"
-                color="neutral"
-                variant="subtle"
-                title="You are unsubscribed from all email"
-                :description="`${organization.name} will not send marketing or sales email to this address. Messages you ask for, like password resets, still arrive.`"
-                :actions="[{ label: 'Subscribe again', color: 'neutral', variant: 'outline', onClick: resubscribe }]"
-            />
-
-            <template v-else>
+            <div role="status" aria-live="polite">
                 <UAlert
-                    v-if="saved && !dirty"
+                    v-if="unsubscribedAll"
+                    class="mt-6"
+                    icon="i-lucide-mail-x"
+                    color="neutral"
+                    variant="subtle"
+                    title="You are unsubscribed from all email"
+                    :description="`${organization.name} will not send marketing or sales email to this address. Messages you ask for, like password resets, still arrive.`"
+                    :actions="[
+                        { label: 'Subscribe again', color: 'neutral', variant: 'outline', onClick: resubscribe },
+                    ]"
+                />
+                <UAlert
+                    v-else-if="saved && !dirty"
                     class="mt-6"
                     icon="i-lucide-circle-check"
                     color="success"
                     variant="subtle"
                     title="Preferences saved"
-                    description="Changes apply to the next email we send. One that is already on its way may still arrive."
+                    :description="`Changes apply to the next email from ${organization.name}. One that is already on its way may still arrive.`"
                 />
+            </div>
 
+            <template v-if="!unsubscribedAll">
                 <form class="mt-6 rounded-lg border border-default bg-default" @submit.prevent="save">
                     <fieldset>
                         <legend class="sr-only">Email types</legend>
@@ -106,8 +109,8 @@ function resubscribe() {
                             </li>
                         </ul>
                     </fieldset>
-                    <div class="flex items-center justify-between gap-3 border-t border-default px-5 py-3">
-                        <span class="text-xs text-muted">{{ dirty ? 'You have unsaved changes.' : '' }}</span>
+                    <div class="flex items-center justify-end gap-3 border-t border-default px-5 py-3">
+                        <span v-if="dirty" class="me-auto text-xs text-muted">You have unsaved changes.</span>
                         <UButton type="submit" label="Save preferences" :disabled="!dirty" />
                     </div>
                 </form>
@@ -143,7 +146,7 @@ function resubscribe() {
         </main>
     </div>
 
-    <UModal v-model:open="confirmOpen" title="Unsubscribe from all email">
+    <UModal v-model:open="confirmOpen" title="Unsubscribe from all email" :ui="{ footer: 'justify-end' }">
         <template #body>
             <p class="text-sm">
                 {{ contact.email }} will stop getting every marketing and sales email from {{ organization.name }}. You
@@ -151,10 +154,8 @@ function resubscribe() {
             </p>
         </template>
         <template #footer>
-            <div class="flex w-full justify-end gap-2">
-                <UButton label="Keep my subscriptions" color="neutral" variant="ghost" @click="confirmOpen = false" />
-                <UButton label="Unsubscribe from all" color="error" @click="unsubscribeAll" />
-            </div>
+            <UButton label="Keep my subscriptions" color="neutral" variant="ghost" @click="confirmOpen = false" />
+            <UButton label="Unsubscribe from all" color="error" @click="unsubscribeAll" />
         </template>
     </UModal>
 </template>

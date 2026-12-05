@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
-import { formatDateTime } from '@/lib/format';
+import { useConfirm } from '@/lib/confirm';
+import { formatDateTime, plural } from '@/lib/format';
 
 interface Template {
     id: number;
@@ -23,8 +24,23 @@ const props = defineProps<{
     templates: Template[];
 }>();
 
+const toast = useToast();
+const confirm = useConfirm();
+
 const search = ref(props.filters.search);
 const sorting = ref([{ id: 'updated_at', desc: true }]);
+
+let searchTimer: ReturnType<typeof setTimeout>;
+watch(search, (value) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+        router.get('/templates', value ? { search: value } : {}, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
+    }, 300);
+});
 
 const rows = computed(() => {
     const term = search.value.trim().toLowerCase();
@@ -32,25 +48,52 @@ const rows = computed(() => {
         return props.templates;
     }
 
-    return props.templates.filter((template) => template.name.toLowerCase().includes(term));
+    return props.templates.filter(
+        (template) => template.name.toLowerCase().includes(term) || template.subject.toLowerCase().includes(term),
+    );
 });
 
 const columns: TableColumn<Template>[] = [
     { accessorKey: 'name', header: 'Name' },
     { accessorKey: 'subject', header: 'Subject' },
-    { id: 'parts', header: 'Parts' },
+    { id: 'parts', header: 'Plain text' },
     { accessorKey: 'campaigns_count', header: 'Used by', meta: { class: { th: 'text-right', td: 'text-right' } } },
     { accessorKey: 'updated_at', header: 'Updated' },
     { id: 'actions' },
 ];
+
+async function destroy(template: Template) {
+    const ok = await confirm({
+        title: `Delete ${template.name}?`,
+        description: "The template is removed for everyone. This can't be undone.",
+        confirmLabel: 'Delete template',
+        color: 'error',
+    });
+    if (ok) {
+        toast.add({ title: 'Template deleted', description: template.name });
+    }
+}
 
 function actions(template: Template): DropdownMenuItem[] {
     const inUse = template.campaigns_count > 0;
 
     return [
         { label: 'Edit', icon: 'i-lucide-pencil', to: `/templates/${template.id}/edit` },
-        { label: 'Duplicate', icon: 'i-lucide-copy' },
-        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', disabled: inUse },
+        {
+            label: 'Duplicate',
+            icon: 'i-lucide-copy',
+            onSelect: () => toast.add({ title: 'Template duplicated', description: `Copy of ${template.name}` }),
+        },
+        {
+            label: 'Delete',
+            icon: 'i-lucide-trash-2',
+            color: 'error',
+            disabled: inUse,
+            description: inUse
+                ? `Used by ${plural(template.campaigns_count, 'campaign')}. Duplicate it to make changes.`
+                : undefined,
+            onSelect: () => destroy(template),
+        },
     ];
 }
 </script>
@@ -65,17 +108,16 @@ function actions(template: Template): DropdownMenuItem[] {
     </PageHeader>
 
     <section class="flex flex-col gap-3">
-        <UInput v-model="search" icon="i-lucide-search" placeholder="Search templates" class="w-full sm:w-72" />
+        <UInput
+            v-model="search"
+            icon="i-lucide-search"
+            placeholder="Search name or subject…"
+            aria-label="Search templates"
+            class="w-full sm:w-72"
+        />
 
         <div class="overflow-hidden rounded-md border border-default bg-default">
-            <UTable
-                v-model:sorting="sorting"
-                :data="rows"
-                :columns="columns"
-                :sorting-options="{ manualSorting: true }"
-                empty="No templates match this search."
-                :ui="{ th: 'py-2 text-xs', td: 'py-3 whitespace-nowrap', thead: 'bg-elevated/60' }"
-            >
+            <UTable v-model:sorting="sorting" :data="rows" :columns="columns">
                 <template #name-header="{ column }"><SortHeader :column="column" label="Name" /></template>
                 <template #campaigns_count-header="{ column }">
                     <SortHeader :column="column" label="Used by" />
@@ -94,17 +136,10 @@ function actions(template: Template): DropdownMenuItem[] {
                     <span class="text-muted">{{ row.original.subject }}</span>
                 </template>
                 <template #parts-cell="{ row }">
-                    <div class="flex gap-1.5">
-                        <StatusBadge tone="neutral" :dot="false">HTML</StatusBadge>
-                        <StatusBadge v-if="row.original.has_text_part" tone="neutral" :dot="false">Text</StatusBadge>
-                        <StatusBadge v-else tone="warn">No text part</StatusBadge>
-                    </div>
+                    <StatusBadge v-if="!row.original.has_text_part" tone="warn">Missing</StatusBadge>
                 </template>
                 <template #campaigns_count-cell="{ row }">
-                    <span class="tabular-nums">
-                        {{ row.original.campaigns_count }}
-                        {{ row.original.campaigns_count === 1 ? 'campaign' : 'campaigns' }}
-                    </span>
+                    <span class="tabular-nums">{{ plural(row.original.campaigns_count, 'campaign') }}</span>
                 </template>
                 <template #updated_at-cell="{ row }">
                     <div class="tabular-nums">{{ formatDateTime(row.original.updated_at) }}</div>
@@ -112,21 +147,39 @@ function actions(template: Template): DropdownMenuItem[] {
                 </template>
                 <template #actions-cell="{ row }">
                     <div class="flex justify-end">
-                        <UDropdownMenu :items="actions(row.original)" :content="{ align: 'end' }">
+                        <UDropdownMenu
+                            :items="actions(row.original)"
+                            :content="{ align: 'end' }"
+                            :ui="{ content: 'w-64' }"
+                        >
                             <UButton
                                 icon="i-lucide-ellipsis"
                                 color="neutral"
                                 variant="ghost"
                                 size="sm"
-                                aria-label="Template actions"
+                                :aria-label="`Actions for ${row.original.name}`"
                             />
                         </UDropdownMenu>
                     </div>
                 </template>
+
+                <template #empty>
+                    <div v-if="search" class="flex flex-col items-center gap-3 py-6">
+                        <p class="text-sm text-muted">No templates match this search.</p>
+                        <UButton
+                            label="Clear search"
+                            color="neutral"
+                            variant="outline"
+                            size="sm"
+                            @click="search = ''"
+                        />
+                    </div>
+                    <div v-else class="flex flex-col items-center gap-3 py-6">
+                        <p class="text-sm text-muted">No templates yet. Campaigns need one before they can send.</p>
+                        <UButton label="New template" icon="i-lucide-plus" size="sm" to="/templates/7/edit" />
+                    </div>
+                </template>
             </UTable>
         </div>
-        <p class="text-xs text-muted">
-            Templates used by a campaign can't be deleted. Duplicate one to change it safely.
-        </p>
     </section>
 </template>
