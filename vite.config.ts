@@ -14,7 +14,13 @@ export default defineConfig({
         printWidth: 120,
         tabWidth: 4,
         singleQuote: true,
-        ignorePatterns: ['**/*.md', 'resources/views/**', 'resources/js/types/*.d.ts', '.claude/**', 'skills-lock.json'],
+        ignorePatterns: [
+            '**/*.md',
+            'resources/views/**',
+            'resources/js/types/*.d.ts',
+            '.claude/**',
+            'skills-lock.json',
+        ],
     },
     plugins: lazyPlugins(() => [
         laravel({
