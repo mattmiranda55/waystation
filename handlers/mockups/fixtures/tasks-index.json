@@ -1,0 +1,105 @@
+{
+    "filters": {
+        "view": "today",
+        "type": "all",
+        "team": false
+    },
+    "counts": {
+        "today": 7,
+        "upcoming": 18,
+        "overdue": 2,
+        "completed": 143
+    },
+    "canViewTeam": true,
+    "tasks": {
+        "total": 7,
+        "page": 1,
+        "per_page": 25,
+        "data": [
+            {
+                "id": 901,
+                "type": "call",
+                "title": "Call to book the demo",
+                "note": "Asked about pallet tracking on the demo form.",
+                "contact": { "id": 42, "name": "Grace Kim" },
+                "company": { "id": 6, "name": "Litware" },
+                "sequence": { "id": 1, "name": "Inbound demo request follow-up", "step": 3 },
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "due_at": "2026-12-05T15:00:00Z",
+                "completed_at": null
+            },
+            {
+                "id": 902,
+                "type": "call",
+                "title": "Call about the expo follow-up",
+                "note": "Met at booth 214. Runs three warehouses in Ohio.",
+                "contact": { "id": 80, "name": "Kevin Brooks" },
+                "company": { "id": 1, "name": "Northwind" },
+                "sequence": { "id": 2, "name": "Trade show leads, Logistics Expo", "step": 2 },
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "due_at": "2026-12-05T16:30:00Z",
+                "completed_at": null
+            },
+            {
+                "id": 903,
+                "type": "email",
+                "title": "Send the pricing sheet",
+                "note": "Wants the per-site pricing, not per-user.",
+                "contact": { "id": 22, "name": "Marcus Webb" },
+                "company": { "id": 2, "name": "Contoso" },
+                "sequence": null,
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "due_at": "2026-12-05T17:00:00Z",
+                "completed_at": null
+            },
+            {
+                "id": 904,
+                "type": "todo",
+                "title": "Update the opportunity notes after Thursday's call",
+                "note": null,
+                "contact": { "id": 37, "name": "Diego Alvarez" },
+                "company": { "id": 5, "name": "Adatum" },
+                "sequence": null,
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "due_at": "2026-12-05T18:00:00Z",
+                "completed_at": null
+            },
+            {
+                "id": 905,
+                "type": "call",
+                "title": "Renewal check-in call",
+                "note": "Contract ends Feb 3. Ask about adding the Dallas site.",
+                "contact": { "id": 45, "name": "Tom Becker" },
+                "company": { "id": 1, "name": "Northwind" },
+                "sequence": { "id": 3, "name": "Renewal check-in, 60 days out", "step": 2 },
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "due_at": "2026-12-05T19:00:00Z",
+                "completed_at": null
+            },
+            {
+                "id": 906,
+                "type": "email",
+                "title": "Reply with the case study link",
+                "note": null,
+                "contact": { "id": 14, "name": "Elena Petrova" },
+                "company": { "id": 3, "name": "Fabrikam" },
+                "sequence": null,
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "due_at": "2026-12-05T13:00:00Z",
+                "completed_at": "2026-12-05T12:41:00Z"
+            },
+            {
+                "id": 907,
+                "type": "call",
+                "title": "Call after the webinar",
+                "note": "Asked two questions about returns handling.",
+                "contact": { "id": 72, "name": "Chloe Martin" },
+                "company": { "id": 6, "name": "Litware" },
+                "sequence": { "id": 4, "name": "Webinar attendees, warehouse automation", "step": 2 },
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "due_at": "2026-12-05T14:00:00Z",
+                "completed_at": "2026-12-05T13:52:00Z"
+            }
+        ]
+    }
+}

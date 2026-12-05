@@ -1,0 +1,200 @@
+{
+    "sequence": {
+        "id": 1,
+        "name": "Inbound demo request follow-up",
+        "status": "active",
+        "owner": { "id": 2, "name": "Priya Shah" },
+        "steps_count": 6,
+        "created_at": "2026-08-12T14:20:00Z"
+    },
+    "stats": {
+        "enrolled": 412,
+        "active": 84,
+        "replied": 88,
+        "bounced": 9,
+        "finished": 231
+    },
+    "steps": [
+        {
+            "position": 1,
+            "type": "email",
+            "label": "Thanks for asking about a demo",
+            "sent": 412,
+            "opened": 301,
+            "replied": 41
+        },
+        {
+            "position": 2,
+            "type": "email",
+            "label": "Re: Thanks for asking about a demo",
+            "sent": 356,
+            "opened": 214,
+            "replied": 22
+        },
+        {
+            "position": 3,
+            "type": "task",
+            "label": "Call to book the demo",
+            "sent": 318,
+            "opened": null,
+            "replied": null
+        },
+        {
+            "position": 4,
+            "type": "email",
+            "label": "Customer story: Contoso receiving times",
+            "sent": 287,
+            "opened": 162,
+            "replied": 14
+        },
+        {
+            "position": 5,
+            "type": "email",
+            "label": "Re: Customer story: Contoso receiving times",
+            "sent": 259,
+            "opened": 121,
+            "replied": 8
+        },
+        {
+            "position": 6,
+            "type": "email",
+            "label": "Should I close your request?",
+            "sent": 240,
+            "opened": 139,
+            "replied": 3
+        }
+    ],
+    "pausedForDeparture": {
+        "user": { "id": 6, "name": "Jordan Lee" },
+        "count": 3
+    },
+    "filters": {
+        "status": "all",
+        "search": ""
+    },
+    "enrollments": {
+        "total": 412,
+        "page": 1,
+        "per_page": 25,
+        "data": [
+            {
+                "id": 501,
+                "contact": { "id": 14, "name": "Elena Petrova", "email": "elena.petrova@fabrikam.co" },
+                "company": { "id": 3, "name": "Fabrikam" },
+                "enrolled_by": { "id": 2, "name": "Priya Shah", "active": true },
+                "current_step": 2,
+                "status": "active",
+                "note": null,
+                "next_step_at": "2026-12-07T14:00:00Z"
+            },
+            {
+                "id": 498,
+                "contact": { "id": 22, "name": "Marcus Webb", "email": "m.webb@contoso.com" },
+                "company": { "id": 2, "name": "Contoso" },
+                "enrolled_by": { "id": 2, "name": "Priya Shah", "active": true },
+                "current_step": 1,
+                "status": "replied",
+                "note": "Replied Dec 4",
+                "next_step_at": null
+            },
+            {
+                "id": 497,
+                "contact": { "id": 31, "name": "Hannah Clarke", "email": "hannah@tailspin.dev" },
+                "company": { "id": 4, "name": "Tailspin" },
+                "enrolled_by": { "id": 6, "name": "Jordan Lee", "active": false },
+                "current_step": 3,
+                "status": "paused",
+                "note": "Rep left the company",
+                "next_step_at": null
+            },
+            {
+                "id": 493,
+                "contact": { "id": 37, "name": "Diego Alvarez", "email": "diego.alvarez@adatum.net" },
+                "company": { "id": 5, "name": "Adatum" },
+                "enrolled_by": { "id": 6, "name": "Jordan Lee", "active": false },
+                "current_step": 4,
+                "status": "paused",
+                "note": "Rep left the company",
+                "next_step_at": null
+            },
+            {
+                "id": 489,
+                "contact": { "id": 42, "name": "Grace Kim", "email": "grace.kim@litware.com" },
+                "company": { "id": 6, "name": "Litware" },
+                "enrolled_by": { "id": 1, "name": "Matt Miranda", "active": true },
+                "current_step": 3,
+                "status": "active",
+                "note": "Call task due today",
+                "next_step_at": "2026-12-05T16:00:00Z"
+            },
+            {
+                "id": 486,
+                "contact": { "id": 45, "name": "Tom Becker", "email": "tom.becker@northwind.io" },
+                "company": { "id": 1, "name": "Northwind" },
+                "enrolled_by": { "id": 2, "name": "Priya Shah", "active": true },
+                "current_step": 6,
+                "status": "finished",
+                "note": null,
+                "next_step_at": null
+            },
+            {
+                "id": 481,
+                "contact": { "id": 51, "name": "Aisha Rahman", "email": "aisha@wingtiptoys.com" },
+                "company": { "id": 7, "name": "Wingtip Toys" },
+                "enrolled_by": { "id": 6, "name": "Jordan Lee", "active": false },
+                "current_step": 2,
+                "status": "paused",
+                "note": "Rep left the company",
+                "next_step_at": null
+            },
+            {
+                "id": 477,
+                "contact": { "id": 58, "name": "Oliver Grant", "email": "ogrant@adventure-works.com" },
+                "company": { "id": 8, "name": "Adventure Works" },
+                "enrolled_by": { "id": 3, "name": "Leo Martins", "active": true },
+                "current_step": 1,
+                "status": "bounced",
+                "note": "Mailbox does not exist",
+                "next_step_at": null
+            },
+            {
+                "id": 472,
+                "contact": { "id": 63, "name": "Sofia Rossi", "email": "sofia.rossi@gmail.com" },
+                "company": null,
+                "enrolled_by": { "id": 2, "name": "Priya Shah", "active": true },
+                "current_step": 4,
+                "status": "unsubscribed",
+                "note": null,
+                "next_step_at": null
+            },
+            {
+                "id": 468,
+                "contact": { "id": 66, "name": "Ben Hughes", "email": "ben.hughes@contoso.com" },
+                "company": { "id": 2, "name": "Contoso" },
+                "enrolled_by": { "id": 2, "name": "Priya Shah", "active": true },
+                "current_step": 2,
+                "status": "finished",
+                "note": "Coworker at Contoso replied",
+                "next_step_at": null
+            }
+        ]
+    },
+    "mailbox": "matt.miranda@northwind-crm.com",
+    "segments": [
+        { "id": 3, "name": "Demo requests, last 30 days", "contacts": 64 },
+        { "id": 5, "name": "Engaged EU leads", "contacts": 2182 },
+        { "id": 9, "name": "Trial signups without a call", "contacts": 118 }
+    ],
+    "contactOptions": [
+        { "id": 70, "name": "Nadia Hassan", "email": "nadia.hassan@fabrikam.co" },
+        { "id": 71, "name": "Lucas Meyer", "email": "lucas@tailspin.dev" },
+        { "id": 72, "name": "Chloe Martin", "email": "chloe.martin@litware.com" },
+        { "id": 73, "name": "Ravi Patel", "email": "ravi.patel@adatum.net" }
+    ],
+    "reps": [
+        { "id": 2, "name": "Priya Shah" },
+        { "id": 1, "name": "Matt Miranda" },
+        { "id": 3, "name": "Leo Martins" },
+        { "id": 4, "name": "Ana Costa" }
+    ]
+}

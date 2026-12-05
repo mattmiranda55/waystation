@@ -1,0 +1,107 @@
+{
+    "filters": {
+        "status": "all",
+        "search": ""
+    },
+    "counts": {
+        "all": 8,
+        "active": 5,
+        "paused": 1,
+        "draft": 2
+    },
+    "sequences": {
+        "total": 8,
+        "page": 1,
+        "per_page": 25,
+        "data": [
+            {
+                "id": 1,
+                "name": "Inbound demo request follow-up",
+                "status": "active",
+                "owner": { "id": 2, "name": "Priya Shah" },
+                "steps_count": 6,
+                "active_enrollments": 84,
+                "total_enrollments": 412,
+                "reply_rate": 0.214,
+                "updated_at": "2026-12-03T15:40:00Z"
+            },
+            {
+                "id": 2,
+                "name": "Trade show leads, Logistics Expo",
+                "status": "active",
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "steps_count": 5,
+                "active_enrollments": 131,
+                "total_enrollments": 186,
+                "reply_rate": 0.097,
+                "updated_at": "2026-12-01T09:12:00Z"
+            },
+            {
+                "id": 3,
+                "name": "Renewal check-in, 60 days out",
+                "status": "active",
+                "owner": { "id": 3, "name": "Leo Martins" },
+                "steps_count": 4,
+                "active_enrollments": 22,
+                "total_enrollments": 248,
+                "reply_rate": 0.352,
+                "updated_at": "2026-11-28T13:05:00Z"
+            },
+            {
+                "id": 4,
+                "name": "Webinar attendees, warehouse automation",
+                "status": "active",
+                "owner": { "id": 4, "name": "Ana Costa" },
+                "steps_count": 3,
+                "active_enrollments": 57,
+                "total_enrollments": 203,
+                "reply_rate": 0.118,
+                "updated_at": "2026-11-21T16:30:00Z"
+            },
+            {
+                "id": 5,
+                "name": "Closed lost, 90 day re-engage",
+                "status": "active",
+                "owner": { "id": 2, "name": "Priya Shah" },
+                "steps_count": 4,
+                "active_enrollments": 39,
+                "total_enrollments": 167,
+                "reply_rate": 0.061,
+                "updated_at": "2026-11-18T10:44:00Z"
+            },
+            {
+                "id": 6,
+                "name": "Outbound, mid-market manufacturing",
+                "status": "paused",
+                "owner": { "id": 5, "name": "Sam Okafor" },
+                "steps_count": 7,
+                "active_enrollments": 0,
+                "total_enrollments": 320,
+                "reply_rate": 0.043,
+                "updated_at": "2026-11-30T08:02:00Z"
+            },
+            {
+                "id": 7,
+                "name": "Partner referral intro",
+                "status": "draft",
+                "owner": { "id": 3, "name": "Leo Martins" },
+                "steps_count": 3,
+                "active_enrollments": 0,
+                "total_enrollments": 0,
+                "reply_rate": null,
+                "updated_at": "2026-12-04T17:21:00Z"
+            },
+            {
+                "id": 8,
+                "name": "Free trial onboarding calls",
+                "status": "draft",
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "steps_count": 2,
+                "active_enrollments": 0,
+                "total_enrollments": 0,
+                "reply_rate": null,
+                "updated_at": "2026-12-05T08:50:00Z"
+            }
+        ]
+    }
+}

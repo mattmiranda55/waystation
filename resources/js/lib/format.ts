@@ -1,4 +1,4 @@
-import type { LifecycleStage, SuppressionReason, Tone } from '@/types';
+import type { EnrollmentStatus, LifecycleStage, SequenceStatus, SuppressionReason, TaskType, Tone } from '@/types';
 
 const number = new Intl.NumberFormat('en-US');
 const dateTime = new Intl.DateTimeFormat('en-US', {
@@ -41,3 +41,24 @@ export function initials(name: string) {
         .slice(0, 2)
         .toUpperCase();
 }
+
+export const sequenceStatuses: Record<SequenceStatus, { label: string; tone: Tone }> = {
+    active: { label: 'Active', tone: 'ok' },
+    paused: { label: 'Paused', tone: 'warn' },
+    draft: { label: 'Draft', tone: 'neutral' },
+};
+
+export const enrollmentStatuses: Record<EnrollmentStatus, { label: string; tone: Tone }> = {
+    active: { label: 'Active', tone: 'info' },
+    replied: { label: 'Replied', tone: 'ok' },
+    finished: { label: 'Finished', tone: 'neutral' },
+    paused: { label: 'Paused', tone: 'warn' },
+    bounced: { label: 'Bounced', tone: 'danger' },
+    unsubscribed: { label: 'Unsubscribed', tone: 'neutral' },
+};
+
+export const taskTypes: Record<TaskType, { label: string; icon: string }> = {
+    call: { label: 'Call', icon: 'i-lucide-phone' },
+    email: { label: 'Email', icon: 'i-lucide-mail' },
+    todo: { label: 'To-do', icon: 'i-lucide-square-check' },
+};

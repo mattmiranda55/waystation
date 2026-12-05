@@ -1,0 +1,28 @@
+{
+    "account": {
+        "name": "Matt Miranda",
+        "email": "matt.miranda@northwind-crm.com",
+        "timezone": "America/New_York"
+    },
+    "timezones": [
+        "America/Chicago",
+        "America/Denver",
+        "America/Los_Angeles",
+        "America/New_York",
+        "Europe/Berlin",
+        "Europe/Lisbon",
+        "Europe/London"
+    ],
+    "mailbox": {
+        "address": "matt.miranda@northwind-crm.com",
+        "status": "connected",
+        "connected_at": "2026-10-02T13:15:00Z"
+    },
+    "sending": {
+        "daily_limit": 200,
+        "sent_today": 46,
+        "business_days": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+        "business_start": "08:30",
+        "business_end": "17:30"
+    }
+}
