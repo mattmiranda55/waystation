@@ -14,11 +14,14 @@ import (
 var fixtures embed.FS
 
 // Page renders a design mockup with fake props from fixtures/shared.json plus the page's own fixture file.
-func Page(component string) web.Handler {
+// A page written as "Component:variant" renders Component with the variant's fixture, for states like an expired link.
+func Page(page string) web.Handler {
+	component, _, _ := strings.Cut(page, ":")
+
 	return func(r *web.Request) *web.Response {
 		props := inertia.Props{}
 
-		for _, name := range []string{"shared.json", fixtureName(component)} {
+		for _, name := range []string{"shared.json", fixtureName(page)} {
 			if err := load(name, props); err != nil {
 				return web.Fail(err)
 			}
@@ -28,8 +31,8 @@ func Page(component string) web.Handler {
 	}
 }
 
-func fixtureName(component string) string {
-	return strings.ToLower(strings.ReplaceAll(component, "/", "-")) + ".json"
+func fixtureName(page string) string {
+	return strings.ToLower(strings.NewReplacer("/", "-", ":", "-").Replace(page)) + ".json"
 }
 
 func load(name string, props inertia.Props) error {

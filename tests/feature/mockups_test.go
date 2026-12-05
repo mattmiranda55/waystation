@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 
 	"app/routes"
@@ -12,8 +13,10 @@ func TestEveryMockupPageRenders(t *testing.T) {
 	client := tests.New(t)
 	param := regexp.MustCompile(`\{[a-z]+\}`)
 
-	for uri, component := range routes.MockupPages {
-		t.Run(component, func(t *testing.T) {
+	for uri, page := range routes.MockupPages {
+		component, _, _ := strings.Cut(page, ":")
+
+		t.Run(page, func(t *testing.T) {
 			client.Get(param.ReplaceAllString(uri, "1")).AssertOK().AssertInertia(component)
 		})
 	}

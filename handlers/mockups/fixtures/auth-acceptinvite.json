@@ -1,0 +1,12 @@
+{
+    "organization": "Northwind",
+    "microsoftEnabled": true,
+    "passwordEnabled": true,
+    "expired": false,
+    "invite": {
+        "email": "sam.okafor@northwind.io",
+        "name": "Sam Okafor",
+        "role": "member",
+        "invited_by": "Matt Miranda"
+    }
+}

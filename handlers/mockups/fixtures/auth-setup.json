@@ -1,0 +1,12 @@
+{
+    "detectedTimezone": "America/New_York",
+    "timezones": [
+        "America/Chicago",
+        "America/Denver",
+        "America/Los_Angeles",
+        "America/New_York",
+        "Europe/Berlin",
+        "Europe/Lisbon",
+        "Europe/London"
+    ]
+}

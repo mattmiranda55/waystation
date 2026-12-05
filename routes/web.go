@@ -35,7 +35,17 @@ func Mockups(route *routing.Router) {
 }
 
 var MockupPages = map[string]string{
+	"/setup":                       "Auth/Setup",
 	"/login":                       "Auth/Login",
+	"/forgot-password":             "Auth/ForgotPassword",
+	"/reset-password/{token}":      "Auth/ResetPassword",
+	"/reset-password/expired":      "Auth/ResetPassword:expired",
+	"/invites/{token}":             "Auth/AcceptInvite",
+	"/invites/expired":             "Auth/AcceptInvite:expired",
+	"/errors/403":                  "Error:403",
+	"/errors/404":                  "Error:404",
+	"/errors/500":                  "Error:500",
+	"/errors/503":                  "Error:503",
 	"/account":                     "Account/Show",
 	"/contacts":                    "Contacts/Index",
 	"/contacts/{contact}":          "Contacts/Show",
@@ -57,6 +67,7 @@ var MockupPages = map[string]string{
 	"/suppressions/{suppression}":  "Suppressions/Show",
 	"/settings":                    "Settings/General",
 	"/settings/users":              "Settings/Users",
+	"/settings/fields":             "Settings/Fields",
 	"/settings/email-sending":      "Settings/EmailSending",
 	"/settings/subscription-types": "Settings/SubscriptionTypes",
 	"/settings/webhooks":           "Settings/Webhooks",
