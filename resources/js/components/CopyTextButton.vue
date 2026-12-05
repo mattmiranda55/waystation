@@ -17,15 +17,17 @@ onBeforeUnmount(() => clearTimeout(timer));
 </script>
 
 <template>
-    <UTooltip :text="copied ? 'Copied' : props.label">
-        <UButton
-            :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'"
-            color="neutral"
-            variant="ghost"
-            size="xs"
-            :aria-label="props.label"
-            @click="copy"
-        />
-    </UTooltip>
-    <span class="sr-only" aria-live="polite">{{ copied ? 'Copied' : '' }}</span>
+    <span class="inline-flex">
+        <UTooltip :text="copied ? 'Copied' : props.label">
+            <UButton
+                :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                :aria-label="props.label"
+                @click="copy"
+            />
+        </UTooltip>
+        <span class="sr-only" aria-live="polite">{{ copied ? 'Copied' : '' }}</span>
+    </span>
 </template>
