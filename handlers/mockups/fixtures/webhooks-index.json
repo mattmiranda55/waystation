@@ -1,0 +1,60 @@
+{
+    "sources": [
+        {
+            "id": 1,
+            "name": "Mandrill",
+            "format": "mandrill",
+            "url": "https://crm.northwind.io/webhooks/incoming/1",
+            "secret": "mk_7Q2vX9pL4sR8tY1wZ3nB6cD5",
+            "active": true,
+            "last_received_at": "2026-12-05T17:58:00Z",
+            "events_received": 2489,
+            "suppressions_added": 1204
+        },
+        {
+            "id": 2,
+            "name": "Billing app",
+            "format": "generic",
+            "url": "https://crm.northwind.io/webhooks/incoming/2",
+            "secret": "whsec_4kJ8mN2pQ6rS0tU3vW7xY9zA",
+            "active": true,
+            "last_received_at": "2026-11-27T10:02:00Z",
+            "events_received": 96,
+            "suppressions_added": 41
+        }
+    ],
+    "endpoints": [
+        {
+            "id": 1,
+            "name": "Data warehouse",
+            "url": "https://etl.northwind.io/hooks/waystation",
+            "events": ["suppression.added", "suppression.removed", "subscription.changed"],
+            "active": true,
+            "last_delivery": { "status": 200, "at": "2026-12-05T17:58:04Z" },
+            "failed_24h": 0
+        },
+        {
+            "id": 2,
+            "name": "Billing app suppressions",
+            "url": "https://billing.northwind.io/api/email-suppressions",
+            "events": ["suppression.added", "suppression.removed"],
+            "active": true,
+            "last_delivery": { "status": 503, "at": "2026-12-05T16:40:11Z" },
+            "failed_24h": 3
+        },
+        {
+            "id": 3,
+            "name": "Old marketing bridge",
+            "url": "https://bridge.adatum.net/waystation",
+            "events": ["subscription.changed"],
+            "active": false,
+            "last_delivery": null,
+            "failed_24h": 0
+        }
+    ],
+    "events": [
+        { "value": "suppression.added", "description": "An address was added to the suppression list" },
+        { "value": "suppression.removed", "description": "Someone removed an address from the suppression list" },
+        { "value": "subscription.changed", "description": "A contact opted in or out of a subscription type" }
+    ]
+}

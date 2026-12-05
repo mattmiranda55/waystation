@@ -1,0 +1,66 @@
+{
+    "canRemove": true,
+    "suppression": {
+        "id": 48212,
+        "email": "j.alvarez@northwind.io",
+        "domain": "northwind.io",
+        "reason": "hard_bounce",
+        "source": "Mandrill",
+        "suppressed_at": "2026-12-04T14:22:00Z",
+        "contact": { "id": 1042, "name": "Javier Alvarez", "company": { "id": 12, "name": "Northwind" } },
+        "trigger": { "type": "campaign", "id": 31, "name": "Q4 product update" },
+        "detail": "550 5.1.1 The email account that you tried to reach does not exist"
+    },
+    "history": [
+        {
+            "id": 3,
+            "action": "added",
+            "reason": "hard_bounce",
+            "source": "Mandrill",
+            "user": null,
+            "note": null,
+            "trigger": { "type": "campaign", "id": 31, "name": "Q4 product update" },
+            "webhooks_sent": 2,
+            "at": "2026-12-04T14:22:00Z"
+        },
+        {
+            "id": 2,
+            "action": "removed",
+            "reason": "hard_bounce",
+            "source": "Manual",
+            "user": { "id": 2, "name": "Priya Shah" },
+            "note": "Javier confirmed the mailbox is back after Northwind finished moving to Microsoft 365.",
+            "trigger": null,
+            "webhooks_sent": 2,
+            "at": "2026-10-02T09:15:00Z"
+        },
+        {
+            "id": 1,
+            "action": "added",
+            "reason": "hard_bounce",
+            "source": "SES",
+            "user": null,
+            "note": null,
+            "trigger": { "type": "campaign", "id": 27, "name": "September newsletter" },
+            "webhooks_sent": 2,
+            "at": "2026-09-28T07:40:00Z"
+        }
+    ],
+    "payload": {
+        "event": "hard_bounce",
+        "_id": "8f3c2b1e6a2d4c0f9e7b5a3d1c2e4f6a",
+        "ts": 1796480520,
+        "msg": {
+            "ts": 1796480490,
+            "_id": "8f3c2b1e6a2d4c0f9e7b5a3d1c2e4f6a",
+            "state": "bounced",
+            "subject": "Q4 product update",
+            "email": "j.alvarez@northwind.io",
+            "sender": "news@mail.northwind-crm.com",
+            "tags": ["q4-product-update"],
+            "metadata": { "waystation_message_id": "771204" },
+            "bounce_description": "bad_mailbox",
+            "diag": "smtp;550 5.1.1 The email account that you tried to reach does not exist"
+        }
+    }
+}
