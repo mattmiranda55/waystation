@@ -1,0 +1,160 @@
+<script setup lang="ts">
+import { Head } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+
+import AppLogo from '@/components/AppLogo.vue';
+
+interface PreferenceType {
+    id: number;
+    name: string;
+    description: string;
+    subscribed: boolean;
+}
+
+const props = defineProps<{
+    organization: { name: string; website: string; address: string };
+    contact: { email: string };
+    subscriptionTypes: PreferenceType[];
+    unsubscribedFromAll: boolean;
+}>();
+
+const initial = Object.fromEntries(props.subscriptionTypes.map((type) => [type.id, type.subscribed]));
+const choices = ref({ ...initial });
+const savedChoices = ref({ ...initial });
+const unsubscribedAll = ref(props.unsubscribedFromAll);
+const confirmOpen = ref(false);
+const saved = ref(false);
+
+const dirty = computed(() =>
+    props.subscriptionTypes.some((type) => choices.value[type.id] !== savedChoices.value[type.id]),
+);
+
+function save() {
+    savedChoices.value = { ...choices.value };
+    saved.value = true;
+}
+
+function unsubscribeAll() {
+    unsubscribedAll.value = true;
+    confirmOpen.value = false;
+}
+
+function resubscribe() {
+    unsubscribedAll.value = false;
+    saved.value = false;
+}
+</script>
+
+<template>
+    <Head :title="`Email preferences for ${organization.name}`" />
+
+    <div class="flex min-h-screen flex-col items-center bg-canvas px-4 py-12 sm:py-20">
+        <main class="w-full max-w-xl">
+            <p class="text-sm font-medium text-muted">{{ organization.name }}</p>
+            <h1 class="mt-1 text-2xl font-semibold tracking-tight text-highlighted">Email preferences</h1>
+            <p class="mt-2 text-sm text-muted">
+                Choose which emails {{ organization.name }} sends to
+                <span class="font-medium text-highlighted">{{ contact.email }}</span>.
+            </p>
+
+            <UAlert
+                v-if="unsubscribedAll"
+                class="mt-6"
+                icon="i-lucide-mail-x"
+                color="neutral"
+                variant="subtle"
+                title="You are unsubscribed from all email"
+                :description="`${organization.name} will not send marketing or sales email to this address. Messages you ask for, like password resets, still arrive.`"
+                :actions="[{ label: 'Subscribe again', color: 'neutral', variant: 'outline', onClick: resubscribe }]"
+            />
+
+            <template v-else>
+                <UAlert
+                    v-if="saved && !dirty"
+                    class="mt-6"
+                    icon="i-lucide-circle-check"
+                    color="success"
+                    variant="subtle"
+                    title="Preferences saved"
+                    description="Changes apply to the next email we send. One that is already on its way may still arrive."
+                />
+
+                <form class="mt-6 rounded-lg border border-default bg-default" @submit.prevent="save">
+                    <fieldset>
+                        <legend class="sr-only">Email types</legend>
+                        <ul class="divide-y divide-default">
+                            <li
+                                v-for="type in subscriptionTypes"
+                                :key="type.id"
+                                class="flex items-start gap-4 px-5 py-4"
+                            >
+                                <div class="min-w-0 flex-1">
+                                    <label :for="`type-${type.id}`" class="text-sm font-medium text-highlighted">
+                                        {{ type.name }}
+                                    </label>
+                                    <p :id="`type-${type.id}-description`" class="mt-0.5 text-sm text-muted">
+                                        {{ type.description }}
+                                    </p>
+                                </div>
+                                <USwitch
+                                    :id="`type-${type.id}`"
+                                    v-model="choices[type.id]"
+                                    :aria-describedby="`type-${type.id}-description`"
+                                    class="mt-0.5"
+                                    @update:model-value="saved = false"
+                                />
+                            </li>
+                        </ul>
+                    </fieldset>
+                    <div class="flex items-center justify-between gap-3 border-t border-default px-5 py-3">
+                        <span class="text-xs text-muted">{{ dirty ? 'You have unsaved changes.' : '' }}</span>
+                        <UButton type="submit" label="Save preferences" :disabled="!dirty" />
+                    </div>
+                </form>
+
+                <div class="mt-6 rounded-lg border border-default bg-default px-5 py-4">
+                    <h2 class="text-sm font-medium text-highlighted">Unsubscribe from all</h2>
+                    <p class="mt-0.5 text-sm text-muted">
+                        Stop every marketing and sales email from {{ organization.name }}, including types added later.
+                    </p>
+                    <UButton
+                        label="Unsubscribe from all"
+                        color="error"
+                        variant="outline"
+                        class="mt-3"
+                        @click="confirmOpen = true"
+                    />
+                </div>
+            </template>
+
+            <footer class="mt-10 flex flex-col items-center gap-3 text-center text-xs text-muted">
+                <p>
+                    {{ organization.name }}, {{ organization.address }}.
+                    <a :href="organization.website" class="underline hover:text-highlighted">{{
+                        organization.website
+                    }}</a>
+                </p>
+                <span class="inline-flex items-center gap-1.5 opacity-80">
+                    Sent with
+                    <AppLogo :size="14" :wordmark="false" />
+                    <span class="font-brand text-sm text-highlighted">Waystation</span>
+                </span>
+            </footer>
+        </main>
+    </div>
+
+    <UModal v-model:open="confirmOpen" title="Unsubscribe from all email">
+        <template #body>
+            <p class="text-sm">
+                {{ contact.email }} will stop getting every marketing and sales email from {{ organization.name }}. You
+                can subscribe again from this page.
+            </p>
+        </template>
+        <template #footer>
+            <div class="flex w-full justify-end gap-2">
+                <UButton label="Keep my subscriptions" color="neutral" variant="ghost" @click="confirmOpen = false" />
+                <UButton label="Unsubscribe from all" color="error" @click="unsubscribeAll" />
+            </div>
+        </template>
+    </UModal>
+</template>

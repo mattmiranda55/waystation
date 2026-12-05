@@ -1,0 +1,37 @@
+{
+    "organization": {
+        "name": "Tailwind Traders",
+        "website": "https://tailwindtraders.example",
+        "address": "400 Harbor Way, Suite 12, Portland, OR 97209"
+    },
+    "contact": {
+        "email": "dana.kim@contoso.com"
+    },
+    "subscriptionTypes": [
+        {
+            "id": 1,
+            "name": "Newsletter",
+            "description": "Monthly roundup of product news, guides and customer stories.",
+            "subscribed": true
+        },
+        {
+            "id": 2,
+            "name": "Product updates",
+            "description": "Release notes and changes that affect how you use the product.",
+            "subscribed": true
+        },
+        {
+            "id": 3,
+            "name": "Events and webinars",
+            "description": "Invites to webinars, meetups and conferences we attend.",
+            "subscribed": false
+        },
+        {
+            "id": 4,
+            "name": "Offers and pricing",
+            "description": "Discounts, plan changes and renewal offers.",
+            "subscribed": true
+        }
+    ],
+    "unsubscribedFromAll": false
+}

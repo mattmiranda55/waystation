@@ -1,0 +1,184 @@
+{
+    "list": {
+        "id": 3,
+        "name": "Newsletter (Sendy)",
+        "description": "Imported from Sendy on Nov 2. Main newsletter audience.",
+        "member_count": 28410,
+        "owner": { "id": 1, "name": "Matt Miranda" },
+        "created_at": "2026-11-02T10:04:00Z",
+        "used_by": [
+            { "id": 31, "name": "Q4 product update", "status": "sent" },
+            { "id": 30, "name": "November newsletter", "status": "sent" }
+        ]
+    },
+    "stats": {
+        "joined_30d": 734,
+        "left_30d": 122,
+        "suppressed": 1406,
+        "growth": [
+            { "label": "Sep", "count": 0 },
+            { "label": "Oct", "count": 0 },
+            { "label": "Nov 2", "count": 27420 },
+            { "label": "Nov 9", "count": 27610 },
+            { "label": "Nov 16", "count": 27798 },
+            { "label": "Nov 23", "count": 28012 },
+            { "label": "Nov 30", "count": 28241 },
+            { "label": "Dec 5", "count": 28410 }
+        ]
+    },
+    "members": {
+        "total": 28410,
+        "page": 1,
+        "per_page": 25,
+        "data": [
+            {
+                "id": 1042,
+                "name": "Javier Alvarez",
+                "email": "j.alvarez@northwind.io",
+                "company": "Northwind",
+                "lifecycle_stage": "customer",
+                "joined_at": "2026-11-02T10:04:00Z",
+                "suppressed": true
+            },
+            {
+                "id": 877,
+                "name": "Dana Kim",
+                "email": "dana.kim@contoso.com",
+                "company": "Contoso",
+                "lifecycle_stage": "lead",
+                "joined_at": "2026-11-02T10:04:00Z",
+                "suppressed": true
+            },
+            {
+                "id": 2210,
+                "name": "Priya Raman",
+                "email": "priya.raman@fabrikam.co",
+                "company": "Fabrikam",
+                "lifecycle_stage": "mql",
+                "joined_at": "2026-11-14T08:31:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 3120,
+                "name": "Tom Becker",
+                "email": "tom@tailspin.dev",
+                "company": "Tailspin",
+                "lifecycle_stage": "opportunity",
+                "joined_at": "2026-11-18T16:02:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 612,
+                "name": "Lena Fischer",
+                "email": "lena.fischer@adatum.net",
+                "company": "Adatum",
+                "lifecycle_stage": "customer",
+                "joined_at": "2026-11-20T11:45:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 4501,
+                "name": "Sam Ortiz",
+                "email": "sam.ortiz@gmail.com",
+                "company": null,
+                "lifecycle_stage": "subscriber",
+                "joined_at": "2026-11-24T19:12:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 3890,
+                "name": "Chen Wu",
+                "email": "c.wu@adventure-works.com",
+                "company": "Adventure Works",
+                "lifecycle_stage": "sql",
+                "joined_at": "2026-11-29T07:58:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 5102,
+                "name": "Grace Oyelaran",
+                "email": "grace@litware.com",
+                "company": "Litware",
+                "lifecycle_stage": "lead",
+                "joined_at": "2026-12-01T13:20:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 5108,
+                "name": "Marta Nowak",
+                "email": "m.nowak@northwind.io",
+                "company": "Northwind",
+                "lifecycle_stage": "evangelist",
+                "joined_at": "2026-12-03T09:41:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 5121,
+                "name": "Hugo Laurent",
+                "email": "hugo.laurent@contoso.com",
+                "company": "Contoso",
+                "lifecycle_stage": "subscriber",
+                "joined_at": "2026-12-04T17:06:00Z",
+                "suppressed": false
+            }
+        ]
+    },
+    "history": [
+        {
+            "id": 9921,
+            "contact": { "id": 5121, "name": "Hugo Laurent", "email": "hugo.laurent@contoso.com" },
+            "action": "joined",
+            "via": "Signup form",
+            "user": null,
+            "at": "2026-12-04T17:06:00Z"
+        },
+        {
+            "id": 9918,
+            "contact": { "id": 877, "name": "Dana Kim", "email": "dana.kim@contoso.com" },
+            "action": "left",
+            "via": "Unsubscribed from all email",
+            "user": null,
+            "at": "2026-12-04T11:05:00Z"
+        },
+        {
+            "id": 9907,
+            "contact": { "id": 5108, "name": "Marta Nowak", "email": "m.nowak@northwind.io" },
+            "action": "joined",
+            "via": "Added by hand",
+            "user": { "id": 2, "name": "Priya Shah" },
+            "at": "2026-12-03T09:41:00Z"
+        },
+        {
+            "id": 9884,
+            "contact": { "id": 1050, "name": "Rasmus Lindqvist", "email": "r.lindqvist@northwind.io" },
+            "action": "left",
+            "via": "Removed by hand",
+            "user": { "id": 1, "name": "Matt Miranda" },
+            "at": "2026-12-02T14:18:00Z"
+        },
+        {
+            "id": 9861,
+            "contact": { "id": 5102, "name": "Grace Oyelaran", "email": "grace@litware.com" },
+            "action": "joined",
+            "via": "CSV import",
+            "user": { "id": 3, "name": "Leo Martins" },
+            "at": "2026-12-01T13:20:00Z"
+        },
+        {
+            "id": 9802,
+            "contact": { "id": 3890, "name": "Chen Wu", "email": "c.wu@adventure-works.com" },
+            "action": "joined",
+            "via": "Added by hand",
+            "user": { "id": 4, "name": "Ana Costa" },
+            "at": "2026-11-29T07:58:00Z"
+        },
+        {
+            "id": 9751,
+            "contact": { "id": 2290, "name": "Owen Price", "email": "owen.price@fabrikam.co" },
+            "action": "left",
+            "via": "Contact deleted",
+            "user": { "id": 1, "name": "Matt Miranda" },
+            "at": "2026-11-27T10:30:00Z"
+        }
+    ]
+}
