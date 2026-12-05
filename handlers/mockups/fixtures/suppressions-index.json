@@ -3,31 +3,79 @@
         "search": "",
         "reasons": [],
         "sources": [],
-        "from": null,
-        "to": null
+        "period": "all"
     },
     "sources": [
-        { "value": "ses", "label": "SES" },
-        { "value": "webhook:1", "label": "Mandrill" },
-        { "value": "webhook:2", "label": "Billing app" },
-        { "value": "unsubscribe", "label": "Waystation unsubscribe" },
-        { "value": "import", "label": "Import" },
-        { "value": "manual", "label": "Manual" }
+        {
+            "value": "ses",
+            "label": "SES"
+        },
+        {
+            "value": "webhook:1",
+            "label": "Mandrill"
+        },
+        {
+            "value": "webhook:2",
+            "label": "Billing app"
+        },
+        {
+            "value": "unsubscribe",
+            "label": "Waystation unsubscribe"
+        },
+        {
+            "value": "import",
+            "label": "Import"
+        },
+        {
+            "value": "manual",
+            "label": "Manual"
+        }
     ],
     "summary": {
         "total": 48212,
         "reasons": [
-            { "reason": "unsubscribe", "count": 31904, "trend": [40, 55, 45, 60, 52, 70, 64, 80, 72, 68, 75, 88] },
-            { "reason": "hard_bounce", "count": 12377, "trend": [30, 35, 90, 40, 38, 42, 36, 44, 39, 41, 37, 46] },
-            { "reason": "complaint", "count": 2018, "trend": [20, 25, 22, 30, 28, 26, 35, 30, 24, 27, 31, 29] },
-            { "reason": "manual", "count": 1913, "trend": [10, 60, 12, 15, 10, 14, 12, 18, 11, 9, 13, 16] }
+            {
+                "reason": "unsubscribe",
+                "count": 31904,
+                "trend": [40, 55, 45, 60, 52, 70, 64, 80, 72, 68, 75, 88]
+            },
+            {
+                "reason": "hard_bounce",
+                "count": 12377,
+                "trend": [30, 35, 90, 40, 38, 42, 36, 44, 39, 41, 37, 46]
+            },
+            {
+                "reason": "complaint",
+                "count": 2018,
+                "trend": [20, 25, 22, 30, 28, 26, 35, 30, 24, 27, 31, 29]
+            },
+            {
+                "reason": "manual",
+                "count": 1913,
+                "trend": [10, 60, 12, 15, 10, 14, 12, 18, 11, 9, 13, 16]
+            }
         ],
         "sources": [
-            { "label": "Waystation unsubscribe", "count": 22410 },
-            { "label": "SES", "count": 11920 },
-            { "label": "Import", "count": 9480 },
-            { "label": "Mandrill", "count": 2489 },
-            { "label": "Manual", "count": 1913 }
+            {
+                "label": "Waystation unsubscribe",
+                "count": 22410
+            },
+            {
+                "label": "SES",
+                "count": 11920
+            },
+            {
+                "label": "Import",
+                "count": 9480
+            },
+            {
+                "label": "Mandrill",
+                "count": 2489
+            },
+            {
+                "label": "Manual",
+                "count": 1913
+            }
         ]
     },
     "suppressions": {
@@ -42,8 +90,15 @@
                 "reason": "hard_bounce",
                 "source": "Mandrill",
                 "suppressed_at": "2026-12-04T14:22:00Z",
-                "contact": { "id": 1042, "name": "Javier Alvarez" },
-                "trigger": { "type": "campaign", "id": 31, "name": "Q4 product update" },
+                "contact": {
+                    "id": 1042,
+                    "name": "Javier Alvarez"
+                },
+                "trigger": {
+                    "type": "campaign",
+                    "id": 31,
+                    "name": "Q4 product update"
+                },
                 "detail": "550 5.1.1 The email account that you tried to reach does not exist"
             },
             {
@@ -53,8 +108,15 @@
                 "reason": "unsubscribe",
                 "source": "Waystation unsubscribe",
                 "suppressed_at": "2026-12-04T11:05:00Z",
-                "contact": { "id": 877, "name": "Dana Kim" },
-                "trigger": { "type": "campaign", "id": 31, "name": "Q4 product update" },
+                "contact": {
+                    "id": 877,
+                    "name": "Dana Kim"
+                },
+                "trigger": {
+                    "type": "campaign",
+                    "id": 31,
+                    "name": "Q4 product update"
+                },
                 "detail": "Unsubscribed from all email"
             },
             {
@@ -75,8 +137,15 @@
                 "reason": "complaint",
                 "source": "SES",
                 "suppressed_at": "2026-12-02T16:41:00Z",
-                "contact": { "id": 2210, "name": "Priya Raman" },
-                "trigger": { "type": "campaign", "id": 30, "name": "November newsletter" },
+                "contact": {
+                    "id": 2210,
+                    "name": "Priya Raman"
+                },
+                "trigger": {
+                    "type": "campaign",
+                    "id": 30,
+                    "name": "November newsletter"
+                },
                 "detail": "abuse complaint via Yahoo feedback loop"
             },
             {
@@ -86,8 +155,15 @@
                 "reason": "unsubscribe",
                 "source": "Waystation unsubscribe",
                 "suppressed_at": "2026-12-02T08:12:00Z",
-                "contact": { "id": 3120, "name": "Tom Becker" },
-                "trigger": { "type": "sequence", "id": 4, "name": "Trial follow-up" },
+                "contact": {
+                    "id": 3120,
+                    "name": "Tom Becker"
+                },
+                "trigger": {
+                    "type": "sequence",
+                    "id": 4,
+                    "name": "Trial follow-up"
+                },
                 "detail": "One-click List-Unsubscribe"
             },
             {
@@ -97,7 +173,10 @@
                 "reason": "manual",
                 "source": "Manual",
                 "suppressed_at": "2026-12-01T13:30:00Z",
-                "contact": { "id": 612, "name": "Lena Fischer" },
+                "contact": {
+                    "id": 612,
+                    "name": "Lena Fischer"
+                },
                 "trigger": null,
                 "detail": "Asked by phone not to be emailed. Added by Matt Miranda."
             },
@@ -108,8 +187,15 @@
                 "reason": "hard_bounce",
                 "source": "SES",
                 "suppressed_at": "2026-11-28T18:47:00Z",
-                "contact": { "id": 1044, "name": "Peter Okafor" },
-                "trigger": { "type": "campaign", "id": 30, "name": "November newsletter" },
+                "contact": {
+                    "id": 1044,
+                    "name": "Peter Okafor"
+                },
+                "trigger": {
+                    "type": "campaign",
+                    "id": 30,
+                    "name": "November newsletter"
+                },
                 "detail": "smtp; 550 5.4.1 Recipient address rejected: Access denied"
             },
             {
@@ -130,8 +216,15 @@
                 "reason": "complaint",
                 "source": "SES",
                 "suppressed_at": "2026-11-25T21:15:00Z",
-                "contact": { "id": 4501, "name": "Sam Ortiz" },
-                "trigger": { "type": "campaign", "id": 29, "name": "Black Friday pricing" },
+                "contact": {
+                    "id": 4501,
+                    "name": "Sam Ortiz"
+                },
+                "trigger": {
+                    "type": "campaign",
+                    "id": 29,
+                    "name": "Black Friday pricing"
+                },
                 "detail": "abuse complaint via Gmail feedback loop"
             },
             {
@@ -141,7 +234,10 @@
                 "reason": "hard_bounce",
                 "source": "Mandrill",
                 "suppressed_at": "2026-11-12T07:56:00Z",
-                "contact": { "id": 1050, "name": "Rasmus Lindqvist" },
+                "contact": {
+                    "id": 1050,
+                    "name": "Rasmus Lindqvist"
+                },
                 "trigger": null,
                 "detail": "550 5.1.1 Mailbox unavailable"
             },
@@ -163,8 +259,15 @@
                 "reason": "unsubscribe",
                 "source": "Waystation unsubscribe",
                 "suppressed_at": "2026-11-08T15:27:00Z",
-                "contact": { "id": 3890, "name": "Chen Wu" },
-                "trigger": { "type": "campaign", "id": 28, "name": "Webinar invite: data residency" },
+                "contact": {
+                    "id": 3890,
+                    "name": "Chen Wu"
+                },
+                "trigger": {
+                    "type": "campaign",
+                    "id": 28,
+                    "name": "Webinar invite: data residency"
+                },
                 "detail": "Unsubscribed from all email"
             }
         ]

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { ChevronLeft } from 'lucide-vue-next';
 
 defineProps<{ title: string; description?: string; back?: { href: string; label: string } }>();
 </script>
@@ -11,13 +10,13 @@ defineProps<{ title: string; description?: string; back?: { href: string; label:
             <Link
                 v-if="back"
                 :href="back.href"
-                class="mb-2 inline-flex items-center gap-1 text-sm text-muted hover:text-ink"
+                class="mb-2 inline-flex items-center gap-1 text-sm text-muted hover:text-highlighted"
             >
-                <ChevronLeft class="size-4" />
+                <UIcon name="i-lucide-chevron-left" class="size-4" />
                 {{ back.label }}
             </Link>
             <div class="flex flex-wrap items-center gap-3">
-                <h1 class="truncate text-2xl font-semibold tracking-tight">{{ title }}</h1>
+                <h1 class="truncate text-2xl font-semibold tracking-tight text-highlighted">{{ title }}</h1>
                 <slot name="badges" />
             </div>
             <p v-if="description" class="mt-1 text-sm text-muted">{{ description }}</p>

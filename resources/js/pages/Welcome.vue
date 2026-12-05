@@ -45,7 +45,12 @@ onUnmounted(() => {
         <canvas ref="canvas" aria-hidden="true" class="pointer-events-none absolute inset-0 size-full" />
 
         <footer class="absolute inset-x-0 bottom-6 flex items-center justify-center gap-4">
-            <img :src="laravel" alt="Laravel" :title="`Laravel for Go v${laravelVersion}`" class="h-6 w-auto opacity-65" />
+            <img
+                :src="laravel"
+                alt="Laravel"
+                :title="`Laravel for Go v${laravelVersion}`"
+                class="h-6 w-auto opacity-65"
+            />
             <a
                 :href="docs"
                 target="_blank"

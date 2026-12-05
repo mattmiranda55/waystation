@@ -1,20 +1,10 @@
 <script setup lang="ts">
+import type { TableColumn } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Download, Plus, Search, Trash2 } from 'lucide-vue-next';
-import Button from 'primevue/button';
-import Column from 'primevue/column';
-import DataTable from 'primevue/datatable';
-import DatePicker from 'primevue/datepicker';
-import Dialog from 'primevue/dialog';
-import FileUpload from 'primevue/fileupload';
-import IconField from 'primevue/iconfield';
-import InputIcon from 'primevue/inputicon';
-import InputText from 'primevue/inputtext';
-import MultiSelect from 'primevue/multiselect';
-import Textarea from 'primevue/textarea';
 import { computed, ref, watch } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
+import SortHeader from '@/components/SortHeader.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDateTime, formatNumber, suppressionReasons } from '@/lib/format';
@@ -33,7 +23,7 @@ interface Suppression {
 }
 
 const props = defineProps<{
-    filters: { search: string; reasons: SuppressionReason[]; sources: string[]; from: string | null; to: string | null };
+    filters: { search: string; reasons: SuppressionReason[]; sources: string[]; period: string };
     sources: { value: string; label: string }[];
     summary: {
         total: number;
@@ -46,29 +36,56 @@ const props = defineProps<{
 const search = ref(props.filters.search);
 const selectedReasons = ref(props.filters.reasons);
 const selectedSources = ref(props.filters.sources);
-const range = ref<Date[] | null>(null);
-const selected = ref<Suppression[]>([]);
+const period = ref(props.filters.period);
+const page = ref(props.suppressions.page);
+const sorting = ref([{ id: 'suppressed_at', desc: true }]);
+const rowSelection = ref<Record<string, boolean>>({});
+const selectedCount = computed(() => Object.values(rowSelection.value).filter(Boolean).length);
 
 const reasonOptions = Object.entries(suppressionReasons).map(([value, { label }]) => ({ value, label }));
+const periodOptions = [
+    { value: 'all', label: 'Any time' },
+    { value: '7d', label: 'Last 7 days' },
+    { value: '30d', label: 'Last 30 days' },
+    { value: '90d', label: 'Last 90 days' },
+    { value: '12m', label: 'Last 12 months' },
+];
 
 const swatches: Record<SuppressionReason, string> = {
-    unsubscribe: 'bg-neutral-ink',
-    hard_bounce: 'bg-danger-ink',
-    complaint: 'bg-warn-ink',
-    manual: 'bg-info-ink',
+    unsubscribe: 'bg-neutral-500',
+    hard_bounce: 'bg-error',
+    complaint: 'bg-warning',
+    manual: 'bg-info',
 };
+
+const columns: TableColumn<Suppression>[] = [
+    { id: 'select' },
+    { accessorKey: 'email', header: 'Email' },
+    { accessorKey: 'reason', header: 'Reason' },
+    { accessorKey: 'source', header: 'Source' },
+    { accessorKey: 'suppressed_at', header: 'Suppressed' },
+    { id: 'contact', header: 'Contact' },
+    { id: 'trigger', header: 'Triggered by' },
+];
 
 let searchTimer: ReturnType<typeof setTimeout>;
 watch(search, () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(applyFilters, 300);
 });
-watch([selectedReasons, selectedSources, range], applyFilters);
+watch([selectedReasons, selectedSources, period, page, sorting], applyFilters, { deep: true });
 
 function applyFilters() {
     router.get(
         '/suppressions',
-        { search: search.value, reasons: selectedReasons.value, sources: selectedSources.value },
+        {
+            search: search.value,
+            reasons: selectedReasons.value,
+            sources: selectedSources.value,
+            period: period.value,
+            page: page.value,
+            sort: sorting.value.map((sort) => (sort.desc ? `-${sort.id}` : sort.id)).join(','),
+        },
         { preserveState: true, replace: true },
     );
 }
@@ -90,12 +107,8 @@ const removeNote = ref('');
         :description="`${formatNumber(summary.total)} addresses. Every campaign and sequence send checks this list first.`"
     >
         <template #actions>
-            <Button label="Export CSV" severity="secondary" outlined size="small">
-                <template #icon><Download class="size-4" /></template>
-            </Button>
-            <Button label="Add suppressions" size="small" @click="addOpen = true">
-                <template #icon><Plus class="size-4" /></template>
-            </Button>
+            <UButton label="Export CSV" icon="i-lucide-download" color="neutral" variant="outline" />
+            <UButton label="Add suppressions" icon="i-lucide-plus" @click="addOpen = true" />
         </template>
     </PageHeader>
 
@@ -112,169 +125,201 @@ const removeNote = ref('');
 
     <section class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center gap-2">
-            <IconField class="w-full sm:w-72">
-                <InputIcon><Search class="size-4" /></InputIcon>
-                <InputText v-model="search" placeholder="Search email or domain" size="small" fluid />
-            </IconField>
-            <MultiSelect
+            <UInput
+                v-model="search"
+                icon="i-lucide-search"
+                placeholder="Search email or domain"
+                class="w-full sm:w-72"
+            />
+            <USelectMenu
                 v-model="selectedReasons"
-                :options="reasonOptions"
-                option-label="label"
-                option-value="value"
+                :items="reasonOptions"
+                value-key="value"
+                multiple
                 placeholder="Reason"
-                :max-selected-labels="1"
-                selected-items-label="{0} reasons"
-                size="small"
+                :search-input="false"
                 class="w-44"
             />
-            <MultiSelect
+            <USelectMenu
                 v-model="selectedSources"
-                :options="sources"
-                option-label="label"
-                option-value="value"
+                :items="sources"
+                value-key="value"
+                multiple
                 placeholder="Source"
-                :max-selected-labels="1"
-                selected-items-label="{0} sources"
-                size="small"
-                class="w-48"
+                :search-input="false"
+                class="w-52"
             />
-            <DatePicker
-                v-model="range"
-                selection-mode="range"
-                placeholder="Date range"
-                date-format="M d, yy"
-                size="small"
-                show-button-bar
-                class="w-56"
-            />
-            <div class="ml-auto hidden items-center gap-3 text-xs text-muted xl:flex">
+            <USelect v-model="period" :items="periodOptions" class="w-40" />
+            <div class="ml-auto hidden items-center gap-4 text-xs text-muted xl:flex">
                 <span v-for="source in summary.sources" :key="source.label">
-                    {{ source.label }} <span class="font-mono text-ink">{{ formatNumber(source.count) }}</span>
+                    {{ source.label }}
+                    <span class="font-mono text-highlighted">{{ formatNumber(source.count) }}</span>
                 </span>
             </div>
         </div>
 
         <div
-            v-if="selected.length"
-            class="flex items-center justify-between rounded-md border border-line bg-accent-soft px-4 py-2 text-sm text-accent-soft-ink"
+            v-if="selectedCount"
+            class="flex items-center justify-between rounded-md border border-primary/25 bg-primary/10 px-4 py-1.5 text-sm text-primary"
         >
-            <span>{{ selected.length }} selected</span>
-            <Button label="Remove from list" severity="danger" text size="small" @click="removeOpen = true">
-                <template #icon><Trash2 class="size-4" /></template>
-            </Button>
+            <span>{{ selectedCount }} selected</span>
+            <UButton
+                label="Remove from list"
+                icon="i-lucide-trash-2"
+                color="error"
+                variant="ghost"
+                size="sm"
+                @click="removeOpen = true"
+            />
         </div>
 
-        <DataTable
-            v-model:selection="selected"
-            :value="suppressions.data"
-            data-key="id"
-            lazy
-            paginator
-            :rows="suppressions.per_page"
-            :total-records="suppressions.total"
-            removable-sort
-            size="small"
-            class="overflow-hidden rounded-md border border-line"
-            row-hover
-        >
-            <Column selection-mode="multiple" header-style="width: 2.5rem" />
-            <Column field="email" header="Email" sortable>
-                <template #body="{ data }">
-                    <Link :href="`/suppressions/${data.id}`" class="font-mono text-[13px] hover:underline">
-                        {{ data.email }}
+        <div class="overflow-hidden rounded-md border border-default bg-default">
+            <UTable
+                v-model:row-selection="rowSelection"
+                v-model:sorting="sorting"
+                :data="suppressions.data"
+                :columns="columns"
+                :sorting-options="{ manualSorting: true }"
+                :ui="{ th: 'py-2 text-xs', td: 'py-2.5 whitespace-nowrap', thead: 'bg-elevated/60' }"
+            >
+                <template #select-header="{ table }">
+                    <UCheckbox
+                        :model-value="
+                            table.getIsSomePageRowsSelected() ? 'indeterminate' : table.getIsAllPageRowsSelected()
+                        "
+                        aria-label="Select all"
+                        @update:model-value="(value) => table.toggleAllPageRowsSelected(!!value)"
+                    />
+                </template>
+                <template #select-cell="{ row }">
+                    <UCheckbox
+                        :model-value="row.getIsSelected()"
+                        aria-label="Select row"
+                        @update:model-value="(value) => row.toggleSelected(!!value)"
+                    />
+                </template>
+                <template #email-header="{ column }"><SortHeader :column="column" label="Email" /></template>
+                <template #reason-header="{ column }"><SortHeader :column="column" label="Reason" /></template>
+                <template #source-header="{ column }"><SortHeader :column="column" label="Source" /></template>
+                <template #suppressed_at-header="{ column }">
+                    <SortHeader :column="column" label="Suppressed" />
+                </template>
+
+                <template #email-cell="{ row }">
+                    <Link
+                        :href="`/suppressions/${row.original.id}`"
+                        class="font-mono text-[13px] text-highlighted hover:underline"
+                    >
+                        {{ row.original.email }}
                     </Link>
                 </template>
-            </Column>
-            <Column field="reason" header="Reason" sortable>
-                <template #body="{ data }">
-                    <StatusBadge :tone="suppressionReasons[data.reason as SuppressionReason].tone">
-                        {{ suppressionReasons[data.reason as SuppressionReason].label }}
+                <template #reason-cell="{ row }">
+                    <StatusBadge :tone="suppressionReasons[row.original.reason].tone">
+                        {{ suppressionReasons[row.original.reason].label }}
                     </StatusBadge>
                 </template>
-            </Column>
-            <Column field="source" header="Source" sortable />
-            <Column field="suppressed_at" header="Suppressed" sortable>
-                <template #body="{ data }">
-                    <span class="text-muted tabular-nums">{{ formatDateTime(data.suppressed_at) }}</span>
+                <template #suppressed_at-cell="{ row }">
+                    <span class="text-muted tabular-nums">{{ formatDateTime(row.original.suppressed_at) }}</span>
                 </template>
-            </Column>
-            <Column header="Contact">
-                <template #body="{ data }">
-                    <Link v-if="data.contact" :href="`/contacts/${data.contact.id}`" class="hover:underline">
-                        {{ data.contact.name }}
-                    </Link>
-                    <span v-else class="text-muted">None</span>
-                </template>
-            </Column>
-            <Column header="Triggered by">
-                <template #body="{ data }">
+                <template #contact-cell="{ row }">
                     <Link
-                        v-if="data.trigger"
-                        :href="`/campaigns/${data.trigger.id}`"
-                        class="text-accent hover:underline"
+                        v-if="row.original.contact"
+                        :href="`/contacts/${row.original.contact.id}`"
+                        class="text-highlighted hover:underline"
                     >
-                        {{ data.trigger.name }}
+                        {{ row.original.contact.name }}
                     </Link>
-                    <span v-else class="text-muted">None</span>
+                    <span v-else class="text-dimmed">None</span>
                 </template>
-            </Column>
-            <Column field="detail" header="Detail">
-                <template #body="{ data }">
-                    <span class="block max-w-64 truncate text-muted" :title="data.detail">{{ data.detail }}</span>
+                <template #trigger-cell="{ row }">
+                    <Link
+                        v-if="row.original.trigger"
+                        :href="`/campaigns/${row.original.trigger.id}`"
+                        class="text-primary hover:underline"
+                    >
+                        {{ row.original.trigger.name }}
+                    </Link>
+                    <span v-else class="text-dimmed">None</span>
                 </template>
-            </Column>
-        </DataTable>
+            </UTable>
+            <div class="flex items-center justify-between border-t border-default px-4 py-2.5 text-sm text-muted">
+                <span>
+                    {{ formatNumber((page - 1) * suppressions.per_page + 1) }} to
+                    {{ formatNumber(Math.min(page * suppressions.per_page, suppressions.total)) }} of
+                    {{ formatNumber(suppressions.total) }}
+                </span>
+                <UPagination
+                    v-model:page="page"
+                    :total="suppressions.total"
+                    :items-per-page="suppressions.per_page"
+                    size="sm"
+                />
+            </div>
+        </div>
     </section>
 
-    <Dialog v-model:visible="addOpen" modal header="Add suppressions" class="w-full max-w-lg">
-        <div class="flex flex-col gap-4">
-            <div class="flex flex-col gap-1.5">
-                <label for="add-emails" class="text-sm font-medium">Email addresses</label>
-                <Textarea
-                    id="add-emails"
-                    v-model="addEmails"
-                    rows="6"
-                    placeholder="One per line, or separated by commas"
-                    class="font-mono text-sm"
+    <UModal v-model:open="addOpen" title="Add suppressions">
+        <template #body>
+            <div class="flex flex-col gap-4">
+                <UFormField label="Email addresses" :hint="`${addCount} found`">
+                    <UTextarea
+                        v-model="addEmails"
+                        :rows="6"
+                        placeholder="One per line, or separated by commas"
+                        class="w-full"
+                        :ui="{ base: 'font-mono text-sm' }"
+                    />
+                </UFormField>
+                <UButton
+                    label="Upload a CSV instead"
+                    icon="i-lucide-file-up"
+                    color="neutral"
+                    variant="link"
+                    class="self-start px-0"
                 />
-                <div class="flex items-center justify-between text-xs text-muted">
-                    <span>{{ addCount }} addresses found</span>
-                    <FileUpload mode="basic" accept=".csv" choose-label="Upload CSV" :auto="false" class="p-button-sm" />
-                </div>
+                <UFormField label="Note">
+                    <UInput v-model="addNote" placeholder="Why these addresses are being suppressed" class="w-full" />
+                </UFormField>
+                <p class="text-xs text-muted">
+                    They are added with the reason Manual and sent to outgoing webhooks as suppression.added.
+                </p>
             </div>
-            <div class="flex flex-col gap-1.5">
-                <label for="add-note" class="text-sm font-medium">Note</label>
-                <InputText id="add-note" v-model="addNote" placeholder="Why these addresses are being suppressed" />
-            </div>
-            <p class="text-xs text-muted">
-                They are added with the reason Manual and sent to outgoing webhooks as suppression.added.
-            </p>
-        </div>
-        <template #footer>
-            <Button label="Cancel" severity="secondary" text @click="addOpen = false" />
-            <Button :label="`Add ${addCount} addresses`" :disabled="addCount === 0" @click="addOpen = false" />
         </template>
-    </Dialog>
+        <template #footer>
+            <div class="flex w-full justify-end gap-2">
+                <UButton label="Cancel" color="neutral" variant="ghost" @click="addOpen = false" />
+                <UButton :label="`Add ${addCount} addresses`" :disabled="addCount === 0" @click="addOpen = false" />
+            </div>
+        </template>
+    </UModal>
 
-    <Dialog v-model:visible="removeOpen" modal header="Remove from suppression list" class="w-full max-w-lg">
-        <div class="flex flex-col gap-4">
-            <p class="text-sm">
-                {{ selected.length }} addresses will be able to receive email again. The removal and your note are
-                kept in each address's history and sent to outgoing webhooks as suppression.removed.
-            </p>
-            <div class="flex flex-col gap-1.5">
-                <label for="remove-note" class="text-sm font-medium">Note (required)</label>
-                <Textarea id="remove-note" v-model="removeNote" rows="3" placeholder="Why these are being removed" />
+    <UModal v-model:open="removeOpen" title="Remove from suppression list">
+        <template #body>
+            <div class="flex flex-col gap-4">
+                <p class="text-sm">
+                    {{ selectedCount }} addresses will be able to receive email again. The removal and your note are
+                    kept in each address's history and sent to outgoing webhooks as suppression.removed.
+                </p>
+                <UFormField label="Note" required>
+                    <UTextarea
+                        v-model="removeNote"
+                        :rows="3"
+                        placeholder="Why these are being removed"
+                        class="w-full"
+                    />
+                </UFormField>
             </div>
-        </div>
-        <template #footer>
-            <Button label="Cancel" severity="secondary" text @click="removeOpen = false" />
-            <Button
-                :label="`Remove ${selected.length} addresses`"
-                severity="danger"
-                :disabled="!removeNote.trim()"
-                @click="removeOpen = false"
-            />
         </template>
-    </Dialog>
+        <template #footer>
+            <div class="flex w-full justify-end gap-2">
+                <UButton label="Cancel" color="neutral" variant="ghost" @click="removeOpen = false" />
+                <UButton
+                    :label="`Remove ${selectedCount} addresses`"
+                    color="error"
+                    :disabled="!removeNote.trim()"
+                    @click="removeOpen = false"
+                />
+            </div>
+        </template>
+    </UModal>
 </template>

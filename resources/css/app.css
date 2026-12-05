@@ -1,6 +1,5 @@
-@layer theme, base, primevue, components, utilities;
-
 @import 'tailwindcss';
+@import '@nuxt/ui';
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
 @import '@fontsource/instrument-serif';
@@ -9,90 +8,74 @@
 
 @source not '../../storage';
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 @theme {
     --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
     --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
     --font-brand: 'Instrument Serif', Georgia, serif;
 }
 
-@theme inline {
-    --color-canvas: var(--ws-canvas);
-    --color-panel: var(--ws-panel);
-    --color-subtle: var(--ws-subtle);
-    --color-line: var(--ws-line);
-    --color-ink: var(--ws-ink);
-    --color-muted: var(--ws-muted);
-    --color-accent: var(--p-primary-color);
-    --color-accent-hover: var(--p-primary-hover-color);
-    --color-accent-contrast: var(--p-primary-contrast-color);
-    --color-accent-soft: var(--p-highlight-background);
-    --color-accent-soft-ink: var(--p-highlight-color);
-    --color-signal: var(--ws-signal);
-    --color-danger-soft: var(--ws-danger-soft);
-    --color-danger-ink: var(--ws-danger-ink);
-    --color-warn-soft: var(--ws-warn-soft);
-    --color-warn-ink: var(--ws-warn-ink);
-    --color-ok-soft: var(--ws-ok-soft);
-    --color-ok-ink: var(--ws-ok-ink);
-    --color-info-soft: var(--ws-info-soft);
-    --color-info-ink: var(--ws-info-ink);
-    --color-neutral-soft: var(--ws-neutral-soft);
-    --color-neutral-ink: var(--ws-neutral-ink);
+@theme static {
+    --color-station-50: #f0f7f3;
+    --color-station-100: #dceee4;
+    --color-station-200: #badccb;
+    --color-station-300: #8cc5aa;
+    --color-station-400: #4fb38a;
+    --color-station-500: #378b67;
+    --color-station-600: #267354;
+    --color-station-700: #1f5c45;
+    --color-station-800: #1a4a38;
+    --color-station-900: #153c2e;
+    --color-station-950: #0b231a;
+
+    --color-signal-50: #fff4ed;
+    --color-signal-100: #ffe6d5;
+    --color-signal-200: #fecaaa;
+    --color-signal-300: #fca574;
+    --color-signal-400: #f06a2f;
+    --color-signal-500: #e2531b;
+    --color-signal-600: #c2410c;
+    --color-signal-700: #a1340d;
+    --color-signal-800: #812c12;
+    --color-signal-900: #692712;
+    --color-signal-950: #391107;
+
+    /* Nuxt UI only accepts Tailwind's neutral names, so mist is replaced with the Junction grays. */
+    --color-mist-50: #f7f7f5;
+    --color-mist-100: #f0f1ee;
+    --color-mist-200: #e4e5e1;
+    --color-mist-300: #cdd0cb;
+    --color-mist-400: #a2a7a3;
+    --color-mist-500: #7a807c;
+    --color-mist-600: #5f6461;
+    --color-mist-700: #353b38;
+    --color-mist-800: #272d2a;
+    --color-mist-900: #161a18;
+    --color-mist-950: #0f1211;
 }
 
 :root {
-    --ws-canvas: var(--p-surface-50);
-    --ws-panel: var(--p-surface-0);
-    --ws-subtle: var(--p-surface-100);
-    --ws-line: var(--p-surface-200);
-    --ws-ink: var(--p-surface-950);
-    --ws-muted: var(--p-surface-600);
-    --ws-signal: #c2410c;
-    --ws-danger-soft: #fdecec;
-    --ws-danger-ink: #b42318;
-    --ws-warn-soft: #fef4e6;
-    --ws-warn-ink: #a15c07;
-    --ws-ok-soft: #e4f0ea;
-    --ws-ok-ink: #1a6b4a;
-    --ws-info-soft: #e8eefd;
-    --ws-info-ink: #1e3fae;
-    --ws-neutral-soft: #efefec;
-    --ws-neutral-ink: #3e4441;
+    --ui-radius: 0.375rem;
+    --ui-primary: var(--ui-color-primary-700);
+    --ui-secondary: var(--ui-color-secondary-600);
+    --ui-text-muted: var(--ui-color-neutral-600);
+    --ui-text-highlighted: var(--ui-color-neutral-950);
+    --ui-bg-canvas: var(--ui-color-neutral-50);
 }
 
 .dark {
-    --ws-canvas: var(--p-surface-950);
-    --ws-panel: var(--p-surface-900);
-    --ws-subtle: var(--p-surface-800);
-    --ws-line: var(--p-surface-700);
-    --ws-ink: var(--p-surface-50);
-    --ws-muted: var(--p-surface-300);
-    --ws-signal: #f06a2f;
-    --ws-danger-soft: #3a1715;
-    --ws-danger-ink: #f9a39b;
-    --ws-warn-soft: #36260c;
-    --ws-warn-ink: #f5c36b;
-    --ws-ok-soft: #14302a;
-    --ws-ok-ink: #8cd3b2;
-    --ws-info-soft: #1c2647;
-    --ws-info-ink: #b3c4fa;
-    --ws-neutral-soft: #232826;
-    --ws-neutral-ink: #c5ccc8;
+    --ui-primary: var(--ui-color-primary-400);
+    --ui-secondary: var(--ui-color-secondary-400);
+    --ui-text-muted: var(--ui-color-neutral-400);
+    --ui-text-highlighted: var(--ui-color-neutral-50);
+    --ui-bg-canvas: var(--ui-color-neutral-950);
+}
+
+@theme inline {
+    --color-canvas: var(--ui-bg-canvas);
 }
 
 @layer base {
-    html {
-        color-scheme: light;
-    }
-
-    html.dark {
-        color-scheme: dark;
-    }
-
     body {
-        @apply bg-canvas font-sans text-ink antialiased;
-        font-feature-settings: 'cv11', 'ss01';
+        @apply bg-canvas font-sans antialiased;
     }
 }

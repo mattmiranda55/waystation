@@ -1,7 +1,13 @@
 import type { LifecycleStage, SuppressionReason, Tone } from '@/types';
 
 const number = new Intl.NumberFormat('en-US');
-const dateTime = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+const dateTime = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+});
 const date = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 export const formatNumber = (value: number) => number.format(value);

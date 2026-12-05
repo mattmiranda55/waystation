@@ -9,6 +9,6 @@ withDefaults(defineProps<{ size?: number; wordmark?: boolean }>(), { size: 28, w
             <rect x="14.5" y="5" width="3" height="22" rx="1.5" fill="#E4F0EA" />
             <circle cx="16" cy="16" r="6" fill="#FFFFFF" stroke="#C2410C" stroke-width="3.5" />
         </svg>
-        <span v-if="wordmark" class="font-brand text-[1.35em] leading-none text-ink">Waystation</span>
+        <span v-if="wordmark" class="font-brand text-[1.35em] leading-none text-highlighted">Waystation</span>
     </span>
 </template>

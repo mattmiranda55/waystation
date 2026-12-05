@@ -3,22 +3,19 @@ import type { Tone } from '@/types';
 
 const props = withDefaults(defineProps<{ tone?: Tone; dot?: boolean }>(), { tone: 'neutral', dot: true });
 
-const tones: Record<Tone, string> = {
-    accent: 'bg-accent-soft text-accent-soft-ink',
-    ok: 'bg-ok-soft text-ok-ink',
-    warn: 'bg-warn-soft text-warn-ink',
-    danger: 'bg-danger-soft text-danger-ink',
-    info: 'bg-info-soft text-info-ink',
-    neutral: 'bg-neutral-soft text-neutral-ink',
-};
+const colors = {
+    accent: 'primary',
+    ok: 'success',
+    warn: 'warning',
+    danger: 'error',
+    info: 'info',
+    neutral: 'neutral',
+} as const;
 </script>
 
 <template>
-    <span
-        class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs leading-5 font-medium whitespace-nowrap"
-        :class="tones[props.tone]"
-    >
+    <UBadge :color="colors[props.tone]" variant="soft" class="gap-1.5 rounded-full whitespace-nowrap">
         <span v-if="props.dot" class="size-1.5 rounded-full bg-current" />
         <slot />
-    </span>
+    </UBadge>
 </template>
