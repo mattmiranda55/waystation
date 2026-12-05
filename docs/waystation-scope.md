@@ -34,7 +34,7 @@ Waystation is an open-source, self-hosted CRM that combines contacts, sales sequ
 | Database | PostgreSQL (primary dev), MySQL, SQLite | All three supported; CI runs the test suite against each. SQLite is for dev and single-server installs only. |
 | Queues | Redis (dev); Redis or SQS (prod) | Both are supported production queue drivers. Retries, backoff, failed-job inspection built in. |
 | Long-running flows | Laravel Go durable workflows | Backbone for sequences |
-| Frontend | Inertia + Vue 3 + PrimeVue | Laravel Go supports Inertia. PrimeVue for tables, forms, modals. |
+| Frontend | Inertia + Vue 3 + PrimeVue | Laravel Go supports Inertia; its starter ships React, swapped for Vue 3. TypeScript, Tailwind v4, PrimeVue (Aura theme) for tables, forms, modals. |
 | Campaign sending | Amazon SES | Laravel Go's built-in `ses` mailer (`MAIL_MAILER=ses`). Messages support custom headers (List-Unsubscribe), raw `HTML`/`Text` bodies and provider tags; `SES_CONFIGURATION_SET` applies one configuration set to every send. |
 | Inbox sending | Microsoft Graph | Go SDK; Laravel Go social login covers Microsoft OAuth |
 | Distribution | Single Go binary (+ optional Docker image) | Everything compiles into one binary, including the built frontend assets. It serves the app, the tracking endpoint and the workers. Runs as a systemd service; no Docker required. |
