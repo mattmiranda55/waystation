@@ -80,6 +80,7 @@ Everything Waystation plans to ship, grouped by milestone. Nothing here is relea
 - Everything in a sequence belongs to the contact's owner: emails send from the owner's mailbox, tasks go to the owner, and sends follow the owner's business hours. Contacts whose owner hasn't connected a mailbox are skipped at enrollment.
 - If a contact's owner changes mid-sequence, the remaining steps move to the new owner, and the next email starts a new thread from their mailbox.
 - Emails are threaded as replies
+- Each rep sets a signature on their Account page, and sequence emails add it through the `{{owner.signature}}` merge field. Mail sent through Microsoft Graph doesn't get the signature set in Outlook.
 - Every send checks the suppression list. The unsubscribe link is optional, as in HubSpot.
 - Replies unenroll the contact. Out-of-office replies don't.
 - Optionally unenroll other contacts at the same company when one replies

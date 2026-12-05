@@ -11,7 +11,7 @@
             "id": 1,
             "type": "email",
             "subject": "{{contact.referred_by}} suggested we talk",
-            "body": "Hi {{contact.first_name}},\n\n{{contact.referred_by}} mentioned your team is looking at ways to cut dock-to-stock time at {{company.name}}. We helped them get receiving down from two days to under six hours.\n\nWould a 20 minute call next week be useful?\n\n{{owner.first_name}}",
+            "body": "Hi {{contact.first_name}},\n\n{{contact.referred_by}} mentioned your team is looking at ways to cut dock-to-stock time at {{company.name}}. We helped them get receiving down from two days to under six hours.\n\nWould a 20 minute call next week be useful?\n\n{{owner.signature}}",
             "same_thread": false
         },
         {
@@ -23,7 +23,7 @@
             "id": 3,
             "type": "email",
             "subject": "",
-            "body": "Hi {{contact.first_name}}, following up on my note below. I can send over the case study from {{contact.referred_by}} if that's easier to look at first.\n\n{{owner.first_name}}",
+            "body": "Hi {{contact.first_name}}, following up on my note below. I can send over the case study from {{contact.referred_by}} if that's easier to look at first.\n\n{{owner.signature}}",
             "same_thread": true
         },
         {
@@ -51,6 +51,7 @@
         "contact.referred_by",
         "company.name",
         "owner.first_name",
-        "owner.last_name"
+        "owner.last_name",
+        "owner.signature"
     ]
 }

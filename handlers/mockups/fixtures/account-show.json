@@ -19,6 +19,7 @@
         "status": "connected",
         "connected_at": "2026-10-02T13:15:00Z"
     },
+    "signature": "Matt Miranda\nAccount Executive, Northwind\n+1 617 555 0142\nnorthwind-crm.com",
     "sending": {
         "daily_limit": 200,
         "sent_today": 46,

@@ -2,7 +2,7 @@
 import type { FormError } from '@nuxt/ui';
 import { Head, router } from '@inertiajs/vue3';
 import { parseTime } from '@internationalized/date';
-import { ref, shallowRef, type Ref } from 'vue';
+import { computed, ref, shallowRef, type Ref } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
 import SettingsSection from '@/components/SettingsSection.vue';
@@ -14,6 +14,7 @@ const props = defineProps<{
     account: { name: string; email: string; timezone: string; sign_in_method: 'password' | 'microsoft' };
     timezones: string[];
     mailbox: { address: string; status: 'connected' | 'disconnected'; connected_at: string } | null;
+    signature: string;
     sending: {
         daily_limit: number;
         sent_today: number;
@@ -63,6 +64,16 @@ async function disconnect() {
         mailbox.value = null;
         toast.add({ title: 'Mailbox disconnected', color: 'neutral' });
     }
+}
+
+const savedSignature = ref(props.signature);
+const signature = ref({ text: props.signature });
+const savingSignature = ref(false);
+const signatureDirty = computed(() => signature.value.text !== savedSignature.value);
+
+function saveSignature() {
+    fakeSave(savingSignature, 'Signature saved');
+    savedSignature.value = signature.value.text;
 }
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -209,6 +220,49 @@ async function signOutEverywhere() {
             <p class="text-sm text-muted">No mailbox connected. Connect one to enroll your contacts in sequences.</p>
             <UButton label="Connect mailbox" icon="i-lucide-plug" />
         </div>
+    </SettingsSection>
+
+    <SettingsSection
+        title="Signature"
+        description="Added where a sequence email uses {{owner.signature}}. Signatures set in your mail app aren't added to sequence emails."
+    >
+        <UForm :state="signature" class="flex flex-col gap-4" @submit="saveSignature">
+            <div class="grid gap-4 lg:grid-cols-2">
+                <UFormField label="Signature" name="text" help="Plain text. Links are kept as typed.">
+                    <UTextarea
+                        v-model="signature.text"
+                        :rows="6"
+                        autoresize
+                        class="w-full"
+                        placeholder="Your name, title and phone number…"
+                        :ui="{ base: 'font-sans' }"
+                    />
+                </UFormField>
+                <div>
+                    <div class="mb-1 text-sm font-medium text-default">Preview</div>
+                    <div class="min-h-36 rounded-md border border-default bg-default p-4 text-sm">
+                        <p class="text-muted">Hi Javier, …</p>
+                        <p
+                            v-if="signature.text.trim()"
+                            class="mt-4 border-t border-dashed border-default pt-3 whitespace-pre-line text-default"
+                        >
+                            {{ signature.text }}
+                        </p>
+                        <p v-else class="mt-4 text-muted">No signature yet. Emails end after the message.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2">
+                <UButton
+                    label="Discard changes"
+                    color="neutral"
+                    variant="ghost"
+                    :disabled="!signatureDirty"
+                    @click="signature.text = savedSignature"
+                />
+                <UButton type="submit" label="Save signature" :loading="savingSignature" :disabled="!signatureDirty" />
+            </div>
+        </UForm>
     </SettingsSection>
 
     <SettingsSection
