@@ -32,6 +32,11 @@ func Mockups(route *routing.Router) {
 	route.Post("/logout", func(*web.Request) *web.Response {
 		return web.Redirect("/login")
 	})
+
+	// The real 419 page renders before Inertia runs, so it's an HTML view.
+	route.Get("/errors/419", func(*web.Request) *web.Response {
+		return web.View("errors.419", web.ErrorPage{Status: 419, Title: "Page Expired", Message: "Page Expired"})
+	})
 }
 
 var MockupPages = map[string]string{

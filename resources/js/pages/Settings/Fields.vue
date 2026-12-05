@@ -46,21 +46,11 @@ const records: Record<FieldObject, { singular: string; plural: string }> = {
     company: { singular: 'company', plural: 'companies' },
 };
 
-const group = (object: FieldObject, title: string, description: string, fields: Field[]) => ({
-    object,
-    title,
-    description,
-    fields,
-});
+const group = (object: FieldObject, title: string, fields: Field[]) => ({ object, title, fields });
 
 const groups = computed(() => [
-    group(
-        'contact',
-        'Contact fields',
-        'Extra details kept on each contact. Segments can filter on them and emails can use them.',
-        props.contactFields,
-    ),
-    group('company', 'Company fields', 'Extra details kept on each company.', props.companyFields),
+    group('contact', 'Contact fields', props.contactFields),
+    group('company', 'Company fields', props.companyFields),
 ]);
 
 const fieldColumns: TableColumn<Field>[] = [
@@ -203,7 +193,7 @@ async function deleteTag(tag: Tag) {
 
     <SettingsLayout>
         <div>
-            <SettingsSection v-for="g in groups" :key="g.object" :title="g.title" :description="g.description" stacked>
+            <SettingsSection v-for="g in groups" :key="g.object" :title="g.title" stacked>
                 <template #actions>
                     <UButton
                         label="Add field"
@@ -273,11 +263,7 @@ async function deleteTag(tag: Tag) {
                 </div>
             </SettingsSection>
 
-            <SettingsSection
-                title="Tags"
-                description="Tags are created when someone adds one to a contact or company. Rename a tag to an existing name to merge the two."
-                stacked
-            >
+            <SettingsSection title="Tags" stacked>
                 <div class="overflow-hidden rounded-md border border-default bg-default">
                     <UTable :data="tags" :columns="tagColumns">
                         <template #name-cell="{ row }">
@@ -349,20 +335,12 @@ async function deleteTag(tag: Tag) {
                 <UFormField label="Type" name="type" :help="typeLock || undefined">
                     <USelect v-model="fieldForm.type" :items="typeItems" :disabled="typeLock !== ''" class="w-full" />
                 </UFormField>
-                <UFormField
-                    v-if="fieldForm.type === 'dropdown'"
-                    label="Options"
-                    name="options"
-                    help="Press Enter after each option."
-                >
+                <UFormField v-if="fieldForm.type === 'dropdown'" label="Options" name="options">
                     <UInputTags v-model="fieldForm.options" placeholder="Add an option…" class="w-full" />
                 </UFormField>
                 <div v-if="fieldKey" class="text-sm">
                     <div class="mb-1 font-medium text-default">Merge field</div>
                     <code class="font-mono text-xs text-muted" v-text="fieldKey" />
-                    <p v-if="editingField" class="mt-1 text-xs text-muted">
-                        Stays the same after a rename, so emails that use it keep working.
-                    </p>
                 </div>
             </UForm>
         </template>

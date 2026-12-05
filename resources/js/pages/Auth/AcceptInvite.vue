@@ -50,7 +50,7 @@ function submit() {
     <AuthShell
         v-if="props.expired"
         title="This invite has expired"
-        :description="`Invites work for 7 days. Ask ${invite.invited_by} or another admin at ${organization} to send a new one.`"
+        :description="`Ask ${invite.invited_by} or another admin at ${organization} to send a new one.`"
     >
         <UButton label="Go to sign in" to="/login" color="neutral" variant="outline" size="lg" block />
     </AuthShell>
@@ -65,10 +65,7 @@ function submit() {
             <span class="font-medium break-all text-highlighted">{{ invite.email }}</span>
         </div>
 
-        <div v-if="microsoftEnabled" class="flex flex-col gap-2">
-            <MicrosoftButton label="Continue with Microsoft" />
-            <p class="text-xs text-muted">Sign in as {{ invite.email }}. You won't need a Waystation password.</p>
-        </div>
+        <MicrosoftButton v-if="microsoftEnabled" label="Continue with Microsoft" />
 
         <USeparator v-if="microsoftEnabled && passwordEnabled" label="or set a password" />
 

@@ -59,13 +59,9 @@ function submit() {
 <template>
     <Head title="Set up Waystation" />
 
-    <AuthShell title="Set up Waystation" description="Create the first admin account for this install.">
+    <AuthShell title="Set up Waystation">
         <UForm :state="form" :validate="validate" :validate-on="[]" class="flex flex-col gap-4" @submit="submit">
-            <UFormField
-                label="Setup code"
-                name="code"
-                help="Printed in the server log the first time Waystation starts. It stops working once setup is done."
-            >
+            <UFormField label="Setup code" name="code" help="Find it in the server log from the first start.">
                 <UInput
                     v-model="form.code"
                     autocomplete="one-time-code"
@@ -80,10 +76,10 @@ function submit() {
 
             <USeparator label="Organization" class="mt-2" />
 
-            <UFormField label="Company name" name="organization" help="Shown on the sign-in page and in emails.">
+            <UFormField label="Company name" name="organization">
                 <UInput v-model="form.organization" autocomplete="organization" size="lg" class="w-full" />
             </UFormField>
-            <UFormField label="Timezone" name="timezone" help="Campaigns are scheduled in this timezone.">
+            <UFormField label="Timezone" name="timezone">
                 <USelectMenu v-model="form.timezone" :items="timezones" size="lg" class="w-full" />
             </UFormField>
 
@@ -113,7 +109,5 @@ function submit() {
 
             <UButton type="submit" label="Create admin account" size="lg" block class="mt-2" :loading="saving" />
         </UForm>
-
-        <template #footer>Microsoft sign-in can be turned on in Settings once you're in.</template>
     </AuthShell>
 </template>

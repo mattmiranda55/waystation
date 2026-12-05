@@ -21,3 +21,7 @@ func TestEveryMockupPageRenders(t *testing.T) {
 		})
 	}
 }
+
+func TestExpiredSessionPageRenders(t *testing.T) {
+	tests.New(t).Get("/errors/419").AssertOK().AssertViewIs("errors.419").AssertTitle("Your session expired · Waystation")
+}

@@ -35,11 +35,7 @@ function submit() {
 <template>
     <Head :title="props.expired ? 'Reset link expired' : 'Set a new password'" />
 
-    <AuthShell
-        v-if="props.expired"
-        title="This reset link has expired"
-        description="Links work for 60 minutes and only once."
-    >
+    <AuthShell v-if="props.expired" title="This reset link has expired">
         <UButton label="Send a new link" to="/forgot-password" size="lg" block />
         <template #footer>
             <Link href="/login" class="text-primary hover:underline">Back to sign in</Link>
@@ -57,6 +53,5 @@ function submit() {
             </UFormField>
             <UButton type="submit" label="Save password" size="lg" block :loading="saving" />
         </UForm>
-        <template #footer>Saving signs you out on every other device.</template>
     </AuthShell>
 </template>

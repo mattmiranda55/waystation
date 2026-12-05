@@ -5,8 +5,6 @@ import { ref } from 'vue';
 
 import AuthShell from '@/components/AuthShell.vue';
 
-defineProps<{ organization: string; microsoftEnabled: boolean }>();
-
 const form = ref({ email: '' });
 const sending = ref(false);
 const sentTo = ref('');
@@ -27,14 +25,11 @@ function submit() {
 <template>
     <Head title="Reset your password" />
 
-    <AuthShell
-        :title="sentTo ? 'Check your email' : 'Reset your password'"
-        :description="sentTo ? undefined : 'We\'ll email you a link to set a new one.'"
-    >
+    <AuthShell :title="sentTo ? 'Check your email' : 'Reset your password'">
         <div v-if="sentTo" role="status" class="flex flex-col gap-4 text-sm">
             <p class="text-default">
                 If an account uses <span class="font-medium break-all text-highlighted">{{ sentTo }}</span>, we sent it
-                a link to reset the password. The link works for 60 minutes.
+                a link to reset the password.
             </p>
             <p class="text-muted">
                 Nothing in a few minutes? Check spam, or
@@ -61,11 +56,8 @@ function submit() {
             <UButton type="submit" label="Send reset link" size="lg" block :loading="sending" />
         </UForm>
 
-        <template #footer>
-            <p v-if="microsoftEnabled">If you sign in with Microsoft, reset your password with Microsoft instead.</p>
-            <p v-if="!sentTo" :class="microsoftEnabled && 'mt-2'">
-                <Link href="/login" class="text-primary hover:underline">Back to sign in</Link>
-            </p>
+        <template v-if="!sentTo" #footer>
+            <Link href="/login" class="text-primary hover:underline">Back to sign in</Link>
         </template>
     </AuthShell>
 </template>
