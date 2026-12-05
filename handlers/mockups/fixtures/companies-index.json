@@ -1,0 +1,84 @@
+{
+    "filters": {
+        "search": ""
+    },
+    "companies": {
+        "total": 31882,
+        "page": 1,
+        "per_page": 25,
+        "data": [
+            {
+                "id": 12,
+                "name": "Northwind",
+                "domain": "northwind.io",
+                "contacts_count": 48,
+                "owner": { "id": 2, "name": "Priya Shah" },
+                "industry": "Logistics",
+                "last_activity_at": "2026-12-04T14:22:00Z"
+            },
+            {
+                "id": 7,
+                "name": "Contoso",
+                "domain": "contoso.com",
+                "contacts_count": 112,
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "industry": "Manufacturing",
+                "last_activity_at": "2026-12-04T11:05:00Z"
+            },
+            {
+                "id": 15,
+                "name": "Fabrikam",
+                "domain": "fabrikam.co",
+                "contacts_count": 23,
+                "owner": { "id": 3, "name": "Leo Martins" },
+                "industry": "Retail",
+                "last_activity_at": "2026-12-03T17:40:00Z"
+            },
+            {
+                "id": 21,
+                "name": "Tailspin",
+                "domain": "tailspin.dev",
+                "contacts_count": 9,
+                "owner": { "id": 4, "name": "Ana Costa" },
+                "industry": "Software",
+                "last_activity_at": "2026-12-02T08:10:00Z"
+            },
+            {
+                "id": 9,
+                "name": "Adatum",
+                "domain": "adatum.net",
+                "contacts_count": 37,
+                "owner": { "id": 2, "name": "Priya Shah" },
+                "industry": "Financial services",
+                "last_activity_at": "2026-12-01T13:30:00Z"
+            },
+            {
+                "id": 18,
+                "name": "Litware",
+                "domain": "litware.com",
+                "contacts_count": 14,
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "industry": "Software",
+                "last_activity_at": "2026-11-18T15:27:00Z"
+            },
+            {
+                "id": 24,
+                "name": "Wingtip Toys",
+                "domain": "wingtiptoys.com",
+                "contacts_count": 5,
+                "owner": null,
+                "industry": "Retail",
+                "last_activity_at": "2026-11-10T09:00:00Z"
+            },
+            {
+                "id": 30,
+                "name": "Adventure Works",
+                "domain": "adventure-works.com",
+                "contacts_count": 61,
+                "owner": { "id": 3, "name": "Leo Martins" },
+                "industry": "Outdoor equipment",
+                "last_activity_at": "2026-11-08T15:27:00Z"
+            }
+        ]
+    }
+}

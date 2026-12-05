@@ -1,0 +1,189 @@
+{
+    "filters": {
+        "search": "",
+        "stages": [],
+        "owners": [],
+        "tags": [],
+        "companies": []
+    },
+    "owners": [
+        { "id": 1, "name": "Matt Miranda" },
+        { "id": 2, "name": "Priya Shah" },
+        { "id": 3, "name": "Leo Martins" },
+        { "id": 4, "name": "Ana Costa" }
+    ],
+    "tags": ["Partner", "Enterprise", "EU", "Webinar 2026", "Trial", "Champion"],
+    "companies": [
+        { "id": 12, "name": "Northwind" },
+        { "id": 7, "name": "Contoso" },
+        { "id": 15, "name": "Fabrikam" },
+        { "id": 21, "name": "Tailspin" },
+        { "id": 9, "name": "Adatum" },
+        { "id": 18, "name": "Litware" }
+    ],
+    "lists": [
+        { "id": 3, "name": "Newsletter (Sendy)" },
+        { "id": 8, "name": "Q1 webinar attendees" },
+        { "id": 11, "name": "Partner contacts" }
+    ],
+    "stageCounts": [
+        { "stage": "subscriber", "count": 142908 },
+        { "stage": "lead", "count": 48211 },
+        { "stage": "mql", "count": 9864 },
+        { "stage": "sql", "count": 3127 },
+        { "stage": "opportunity", "count": 1480 },
+        { "stage": "customer", "count": 8655 },
+        { "stage": "evangelist", "count": 135 }
+    ],
+    "contacts": {
+        "total": 214380,
+        "page": 1,
+        "per_page": 25,
+        "data": [
+            {
+                "id": 1042,
+                "name": "Javier Alvarez",
+                "email": "j.alvarez@northwind.io",
+                "company": { "id": 12, "name": "Northwind" },
+                "lifecycle_stage": "opportunity",
+                "owner": { "id": 2, "name": "Priya Shah" },
+                "tags": ["Enterprise", "EU"],
+                "last_activity": "Clicked Q4 product update",
+                "last_activity_at": "2026-12-04T14:02:00Z",
+                "suppressed": true
+            },
+            {
+                "id": 877,
+                "name": "Dana Kim",
+                "email": "dana.kim@contoso.com",
+                "company": { "id": 7, "name": "Contoso" },
+                "lifecycle_stage": "customer",
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "tags": ["Champion"],
+                "last_activity": "Unsubscribed from all email",
+                "last_activity_at": "2026-12-04T11:05:00Z",
+                "suppressed": true
+            },
+            {
+                "id": 2210,
+                "name": "Priya Raman",
+                "email": "priya.raman@fabrikam.co",
+                "company": { "id": 15, "name": "Fabrikam" },
+                "lifecycle_stage": "sql",
+                "owner": { "id": 3, "name": "Leo Martins" },
+                "tags": ["Trial"],
+                "last_activity": "Note added by Leo Martins",
+                "last_activity_at": "2026-12-03T17:40:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 3120,
+                "name": "Tom Becker",
+                "email": "tom@tailspin.dev",
+                "company": { "id": 21, "name": "Tailspin" },
+                "lifecycle_stage": "lead",
+                "owner": { "id": 4, "name": "Ana Costa" },
+                "tags": ["Trial", "Webinar 2026"],
+                "last_activity": "Opened November newsletter",
+                "last_activity_at": "2026-12-02T08:10:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 612,
+                "name": "Lena Fischer",
+                "email": "lena.fischer@adatum.net",
+                "company": { "id": 9, "name": "Adatum" },
+                "lifecycle_stage": "customer",
+                "owner": { "id": 2, "name": "Priya Shah" },
+                "tags": ["EU", "Partner"],
+                "last_activity": "Moved to Adatum from Litware",
+                "last_activity_at": "2026-12-01T13:30:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 1044,
+                "name": "Peter Okafor",
+                "email": "p.okafor@northwind.io",
+                "company": { "id": 12, "name": "Northwind" },
+                "lifecycle_stage": "mql",
+                "owner": { "id": 2, "name": "Priya Shah" },
+                "tags": ["Enterprise"],
+                "last_activity": "Clicked November newsletter",
+                "last_activity_at": "2026-11-28T18:20:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 4501,
+                "name": "Sam Ortiz",
+                "email": "sam.ortiz@gmail.com",
+                "company": null,
+                "lifecycle_stage": "subscriber",
+                "owner": null,
+                "tags": [],
+                "last_activity": "Sent Black Friday pricing",
+                "last_activity_at": "2026-11-25T09:00:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 1050,
+                "name": "Rasmus Lindqvist",
+                "email": "r.lindqvist@northwind.io",
+                "company": { "id": 12, "name": "Northwind" },
+                "lifecycle_stage": "lead",
+                "owner": { "id": 3, "name": "Leo Martins" },
+                "tags": ["EU"],
+                "last_activity": "Opened Q4 product update",
+                "last_activity_at": "2026-11-20T10:44:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 3890,
+                "name": "Chen Wu",
+                "email": "c.wu@litware.com",
+                "company": { "id": 18, "name": "Litware" },
+                "lifecycle_stage": "evangelist",
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "tags": ["Champion", "Partner"],
+                "last_activity": "Registered for data residency webinar",
+                "last_activity_at": "2026-11-18T15:27:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 5122,
+                "name": "Grace Mensah",
+                "email": "grace.mensah@contoso.com",
+                "company": { "id": 7, "name": "Contoso" },
+                "lifecycle_stage": "lead",
+                "owner": { "id": 4, "name": "Ana Costa" },
+                "tags": ["Webinar 2026"],
+                "last_activity": "Imported from HubSpot",
+                "last_activity_at": "2026-11-15T12:00:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 5307,
+                "name": "Marco Bianchi",
+                "email": "m.bianchi@fabrikam.co",
+                "company": { "id": 15, "name": "Fabrikam" },
+                "lifecycle_stage": "opportunity",
+                "owner": { "id": 3, "name": "Leo Martins" },
+                "tags": ["Enterprise", "EU"],
+                "last_activity": "Lifecycle stage changed to Opportunity",
+                "last_activity_at": "2026-11-12T16:05:00Z",
+                "suppressed": false
+            },
+            {
+                "id": 6011,
+                "name": "Aisha Bello",
+                "email": "aisha@tailspin.dev",
+                "company": { "id": 21, "name": "Tailspin" },
+                "lifecycle_stage": "subscriber",
+                "owner": null,
+                "tags": [],
+                "last_activity": "Subscribed to Product updates",
+                "last_activity_at": "2026-11-09T07:31:00Z",
+                "suppressed": false
+            }
+        ]
+    }
+}
