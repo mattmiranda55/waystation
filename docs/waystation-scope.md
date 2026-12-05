@@ -134,9 +134,8 @@ The suppression list screen is a headline feature. SES's console can't search it
 
 Keeps the suppression list identical across every service that sends mail for the company, e.g. SES for marketing through Waystation and Mandrill for transactional.
 
-- Incoming webhooks add to the suppression list; they never remove from it. Each incoming source has a format:
-  - Generic (default): any system posts suppressions as signed JSON, using a per-source shared secret *(proposed)*. No provider is required.
-  - Mandrill (optional): an admin can add a Mandrill source that accepts Mandrill's own webhooks directly. Nothing else in Waystation depends on it. Details below.
+- Incoming webhooks add to the suppression list; they never remove from it. The UI has one kind of source: a name, a URL and a signing secret. Any system can post suppressions as signed JSON *(proposed)*.
+  - Mandrill payloads are detected and parsed on any source, so the UI never asks for a format. Mandrill signs with its own key, so each source has an optional "sender's signing key" field where the admin pastes it. Nothing else in Waystation depends on Mandrill. Details below.
 
 **Mandrill format** (from Mailchimp Transactional webhook docs, checked 2026-12-04)
 - Request: `POST`, form-encoded, one field `mandrill_events` holding a JSON array of up to 1,000 events. Mandrill batches per URL about once a minute.
@@ -300,6 +299,7 @@ flowchart LR
 
 **Sequence path (Graph)**
 - Each self-hoster registers their own Entra ID app (single-tenant for one company). The same app handles sign-in.
+- Mail goes out from the rep's own mailbox, so any domain verified in the tenant works and Microsoft 365 handles DKIM. Waystation shows no DNS records for this path. Settings > Email sending shows the tenant, admin consent, its domains and each rep's mailbox connection.
 - Delegated scopes: `Mail.Send`, `Mail.ReadWrite`, `Mail.Read`, `User.Read`, `offline_access`, `openid`, `email`.
 - Refresh tokens stored encrypted at rest.
 - App-only permissions are an option for shared mailboxes only, restricted with an Exchange application access policy.
@@ -421,7 +421,7 @@ erDiagram
 | Data access | Laravel Go models (Eloquent-style); query builder only where a model doesn't fit |
 | Contacts | Email required and unique; one company per contact |
 | Permissions | Everyone views all contacts; members edit only contacts they own; admins edit any. Managers edit any in v0.1–v0.2, then only their team tree's contacts from v0.3. |
-| Webhooks | In v0.1: incoming webhooks (generic by default, Mandrill as an optional format) feed the suppression list; outgoing webhooks publish suppression and subscription changes. |
+| Webhooks | In v0.1: incoming webhooks feed the suppression list, with one source type in the UI and Mandrill payloads detected in the backend; outgoing webhooks publish suppression and subscription changes. |
 | Public API | Documented REST API in v0.3; the MCP server and lead intake build on it |
 | API auth | Personal access tokens plus a built-in OAuth 2.1 server for MCP clients, sharing one token table. Lead intake uses per-source API keys. Entra, Keycloak and Authentik ruled out as authorization servers. |
 | MCP server | Read plus CRM writes (contacts, companies, notes, tasks); no campaign sending or sequence enrollment |

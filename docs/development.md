@@ -46,7 +46,7 @@ If you have the Laravel CLI installed, `laravel <command>` works in place of `go
 
 ## Design mockups
 
-While the backend is being built, the v0.1 screens render with fake data. Mockup routes are registered only when `APP_ENV` is `local` or `testing`, and are listed in `routes/web.go`. Start at `/contacts`, or `/login` for the sign-in page.
+While the backend is being built, the v0.1 screens and the v0.2 sequence screens render with fake data. Mockup routes are registered only when `APP_ENV` is `local` or `testing`, and are listed in `routes/web.go`. Start at `/contacts`, or `/login` for the sign-in page.
 
 Each page reads its props from a JSON file in `handlers/mockups/fixtures/`, named after the page (`Contacts/Show` reads `contacts-show.json`). The files are embedded in the Go binary, so restart the server after editing one. When a real handler replaces a mockup, remove its route and fixture.
 

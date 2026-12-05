@@ -58,7 +58,7 @@ Everything Waystation plans to ship, grouped by milestone. Nothing here is relea
 
 ### Webhooks
 
-- Incoming webhooks add to the suppression list and never remove from it. Sources use either the generic signed JSON format or Mandrill's own format.
+- Incoming webhooks add to the suppression list and never remove from it. Each source gets its own URL and signing secret. Mandrill's webhook payloads are also accepted, so transactional bounces and unsubscribes sync without extra code.
 - Outgoing webhooks send `suppression.added`, `suppression.removed` and `subscription.changed` to URLs an admin registers, each signed with its own secret
 - Every delivery and its response is stored and can be resent
 - An event from a source is never sent back to that same source
@@ -73,7 +73,8 @@ Everything Waystation plans to ship, grouped by milestone. Nothing here is relea
 
 ## v0.2: Sequences
 
-- Connect a rep's Microsoft 365 inbox through Microsoft Graph
+- An admin connects the company's Microsoft 365 tenant once through an Entra app with admin consent. Each rep then connects their own mailbox through Microsoft Graph.
+- Sequences send from any domain verified in the Microsoft 365 tenant. No extra DNS setup in Waystation.
 - Sequence builder with email, wait and task steps, and stop-on-reply
 - Enroll contacts by hand or from a segment. A contact can be in one active sequence at a time.
 - Emails go from the rep's own mailbox, threaded as replies

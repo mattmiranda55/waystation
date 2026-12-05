@@ -41,6 +41,12 @@ Fonts are bundled through Fontsource, so nothing loads from a font CDN. Icons ar
 
 Light and dark are both supported. The default follows the operating system, and the toggle at the bottom of the sidebar switches between Light, Dark and System. The choice is saved in the browser.
 
+## Navigation
+
+The sidebar has three sections (CRM, Sales and Email) and a Settings link. It collapses to an icon rail; in that state each section is one icon, and hovering it opens a small menu with the section's pages. The collapsed state is saved in a cookie.
+
+Admin pages live in Settings as tabs: General, Users, Email sending, Subscription types, Webhooks and Imports. Each user's own mailbox connection and preferences are on the Account page, reached from their name at the bottom of the sidebar.
+
 ## Components
 
 The UI is built on [Nuxt UI](https://ui.nuxt.com), which is MIT licensed and runs on Tailwind v4 and Reka UI. Its components are auto-imported with a `U` prefix (`UButton`, `UTable`, `UModal`). Waystation adds a few of its own in `resources/js/components/`:
@@ -49,9 +55,14 @@ The UI is built on [Nuxt UI](https://ui.nuxt.com), which is MIT licensed and run
 - `StatusBadge`: colored badge with a dot, by tone
 - `StatCard`: a number with a label and an optional trend bar
 - `SortHeader`: sortable table column header
+- `TablePagination`: table footer with the row range, a rows-per-page menu (25 by default) and page links
+- `SettingsLayout`: the Settings header and tab bar shared by every settings page
+- `SettingsSection`: a full-width settings row, with the section name on the left and its fields on the right
 - `CopyTextButton`: copy a value with a confirmation tooltip
 - `CampaignStatusBadge`: draft, scheduled, sending or sent
 
 ## Writing
 
 Interface copy should read like a person wrote it: plain, specific and short. Buttons name the action ("Save segment", not "Done"). Empty states and errors say what happened and what to do next. No em dashes, exclamation marks or emoji.
+
+Page headers carry a title and, at most, a count. Skip subtitles that explain what the page is for. Don't name the services behind a feature (SES, Mandrill) in the interface; record values like DNS targets are data and stay as they are.
