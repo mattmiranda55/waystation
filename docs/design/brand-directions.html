@@ -6,7 +6,7 @@
 <title>Waystation brand directions</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 * { box-sizing: border-box; }
 body { margin: 0; font-family: system-ui, sans-serif; background: #e9e9e7; color: #1a1a1a; }
@@ -68,31 +68,33 @@ body { margin: 0; font-family: system-ui, sans-serif; background: #e9e9e7; color
   --neutral-soft: #2A251F; --neutral-text: #CFC6B8;
 }
 
-/* Direction C: Switchyard */
-.dir-c {
-  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
-  --font-head: 'IBM Plex Mono', ui-monospace, monospace;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
-  --head-weight: 600; --head-tracking: -0.01em; --head-size: 22px;
-  --radius: 2px;
-  --bg: #0A0B0D; --surface: #111317; --surface-2: #171A1F; --border: #23272E;
-  --text: #E6E8EB; --muted: #7D8590;
-  --accent: #F5A524; --accent-hover: #F7B54D; --accent-text: #1A1200; --accent-soft: #2A2110; --accent-soft-text: #F8C46A;
-  --side-bg: #0A0B0D; --side-text: #9AA1AB; --side-active-bg: #171A1F; --side-active-text: #F5A524; --side-border: #1B1E24;
-  --danger-soft: #2E1414; --danger-text: #FF8A80; --danger: #FF5A4E;
-  --warn-soft: #2A2110; --warn-text: #F8C46A;
-  --ok-soft: #0F2A1E; --ok-text: #6EE0A6;
-  --neutral-soft: #1D2026; --neutral-text: #B8BEC7;
+/* Direction D: Junction (A + B) */
+.dir-d {
+  --font-sans: 'Geist', system-ui, sans-serif;
+  --font-head: 'Geist', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+  --head-weight: 600; --head-tracking: -0.02em; --head-size: 24px;
+  --radius: 6px;
+  --signal: #C2410C;
+  --bg: #F7F7F5; --surface: #FFFFFF; --surface-2: #F2F2EF; --border: #E4E3DF;
+  --text: #17191A; --muted: #5F6461;
+  --accent: #1F5C45; --accent-hover: #184A37; --accent-text: #FFFFFF; --accent-soft: #E4F0EA; --accent-soft-text: #1A4D3A;
+  --side-bg: #FFFFFF; --side-text: #3E4441; --side-active-bg: #EEF1ED; --side-active-text: #17191A; --side-border: #E4E3DF;
+  --danger-soft: #FDECEC; --danger-text: #B42318; --danger: #D92D20;
+  --warn-soft: #FEF4E6; --warn-text: #A15C07;
+  --ok-soft: #E4F0EA; --ok-text: #1A6B4A;
+  --neutral-soft: #EFEFEC; --neutral-text: #3E4441;
 }
-.dir-c.light {
-  --bg: #FAFAF9; --surface: #FFFFFF; --surface-2: #F2F2F0; --border: #E4E4E1;
-  --text: #0A0B0D; --muted: #5F646B;
-  --accent: #E8960C; --accent-hover: #D18400; --accent-text: #1A1200; --accent-soft: #FDF1DC; --accent-soft-text: #8A5300;
-  --side-bg: #0A0B0D; --side-text: #9AA1AB; --side-active-bg: #1B1E24; --side-active-text: #F5A524; --side-border: #0A0B0D;
-  --danger-soft: #FDECEA; --danger-text: #B3261E; --danger: #D93025;
-  --warn-soft: #FDF1DC; --warn-text: #8A5300;
-  --ok-soft: #E6F5EC; --ok-text: #146C43;
-  --neutral-soft: #EFEFEC; --neutral-text: #3B3F45;
+.dir-d.dark {
+  --signal: #F06A2F;
+  --bg: #0F1211; --surface: #161A18; --surface-2: #1C211F; --border: #272D2A;
+  --text: #E7EAE8; --muted: #8E9692;
+  --accent: #4FB38A; --accent-hover: #6CC49F; --accent-text: #06140E; --accent-soft: #14302A; --accent-soft-text: #9AD8BD;
+  --side-bg: #121614; --side-text: #A6AEAA; --side-active-bg: #1E2421; --side-active-text: #F2F4F3; --side-border: #222825;
+  --danger-soft: #3A1715; --danger-text: #F9A39B; --danger: #F04438;
+  --warn-soft: #36260C; --warn-text: #F5C36B;
+  --ok-soft: #14302A; --ok-text: #8CD3B2;
+  --neutral-soft: #232826; --neutral-text: #C5CCC8;
 }
 
 .direction { max-width: 1240px; margin: 32px auto 64px; padding: 0 24px; }
@@ -106,7 +108,7 @@ body { margin: 0; font-family: system-ui, sans-serif; background: #e9e9e7; color
 .lockup .wordmark { font-size: 28px; }
 .wordmark { font-family: var(--font-head); font-weight: var(--head-weight); letter-spacing: var(--head-tracking); color: var(--text); }
 .dir-b .wordmark { font-style: normal; }
-.dir-c .wordmark { text-transform: lowercase; }
+.dir-d .wordmark { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; letter-spacing: 0; }
 
 .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .sw { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
@@ -129,7 +131,6 @@ body { margin: 0; font-family: system-ui, sans-serif; background: #e9e9e7; color
 .input { font: 13px var(--font-sans); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: 7px 10px; outline: none; min-width: 0; }
 .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .badge { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1 var(--font-sans); padding: 4px 8px; border-radius: 999px; white-space: nowrap; }
-.dir-c .badge { border-radius: var(--radius); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
 .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .badge.danger { background: var(--danger-soft); color: var(--danger-text); }
 .badge.warn { background: var(--warn-soft); color: var(--warn-text); }
@@ -148,10 +149,9 @@ body { margin: 0; font-family: system-ui, sans-serif; background: #e9e9e7; color
 .side a { display: flex; justify-content: space-between; align-items: center; color: var(--side-text); text-decoration: none; font-size: 13.5px; padding: 7px 10px; border-radius: var(--radius); }
 .side a span { font: 11px var(--font-mono); opacity: .7; }
 .side a.active { background: var(--side-active-bg); color: var(--side-active-text); font-weight: 500; }
-.dir-c .side a.active { box-shadow: inset 2px 0 0 var(--accent); }
+.dir-d .side a.active { box-shadow: inset 2px 0 0 var(--signal); }
 .side .me { margin-top: auto; display: flex; gap: 10px; align-items: center; padding: 8px; color: var(--side-text); font-size: 13px; }
 .avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-soft-text); display: grid; place-items: center; font: 600 11px var(--font-sans); flex: none; }
-.dir-c .avatar { border-radius: var(--radius); }
 
 .main { padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
@@ -163,7 +163,6 @@ body { margin: 0; font-family: system-ui, sans-serif; background: #e9e9e7; color
 .stat .k { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .stat .k i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .stat .v { font: 600 22px var(--font-sans); margin-top: 6px; font-variant-numeric: tabular-nums; }
-.dir-c .stat .v { font-family: var(--font-mono); font-weight: 500; }
 .spark { display: flex; align-items: flex-end; gap: 2px; height: 22px; margin-top: 8px; }
 .spark b { flex: 1; background: var(--accent); opacity: .35; border-radius: 1px; }
 .spark b:last-child { opacity: 1; }
@@ -176,14 +175,12 @@ body { margin: 0; font-family: system-ui, sans-serif; background: #e9e9e7; color
 .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 th { text-align: left; font: 500 12px var(--font-sans); color: var(--muted); padding: 10px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); white-space: nowrap; }
-.dir-c th { font-family: var(--font-mono); text-transform: uppercase; font-size: 11px; letter-spacing: .05em; }
 td { padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 tr:last-child td { border-bottom: 0; }
 tbody tr:hover td { background: var(--surface-2); }
 td.email { font-family: var(--font-mono); font-size: 12.5px; }
 td.muted { color: var(--muted); }
 td a { color: var(--accent-soft-text); text-decoration: none; }
-.dir-c td a { color: var(--accent); }
 .foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--border); background: var(--surface); }
 
 @media (max-width: 1000px) {
@@ -198,7 +195,7 @@ td a { color: var(--accent-soft-text); text-decoration: none; }
 
 <div class="page-head">
   <h1>Waystation brand directions</h1>
-  <p>Three directions for the same product. Each shows a logo mark, palette, type, core components and the suppression list screen. Every direction has a light and dark theme: use the toggle on each card. Pick one, or name the parts you want to mix.</p>
+  <p>Platform, Timetable and a hybrid of the two, for companies that need their CRM on their own infrastructure: data control and full control over sequences and campaigns. Each shows a logo mark, palette, type, core components and the suppression list screen. Every direction has a light and dark theme: use the toggle on each card. Pick one, or name the parts you want to mix.</p>
 </div>
 
 <section class="direction">
@@ -284,22 +281,22 @@ td a { color: var(--accent-soft-text); text-decoration: none; }
 </section>
 
 <section class="direction">
-  <div class="dir-card dir-c" data-dir="c">
+  <div class="dir-card dir-d" data-dir="d">
     <div class="dir-intro">
       <div>
-        <div class="dir-label"><span>Direction C</span><button class="toggle">Switch to light</button></div>
-        <h2 class="dir-name">Switchyard</h2>
-        <p class="dir-desc">Bold and technical. Dark first, with an amber signal-lamp accent and monospace headings, labels and numbers. Square corners. Speaks to the self-hosting, single-binary audience who run it on their own servers. The sidebar stays dark in light mode.</p>
-        <div class="lockup"><span class="slot-logo"></span><span class="wordmark">waystation</span></div>
+        <div class="dir-label"><span>Direction D: A + B</span><button class="toggle">Switch to dark</button></div>
+        <h2 class="dir-name">Junction</h2>
+        <p class="dir-desc">Platform's structure with Timetable's colors. Light sidebar, sans-serif titles and Geist throughout, so it reads as a serious business tool. Station green is the primary color for buttons and links. Signal orange appears only in the logo and the active nav marker. The serif stays in the wordmark as the one brand flourish.</p>
+        <div class="lockup"><span class="slot-logo"></span><span class="wordmark">Waystation</span></div>
         <div class="swatches">
-          <div class="sw"><div class="chip" style="background:#F5A524"></div><div class="meta"><b>Amber</b>#F5A524</div></div>
-          <div class="sw"><div class="chip" style="background:#0A0B0D"></div><div class="meta"><b>Yard</b>#0A0B0D</div></div>
-          <div class="sw"><div class="chip" style="background:#7D8590"></div><div class="meta"><b>Ballast</b>#7D8590</div></div>
-          <div class="sw"><div class="chip" style="background:#E6E8EB"></div><div class="meta"><b>Rail</b>#E6E8EB</div></div>
-          <div class="sw"><div class="chip" style="background:#FF5A4E"></div><div class="meta"><b>Stop</b>#FF5A4E</div></div>
-          <div class="sw"><div class="chip" style="background:#F8C46A"></div><div class="meta"><b>Caution</b>#F8C46A</div></div>
-          <div class="sw"><div class="chip" style="background:#3DD68C"></div><div class="meta"><b>Go</b>#3DD68C</div></div>
-          <div class="sw"><div class="chip" style="background:#FAFAF9"></div><div class="meta"><b>Daylight</b>#FAFAF9</div></div>
+          <div class="sw"><div class="chip" style="background:#1F5C45"></div><div class="meta"><b>Station green</b>#1F5C45</div></div>
+          <div class="sw"><div class="chip" style="background:#C2410C"></div><div class="meta"><b>Signal</b>#C2410C</div></div>
+          <div class="sw"><div class="chip" style="background:#17191A"></div><div class="meta"><b>Ink</b>#17191A</div></div>
+          <div class="sw"><div class="chip" style="background:#F7F7F5"></div><div class="meta"><b>Stone</b>#F7F7F5</div></div>
+          <div class="sw"><div class="chip" style="background:#D92D20"></div><div class="meta"><b>Danger</b>#D92D20</div></div>
+          <div class="sw"><div class="chip" style="background:#DC8A0E"></div><div class="meta"><b>Warning</b>#DC8A0E</div></div>
+          <div class="sw"><div class="chip" style="background:#4FB38A"></div><div class="meta"><b>Green (dark mode)</b>#4FB38A</div></div>
+          <div class="sw"><div class="chip" style="background:#0F1211"></div><div class="meta"><b>Night</b>#0F1211</div></div>
         </div>
       </div>
       <div>
@@ -307,7 +304,7 @@ td a { color: var(--accent-soft-text); text-decoration: none; }
           <p class="h">Contacts</p>
           <p class="b">Sarah Chen moved from Northwind to Contoso. Her company was updated and the change is on her timeline.</p>
           <p class="m">List-Unsubscribe-Post: List-Unsubscribe=One-Click</p>
-          <div class="fonts">IBM Plex Mono 500/600 for headings, labels and numbers. IBM Plex Sans 400/500/600 for body text and forms.</div>
+          <div class="fonts">Geist 400/500/600 for UI and headings. Geist Mono for emails, IDs and headers. Instrument Serif for the wordmark only.</div>
         </div>
         <div class="components">
           <button class="btn primary">Send campaign</button>
@@ -340,12 +337,11 @@ td a { color: var(--accent-soft-text); text-decoration: none; }
   </svg>
 </template>
 
-<template id="logo-c">
+<template id="logo-d">
   <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-    <rect width="32" height="32" rx="2" fill="#171A1F"/>
-    <path d="M8 26 V18 Q8 14 12 12 L24 6" fill="none" stroke="#F5A524" stroke-width="3" stroke-linecap="square"/>
-    <path d="M8 26 V6" fill="none" stroke="#E6E8EB" stroke-width="3" stroke-linecap="square"/>
-    <rect x="21" y="22" width="4" height="4" fill="#F5A524"/>
+    <rect width="32" height="32" rx="7" fill="#1F5C45"/>
+    <rect x="14.5" y="5" width="3" height="22" rx="1.5" fill="#E4F0EA"/>
+    <circle cx="16" cy="16" r="6" fill="#FFFFFF" stroke="#C2410C" stroke-width="3.5"/>
   </svg>
 </template>
 
@@ -421,11 +417,9 @@ document.querySelectorAll('.dir-card').forEach((card) => {
   card.querySelector('.side .slot-logo svg').setAttribute('height', 26);
 
   const toggle = card.querySelector('.toggle');
-  const alt = dir === 'c' ? 'light' : 'dark';
   toggle.addEventListener('click', () => {
-    const on = card.classList.toggle(alt);
-    const base = dir === 'c' ? 'dark' : 'light';
-    toggle.textContent = 'Switch to ' + (on ? base : alt);
+    const on = card.classList.toggle('dark');
+    toggle.textContent = 'Switch to ' + (on ? 'light' : 'dark');
   });
 });
 </script>
