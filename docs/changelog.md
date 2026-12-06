@@ -19,6 +19,10 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Previews of the emails Waystation sends: invite, password reset, disconnected mailbox and finished import
 - Sun and moon theme toggle in the sidebar header
 - Design mockups are complete for v0.1 and v0.2, which closes the first design phase
+- Mockups for the v0.3 screens: the lead inbox and lead routing rules, the form builder with its submissions page and hosted form, Slack notifications and commands, embedding for host apps, API tokens and the OAuth consent screen for MCP clients, managers and teams with org charts, analytics, and dashboards
+- CSV export from contacts, companies, lists, suppressions, campaigns, sequences, tasks, leads and form submissions, with a choice of columns
+- Branding settings tab: brand color and logo, applied to the app, hosted forms and emails
+- Leads and Forms in the Sales section of the sidebar, and a new Reports section with Analytics and Dashboards
 
 ### Changed
 

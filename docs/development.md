@@ -46,7 +46,7 @@ If you have the Laravel CLI installed, `laravel <command>` works in place of `go
 
 ## Design mockups
 
-While the backend is being built, every v0.1 and v0.2 screen renders with fake data. Mockup routes are registered only when `APP_ENV` is `local` or `testing`, and are listed in `routes/web.go`. Start at `/contacts`, `/contacts/42` for a contact in a sequence, `/settings/imports/6` for an import report, `/login` for the sign-in page, `/setup` for first-run setup, or `/errors/404` and `/errors/419` for the error pages.
+While the backend is being built, every v0.1, v0.2 and v0.3 screen renders with fake data. Mockup routes are registered only when `APP_ENV` is `local` or `testing`, and are listed in `routes/web.go`. Start at `/contacts`, `/contacts/42` for a contact in a sequence, `/settings/imports/6` for an import report, `/login` for the sign-in page, `/setup` for first-run setup, `/leads` for the lead inbox, `/forms/1/edit` for the form builder, `/f/1` for a hosted form, `/dashboards/1` for a dashboard, `/settings/branding` for branding, `/settings/slack` for Slack, `/oauth/authorize` for the consent screen, `/embed/contacts/1` for an embedded contact, or `/errors/404` and `/errors/419` for the error pages.
 
 Emails preview in the browser at `/mail/invite`, `/mail/reset-password`, `/mail/mailbox-disconnected` and `/mail/import-finished`. Their views live in `resources/views/mails/`, except the password reset email, which overrides the framework's view in `resources/views/vendor/auth/`. Set `APP_NAME=Waystation` so the email header shows the product name.
 

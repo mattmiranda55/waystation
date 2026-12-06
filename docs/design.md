@@ -41,11 +41,15 @@ Fonts are bundled through Fontsource, so nothing loads from a font CDN. Icons ar
 
 Light and dark are both supported. The default follows the operating system. The sun and moon button beside the logo in the sidebar shows the current theme and switches to the other one. Once someone uses it, their choice is saved in the browser and the OS setting no longer applies.
 
+## Branding
+
+An admin can set a brand color and logo in Settings > Branding. `lib/brand.ts` turns the color into an 11-step OKLCH scale and sets it as Nuxt UI's `--ui-color-primary-*` variables on `<html>`. Each step has a fixed lightness, so text on primary keeps its contrast whatever hue is picked; only the hue and chroma come from the brand color. Signal orange and the grays stay as they are.
+
 ## Navigation
 
-The sidebar has three sections (CRM, Sales and Email) and a Settings link. It collapses to an icon rail; in that state each section is one icon, and hovering it opens a small menu with the section's pages. The collapsed state is saved in a cookie.
+The sidebar has four sections (CRM, Sales, Email and Reports) and a Settings link. It collapses to an icon rail; in that state each section is one icon, and hovering it opens a small menu with the section's pages. The collapsed state is saved in a cookie.
 
-Admin pages live in Settings as tabs: General, Users, Fields and tags, Email sending, Subscription types, Webhooks and Imports. Each user's own mailbox connection and preferences are on the Account page, reached from their name at the bottom of the sidebar.
+Admin pages live in Settings as tabs: General, Branding, Users, Fields and tags, Email sending, Subscription types, Lead routing, Webhooks, Slack, Embedding and Imports. Each user's own mailbox connection and preferences are on the Account page, reached from their name at the bottom of the sidebar.
 
 At phone width the sidebar becomes a slideover from the menu button, and tab rows scroll sideways instead of wrapping. A grid that is one column on phones needs `grid-cols-1`, or long values push it wider than the screen.
 

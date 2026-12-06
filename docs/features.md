@@ -75,6 +75,8 @@ Everything Waystation plans to ship, grouped by milestone. Nothing here is relea
 - Roles: admin, manager and member. Everyone can view all contacts; members edit the contacts they own.
 - Sending-domain setup that shows the DKIM, SPF and DMARC records to add and checks them
 - Install timezone for campaign scheduling
+- Branding: a brand color and logo that replace Waystation's green and mark in the app, on public pages and in emails
+- CSV export from every table: all rows, the filtered view or the selection, with a choice of columns. Exports over 10,000 rows are built in the background and arrive as an emailed link.
 
 ## v0.2: Sequences
 
