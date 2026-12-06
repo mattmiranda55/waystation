@@ -31,53 +31,13 @@ const props = defineProps<{ imports: Import[]; lists: string[] }>();
 const confirm = useConfirm();
 const toast = useToast();
 
-const sources: Record<
-    Source,
-    { label: string; icon: string; description: string; imports: string[]; skips: string[]; action: string }
-> = {
-    hubspot: {
-        label: 'HubSpot',
-        icon: 'i-lucide-cloud-download',
-        description: 'Contacts, companies, notes and lists, using a private app token.',
-        imports: [
-            'Contacts and companies',
-            'Custom properties',
-            'Notes',
-            'Owners, matched to users by email',
-            'Static lists',
-        ],
-        skips: [
-            'Deals, dynamic lists and email engagement history',
-            'Contacts without an email, which are listed in the report',
-        ],
-        action: 'Import from HubSpot',
-    },
-    sendy: {
-        label: 'Sendy',
-        icon: 'i-lucide-mail',
-        description: 'Lists, subscribers, templates and suppressions, read from its database.',
-        imports: [
-            'Each list becomes a static list',
-            'Subscribers',
-            'Templates',
-            'Unsubscribes, bounces and complaints, added to the suppression list',
-        ],
-        skips: ['Campaign history', 'Subscription types, which you create in Waystation'],
-        action: 'Import from Sendy',
-    },
-    csv: {
-        label: 'CSV file',
-        icon: 'i-lucide-file-spreadsheet',
-        description: 'Contacts from any system. You map each column before anything is saved.',
-        imports: [
-            'Contacts, matched by email',
-            'Companies, matched by domain',
-            'Tags, lifecycle stage and custom fields',
-        ],
-        skips: ['Rows without an email, which are listed in the report'],
-        action: 'Upload CSV',
-    },
+const sources: Record<Source, { label: string; icon: string }> = {
+    csv: { label: 'CSV file', icon: 'i-lucide-file-spreadsheet' },
+    hubspot: { label: 'HubSpot', icon: 'i-lucide-cloud-download' },
+    sendy: { label: 'Sendy', icon: 'i-lucide-mail' },
 };
+
+const sourceItems = (Object.keys(sources) as Source[]).map((value) => ({ value, ...sources[value] }));
 
 const statuses: Record<Status, { label: string; tone: Tone }> = {
     running: { label: 'Running', tone: 'info' },
@@ -97,15 +57,21 @@ const columns: TableColumn<Import>[] = [
     { id: 'actions' },
 ];
 
-const open = ref<Source | null>(null);
+const open = ref(false);
+const source = ref<Source>('csv');
 const starting = ref(false);
 
+function openImport() {
+    source.value = 'csv';
+    open.value = true;
+}
+
 function start() {
-    const label = open.value ? sources[open.value].label : '';
+    const label = sources[source.value].label;
     starting.value = true;
     setTimeout(() => {
         starting.value = false;
-        open.value = null;
+        open.value = false;
         toast.add({
             title: `${label} import started`,
             description: 'It shows in the history below while it runs.',
@@ -215,54 +181,10 @@ function validateCsv(state: typeof csv.value): FormError[] {
 
     <SettingsLayout>
         <div>
-            <SettingsSection
-                title="Start an import"
-                description="Contacts are matched on email, so running an import again updates them."
-                stacked
-            >
-                <ul class="divide-y divide-default rounded-md border border-default bg-default">
-                    <li v-for="(source, key) in sources" :key="key" class="flex flex-wrap items-center gap-4 px-4 py-3">
-                        <span class="grid size-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
-                            <UIcon :name="source.icon" class="size-5" />
-                        </span>
-                        <div class="min-w-0 flex-1">
-                            <div class="font-medium text-highlighted">{{ source.label }}</div>
-                            <p class="text-sm text-muted">{{ source.description }}</p>
-                        </div>
-                        <UPopover :content="{ align: 'end' }">
-                            <UButton
-                                label="What's imported"
-                                color="neutral"
-                                variant="link"
-                                size="sm"
-                                :aria-label="`What's imported from ${source.label}`"
-                            />
-                            <template #content>
-                                <div class="flex w-80 flex-col gap-3 p-4 text-sm">
-                                    <ul class="flex flex-col gap-1.5">
-                                        <li v-for="item in source.imports" :key="item" class="flex gap-2">
-                                            <UIcon name="i-lucide-check" class="mt-0.5 size-4 shrink-0 text-success" />
-                                            {{ item }}
-                                        </li>
-                                    </ul>
-                                    <div class="border-t border-default pt-3">
-                                        <h3 class="text-xs font-medium text-muted">Not imported</h3>
-                                        <ul class="mt-1.5 flex flex-col gap-1.5 text-muted">
-                                            <li v-for="item in source.skips" :key="item" class="flex gap-2">
-                                                <UIcon name="i-lucide-minus" class="mt-0.5 size-4 shrink-0" />
-                                                {{ item }}
-                                            </li>
-                                        </ul>
-                                    </div>
-                                </div>
-                            </template>
-                        </UPopover>
-                        <UButton :label="source.action" color="neutral" variant="outline" @click="open = key" />
-                    </li>
-                </ul>
-            </SettingsSection>
-
             <SettingsSection title="History" stacked>
+                <template #actions>
+                    <UButton label="Start an import" icon="i-lucide-upload" @click="openImport" />
+                </template>
                 <div class="overflow-hidden rounded-md border border-default bg-default">
                     <UTable :data="imports" :columns="columns">
                         <template #name-cell="{ row }">
@@ -343,7 +265,7 @@ function validateCsv(state: typeof csv.value): FormError[] {
                             </div>
                         </template>
                         <template #empty>
-                            <p class="text-sm text-muted">No imports yet. Pick a source above to bring in contacts.</p>
+                            <p class="text-sm text-muted">No imports yet. Start one to bring in contacts.</p>
                         </template>
                     </UTable>
                 </div>
@@ -352,21 +274,35 @@ function validateCsv(state: typeof csv.value): FormError[] {
     </SettingsLayout>
 
     <UModal
-        :open="open === 'hubspot'"
-        title="Import from HubSpot"
-        description="Create a private app in HubSpot with read access to CRM objects, lists and owners."
-        :ui="{ footer: 'justify-end' }"
-        @update:open="open = null"
+        v-model:open="open"
+        title="Start an import"
+        :ui="{ content: 'sm:max-w-2xl', footer: source === 'sendy' ? 'justify-between' : 'justify-end' }"
     >
         <template #body>
+            <UFormField label="Import from" class="mb-5">
+                <USelect
+                    v-model="source"
+                    :items="sourceItems"
+                    value-key="value"
+                    :icon="sources[source].icon"
+                    class="w-full sm:w-64"
+                />
+            </UFormField>
+
             <UForm
-                id="hubspot-form"
+                v-if="source === 'hubspot'"
+                id="import-form"
                 :state="hubspot"
                 :validate="validateHubspot"
                 class="flex flex-col gap-5"
                 @submit="start"
             >
-                <UFormField label="Private app access token" name="token" required>
+                <UFormField
+                    label="Private app access token"
+                    name="token"
+                    help="Create a private app in HubSpot with read access to CRM objects, lists and owners."
+                    required
+                >
                     <UInput
                         v-model="hubspot.token"
                         type="password"
@@ -384,27 +320,11 @@ function validateCsv(state: typeof csv.value): FormError[] {
                         :ui="{ fieldset: 'grid grid-cols-2 gap-2' }"
                     />
                 </UFormField>
-                <p class="text-xs text-muted">
-                    You can leave this page while the import runs. The report lists every skipped record.
-                </p>
             </UForm>
-        </template>
-        <template #footer>
-            <UButton label="Cancel" color="neutral" variant="ghost" @click="open = null" />
-            <UButton type="submit" form="hubspot-form" label="Start import" :loading="starting" />
-        </template>
-    </UModal>
 
-    <UModal
-        :open="open === 'sendy'"
-        title="Import from Sendy"
-        description="A read-only database user is enough."
-        :ui="{ footer: 'justify-between' }"
-        @update:open="open = null"
-    >
-        <template #body>
             <UForm
-                id="sendy-form"
+                v-else-if="source === 'sendy'"
+                id="import-form"
                 :state="sendy"
                 :validate="validateSendy"
                 class="grid grid-cols-3 gap-4"
@@ -439,31 +359,15 @@ function validateCsv(state: typeof csv.value): FormError[] {
                     <UInput v-model="sendy.password" type="password" class="w-full" autocomplete="new-password" />
                 </UFormField>
             </UForm>
-        </template>
-        <template #footer>
-            <UButton
-                label="Test connection"
-                color="neutral"
-                variant="outline"
-                icon="i-lucide-plug"
-                :loading="testing"
-                @click="testConnection"
-            />
-            <div class="flex gap-2">
-                <UButton label="Cancel" color="neutral" variant="ghost" @click="open = null" />
-                <UButton type="submit" form="sendy-form" label="Start import" :loading="starting" />
-            </div>
-        </template>
-    </UModal>
 
-    <UModal
-        :open="open === 'csv'"
-        title="Upload CSV"
-        :ui="{ content: 'sm:max-w-2xl', footer: 'justify-end' }"
-        @update:open="open = null"
-    >
-        <template #body>
-            <UForm id="csv-form" :state="csv" :validate="validateCsv" class="flex flex-col gap-5" @submit="start">
+            <UForm
+                v-else
+                id="import-form"
+                :state="csv"
+                :validate="validateCsv"
+                class="flex flex-col gap-5"
+                @submit="start"
+            >
                 <UFormField name="file">
                     <UFileUpload
                         v-model="csv.file"
@@ -509,11 +413,7 @@ function validateCsv(state: typeof csv.value): FormError[] {
                 </UFormField>
 
                 <div class="flex flex-col gap-3">
-                    <UCheckbox
-                        v-model="csv.updateExisting"
-                        label="Update contacts that already exist"
-                        description="Empty cells never clear a field that has a value."
-                    />
+                    <UCheckbox v-model="csv.updateExisting" label="Update contacts that already exist" />
                     <UFormField label="Add every imported contact to a static list" name="list" hint="Optional">
                         <UInputMenu
                             v-model="csv.list"
@@ -528,8 +428,19 @@ function validateCsv(state: typeof csv.value): FormError[] {
             </UForm>
         </template>
         <template #footer>
-            <UButton label="Cancel" color="neutral" variant="ghost" @click="open = null" />
-            <UButton type="submit" form="csv-form" label="Start import" :loading="starting" />
+            <UButton
+                v-if="source === 'sendy'"
+                label="Test connection"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-plug"
+                :loading="testing"
+                @click="testConnection"
+            />
+            <div class="flex gap-2">
+                <UButton label="Cancel" color="neutral" variant="ghost" @click="open = false" />
+                <UButton type="submit" form="import-form" label="Start import" :loading="starting" />
+            </div>
         </template>
     </UModal>
 </template>
