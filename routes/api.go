@@ -10,6 +10,7 @@ import (
 	"app/handlers/contactnotes"
 	"app/handlers/contacts"
 	"app/handlers/customfields"
+	"app/handlers/mcpserver"
 	"app/handlers/me"
 	"app/handlers/notes"
 	"app/handlers/tags"
@@ -21,6 +22,7 @@ import (
 func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/openapi.json", apispec.Show).Name("api.openapi.show")
 	route.Get("/docs/{file}", apispec.Docs).Name("api.docs.show")
+	route.Middleware(middleware.Authenticate{}).Handle("/mcp", mcpserver.Handler()).Name("api.mcp")
 
 	route.Name("api.").
 		Middleware(middleware.Authenticate{}, laravelmiddleware.ThrottlePerMinute(120)).

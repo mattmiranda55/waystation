@@ -7,10 +7,12 @@ import (
 	"go.laravel.com/config"
 )
 
-type Services struct{}
+type Services struct {
+	App *laravel.App
+}
 
 func New(env *config.Env, app *laravel.App) Services {
-	return Services{}
+	return Services{App: app}
 }
 
 func From(ctx context.Context) *Services {

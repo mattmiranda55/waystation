@@ -20,7 +20,7 @@ func Generate(ctx context.Context, root string, routes []web.Route) (map[string]
 		Dir:     root,
 		Routes:  routes,
 		Include: []string{"/api/v1/*"},
-		Exclude: []string{"/api/v1/openapi.json", "/api/v1/docs/*"},
+		Exclude: []string{"/api/v1/openapi.json", "/api/v1/docs/*", "/api/v1/mcp"},
 		Info:    openapi.Info{Title: "Waystation API", Version: "1.0.0"},
 		Servers: []openapi.Server{{URL: "http://localhost:8000", Description: "Local development"}},
 		SecuritySchemes: map[string]*openapi.SecurityScheme{
