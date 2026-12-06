@@ -1,13 +1,13 @@
 meta {
   name: Update company
   type: http
-  seq: 4
+  seq: 5
   tags: [
     Companies
   ]
 }
 
-put {
+patch {
   url: {{baseUrl}}/api/v1/companies/:company
   body: json
   auth: inherit
@@ -31,13 +31,17 @@ settings {
   forwardAuthorizationHeader: false
 }
 
+docs {
+  PUT works the same way.
+}
+
 example {
   name: 200 Response
   description: OK
   
   request: {
     url: {{baseUrl}}/api/v1/companies/:company
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       company: 
@@ -99,7 +103,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/companies/:company
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       company: 
@@ -142,7 +146,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/companies/:company
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       company: 
@@ -185,7 +189,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/companies/:company
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       company: 
@@ -228,7 +232,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/companies/:company
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       company: 
@@ -272,7 +276,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/companies/:company
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       company: 

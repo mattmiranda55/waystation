@@ -1,13 +1,13 @@
 meta {
   name: Update note
   type: http
-  seq: 4
+  seq: 5
   tags: [
     Notes
   ]
 }
 
-put {
+patch {
   url: {{baseUrl}}/api/v1/notes/:note
   body: json
   auth: inherit
@@ -28,13 +28,17 @@ settings {
   forwardAuthorizationHeader: false
 }
 
+docs {
+  PUT works the same way.
+}
+
 example {
   name: 200 Response
   description: OK
   
   request: {
     url: {{baseUrl}}/api/v1/notes/:note
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       note: 
@@ -146,7 +150,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/notes/:note
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       note: 
@@ -186,7 +190,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/notes/:note
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       note: 
@@ -226,7 +230,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/notes/:note
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       note: 
@@ -266,7 +270,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/notes/:note
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       note: 
@@ -307,7 +311,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/notes/:note
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       note: 

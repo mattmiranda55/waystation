@@ -1,13 +1,13 @@
 meta {
   name: Update task
   type: http
-  seq: 4
+  seq: 5
   tags: [
     Tasks
   ]
 }
 
-put {
+patch {
   url: {{baseUrl}}/api/v1/tasks/:task
   body: json
   auth: inherit
@@ -34,13 +34,17 @@ settings {
   forwardAuthorizationHeader: false
 }
 
+docs {
+  PUT works the same way.
+}
+
 example {
   name: 200 Response
   description: OK
   
   request: {
     url: {{baseUrl}}/api/v1/tasks/:task
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       task: 
@@ -181,7 +185,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/tasks/:task
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       task: 
@@ -227,7 +231,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/tasks/:task
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       task: 
@@ -273,7 +277,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/tasks/:task
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       task: 
@@ -319,7 +323,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/tasks/:task
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       task: 
@@ -366,7 +370,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/tasks/:task
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       task: 

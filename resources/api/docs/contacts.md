@@ -90,47 +90,9 @@ Requires the `contacts:read` scope.
 
 ## Update contact
 
-`PUT /api/v1/contacts/{contact}`
-
-Requires the `contacts:write` scope.
-
-### Path parameters
-
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| `contact` | integer (int64) | Yes | The contact's ID. |
-
-### Request body
-
-Send `application/json` with these fields.
-
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `email` | string (email) | No | Must be unique in contacts.normalized_email. At most 255 characters. |
-| `name` | string or null | No | At most 255 characters. |
-| `job_title` | string or null | No | At most 255 characters. |
-| `company_id` | integer (int64) or null | No | Must exist in companies.id. |
-| `reports_to_id` | integer (int64) or null | No | Must exist in contacts.id. |
-| `owner_id` | integer (int64) or null | No | Must exist in users.id. |
-| `lifecycle_stage` | string, one of `subscriber`, `lead`, `mql`, `sql`, `opportunity`, `customer`, `evangelist`, `other` | No |  |
-| `source` | string or null | No | At most 255 characters. |
-| `tags` | Array of string | No | At most 50 items. Each item: At most 100 characters. |
-| `custom_fields` | Map of string to Any | No |  |
-
-### Responses
-
-| Status | Body | Description |
-| --- | --- | --- |
-| 200 | Object with `data` ([Contact](schemas.md#contact)) | OK |
-| 401 | [Error](schemas.md#error) | The request has no valid bearer token. |
-| 403 | [Error](schemas.md#error) | The request isn't allowed to do this. |
-| 404 | [Error](schemas.md#error) | A record in the path doesn't exist. |
-| 422 | [ValidationError](schemas.md#validationerror) | The input failed validation. |
-| 429 | [Error](schemas.md#error) | Too many requests. Wait for the time in the Retry-After header. |
-
-## Update contact
-
 `PATCH /api/v1/contacts/{contact}`
+
+PUT works the same way.
 
 Requires the `contacts:write` scope.
 

@@ -5,7 +5,7 @@ go 1.27
 ignore ./node_modules
 
 require (
-	github.com/mattmiranda55/openapi-go v0.0.0-20261206183651-df68643a74ef
+	github.com/mattmiranda55/openapi-go v0.1.0
 	go.laravel.com v0.2.0
 )
 

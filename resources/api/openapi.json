@@ -262,104 +262,6 @@
           }
         ]
       },
-      "put": {
-        "operationId": "api.companies.update",
-        "summary": "Update company",
-        "tags": [
-          "Companies"
-        ],
-        "parameters": [
-          {
-            "name": "company",
-            "in": "path",
-            "description": "The company's ID.",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "maxLength": 255
-                  },
-                  "domain": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "description": "Must be unique in companies.domain.",
-                    "maxLength": 255,
-                    "pattern": "(?i)^([a-z0-9-]+\\.)+[a-z]{2,}$"
-                  },
-                  "owner_id": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "format": "int64",
-                    "description": "Must exist in users.id."
-                  },
-                  "custom_fields": {
-                    "type": "object",
-                    "additionalProperties": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Company"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthenticated"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationFailed"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          }
-        },
-        "security": [
-          {
-            "bearer": [
-              "companies:write"
-            ]
-          }
-        ]
-      },
       "delete": {
         "operationId": "api.companies.destroy",
         "summary": "Delete company",
@@ -404,8 +306,9 @@
         ]
       },
       "patch": {
-        "operationId": "api.companies.update.patch",
+        "operationId": "api.companies.update",
         "summary": "Update company",
+        "description": "PUT works the same way.",
         "tags": [
           "Companies"
         ],
@@ -810,155 +713,6 @@
           }
         ]
       },
-      "put": {
-        "operationId": "api.contacts.update",
-        "summary": "Update contact",
-        "tags": [
-          "Contacts"
-        ],
-        "parameters": [
-          {
-            "name": "contact",
-            "in": "path",
-            "description": "The contact's ID.",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "email": {
-                    "type": "string",
-                    "format": "email",
-                    "description": "Must be unique in contacts.normalized_email.",
-                    "maxLength": 255
-                  },
-                  "name": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "maxLength": 255
-                  },
-                  "job_title": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "maxLength": 255
-                  },
-                  "company_id": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "format": "int64",
-                    "description": "Must exist in companies.id."
-                  },
-                  "reports_to_id": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "format": "int64",
-                    "description": "Must exist in contacts.id."
-                  },
-                  "owner_id": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "format": "int64",
-                    "description": "Must exist in users.id."
-                  },
-                  "lifecycle_stage": {
-                    "type": "string",
-                    "enum": [
-                      "subscriber",
-                      "lead",
-                      "mql",
-                      "sql",
-                      "opportunity",
-                      "customer",
-                      "evangelist",
-                      "other"
-                    ]
-                  },
-                  "source": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "maxLength": 255
-                  },
-                  "tags": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 100
-                    },
-                    "maxItems": 50
-                  },
-                  "custom_fields": {
-                    "type": "object",
-                    "additionalProperties": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Contact"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthenticated"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationFailed"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          }
-        },
-        "security": [
-          {
-            "bearer": [
-              "contacts:write"
-            ]
-          }
-        ]
-      },
       "delete": {
         "operationId": "api.contacts.destroy",
         "summary": "Delete contact",
@@ -1003,8 +757,9 @@
         ]
       },
       "patch": {
-        "operationId": "api.contacts.update.patch",
+        "operationId": "api.contacts.update",
         "summary": "Update contact",
+        "description": "PUT works the same way.",
         "tags": [
           "Contacts"
         ],
@@ -1464,83 +1219,6 @@
           }
         ]
       },
-      "put": {
-        "operationId": "api.notes.update",
-        "summary": "Update note",
-        "tags": [
-          "Notes"
-        ],
-        "parameters": [
-          {
-            "name": "note",
-            "in": "path",
-            "description": "The note's ID.",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "body": {
-                    "type": "string",
-                    "maxLength": 65535
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Note"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthenticated"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationFailed"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          }
-        },
-        "security": [
-          {
-            "bearer": [
-              "notes:write"
-            ]
-          }
-        ]
-      },
       "delete": {
         "operationId": "api.notes.destroy",
         "summary": "Delete note",
@@ -1585,8 +1263,9 @@
         ]
       },
       "patch": {
-        "operationId": "api.notes.update.patch",
+        "operationId": "api.notes.update",
         "summary": "Update note",
+        "description": "PUT works the same way.",
         "tags": [
           "Notes"
         ],
@@ -1972,125 +1651,6 @@
           }
         ]
       },
-      "put": {
-        "operationId": "api.tasks.update",
-        "summary": "Update task",
-        "tags": [
-          "Tasks"
-        ],
-        "parameters": [
-          {
-            "name": "task",
-            "in": "path",
-            "description": "The task's ID.",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "assignee_id": {
-                    "type": "integer",
-                    "format": "int64",
-                    "description": "Must exist in users.id."
-                  },
-                  "contact_id": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
-                    "format": "int64",
-                    "description": "Must exist in contacts.id."
-                  },
-                  "type": {
-                    "type": "string",
-                    "enum": [
-                      "call",
-                      "email",
-                      "todo"
-                    ]
-                  },
-                  "title": {
-                    "type": "string",
-                    "maxLength": 255
-                  },
-                  "note": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "maxLength": 65535
-                  },
-                  "due_at": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "date-time"
-                  },
-                  "completed_at": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "format": "date-time"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/Task"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthenticated"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "422": {
-            "$ref": "#/components/responses/ValidationFailed"
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          }
-        },
-        "security": [
-          {
-            "bearer": [
-              "tasks:write"
-            ]
-          }
-        ]
-      },
       "delete": {
         "operationId": "api.tasks.destroy",
         "summary": "Delete task",
@@ -2135,8 +1695,9 @@
         ]
       },
       "patch": {
-        "operationId": "api.tasks.update.patch",
+        "operationId": "api.tasks.update",
         "summary": "Update task",
+        "description": "PUT works the same way.",
         "tags": [
           "Tasks"
         ],

@@ -1,13 +1,13 @@
 meta {
   name: Update contact
   type: http
-  seq: 4
+  seq: 5
   tags: [
     Contacts
   ]
 }
 
-put {
+patch {
   url: {{baseUrl}}/api/v1/contacts/:contact
   body: json
   auth: inherit
@@ -37,13 +37,17 @@ settings {
   forwardAuthorizationHeader: false
 }
 
+docs {
+  PUT works the same way.
+}
+
 example {
   name: 200 Response
   description: OK
   
   request: {
     url: {{baseUrl}}/api/v1/contacts/:contact
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       contact: 
@@ -164,7 +168,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/contacts/:contact
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       contact: 
@@ -213,7 +217,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/contacts/:contact
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       contact: 
@@ -262,7 +266,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/contacts/:contact
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       contact: 
@@ -311,7 +315,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/contacts/:contact
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       contact: 
@@ -361,7 +365,7 @@ example {
   
   request: {
     url: {{baseUrl}}/api/v1/contacts/:contact
-    method: PUT
+    method: PATCH
     mode: json
     params:path: {
       contact: 
