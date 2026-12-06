@@ -46,7 +46,9 @@ If you have the Laravel CLI installed, `laravel <command>` works in place of `go
 
 ## Design mockups
 
-While the backend is being built, the v0.1 screens and the v0.2 sequence screens render with fake data. Mockup routes are registered only when `APP_ENV` is `local` or `testing`, and are listed in `routes/web.go`. Start at `/contacts`, `/login` for the sign-in page, `/setup` for first-run setup, or `/errors/404` for the error page.
+While the backend is being built, every v0.1 and v0.2 screen renders with fake data. Mockup routes are registered only when `APP_ENV` is `local` or `testing`, and are listed in `routes/web.go`. Start at `/contacts`, `/contacts/42` for a contact in a sequence, `/settings/imports/6` for an import report, `/login` for the sign-in page, `/setup` for first-run setup, or `/errors/404` and `/errors/419` for the error pages.
+
+Emails preview in the browser at `/mail/invite`, `/mail/reset-password`, `/mail/mailbox-disconnected` and `/mail/import-finished`. Their views live in `resources/views/mails/`, except the password reset email, which overrides the framework's view in `resources/views/vendor/auth/`. Set `APP_NAME=Waystation` so the email header shows the product name.
 
 Each page reads its props from a JSON file in `handlers/mockups/fixtures/`, named after the page (`Contacts/Show` reads `contacts-show.json`). A route can show another state of a page by naming a variant: `Auth/ResetPassword:expired` renders `Auth/ResetPassword` with `auth-resetpassword-expired.json`. The files are embedded in the Go binary, so restart the server after editing one. When a real handler replaces a mockup, remove its route and fixture.
 

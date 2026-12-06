@@ -4,7 +4,7 @@
 
 <p align="center">An open-source CRM you host yourself, with contacts, sales sequences and email campaigns in one app. No per-contact pricing.</p>
 
-> **Status:** early development. Waystation isn't ready to use yet. The v0.1 screens exist as design mockups with fake data while the backend is built.
+> **Status:** early development. Waystation isn't ready to use yet. The v0.1 and v0.2 screens exist as design mockups with fake data while the backend is built.
 
 ## Why Waystation
 

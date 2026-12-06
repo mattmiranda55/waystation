@@ -15,6 +15,10 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Rows-per-page menu on every paginated table, 25 by default
 - Collapsible sidebar with hover menus
 - Mockups for password reset, accepting an invite, first-run setup, the Fields and tags settings tab, and the error page
+- Mockups for the session expired page, the import report, and sequence enrollment, open tasks and replies on the contact page
+- Previews of the emails Waystation sends: invite, password reset, disconnected mailbox and finished import
+- Sun and moon theme toggle in the sidebar header
+- Design mockups are complete for v0.1 and v0.2, which closes the first design phase
 
 ### Changed
 

@@ -45,7 +45,13 @@ Light and dark are both supported. The default follows the operating system. The
 
 The sidebar has three sections (CRM, Sales and Email) and a Settings link. It collapses to an icon rail; in that state each section is one icon, and hovering it opens a small menu with the section's pages. The collapsed state is saved in a cookie.
 
-Admin pages live in Settings as tabs: General, Users, Email sending, Subscription types, Webhooks and Imports. Each user's own mailbox connection and preferences are on the Account page, reached from their name at the bottom of the sidebar.
+Admin pages live in Settings as tabs: General, Users, Fields and tags, Email sending, Subscription types, Webhooks and Imports. Each user's own mailbox connection and preferences are on the Account page, reached from their name at the bottom of the sidebar.
+
+At phone width the sidebar becomes a slideover from the menu button, and tab rows scroll sideways instead of wrapping. A grid that is one column on phones needs `grid-cols-1`, or long values push it wider than the screen.
+
+## Emails
+
+Emails Waystation sends to users use one plain layout: the product name, a heading, a short message, one button for the action and the link written out for clients that block buttons. The footer says "Sent by Waystation". Views are in `resources/views/mails/` and extend `mails.base`.
 
 ## Components
 

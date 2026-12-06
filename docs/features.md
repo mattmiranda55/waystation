@@ -21,6 +21,7 @@ Everything Waystation plans to ship, grouped by milestone. Nothing here is relea
 
 - **HubSpot:** contacts, companies, custom properties, notes, owners (matched to users by email) and static lists. Contacts without an email are skipped and listed in the import report.
 - **Sendy:** lists, subscribers and templates. Each Sendy list becomes a static list, and Sendy unsubscribes, bounces and complaints go to the suppression list.
+- The person who started an import gets an email with the counts and a link to the report when it finishes.
 
 ### Lists and segments
 
@@ -92,6 +93,7 @@ Everything Waystation plans to ship, grouped by milestone. Nothing here is relea
 - Per-mailbox daily send limits and business-hours sending in the rep's timezone
 - Tasks for calls, emails and to-dos, with a task list per user
 - When a rep leaves, enrollments for their contacts pause until an admin reassigns the contacts
+- If a mailbox loses its connection, its sends wait and the rep gets an email with a link to reconnect
 - Sequence reports: enrolled, replied, bounced and finished
 
 ## v0.3: Leads, integrations and reporting
