@@ -31,6 +31,7 @@ See the [full feature list](docs/features.md) for everything planned, by milesto
 
 - [Features](docs/features.md)
 - [API](docs/api.md)
+- [MCP server](docs/mcp.md)
 - [Development setup](docs/development.md)
 - [Design and brand](docs/design.md)
 - [Changelog](docs/changelog.md)

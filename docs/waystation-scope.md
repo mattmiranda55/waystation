@@ -239,7 +239,8 @@ Keeps the suppression list identical across every service that sends mail for th
 - The OpenAPI spec is generated from the handlers by a separate MIT-licensed module, `github.com/mattmiranda55/openapi-go`, built to work like Scramble for Laravel. Bruno and Postman collections are generated from the spec.
 
 **MCP server**
-- Remote MCP server served by the main binary.
+- Remote MCP server served by the main binary at `/api/v1/mcp` (started 2026-12-06). See [mcp.md](mcp.md).
+- Each tool is an API operation from the OpenAPI spec, called in-process with the caller's token. New API endpoints become tools without extra code. Delete operations are left out.
 - Read: contacts, companies, lists, segments, campaigns, sequences and reports.
 - Write: create and update contacts, companies, notes and tasks.
 - No sending: it can't send or schedule campaigns or enroll contacts in sequences.
