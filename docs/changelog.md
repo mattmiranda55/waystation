@@ -23,6 +23,10 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - CSV export from contacts, companies, lists, suppressions, campaigns, sequences, tasks, leads and form submissions, with a choice of columns
 - Branding settings tab: brand color and logo, applied to the app, hosted forms and emails
 - Leads and Forms in the Sales section of the sidebar, and a new Reports section with Analytics and Dashboards
+- REST API under `/api/v1` for contacts, companies, notes and tasks, with read-only users, tags and custom field definitions. It isn't connected to the app's screens yet. See [the API docs](api.md).
+- Personal access tokens with scopes, a rate limit of 120 requests a minute per user, and cursor pagination on every list
+- Users have a role (admin, manager or member), a status and a timezone
+- Development seeder with an admin, a manager and a member, each with an API token
 
 ### Changed
 

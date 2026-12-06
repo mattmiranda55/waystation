@@ -219,6 +219,9 @@ Keeps the suppression list identical across every service that sends mail for th
 **Public API**
 - Documented REST API, moved up from Later. The MCP server and lead intake are built on it.
 - Calls act as the token's user and follow their role and team permissions.
+- Built first, ahead of the v0.1 screens' handlers (started 2026-12-06). The first version covers contacts, companies, notes and tasks, plus read-only users, tags and custom field definitions. See [api.md](api.md).
+- Lives under `/api/v1`. Lists use cursor pagination, and every success response puts the record or list under `data`.
+- The OpenAPI spec is generated from the handlers by a separate MIT-licensed module, `github.com/mattmiranda55/openapi-go`, built to work like Scramble for Laravel. Bruno and Postman collections are generated from the spec.
 
 **MCP server**
 - Remote MCP server served by the main binary.
@@ -228,7 +231,9 @@ Keeps the suppression list identical across every service that sends mail for th
 
 **API authentication**
 - One token table and one request guard (`auth.Via`) serve both the API and the MCP server. Laravel Go v0.2.0 has request guards for stateless auth but no OAuth server.
-- Personal access tokens, for scripts and headless agents: users create and revoke them on a settings page. Only a SHA-256 hash of each token is stored.
+- Personal access tokens, for scripts and headless agents: users create and revoke them on a settings page. Only a SHA-256 hash of each token is stored. Tokens start with `wst_` so secret scanners can spot leaked ones.
+- Scopes are enforced per route. A token with no scopes stored has all of them. The scope list adds `tasks:read` to the ones in the Account mockup.
+- Rate limit: 120 requests a minute per user.
 - OAuth 2.1, for interactive MCP clients such as Claude and IDEs. Waystation runs its own authorization server, compiled into the binary:
   - Metadata endpoints under `/.well-known/` that tell clients where to sign in
   - Client self-registration, so MCP clients need no manual setup

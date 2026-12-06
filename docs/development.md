@@ -28,11 +28,13 @@ How to run Waystation on your machine and check your changes. For code conventio
    go run . key:generate
    ```
 
-4. Run the migrations:
+4. Run the migrations and seed the development users:
 
    ```bash
-   go run . migrate
+   go run . migrate --seed
    ```
+
+   This creates `admin@example.com`, `manager@example.com` and `member@example.com` with the password `password`. Each one also gets an API token, listed in the [API docs](api.md#authentication).
 
 5. Start the app server, queue worker and Vite together:
 

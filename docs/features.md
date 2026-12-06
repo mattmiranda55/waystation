@@ -105,7 +105,7 @@ Everything Waystation plans to ship, grouped by milestone. Nothing here is relea
 - **Inbound leads:** embedded forms and an API create or update contacts, land in a lead inbox and are routed to an owner or team
 - **Embedding:** signup forms on external sites, and contact, company and dashboard views inside other apps through signed embed tokens
 - **Slack:** channel notifications, contact lookup commands and actions such as claiming a lead
-- **Public API:** a documented REST API with personal access tokens
+- **Public API:** a documented REST API with personal access tokens. The first version is built early: see the [API docs](api.md).
 - **MCP server:** read CRM data and write contacts, companies, notes and tasks from MCP clients, with OAuth sign-in. It can't send campaigns or enroll contacts.
 - **Analytics and dashboards:** email trends, audience growth, rep activity and the lifecycle funnel, on per-user and shared dashboards
 

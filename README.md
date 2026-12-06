@@ -30,6 +30,7 @@ See the [full feature list](docs/features.md) for everything planned, by milesto
 ## Documentation
 
 - [Features](docs/features.md)
+- [API](docs/api.md)
 - [Development setup](docs/development.md)
 - [Design and brand](docs/design.md)
 - [Changelog](docs/changelog.md)
