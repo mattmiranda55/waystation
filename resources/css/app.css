@@ -89,6 +89,21 @@
     --color-canvas: var(--ui-bg-canvas);
 }
 
+/* Keyframes, since useColorMode turns transitions off while the theme switches. */
+@keyframes theme-icon-in {
+    from {
+        opacity: 0;
+        transform: rotate(-90deg) scale(0.5);
+    }
+}
+
+@keyframes theme-icon-out {
+    to {
+        opacity: 0;
+        transform: rotate(90deg) scale(0.5);
+    }
+}
+
 @layer base {
     body {
         @apply bg-canvas font-sans antialiased;
