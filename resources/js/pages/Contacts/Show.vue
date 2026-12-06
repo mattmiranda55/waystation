@@ -63,6 +63,8 @@ const props = defineProps<{
         name: string;
         email: string;
         company: { id: number; name: string; domain: string } | null;
+        job_title: string | null;
+        reports_to: { id: number; name: string } | null;
         owner: { id: number; name: string } | null;
         lifecycle_stage: LifecycleStage;
         source: string;
@@ -73,6 +75,7 @@ const props = defineProps<{
     };
     suppression: { id: number; reason: SuppressionReason; source: string; suppressed_at: string } | null;
     owners: { id: number; name: string }[];
+    colleagues: { id: number; name: string; job_title: string | null; reports_to_id: number | null }[];
     subscriptions: { id: number; name: string; status: 'subscribed' | 'unsubscribed'; at: string }[];
     memberships: { type: 'list' | 'segment'; id: number; name: string; joined_at: string }[];
     enrollments: Enrollment[];
@@ -99,6 +102,42 @@ watch(stage, (value) => {
 watch(owner, (value) => {
     const next = props.owners.find((item) => item.id === value);
     toast.add({ title: `Owner set to ${next ? next.name : 'nobody'}`, icon: 'i-lucide-check', color: 'success' });
+});
+
+const jobTitle = ref(props.contact.job_title === null ? '' : props.contact.job_title);
+let savedJobTitle = jobTitle.value;
+
+function saveJobTitle() {
+    const value = jobTitle.value.trim();
+    jobTitle.value = value;
+    if (value === savedJobTitle) {
+        return;
+    }
+    savedJobTitle = value;
+    toast.add({ title: value ? 'Job title saved' : 'Job title removed', icon: 'i-lucide-check', color: 'success' });
+}
+
+const reportsTo = ref(props.contact.reports_to ? props.contact.reports_to.id : null);
+
+function reportsBelow(id: number): number[] {
+    return props.colleagues
+        .filter((colleague) => colleague.reports_to_id === id)
+        .flatMap((colleague) => [colleague.id, ...reportsBelow(colleague.id)]);
+}
+
+const reportsToOptions = computed(() => {
+    const below = reportsBelow(props.contact.id);
+
+    return props.colleagues.filter((colleague) => !below.includes(colleague.id));
+});
+
+watch(reportsTo, (value) => {
+    const next = props.colleagues.find((colleague) => colleague.id === value);
+    toast.add({
+        title: next ? `Reports to set to ${next.name}` : 'Reports to cleared',
+        icon: 'i-lucide-check',
+        color: 'success',
+    });
 });
 
 function saveNote() {
@@ -314,6 +353,43 @@ const openTasks = computed(() => props.tasks.filter((task) => !completedTasks.va
                                 {{ contact.company.name }}
                             </Link>
                             <span v-else class="text-muted">None</span>
+                        </dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 px-4 py-2">
+                        <dt id="job-title-label" class="shrink-0 text-muted">Job title</dt>
+                        <dd class="min-w-0">
+                            <UInput
+                                v-model="jobTitle"
+                                size="sm"
+                                variant="ghost"
+                                placeholder="Add job title"
+                                aria-labelledby="job-title-label"
+                                autocomplete="off"
+                                class="w-44 max-w-full"
+                                @change="saveJobTitle"
+                                @keydown.enter="($event.target as HTMLInputElement).blur()"
+                            />
+                        </dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 px-4 py-2">
+                        <dt id="reports-to-label" class="shrink-0 text-muted">Reports to</dt>
+                        <dd class="min-w-0">
+                            <USelectMenu
+                                v-if="contact.company"
+                                v-model="reportsTo"
+                                :items="reportsToOptions"
+                                value-key="id"
+                                label-key="name"
+                                description-key="job_title"
+                                placeholder="Nobody"
+                                clear
+                                size="sm"
+                                variant="ghost"
+                                aria-labelledby="reports-to-label"
+                                :content="{ align: 'end' }"
+                                class="w-44 max-w-full"
+                            />
+                            <span v-else class="text-muted">Add a company first</span>
                         </dd>
                     </div>
                     <div class="flex justify-between gap-4 px-4 py-2.5">

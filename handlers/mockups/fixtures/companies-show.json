@@ -26,6 +26,7 @@
             "id": 1042,
             "name": "Javier Alvarez",
             "email": "j.alvarez@northwind.io",
+            "job_title": "Head of Logistics IT",
             "lifecycle_stage": "opportunity",
             "owner": { "id": 2, "name": "Priya Shah" },
             "last_activity_at": "2026-12-04T14:22:00Z",
@@ -35,6 +36,7 @@
             "id": 1044,
             "name": "Peter Okafor",
             "email": "p.okafor@northwind.io",
+            "job_title": "IT Procurement Lead",
             "lifecycle_stage": "mql",
             "owner": { "id": 2, "name": "Priya Shah" },
             "last_activity_at": "2026-11-28T18:20:00Z",
@@ -44,8 +46,9 @@
             "id": 1050,
             "name": "Rasmus Lindqvist",
             "email": "r.lindqvist@northwind.io",
+            "job_title": "Warehouse Systems Engineer",
             "lifecycle_stage": "lead",
-            "owner": { "id": 3, "name": "Leo Martins" },
+            "owner": { "id": 5, "name": "Leo Martins" },
             "last_activity_at": "2026-11-20T10:44:00Z",
             "suppressed": false
         },
@@ -53,6 +56,7 @@
             "id": 1061,
             "name": "Sofia Herrera",
             "email": "s.herrera@northwind.io",
+            "job_title": "Finance Manager",
             "lifecycle_stage": "customer",
             "owner": { "id": 2, "name": "Priya Shah" },
             "last_activity_at": "2026-11-14T09:12:00Z",
@@ -62,11 +66,23 @@
             "id": 1077,
             "name": "Daniel Moreau",
             "email": "d.moreau@northwind.io",
+            "job_title": null,
             "lifecycle_stage": "subscriber",
             "owner": null,
             "last_activity_at": "2026-11-12T09:00:00Z",
             "suppressed": false
         }
+    ],
+    "orgChart": [
+        { "id": 1080, "name": "Marta Ruiz", "job_title": "Chief Operating Officer", "reports_to_id": null },
+        { "id": 1042, "name": "Javier Alvarez", "job_title": "Head of Logistics IT", "reports_to_id": 1080 },
+        { "id": 1044, "name": "Peter Okafor", "job_title": "IT Procurement Lead", "reports_to_id": 1042 },
+        { "id": 1050, "name": "Rasmus Lindqvist", "job_title": "Warehouse Systems Engineer", "reports_to_id": 1042 },
+        { "id": 1085, "name": "Hannah Novak", "job_title": "Fleet Operations Manager", "reports_to_id": 1080 },
+        { "id": 1086, "name": "Tomas Silva", "job_title": "Fleet Planner", "reports_to_id": 1085 },
+        { "id": 1090, "name": "Laura Bianchi", "job_title": "CFO", "reports_to_id": null },
+        { "id": 1061, "name": "Sofia Herrera", "job_title": "Finance Manager", "reports_to_id": 1090 },
+        { "id": 1077, "name": "Daniel Moreau", "job_title": null, "reports_to_id": null }
     ],
     "activity": [
         {

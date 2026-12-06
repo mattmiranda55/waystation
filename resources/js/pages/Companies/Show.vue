@@ -1,24 +1,41 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
 import { Head, Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import SuppressedIcon from '@/components/SuppressedIcon.vue';
-import { formatDate, formatDateTime, formatNumber, lifecycleStages } from '@/lib/format';
+import { formatDate, formatDateTime, formatNumber, lifecycleStages, plural } from '@/lib/format';
 import type { LifecycleStage } from '@/types';
 
 interface CompanyContact {
     id: number;
     name: string;
     email: string;
+    job_title: string | null;
     lifecycle_stage: LifecycleStage;
     owner: { id: number; name: string } | null;
     last_activity_at: string;
     suppressed: boolean;
 }
 
-defineProps<{
+interface OrgChartContact {
+    id: number;
+    name: string;
+    job_title: string | null;
+    reports_to_id: number | null;
+}
+
+interface ChartRow {
+    contact: OrgChartContact;
+    root: boolean;
+    last: boolean;
+    guides: boolean[];
+    reports: number;
+}
+
+const props = defineProps<{
     company: {
         id: number;
         name: string;
@@ -30,11 +47,33 @@ defineProps<{
     };
     stageCounts: { stage: LifecycleStage; count: number }[];
     contacts: CompanyContact[];
+    orgChart: OrgChartContact[];
     activity: { id: number; contact: { id: number; name: string }; title: string; at: string }[];
 }>();
 
+const chartRows = computed(() => {
+    const ids = props.orgChart.map((contact) => contact.id);
+    const parentOf = (contact: OrgChartContact) =>
+        contact.reports_to_id !== null && ids.includes(contact.reports_to_id) ? contact.reports_to_id : null;
+
+    const rows: ChartRow[] = [];
+    const walk = (parent: number | null, guides: boolean[]) => {
+        const children = props.orgChart.filter((contact) => parentOf(contact) === parent);
+        children.forEach((contact, index) => {
+            const last = index === children.length - 1;
+            const reports = props.orgChart.filter((other) => parentOf(other) === contact.id).length;
+            rows.push({ contact, root: parent === null, last, guides, reports });
+            walk(contact.id, parent === null ? [] : [...guides, !last]);
+        });
+    };
+    walk(null, []);
+
+    return rows;
+});
+
 const columns: TableColumn<CompanyContact>[] = [
     { accessorKey: 'name', header: 'Name' },
+    { accessorKey: 'job_title', header: 'Job title' },
     { accessorKey: 'lifecycle_stage', header: 'Lifecycle stage' },
     { id: 'owner', header: 'Owner' },
     { accessorKey: 'last_activity_at', header: 'Last activity' },
@@ -129,6 +168,10 @@ const columns: TableColumn<CompanyContact>[] = [
                                 {{ row.original.email }}
                             </span>
                         </template>
+                        <template #job_title-cell="{ row }">
+                            <span v-if="row.original.job_title">{{ row.original.job_title }}</span>
+                            <span v-else class="text-muted">None</span>
+                        </template>
                         <template #lifecycle_stage-cell="{ row }">
                             <StatusBadge :tone="lifecycleStages[row.original.lifecycle_stage].tone">
                                 {{ lifecycleStages[row.original.lifecycle_stage].label }}
@@ -157,6 +200,63 @@ const columns: TableColumn<CompanyContact>[] = [
                         </template>
                     </UTable>
                 </div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <h2 class="text-sm font-semibold text-highlighted">Org chart</h2>
+                <p
+                    v-if="!orgChart.length"
+                    class="rounded-md border border-dashed border-default px-4 py-6 text-center text-sm text-muted"
+                >
+                    No contacts at {{ company.name }} yet. Add a contact to start the org chart.
+                </p>
+                <ul
+                    v-else
+                    class="rounded-md border border-default bg-default px-3 py-2 sm:px-4"
+                    :aria-label="`Org chart for ${company.name}`"
+                >
+                    <li v-for="row in chartRows" :key="row.contact.id" class="flex items-stretch">
+                        <span v-for="(guide, index) in row.guides" :key="index" class="relative w-7 shrink-0">
+                            <span
+                                v-if="guide"
+                                class="absolute inset-y-0 left-3.5 w-px bg-(--ui-border-accented)"
+                                aria-hidden="true"
+                            />
+                        </span>
+                        <span v-if="!row.root" class="relative w-7 shrink-0" aria-hidden="true">
+                            <span
+                                class="absolute top-0 left-3.5 w-px bg-(--ui-border-accented)"
+                                :class="row.last ? 'h-1/2' : 'h-full'"
+                            />
+                            <span class="absolute top-1/2 right-0 left-3.5 h-px bg-(--ui-border-accented)" />
+                        </span>
+                        <span class="relative flex w-7 shrink-0 items-center">
+                            <span
+                                v-if="row.reports"
+                                class="absolute top-1/2 bottom-0 left-3.5 w-px bg-(--ui-border-accented)"
+                                aria-hidden="true"
+                            />
+                            <UAvatar :alt="row.contact.name" size="sm" class="relative" />
+                        </span>
+                        <div class="flex min-w-0 flex-1 items-center justify-between gap-3 py-2 pl-3">
+                            <div class="min-w-0">
+                                <Link
+                                    :href="`/contacts/${row.contact.id}`"
+                                    class="block truncate text-sm font-medium text-highlighted hover:underline"
+                                >
+                                    {{ row.contact.name }}
+                                </Link>
+                                <div v-if="row.contact.job_title" class="truncate text-xs text-muted">
+                                    {{ row.contact.job_title }}
+                                </div>
+                                <div v-else class="text-xs text-muted">No job title</div>
+                            </div>
+                            <span v-if="row.reports" class="hidden shrink-0 text-xs text-muted sm:inline">
+                                {{ plural(row.reports, 'direct report') }}
+                            </span>
+                        </div>
+                    </li>
+                </ul>
             </div>
 
             <div class="flex flex-col gap-3">

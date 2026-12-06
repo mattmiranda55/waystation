@@ -4,6 +4,8 @@
         "name": "Grace Kim",
         "email": "grace.kim@litware.com",
         "company": { "id": 6, "name": "Litware", "domain": "litware.com" },
+        "job_title": "Operations Director",
+        "reports_to": null,
         "owner": { "id": 1, "name": "Matt Miranda" },
         "lifecycle_stage": "lead",
         "source": "Demo request form",
@@ -25,8 +27,14 @@
     "owners": [
         { "id": 1, "name": "Matt Miranda" },
         { "id": 2, "name": "Priya Shah" },
-        { "id": 3, "name": "Leo Martins" },
-        { "id": 4, "name": "Ana Costa" }
+        { "id": 3, "name": "Daniel Weber" },
+        { "id": 4, "name": "Ana Costa" },
+        { "id": 5, "name": "Leo Martins" }
+    ],
+    "colleagues": [
+        { "id": 43, "name": "Owen Price", "job_title": "CEO", "reports_to_id": null },
+        { "id": 44, "name": "Mei Tanaka", "job_title": "Logistics Analyst", "reports_to_id": 42 },
+        { "id": 45, "name": "Carlos Mendes", "job_title": null, "reports_to_id": null }
     ],
     "subscriptions": [{ "id": 2, "name": "Product updates", "status": "subscribed", "at": "2026-11-26T16:40:00Z" }],
     "memberships": [{ "type": "segment", "id": 8, "name": "Open demo requests", "joined_at": "2026-11-26T17:00:00Z" }],

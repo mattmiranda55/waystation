@@ -1,0 +1,12 @@
+{
+    "organization": "Northwind",
+    "client": {
+        "name": "Claude",
+        "redirect_host": "claude.ai"
+    },
+    "can": [
+        "Read contacts, companies, lists, campaigns, sequences and reports",
+        "Create and update contacts, companies, notes and tasks"
+    ],
+    "cannot": ["Send or schedule campaigns", "Enroll contacts in sequences"]
+}

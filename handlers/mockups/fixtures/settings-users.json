@@ -9,7 +9,9 @@
             "sign_in_methods": ["microsoft", "password"],
             "status": "active",
             "last_active_at": "2026-12-05T18:01:00Z",
-            "contacts_owned": 1820
+            "contacts_owned": 1820,
+            "manager_id": null,
+            "team": null
         },
         {
             "id": 2,
@@ -19,17 +21,21 @@
             "sign_in_methods": ["microsoft"],
             "status": "active",
             "last_active_at": "2026-12-05T16:44:00Z",
-            "contacts_owned": 2410
+            "contacts_owned": 2410,
+            "manager_id": 1,
+            "team": "Sales EMEA"
         },
         {
             "id": 3,
-            "name": "Leo Martins",
-            "email": "leo.martins@northwind.io",
-            "role": "member",
+            "name": "Daniel Weber",
+            "email": "daniel.weber@northwind.io",
+            "role": "manager",
             "sign_in_methods": ["microsoft"],
             "status": "active",
-            "last_active_at": "2026-12-05T17:52:00Z",
-            "contacts_owned": 3105
+            "last_active_at": "2026-12-05T15:10:00Z",
+            "contacts_owned": 1894,
+            "manager_id": 1,
+            "team": "Sales NA"
         },
         {
             "id": 4,
@@ -39,27 +45,45 @@
             "sign_in_methods": ["password"],
             "status": "active",
             "last_active_at": "2026-12-04T10:20:00Z",
-            "contacts_owned": 2766
+            "contacts_owned": 2766,
+            "manager_id": 2,
+            "team": null
         },
         {
             "id": 5,
+            "name": "Leo Martins",
+            "email": "leo.martins@northwind.io",
+            "role": "member",
+            "sign_in_methods": ["microsoft"],
+            "status": "active",
+            "last_active_at": "2026-12-05T17:52:00Z",
+            "contacts_owned": 3105,
+            "manager_id": 2,
+            "team": null
+        },
+        {
+            "id": 6,
             "name": "Sofia Reyes",
             "email": "sofia.reyes@northwind.io",
             "role": "member",
             "sign_in_methods": [],
             "status": "invited",
             "last_active_at": null,
-            "contacts_owned": 0
+            "contacts_owned": 0,
+            "manager_id": 3,
+            "team": null
         },
         {
-            "id": 6,
-            "name": "Daniel Weber",
-            "email": "daniel.weber@northwind.io",
+            "id": 7,
+            "name": "Elena Fischer",
+            "email": "elena.fischer@northwind.io",
             "role": "member",
             "sign_in_methods": ["microsoft"],
             "status": "deactivated",
             "last_active_at": "2026-09-30T15:10:00Z",
-            "contacts_owned": 412
+            "contacts_owned": 412,
+            "manager_id": 3,
+            "team": null
         }
     ]
 }
