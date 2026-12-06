@@ -544,11 +544,6 @@ function clearFilters() {
                 <UFormField label="Start on" name="start">
                     <UInputDate v-model="enrollStart" />
                 </UFormField>
-                <p class="flex items-start gap-2 text-sm text-muted">
-                    <UIcon name="i-lucide-mail" class="mt-0.5 size-4 shrink-0" />
-                    Emails send from each contact owner's mailbox, during their business hours. Tasks go to the owner
-                    too.
-                </p>
             </UForm>
         </template>
         <template #footer>

@@ -177,20 +177,12 @@ function optOutRate(type: SubscriptionType) {
     >
         <template #body>
             <UForm id="type-form" :state="form" :validate="validate" class="flex flex-col gap-4" @submit="save">
-                <UFormField label="Name" name="name" required help="Contacts see this name in the preference center.">
+                <UFormField label="Name" name="name" required>
                     <UInput v-model="form.name" placeholder="Customer stories" class="w-full" autocomplete="off" />
                 </UFormField>
-                <UFormField
-                    label="Description"
-                    name="description"
-                    help="One line on what this email is about and how often it goes out."
-                >
+                <UFormField label="Description" name="description">
                     <UTextarea v-model="form.description" :rows="3" class="w-full" />
                 </UFormField>
-                <p v-if="editing" class="text-xs text-muted">
-                    {{ plural(editing.subscribed_count, 'contact') }} subscribed. Renaming doesn't change who is
-                    subscribed.
-                </p>
             </UForm>
         </template>
         <template #footer>

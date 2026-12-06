@@ -172,11 +172,7 @@ function addContacts() {
             :value="signed(netChange)"
             :hint="`${formatNumber(stats.joined_30d)} joined, ${formatNumber(stats.left_30d)} left`"
         />
-        <StatCard
-            label="Suppressed members"
-            :value="formatNumber(stats.suppressed)"
-            hint="Stay on the list but are skipped on every send"
-        />
+        <StatCard label="Suppressed members" :value="formatNumber(stats.suppressed)" />
     </section>
 
     <UCard>
@@ -369,12 +365,7 @@ function addContacts() {
                 class="flex flex-col gap-4"
                 @submit="addContacts"
             >
-                <UFormField
-                    label="Email addresses"
-                    name="emails"
-                    :hint="plural(addCount, 'address', 'addresses')"
-                    help="New addresses are created as contacts."
-                >
+                <UFormField label="Email addresses" name="emails" :hint="plural(addCount, 'address', 'addresses')">
                     <UTextarea
                         v-model="addEmails"
                         name="emails"

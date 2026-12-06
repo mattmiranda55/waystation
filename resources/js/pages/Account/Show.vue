@@ -263,9 +263,7 @@ async function signOutEverywhere() {
                     label="Email"
                     name="email"
                     :help="
-                        account.sign_in_method === 'microsoft'
-                            ? 'Comes from the account you sign in with.'
-                            : 'Used to sign in and for password resets.'
+                        account.sign_in_method === 'microsoft' ? 'Comes from the account you sign in with.' : undefined
                     "
                     required
                 >
@@ -278,7 +276,7 @@ async function signOutEverywhere() {
                         class="w-full"
                     />
                 </UFormField>
-                <UFormField label="Timezone" name="timezone" help="Times in Waystation show in this timezone.">
+                <UFormField label="Timezone" name="timezone">
                     <USelectMenu v-model="profile.timezone" :items="timezones" class="w-full" />
                 </UFormField>
             </div>
@@ -288,10 +286,7 @@ async function signOutEverywhere() {
         </UForm>
     </SettingsSection>
 
-    <SettingsSection
-        title="Mailbox"
-        description="Sequence emails to contacts you own send from this mailbox, and replies are read from it."
-    >
+    <SettingsSection title="Mailbox">
         <div v-if="mailbox" class="flex flex-col gap-3">
             <UAlert
                 v-if="mailbox.status === 'disconnected'"
@@ -334,13 +329,10 @@ async function signOutEverywhere() {
         </div>
     </SettingsSection>
 
-    <SettingsSection
-        title="Signature"
-        description="Added where a sequence email uses {{owner.signature}}. Signatures set in your mail app aren't added to sequence emails."
-    >
+    <SettingsSection title="Signature">
         <UForm :state="signature" class="flex flex-col gap-4" @submit="saveSignature">
             <div class="grid gap-4 lg:grid-cols-2">
-                <UFormField label="Signature" name="text" help="Plain text. Links are kept as typed.">
+                <UFormField label="Signature" name="text">
                     <UTextarea
                         v-model="signature.text"
                         :rows="6"
@@ -377,10 +369,7 @@ async function signOutEverywhere() {
         </UForm>
     </SettingsSection>
 
-    <SettingsSection
-        title="Business hours"
-        description="Sequence emails and tasks for contacts you own only go out during these hours, in your timezone."
-    >
+    <SettingsSection title="Business hours">
         <template #aside>
             <p class="text-sm text-muted">
                 Daily send limit: {{ formatNumber(sending.daily_limit) }}. {{ formatNumber(sending.sent_today) }} sent

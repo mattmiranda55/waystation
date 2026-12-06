@@ -125,8 +125,8 @@ const checklist = computed(() => [
 const ready = computed(() => checklist.value.every((item) => item.ok));
 
 const deliveryItems = [
-    { value: 'now', label: 'Send now', description: 'Starts as soon as you confirm.' },
-    { value: 'later', label: 'Schedule for later', description: 'Pick a date and time in the install timezone.' },
+    { value: 'now', label: 'Send now' },
+    { value: 'later', label: 'Schedule for later' },
 ];
 
 const sendLabel = computed(() => (delivery.value === 'now' ? 'Review and send' : 'Review and schedule'));
@@ -272,7 +272,7 @@ onBeforeUnmount(() => {
                 <template #header>
                     <h2 class="text-sm font-semibold text-highlighted">Details</h2>
                 </template>
-                <UFormField label="Campaign name" name="name" help="Only your team sees this." class="sm:col-span-2">
+                <UFormField label="Campaign name" name="name" class="sm:col-span-2">
                     <UInput v-model="form.name" class="w-full" />
                 </UFormField>
                 <UFormField label="From name" name="from_name">
@@ -310,7 +310,6 @@ onBeforeUnmount(() => {
                 <UFormField
                     label="Preheader"
                     name="preheader"
-                    help="Shown after the subject in most inboxes."
                     class="sm:col-span-2"
                     :hint="`${form.preheader.length} characters`"
                 >
@@ -332,11 +331,7 @@ onBeforeUnmount(() => {
                             :search-input="{ placeholder: 'Search lists and segments…' }"
                         />
                     </UFormField>
-                    <UFormField
-                        label="Subscription type"
-                        name="subscription_type_id"
-                        help="Contacts who opted out of this type are skipped."
-                    >
+                    <UFormField label="Subscription type" name="subscription_type_id">
                         <USelect
                             v-model="form.subscription_type_id"
                             :items="subscriptionItems"
@@ -419,16 +414,8 @@ onBeforeUnmount(() => {
                 <template #header>
                     <h2 class="text-sm font-semibold text-highlighted">Tracking</h2>
                 </template>
-                <USwitch
-                    v-model="form.track_opens"
-                    label="Track opens"
-                    description="Likely machine opens are flagged in the report."
-                />
-                <USwitch
-                    v-model="form.track_clicks"
-                    label="Track clicks"
-                    description="Links pass through Waystation so clicks can be counted."
-                />
+                <USwitch v-model="form.track_opens" label="Track opens" />
+                <USwitch v-model="form.track_clicks" label="Track clicks" />
             </UCard>
 
             <UCard>

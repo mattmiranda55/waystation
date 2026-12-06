@@ -459,7 +459,7 @@ function saveEdit() {
                 </ul>
             </SettingsSection>
 
-            <SettingsSection title="Roles" description="Everyone can view every contact." stacked>
+            <SettingsSection title="Roles" stacked>
                 <div class="grid gap-3 md:grid-cols-3">
                     <div
                         v-for="role in roleOptions"
@@ -516,12 +516,6 @@ function saveEdit() {
                         class="w-full"
                     />
                 </UFormField>
-                <p class="text-xs text-muted">
-                    <template v-if="microsoftEnabled">
-                        They get an email with a link to set a password or sign in with Microsoft.
-                    </template>
-                    <template v-else>They get an email with a link to set a password.</template>
-                </p>
             </UForm>
         </template>
         <template #footer>

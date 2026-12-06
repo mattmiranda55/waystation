@@ -111,8 +111,7 @@ function remove() {
         <template #meta>
             <p class="mt-1 text-sm text-muted">
                 Suppressed since
-                <time :datetime="suppression.suppressed_at">{{ formatDateTime(suppression.suppressed_at) }}</time>. No
-                campaign or sequence email is sent to this address.
+                <time :datetime="suppression.suppressed_at">{{ formatDateTime(suppression.suppressed_at) }}</time>.
             </p>
         </template>
         <template #actions>

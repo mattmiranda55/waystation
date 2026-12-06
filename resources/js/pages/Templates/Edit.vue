@@ -257,7 +257,7 @@ async function insert(key: string) {
         <UFormField label="Template name" name="name">
             <UInput v-model="form.name" class="w-full" />
         </UFormField>
-        <UFormField label="Default subject" name="subject" hint="Campaigns can override it">
+        <UFormField label="Default subject" name="subject">
             <UInput v-model="form.subject" class="w-full" />
         </UFormField>
     </UForm>
@@ -340,11 +340,7 @@ async function insert(key: string) {
                 @submit="sendTest"
             >
                 <div class="flex flex-col gap-4">
-                    <UFormField
-                        label="Send to"
-                        name="recipients"
-                        help="Press Enter or comma after each address. Merge fields use the sample contact."
-                    >
+                    <UFormField label="Send to" name="recipients" help="Press Enter or comma after each address.">
                         <UInputTags
                             v-model="testRecipients"
                             placeholder="name@example.com"
@@ -356,7 +352,6 @@ async function insert(key: string) {
                             spellcheck="false"
                         />
                     </UFormField>
-                    <p class="text-xs text-muted">Test emails skip tracking and start with [Test] in the subject.</p>
                 </div>
             </UForm>
         </template>

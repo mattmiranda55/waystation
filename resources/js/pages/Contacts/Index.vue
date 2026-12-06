@@ -130,10 +130,6 @@ function changeOwner() {
 const newOpen = ref(false);
 const creating = ref(false);
 const newContact = ref({ name: '', email: '', owner: 1, stage: 'lead' });
-const newDomain = computed(() => {
-    const parts = newContact.value.email.split('@');
-    return parts.length === 2 && parts[1].includes('.') ? parts[1] : '';
-});
 
 function validateContact(state: typeof newContact.value): FormError[] {
     if (!state.email) {
@@ -513,9 +509,6 @@ function createContact() {
                         <USelect v-model="newContact.stage" :items="stageOptions" value-key="value" class="w-full" />
                     </UFormField>
                 </div>
-                <p v-if="newDomain" class="text-xs text-muted">
-                    The contact joins the company with the domain {{ newDomain }}, if one exists.
-                </p>
             </UForm>
         </template>
         <template #footer>

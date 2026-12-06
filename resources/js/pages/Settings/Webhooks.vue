@@ -180,7 +180,6 @@ function createEndpoint() {
                         <UFormField
                             label="Sender's signing key"
                             :name="`sender_key_${source.id}`"
-                            help="Only needed when the sending service signs requests with its own key."
                             :ui="{ label: 'text-xs font-normal text-muted' }"
                         >
                             <div class="flex gap-2">
@@ -381,7 +380,7 @@ function createEndpoint() {
                         autocomplete="off"
                     />
                 </UFormField>
-                <UFormField label="URL" name="url" required help="Waystation sends a POST request here for each event.">
+                <UFormField label="URL" name="url" required>
                     <UInput
                         v-model="newEndpoint.url"
                         type="url"

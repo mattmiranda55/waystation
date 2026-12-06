@@ -66,21 +66,20 @@ onBeforeUnmount(() => {
 
     <SettingsLayout>
         <UForm :state="form" @submit="save">
-            <SettingsSection title="Organization" description="Shown in the app and on the preference center.">
+            <SettingsSection title="Organization">
                 <div class="grid gap-5 md:grid-cols-2">
                     <UFormField label="Organization name" name="organization_name" required>
                         <UInput v-model="form.organization_name" class="w-full" autocomplete="organization" />
                     </UFormField>
-                    <UFormField label="Timezone" name="timezone" help="Campaigns are scheduled in this timezone.">
+                    <UFormField label="Timezone" name="timezone">
                         <USelectMenu v-model="form.timezone" :items="timezones" class="w-full" />
                     </UFormField>
                 </div>
             </SettingsSection>
 
-            <SettingsSection title="Companies" description="How new contacts are linked to companies.">
+            <SettingsSection title="Companies">
                 <USwitch v-model="form.auto_associate_companies" label="Link new contacts to companies by email domain">
                     <template #description>
-                        <span>Free email domains are skipped.</span>
                         <span v-if="form.auto_associate_companies" class="mt-2 flex flex-wrap items-center gap-1">
                             <UBadge
                                 v-for="domain in freeMailDomains"
@@ -98,16 +97,9 @@ onBeforeUnmount(() => {
                 </USwitch>
             </SettingsSection>
 
-            <SettingsSection
-                title="Tracking defaults"
-                description="New campaigns start with these. Each campaign can turn them off."
-            >
+            <SettingsSection title="Tracking defaults">
                 <div class="flex flex-col gap-4">
-                    <USwitch
-                        v-model="form.track_opens"
-                        label="Track opens"
-                        description="Likely machine opens, such as Apple Mail Privacy Protection, are flagged."
-                    />
+                    <USwitch v-model="form.track_opens" label="Track opens" />
                     <USwitch v-model="form.track_clicks" label="Track clicks" />
                 </div>
             </SettingsSection>
@@ -136,7 +128,6 @@ onBeforeUnmount(() => {
                             <UIcon name="i-lucide-key-round" class="size-5 shrink-0 text-muted" />
                             <div class="min-w-0">
                                 <div class="font-medium text-highlighted">Email and password</div>
-                                <div class="text-xs text-muted">Reset by email. Login attempts are throttled.</div>
                             </div>
                         </div>
                         <StatusBadge :tone="signIn.password.enabled ? 'ok' : 'neutral'">

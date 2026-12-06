@@ -185,12 +185,7 @@ function createCompany() {
                 <UFormField label="Name" name="name" required>
                     <UInput v-model="newCompany.name" name="name" autocomplete="off" class="w-full" />
                 </UFormField>
-                <UFormField
-                    label="Domain"
-                    name="domain"
-                    required
-                    help="Contacts with this email domain are linked to the company."
-                >
+                <UFormField label="Domain" name="domain" required>
                     <UInput
                         v-model="newCompany.domain"
                         name="domain"

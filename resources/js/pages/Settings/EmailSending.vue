@@ -181,7 +181,7 @@ function addDomain() {
 
     <SettingsLayout>
         <div>
-            <SettingsSection title="Campaigns" description="Domains campaigns can send from." stacked>
+            <SettingsSection title="Campaigns" stacked>
                 <template #actions>
                     <UButton label="Add domain" icon="i-lucide-plus" @click="addOpen = true" />
                 </template>
@@ -225,10 +225,6 @@ function addDomain() {
                                 </span>
                             </button>
                         </div>
-                        <p class="mt-2 text-xs text-muted">
-                            Send from a subdomain such as mail.example.com to keep your main domain's reputation
-                            separate.
-                        </p>
                     </div>
 
                     <div class="flex min-w-0 flex-col gap-4">
@@ -289,7 +285,6 @@ function addDomain() {
                             variant="subtle"
                             icon="i-lucide-badge-check"
                             title="Ready to send"
-                            description="DKIM, SPF and DMARC are in place."
                         />
 
                         <div class="overflow-hidden rounded-md border border-default bg-default">
@@ -333,11 +328,7 @@ function addDomain() {
                 </div>
             </SettingsSection>
 
-            <SettingsSection
-                title="Sequences"
-                description="Sequence emails go out from each contact owner's own Microsoft 365 mailbox."
-                stacked
-            >
+            <SettingsSection title="Sequences" stacked>
                 <template #actions>
                     <UButton
                         label="Review permissions"
@@ -464,10 +455,6 @@ function addDomain() {
                             </template>
                         </UTable>
                     </div>
-                    <p class="text-sm text-muted">
-                        Reps connect their own mailbox from their account page. Sequence steps for contacts whose owner
-                        has no connected mailbox wait until the owner reconnects.
-                    </p>
                 </div>
             </SettingsSection>
         </div>
@@ -476,12 +463,7 @@ function addDomain() {
     <UModal v-model:open="addOpen" title="Add sending domain" :ui="{ footer: 'justify-end' }">
         <template #body>
             <UForm id="domain-form" :state="newDomain" :validate="validateDomain" @submit="addDomain">
-                <UFormField
-                    label="Domain"
-                    name="domain"
-                    help="Waystation shows the DNS records to add once you save."
-                    required
-                >
+                <UFormField label="Domain" name="domain" required>
                     <UInput
                         v-model="newDomain.domain"
                         placeholder="mail.example.com"

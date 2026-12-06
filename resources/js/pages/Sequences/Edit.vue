@@ -442,9 +442,6 @@ function save() {
                                         <UFormField label="Note">
                                             <UTextarea v-model="step.note" :rows="2" autoresize class="w-full" />
                                         </UFormField>
-                                        <p class="text-xs text-muted">
-                                            Goes to the contact's owner. The sequence moves on once it's completed.
-                                        </p>
                                     </div>
                                 </UCard>
                             </template>
@@ -488,16 +485,11 @@ function save() {
                         <template #header>
                             <h2 class="text-sm font-semibold text-highlighted">Replies</h2>
                         </template>
-                        <USwitch
-                            v-model="settings.stop_on_reply"
-                            label="Stop when the contact replies"
-                            description="Out-of-office replies don't stop the sequence."
-                        />
+                        <USwitch v-model="settings.stop_on_reply" label="Stop when the contact replies" />
                         <USwitch
                             v-model="settings.unenroll_company_on_reply"
                             :disabled="!settings.stop_on_reply"
                             label="Stop for everyone at the same company"
-                            description="When one contact replies, other contacts from their company leave this sequence too."
                         />
                     </UCard>
 
@@ -508,7 +500,6 @@ function save() {
                         <USwitch
                             v-model="settings.include_unsubscribe_link"
                             label="Add an unsubscribe link to each email"
-                            description="Suppressed contacts are always skipped, with or without the link."
                         />
                     </UCard>
                 </aside>
