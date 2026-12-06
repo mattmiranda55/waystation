@@ -4,6 +4,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { CalendarDate } from '@internationalized/date';
 import { computed, ref, shallowRef } from 'vue';
 
+import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
@@ -74,6 +75,7 @@ const props = defineProps<{
     segments: { id: number; name: string; contacts: number; skipped: number }[];
     contactOptions: ContactOption[];
     reps: { id: number; name: string }[];
+    exportColumns: ExportColumn[];
 }>();
 
 const confirm = useConfirm();
@@ -92,6 +94,7 @@ const { page, perPage } = useServerTable({
 });
 
 const filtered = computed(() => status.value !== 'all' || search.value !== '');
+const exportOpen = ref(false);
 
 const statusItems = [
     { value: 'all', label: 'All statuses' },
@@ -377,6 +380,13 @@ function clearFilters() {
                     aria-label="Search enrolled contacts"
                     class="w-full sm:w-64"
                 />
+                <UButton
+                    label="Export CSV"
+                    icon="i-lucide-download"
+                    color="neutral"
+                    variant="outline"
+                    @click="exportOpen = true"
+                />
             </div>
         </div>
 
@@ -473,6 +483,14 @@ function clearFilters() {
             <TablePagination v-model:page="page" v-model:per-page="perPage" :total="enrollments.total" />
         </div>
     </section>
+
+    <ExportDialog
+        v-model:open="exportOpen"
+        singular="enrollment"
+        :count="enrollments.total"
+        :filtered="filtered"
+        :columns="exportColumns"
+    />
 
     <UModal v-model:open="enrollOpen" title="Enroll contacts" :ui="{ footer: 'justify-end' }">
         <template #body>

@@ -4,6 +4,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import CampaignStatusBadge, { type CampaignStatus } from '@/components/CampaignStatusBadge.vue';
+import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TablePagination from '@/components/TablePagination.vue';
 import StatCard from '@/components/StatCard.vue';
@@ -60,6 +61,7 @@ const props = defineProps<{
     filters: { activity: ActivityFilter; search: string; sort: string };
     activityCounts: Record<ActivityFilter, number>;
     recipients: Paginated & { data: Recipient[] };
+    exportColumns: ExportColumn[];
 }>();
 
 const toast = useToast();
@@ -169,12 +171,7 @@ function duplicate() {
     toast.add({ title: 'Campaign duplicated', description: `"${props.campaign.name} (copy)" is saved as a draft.` });
 }
 
-function exportRecipients() {
-    toast.add({
-        title: 'Export started',
-        description: `${plural(props.recipients.total, 'recipient')} will download as a CSV file.`,
-    });
-}
+const exportOpen = ref(false);
 </script>
 
 <template>
@@ -207,7 +204,7 @@ function exportRecipients() {
                 icon="i-lucide-download"
                 color="neutral"
                 variant="outline"
-                @click="exportRecipients"
+                @click="exportOpen = true"
             />
         </template>
     </PageHeader>
@@ -427,4 +424,12 @@ function exportRecipients() {
             <TablePagination v-model:page="page" v-model:per-page="perPage" :total="recipients.total" />
         </div>
     </section>
+
+    <ExportDialog
+        v-model:open="exportOpen"
+        singular="recipient"
+        :count="recipients.total"
+        :filtered="filtered"
+        :columns="exportColumns"
+    />
 </template>

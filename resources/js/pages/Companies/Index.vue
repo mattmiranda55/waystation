@@ -3,6 +3,7 @@ import type { FormError, TableColumn } from '@nuxt/ui';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
+import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import TablePagination from '@/components/TablePagination.vue';
@@ -23,6 +24,7 @@ interface Company {
 const props = defineProps<{
     filters: { search: string; sort: string };
     companies: Paginated & { data: Company[] };
+    exportColumns: ExportColumn[];
 }>();
 
 const toast = useToast();
@@ -47,13 +49,7 @@ const columns: TableColumn<Company>[] = [
     { accessorKey: 'last_activity_at', header: 'Last activity' },
 ];
 
-function exportCompanies() {
-    toast.add({
-        title: 'Export started',
-        description: `${plural(props.companies.total, 'company', 'companies')} will download as a CSV file.`,
-        icon: 'i-lucide-download',
-    });
-}
+const exportOpen = ref(false);
 
 const newOpen = ref(false);
 const creating = ref(false);
@@ -89,7 +85,7 @@ function createCompany() {
                 icon="i-lucide-download"
                 color="neutral"
                 variant="outline"
-                @click="exportCompanies"
+                @click="exportOpen = true"
             />
             <UButton label="New company" icon="i-lucide-plus" @click="newOpen = true" />
         </template>
@@ -167,6 +163,15 @@ function createCompany() {
             <TablePagination v-model:page="page" v-model:per-page="perPage" :total="companies.total" />
         </div>
     </section>
+
+    <ExportDialog
+        v-model:open="exportOpen"
+        singular="company"
+        plural="companies"
+        :count="companies.total"
+        :filtered="search !== ''"
+        :columns="exportColumns"
+    />
 
     <UModal v-model:open="newOpen" title="New company" :ui="{ footer: 'justify-end' }">
         <template #body>

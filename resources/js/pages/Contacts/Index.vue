@@ -3,6 +3,7 @@ import type { FormError, TableColumn } from '@nuxt/ui';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
@@ -43,6 +44,7 @@ const props = defineProps<{
     tags: string[];
     companies: Option[];
     lists: Option[];
+    exportColumns: ExportColumn[];
     stageCounts: { stage: LifecycleStage; count: number }[];
     contacts: Paginated & { data: Contact[] };
 }>();
@@ -93,13 +95,7 @@ const columns: TableColumn<Contact>[] = [
     { accessorKey: 'last_activity_at', header: 'Last activity' },
 ];
 
-function exportContacts() {
-    toast.add({
-        title: 'Export started',
-        description: `${plural(props.contacts.total, 'contact')} will download as a CSV file.`,
-        icon: 'i-lucide-download',
-    });
-}
+const exportOpen = ref(false);
 
 const listOpen = ref(false);
 const targetList = ref<number>();
@@ -169,7 +165,7 @@ function createContact() {
                 icon="i-lucide-download"
                 color="neutral"
                 variant="outline"
-                @click="exportContacts"
+                @click="exportOpen = true"
             />
             <UButton label="New contact" icon="i-lucide-plus" @click="newOpen = true" />
         </template>
@@ -269,6 +265,14 @@ function createContact() {
                     variant="ghost"
                     size="sm"
                     @click="ownerOpen = true"
+                />
+                <UButton
+                    label="Export"
+                    icon="i-lucide-download"
+                    color="primary"
+                    variant="ghost"
+                    size="sm"
+                    @click="exportOpen = true"
                 />
                 <UButton label="Clear selection" color="neutral" variant="ghost" size="sm" @click="rowSelection = {}" />
             </div>
@@ -462,6 +466,15 @@ function createContact() {
             <UButton label="Change owner" :disabled="!targetOwner" @click="changeOwner" />
         </template>
     </UModal>
+
+    <ExportDialog
+        v-model:open="exportOpen"
+        singular="contact"
+        :count="contacts.total"
+        :filtered="filtered"
+        :selected="selectedIds.length"
+        :columns="exportColumns"
+    />
 
     <UModal v-model:open="newOpen" title="New contact" :ui="{ footer: 'justify-end' }">
         <template #body>

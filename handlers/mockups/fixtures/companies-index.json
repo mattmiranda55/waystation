@@ -1,4 +1,17 @@
 {
+    "exportColumns": [
+        { "key": "name", "label": "Name" },
+        { "key": "domain", "label": "Domain" },
+        { "key": "owner", "label": "Owner" },
+        { "key": "contacts_count", "label": "Contacts" },
+        { "key": "tags", "label": "Tags" },
+        { "key": "created_at", "label": "Created" },
+        { "key": "last_activity_at", "label": "Last activity" },
+        { "key": "industry", "label": "Industry" },
+        { "key": "employees", "label": "Employees" },
+        { "key": "plan", "label": "Plan" },
+        { "key": "customer_since", "label": "Customer since" }
+    ],
     "filters": {
         "search": "",
         "sort": "name"

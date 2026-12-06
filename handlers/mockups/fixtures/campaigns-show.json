@@ -1,4 +1,14 @@
 {
+    "exportColumns": [
+        { "key": "email", "label": "Email" },
+        { "key": "name", "label": "Name" },
+        { "key": "status", "label": "Status" },
+        { "key": "opened_at", "label": "First opened" },
+        { "key": "opens", "label": "Opens" },
+        { "key": "clicks", "label": "Clicks" },
+        { "key": "clicked_links", "label": "Links clicked", "default": false },
+        { "key": "detail", "label": "Bounce or complaint detail" }
+    ],
     "campaign": {
         "id": 31,
         "name": "Q4 product update",

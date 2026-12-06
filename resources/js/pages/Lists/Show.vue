@@ -3,6 +3,7 @@ import type { TableColumn } from '@nuxt/ui';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
@@ -46,6 +47,7 @@ const props = defineProps<{
     stats: { joined_30d: number; left_30d: number; suppressed: number; growth: { label: string; count: number }[] };
     members: Paginated & { data: Member[] };
     history: MembershipEvent[];
+    exportColumns: ExportColumn[];
 }>();
 
 const toast = useToast();
@@ -86,13 +88,7 @@ const columns: TableColumn<Member>[] = [
     { accessorKey: 'joined_at', header: 'Joined list' },
 ];
 
-function exportList() {
-    toast.add({
-        title: 'Export started',
-        description: `${plural(props.list.member_count, 'member')} will download as a CSV file.`,
-        icon: 'i-lucide-download',
-    });
-}
+const exportOpen = ref(false);
 
 async function removeSelected() {
     const count = selectedIds.value.length;
@@ -163,7 +159,7 @@ function addContacts() {
                 icon="i-lucide-download"
                 color="neutral"
                 variant="outline"
-                @click="exportList"
+                @click="exportOpen = true"
             />
             <UButton label="Add contacts" icon="i-lucide-user-plus" @click="addOpen = true" />
         </template>
@@ -226,6 +222,14 @@ function addContacts() {
                         variant="ghost"
                         size="sm"
                         @click="removeSelected"
+                    />
+                    <UButton
+                        label="Export"
+                        icon="i-lucide-download"
+                        color="primary"
+                        variant="ghost"
+                        size="sm"
+                        @click="exportOpen = true"
                     />
                     <UButton
                         label="Clear selection"
@@ -346,6 +350,15 @@ function addContacts() {
             </ol>
         </template>
     </section>
+
+    <ExportDialog
+        v-model:open="exportOpen"
+        singular="member"
+        :count="members.total"
+        :filtered="search !== ''"
+        :selected="selectedIds.length"
+        :columns="exportColumns"
+    />
 
     <UModal v-model:open="addOpen" title="Add contacts to this list" :ui="{ footer: 'justify-end' }">
         <template #body>

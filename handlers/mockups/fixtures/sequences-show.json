@@ -1,4 +1,16 @@
 {
+    "exportColumns": [
+        { "key": "email", "label": "Email" },
+        { "key": "name", "label": "Name" },
+        { "key": "company", "label": "Company" },
+        { "key": "owner", "label": "Owner" },
+        { "key": "status", "label": "Status" },
+        { "key": "current_step", "label": "Step" },
+        { "key": "enrolled_at", "label": "Enrolled" },
+        { "key": "next_step_at", "label": "Next step" },
+        { "key": "replied_at", "label": "Replied" },
+        { "key": "ended_at", "label": "Ended", "default": false }
+    ],
     "sequence": {
         "id": 1,
         "name": "Inbound demo request follow-up",

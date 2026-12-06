@@ -1,4 +1,17 @@
 {
+    "exportColumns": [
+        { "key": "email", "label": "Email" },
+        { "key": "first_name", "label": "First name" },
+        { "key": "last_name", "label": "Last name" },
+        { "key": "company", "label": "Company" },
+        { "key": "lifecycle_stage", "label": "Lifecycle stage" },
+        { "key": "owner", "label": "Owner" },
+        { "key": "joined_at", "label": "Joined list" },
+        { "key": "suppressed", "label": "Suppressed" },
+        { "key": "phone", "label": "Phone", "default": false },
+        { "key": "country", "label": "Country", "default": false },
+        { "key": "industry", "label": "Industry", "default": false }
+    ],
     "filters": { "search": "" },
     "list": {
         "id": 3,

@@ -1,4 +1,13 @@
 {
+    "exportColumns": [
+        { "key": "email", "label": "Email" },
+        { "key": "reason", "label": "Reason" },
+        { "key": "source", "label": "Source" },
+        { "key": "suppressed_at", "label": "Suppressed" },
+        { "key": "triggered_by", "label": "Triggered by" },
+        { "key": "detail", "label": "Bounce or complaint detail" },
+        { "key": "note", "label": "Note", "default": false }
+    ],
     "canRemove": true,
     "filters": {
         "search": "",

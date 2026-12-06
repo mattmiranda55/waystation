@@ -1,4 +1,23 @@
 {
+    "exportColumns": [
+        { "key": "email", "label": "Email" },
+        { "key": "first_name", "label": "First name" },
+        { "key": "last_name", "label": "Last name" },
+        { "key": "company", "label": "Company" },
+        { "key": "lifecycle_stage", "label": "Lifecycle stage" },
+        { "key": "owner", "label": "Owner" },
+        { "key": "tags", "label": "Tags" },
+        { "key": "source", "label": "Source" },
+        { "key": "created_at", "label": "Created" },
+        { "key": "last_activity_at", "label": "Last activity" },
+        { "key": "suppressed", "label": "Suppressed", "default": false },
+        { "key": "phone", "label": "Phone" },
+        { "key": "country", "label": "Country" },
+        { "key": "industry", "label": "Industry" },
+        { "key": "seats", "label": "Seats" },
+        { "key": "renewal_date", "label": "Renewal date" },
+        { "key": "decision_maker", "label": "Decision maker" }
+    ],
     "filters": {
         "search": "",
         "stage": "",

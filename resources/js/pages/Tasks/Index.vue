@@ -4,6 +4,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { getLocalTimeZone, parseAbsoluteToLocal, Time, toCalendarDate, toTime, today } from '@internationalized/date';
 import { computed, ref, shallowRef } from 'vue';
 
+import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TablePagination from '@/components/TablePagination.vue';
 import { useConfirm } from '@/lib/confirm';
@@ -32,6 +33,7 @@ const props = defineProps<{
     canViewTeam: boolean;
     tasks: Paginated & { data: Task[] };
     contactOptions: { id: number; name: string; company: string | null; owner: string }[];
+    exportColumns: ExportColumn[];
 }>();
 
 const confirm = useConfirm();
@@ -49,6 +51,7 @@ const { page, perPage } = useServerTable({
     filters: { view, type, team },
 });
 
+const exportOpen = ref(false);
 const completed = ref(props.tasks.data.filter((task) => task.completed_at).map((task) => task.id));
 const deleted = ref<number[]>([]);
 const rows = computed(() => props.tasks.data.filter((task) => !deleted.value.includes(task.id)));
@@ -212,6 +215,13 @@ function saveTask() {
 
     <PageHeader title="Tasks" :description="`${plural(counts.today, 'task')} due today`">
         <template #actions>
+            <UButton
+                label="Export CSV"
+                icon="i-lucide-download"
+                color="neutral"
+                variant="outline"
+                @click="exportOpen = true"
+            />
             <UButton label="New task" icon="i-lucide-plus" @click="openTask('new')" />
         </template>
     </PageHeader>
@@ -386,6 +396,8 @@ function saveTask() {
             <TablePagination v-model:page="page" v-model:per-page="perPage" :total="tasks.total" />
         </div>
     </section>
+
+    <ExportDialog v-model:open="exportOpen" singular="task" :count="tasks.total" filtered :columns="exportColumns" />
 
     <UModal v-model:open="taskOpen" :title="modeText[taskMode].title" :ui="{ footer: 'justify-end' }">
         <template #body>

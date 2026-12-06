@@ -3,6 +3,7 @@ import type { FormError, TableColumn } from '@nuxt/ui';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import StatCard from '@/components/StatCard.vue';
@@ -41,6 +42,7 @@ const props = defineProps<{
     };
     suppressions: Paginated & { data: Suppression[] };
     triggers: Trigger[];
+    exportColumns: ExportColumn[];
 }>();
 
 const toast = useToast();
@@ -108,13 +110,7 @@ function triggerIcon(trigger: Trigger) {
     return trigger.type === 'campaign' ? 'i-lucide-send' : 'i-lucide-route';
 }
 
-function exportSuppressions() {
-    toast.add({
-        title: 'Export started',
-        description: `${plural(props.suppressions.total, 'address', 'addresses')} will download as a CSV file.`,
-        icon: 'i-lucide-download',
-    });
-}
+const exportOpen = ref(false);
 
 const addOpen = ref(false);
 const adding = ref(false);
@@ -189,7 +185,7 @@ function removeSelected() {
                 icon="i-lucide-download"
                 color="neutral"
                 variant="outline"
-                @click="exportSuppressions"
+                @click="exportOpen = true"
             />
             <UButton label="Add suppressions" icon="i-lucide-plus" @click="addOpen = true" />
         </template>
@@ -276,6 +272,14 @@ function removeSelected() {
                     <UIcon name="i-lucide-lock" class="size-3.5" />
                     Only managers and admins can remove addresses
                 </span>
+                <UButton
+                    label="Export"
+                    icon="i-lucide-download"
+                    color="primary"
+                    variant="ghost"
+                    size="sm"
+                    @click="exportOpen = true"
+                />
                 <UButton label="Clear selection" color="neutral" variant="ghost" size="sm" @click="rowSelection = {}" />
             </div>
         </div>
@@ -375,6 +379,16 @@ function removeSelected() {
             <TablePagination v-model:page="page" v-model:per-page="perPage" :total="suppressions.total" />
         </div>
     </section>
+
+    <ExportDialog
+        v-model:open="exportOpen"
+        singular="address"
+        plural="addresses"
+        :count="suppressions.total"
+        :filtered="filtered"
+        :selected="selectedIds.length"
+        :columns="exportColumns"
+    />
 
     <UModal v-model:open="addOpen" title="Add suppressions" :ui="{ footer: 'justify-end' }">
         <template #body>

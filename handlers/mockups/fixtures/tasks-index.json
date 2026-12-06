@@ -1,4 +1,16 @@
 {
+    "exportColumns": [
+        { "key": "title", "label": "Task" },
+        { "key": "type", "label": "Type" },
+        { "key": "contact_email", "label": "Contact email" },
+        { "key": "contact_name", "label": "Contact name" },
+        { "key": "company", "label": "Company" },
+        { "key": "owner", "label": "Owner" },
+        { "key": "due_at", "label": "Due" },
+        { "key": "completed_at", "label": "Completed" },
+        { "key": "sequence", "label": "Sequence" },
+        { "key": "note", "label": "Note", "default": false }
+    ],
     "filters": {
         "view": "today",
         "type": "all",
