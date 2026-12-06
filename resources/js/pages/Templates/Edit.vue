@@ -247,7 +247,13 @@ async function insert(key: string) {
         </template>
     </UAlert>
 
-    <UForm id="template-form" :state="form" :validate="validate" class="grid gap-4 md:grid-cols-2" @submit="save">
+    <UForm
+        id="template-form"
+        :state="form"
+        :validate="validate"
+        class="grid grid-cols-1 gap-4 md:grid-cols-2"
+        @submit="save"
+    >
         <UFormField label="Template name" name="name">
             <UInput v-model="form.name" class="w-full" />
         </UFormField>
@@ -270,11 +276,11 @@ async function insert(key: string) {
         </template>
     </UAlert>
 
-    <div class="grid gap-4 xl:grid-cols-2">
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <section
             class="flex min-w-0 flex-col overflow-hidden rounded-md border border-default bg-default focus-within:border-primary focus-within:ring-1 focus-within:ring-primary"
         >
-            <div class="flex items-center justify-between gap-2 border-b border-default px-3 py-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-default px-3 py-2">
                 <UTabs v-model="part" :items="parts" :content="false" size="xs" />
                 <UDropdownMenu
                     :items="mergeMenu"

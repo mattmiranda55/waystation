@@ -266,9 +266,9 @@ onBeforeUnmount(() => {
         </template>
     </PageHeader>
 
-    <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <UForm id="campaign-form" :state="form" :validate="validate" class="flex flex-col gap-6" @submit="saveDraft">
-            <UCard :ui="{ body: 'grid gap-4 sm:grid-cols-2' }">
+            <UCard :ui="{ body: 'grid grid-cols-1 gap-4 sm:grid-cols-2' }">
                 <template #header>
                     <h2 class="text-sm font-semibold text-highlighted">Details</h2>
                 </template>
@@ -290,7 +290,7 @@ onBeforeUnmount(() => {
                         <USelect
                             v-model="form.from_domain"
                             :items="domainItems"
-                            class="flex-1"
+                            class="min-w-0 flex-1"
                             icon="i-lucide-at-sign"
                             aria-label="Sending domain"
                         />
@@ -322,7 +322,7 @@ onBeforeUnmount(() => {
                 <template #header>
                     <h2 class="text-sm font-semibold text-highlighted">Audience</h2>
                 </template>
-                <div class="grid gap-4 sm:grid-cols-2">
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <UFormField label="Send to" name="audience_key">
                         <USelectMenu
                             v-model="form.audience_key"

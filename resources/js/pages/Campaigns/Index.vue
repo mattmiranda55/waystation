@@ -115,7 +115,15 @@ function clearFilters() {
 
     <section class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <UTabs v-model="status" :items="tabs" :content="false" variant="link" size="sm" />
+            <UTabs
+                v-model="status"
+                :items="tabs"
+                :content="false"
+                variant="link"
+                size="sm"
+                class="max-w-full items-start overflow-x-auto [scrollbar-width:none]"
+                :ui="{ list: 'w-max min-w-full' }"
+            />
             <UInput
                 v-model="search"
                 icon="i-lucide-search"

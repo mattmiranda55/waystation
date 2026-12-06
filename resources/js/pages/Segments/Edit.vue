@@ -278,13 +278,13 @@ onBeforeUnmount(() => {
         </template>
     </PageHeader>
 
-    <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div class="flex flex-col gap-4">
             <UForm
                 id="segment"
                 :state="form"
                 :validate="validate"
-                class="grid gap-4 rounded-md border border-default bg-default p-4 sm:grid-cols-2"
+                class="grid grid-cols-1 gap-4 rounded-md border border-default bg-default p-4 sm:grid-cols-2"
                 @submit="save"
             >
                 <UFormField label="Name" name="name" required>
@@ -329,7 +329,7 @@ onBeforeUnmount(() => {
                     </div>
 
                     <div class="rounded-md border border-default bg-default">
-                        <div class="flex items-center gap-2 border-b border-default px-4 py-2.5 text-sm">
+                        <div class="flex flex-wrap items-center gap-2 border-b border-default px-4 py-2.5 text-sm">
                             <span class="font-medium text-highlighted">Group {{ groupIndex + 1 }}</span>
                             <template v-if="group.conditions.length > 1">
                                 <span class="text-muted">matches</span>

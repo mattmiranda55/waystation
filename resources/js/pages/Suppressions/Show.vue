@@ -131,7 +131,7 @@ function remove() {
         </template>
     </PageHeader>
 
-    <div class="grid gap-6 lg:grid-cols-3">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div class="flex flex-col gap-6 lg:col-span-2">
             <UCard :ui="{ body: 'p-0 sm:p-0' }">
                 <template #header>

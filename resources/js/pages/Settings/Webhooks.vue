@@ -145,7 +145,7 @@ function createEndpoint() {
                     <UButton label="Add source" icon="i-lucide-plus" @click="openSource" />
                 </div>
 
-                <div v-else class="grid gap-4 xl:grid-cols-2">
+                <div v-else class="grid grid-cols-1 gap-4 xl:grid-cols-2">
                     <article
                         v-for="source in sources"
                         :key="source.id"
