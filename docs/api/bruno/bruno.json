@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "Waystation API",
+  "type": "collection",
+  "ignore": [
+    "node_modules",
+    ".git"
+  ]
+}

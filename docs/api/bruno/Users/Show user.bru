@@ -1,0 +1,169 @@
+meta {
+  name: Show user
+  type: http
+  seq: 2
+  tags: [
+    Users
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v1/users/:user
+  body: none
+  auth: inherit
+}
+
+params:path {
+  @description("The user's ID.")
+  user: 
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+example {
+  name: 200 Response
+  description: OK
+  
+  request: {
+    url: {{baseUrl}}/api/v1/users/:user
+    method: GET
+    mode: none
+    params:path: {
+      user: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 200
+      text: OK
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "data": {
+            "id": 0,
+            "name": "",
+            "email": "",
+            "email_verified_at": "",
+            "role": "admin",
+            "status": "active",
+            "timezone": "",
+            "created_at": "",
+            "updated_at": ""
+          }
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: The request has no valid bearer token.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/users/:user
+    method: GET
+    mode: none
+    params:path: {
+      user: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 404 Response
+  description: A record in the path doesn't exist.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/users/:user
+    method: GET
+    mode: none
+    params:path: {
+      user: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 404
+      text: Not Found
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 429 Response
+  description: Too many requests. Wait for the time in the Retry-After header.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/users/:user
+    method: GET
+    mode: none
+    params:path: {
+      user: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 429
+      text: Too Many Requests
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}

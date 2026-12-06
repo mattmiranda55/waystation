@@ -1,0 +1,154 @@
+meta {
+  name: List custom fields
+  type: http
+  seq: 1
+  tags: [
+    Custom_Fields
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v1/custom-fields
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~entity: contact
+  ~entity: company
+  ~limit: 1
+  @description('The cursor of the page to read, from next_cursor or prev_cursor.')
+  ~cursor: 
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+example {
+  name: 200 Response
+  description: OK
+  
+  request: {
+    url: {{baseUrl}}/api/v1/custom-fields
+    method: GET
+    mode: none
+    params:query: {
+      ~entity: contact
+      ~entity: company
+      ~limit: 1
+      ~cursor: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 200
+      text: OK
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "data": [
+            {
+              "id": 0,
+              "entity": "contact",
+              "key": "",
+              "label": "",
+              "type": "text",
+              "options": "",
+              "created_at": "",
+              "updated_at": ""
+            }
+          ],
+          "path": "",
+          "per_page": 0,
+          "next_cursor": "",
+          "next_page_url": "",
+          "prev_cursor": "",
+          "prev_page_url": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: The request has no valid bearer token.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/custom-fields
+    method: GET
+    mode: none
+    params:query: {
+      ~entity: contact
+      ~entity: company
+      ~limit: 1
+      ~cursor: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 429 Response
+  description: Too many requests. Wait for the time in the Retry-After header.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/custom-fields
+    method: GET
+    mode: none
+    params:query: {
+      ~entity: contact
+      ~entity: company
+      ~limit: 1
+      ~cursor: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 429
+      text: Too Many Requests
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}

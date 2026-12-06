@@ -1,0 +1,144 @@
+meta {
+  name: Show me
+  type: http
+  seq: 1
+  tags: [
+    Me
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v1/me
+  body: none
+  auth: inherit
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+example {
+  name: 200 Response
+  description: OK
+  
+  request: {
+    url: {{baseUrl}}/api/v1/me
+    method: GET
+    mode: none
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 200
+      text: OK
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "data": {
+            "id": 0,
+            "name": "",
+            "email": "",
+            "email_verified_at": "",
+            "role": "admin",
+            "status": "active",
+            "timezone": "",
+            "created_at": "",
+            "updated_at": "",
+            "token": {
+              "id": 0,
+              "user_id": 0,
+              "kind": "personal",
+              "name": "",
+              "scopes": "",
+              "expires_at": "",
+              "last_used_at": "",
+              "revoked_at": "",
+              "created_at": "",
+              "updated_at": "",
+              "user": {
+                "id": 0,
+                "name": "",
+                "email": "",
+                "email_verified_at": "",
+                "role": "admin",
+                "status": "active",
+                "timezone": "",
+                "created_at": "",
+                "updated_at": ""
+              }
+            }
+          }
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: The request has no valid bearer token.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/me
+    method: GET
+    mode: none
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 429 Response
+  description: Too many requests. Wait for the time in the Retry-After header.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/me
+    method: GET
+    mode: none
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 429
+      text: Too Many Requests
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}

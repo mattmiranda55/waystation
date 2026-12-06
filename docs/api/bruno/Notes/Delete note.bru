@@ -1,0 +1,187 @@
+meta {
+  name: Delete note
+  type: http
+  seq: 5
+  tags: [
+    Notes
+  ]
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/notes/:note
+  body: none
+  auth: inherit
+}
+
+params:path {
+  @description("The note's ID.")
+  note: 
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+example {
+  name: 204 Response
+  description: No Content
+  
+  request: {
+    url: {{baseUrl}}/api/v1/notes/:note
+    method: DELETE
+    mode: none
+    params:path: {
+      note: 
+    }
+  }
+  
+  response: {
+    status: {
+      code: 204
+      text: No Content
+    }
+  
+    body: {
+      type: text
+      content: '''
+  
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: The request has no valid bearer token.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/notes/:note
+    method: DELETE
+    mode: none
+    params:path: {
+      note: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 403 Response
+  description: The request isn't allowed to do this.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/notes/:note
+    method: DELETE
+    mode: none
+    params:path: {
+      note: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 403
+      text: Forbidden
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 404 Response
+  description: A record in the path doesn't exist.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/notes/:note
+    method: DELETE
+    mode: none
+    params:path: {
+      note: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 404
+      text: Not Found
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 429 Response
+  description: Too many requests. Wait for the time in the Retry-After header.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/notes/:note
+    method: DELETE
+    mode: none
+    params:path: {
+      note: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 429
+      text: Too Many Requests
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
