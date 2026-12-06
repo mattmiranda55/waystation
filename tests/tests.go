@@ -1,9 +1,11 @@
 package tests
 
 import (
+	"encoding/json"
 	"testing"
 
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
 
 	"app/bootstrap"
 	"app/database/factories"
@@ -32,6 +34,17 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 	}, with...)
 
 	return laraveltest.New(t, bootstrap.Options(), with...)
+}
+
+func NextCursor(t testing.TB, res *webtest.Response) string {
+	var page struct {
+		NextCursor string `json:"next_cursor"`
+	}
+	if err := json.Unmarshal([]byte(res.Body), &page); err != nil {
+		t.Fatal(err)
+	}
+
+	return page.NextCursor
 }
 
 // Token creates an API token for user and returns its secret. With no scopes, the token has every scope.
