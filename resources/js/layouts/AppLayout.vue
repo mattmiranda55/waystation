@@ -40,8 +40,10 @@ const sections: NavSection[] = [
         label: 'Sales',
         icon: 'i-lucide-route',
         links: [
+            { label: 'Leads', to: '/leads', icon: 'i-lucide-inbox', matches: ['/leads'] },
             { label: 'Sequences', to: '/sequences', icon: 'i-lucide-route', matches: ['/sequences'] },
             { label: 'Tasks', to: '/tasks', icon: 'i-lucide-list-checks', matches: ['/tasks'] },
+            { label: 'Forms', to: '/forms', icon: 'i-lucide-clipboard-list', matches: ['/forms'] },
         ],
     },
     {
@@ -51,6 +53,14 @@ const sections: NavSection[] = [
             { label: 'Campaigns', to: '/campaigns', icon: 'i-lucide-send', matches: ['/campaigns'] },
             { label: 'Templates', to: '/templates', icon: 'i-lucide-file-code-2', matches: ['/templates'] },
             { label: 'Suppressions', to: '/suppressions', icon: 'i-lucide-shield-ban', matches: ['/suppressions'] },
+        ],
+    },
+    {
+        label: 'Reports',
+        icon: 'i-lucide-chart-line',
+        links: [
+            { label: 'Analytics', to: '/analytics', icon: 'i-lucide-chart-line', matches: ['/analytics'] },
+            { label: 'Dashboards', to: '/dashboards', icon: 'i-lucide-layout-dashboard', matches: ['/dashboards'] },
         ],
     },
 ];
