@@ -37,6 +37,18 @@ func Mockups(route *routing.Router) {
 	route.Get("/errors/419", func(*web.Request) *web.Response {
 		return web.View("errors.419", web.ErrorPage{Status: 419, Title: "Page Expired", Message: "Page Expired"})
 	})
+
+	for uri, name := range MockupMails {
+		route.Get(uri, mockups.Mail(name))
+	}
+
+	route.Get("/mail/reset-password", mockups.ResetPasswordMail)
+}
+
+var MockupMails = map[string]string{
+	"/mail/invite":               "invite",
+	"/mail/mailbox-disconnected": "mailbox-disconnected",
+	"/mail/import-finished":      "import-finished",
 }
 
 var MockupPages = map[string]string{
@@ -54,6 +66,7 @@ var MockupPages = map[string]string{
 	"/account":                     "Account/Show",
 	"/contacts":                    "Contacts/Index",
 	"/contacts/{contact}":          "Contacts/Show",
+	"/contacts/42":                 "Contacts/Show:enrolled",
 	"/companies":                   "Companies/Index",
 	"/companies/{company}":         "Companies/Show",
 	"/lists":                       "Lists/Index",
@@ -78,5 +91,6 @@ var MockupPages = map[string]string{
 	"/settings/webhooks":           "Settings/Webhooks",
 	"/settings/webhooks/endpoints/{endpoint}": "WebhookEndpoints/Show",
 	"/settings/imports":                       "Settings/Imports",
+	"/settings/imports/{import}":              "ImportReports/Show",
 	"/preferences/{token}":                    "Preferences/Show",
 }

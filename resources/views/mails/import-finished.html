@@ -1,0 +1,16 @@
+{{template "mails.base" .}}
+
+{{define "content"}}
+<h1>Your {{.source}} import finished</h1>
+<p>{{.name}} finished importing.</p>
+{{template "mail::table" (render "counts" .)}}
+{{if .skipped}}<p>The report lists every skipped record and why it was skipped.</p>{{end}}
+{{template "mail::button" (dict "Label" "View report" "URL" .url)}}
+{{end}}
+
+{{define "counts"}}
+<table>
+<tr><th>Created</th><th>Updated</th><th>Skipped</th></tr>
+<tr><td>{{.created}}</td><td>{{.updated}}</td><td>{{.skipped}}</td></tr>
+</table>
+{{end}}

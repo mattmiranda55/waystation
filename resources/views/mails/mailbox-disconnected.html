@@ -1,0 +1,8 @@
+{{template "mails.base" .}}
+
+{{define "content"}}
+<h1>Your mailbox lost its connection</h1>
+<p>Waystation can't send from {{.mailbox}}, so sequence emails to your contacts are on hold. {{.waiting}} emails are waiting to go out.</p>
+<p>This usually happens after a password change. Reconnect to start sending again.</p>
+{{template "mail::button" (dict "Label" "Reconnect mailbox" "URL" .url)}}
+{{end}}

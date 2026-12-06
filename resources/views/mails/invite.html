@@ -1,0 +1,10 @@
+{{template "mails.base" .}}
+
+{{define "content"}}
+<h1>Join {{.organization}} on Waystation</h1>
+<p>{{.invited_by}} invited you to the {{.organization}} CRM as {{.role}}.</p>
+{{template "mail::button" (dict "Label" "Accept invite" "URL" .url)}}
+<p>The invite expires in {{.days}} days. After that, ask {{.invited_by}} to send a new one.</p>
+{{end}}
+
+{{define "subcopy"}}{{template "auth::link-subcopy" .url}}{{end}}

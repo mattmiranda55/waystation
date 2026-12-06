@@ -22,6 +22,18 @@ func TestEveryMockupPageRenders(t *testing.T) {
 	}
 }
 
+func TestEveryMockupMailRenders(t *testing.T) {
+	client := tests.New(t)
+
+	for uri := range routes.MockupMails {
+		t.Run(uri, func(t *testing.T) {
+			client.Get(uri).AssertOK().AssertSee("Sent by Waystation")
+		})
+	}
+
+	client.Get("/mail/reset-password").AssertOK().AssertSee("Reset password").AssertSee("Sent by Waystation")
+}
+
 func TestExpiredSessionPageRenders(t *testing.T) {
 	tests.New(t).Get("/errors/419").AssertOK().AssertViewIs("errors.419").AssertTitle("Your session expired · Waystation")
 }
