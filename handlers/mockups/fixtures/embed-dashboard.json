@@ -1,0 +1,179 @@
+{
+    "dashboard": { "id": 1, "name": "Marketing overview" },
+    "rangeLabel": "Last 30 days",
+    "widgets": [
+        { "id": 11, "metric": "email_sent", "visualization": "stat", "size": "small" },
+        { "id": 12, "metric": "email_open_rate", "visualization": "stat", "size": "small" },
+        { "id": 13, "metric": "contacts_total", "visualization": "stat", "size": "small" },
+        { "id": 14, "metric": "new_customers", "visualization": "stat", "size": "small" },
+        { "id": 15, "metric": "email_engagement", "visualization": "line", "size": "wide" },
+        { "id": 16, "metric": "contacts_total", "visualization": "area", "size": "wide" },
+        { "id": 17, "metric": "lifecycle_funnel", "visualization": "bar", "size": "wide" },
+        { "id": 18, "metric": "list_sizes", "visualization": "table", "size": "wide" },
+        { "id": 19, "metric": "campaign_performance", "visualization": "table", "size": "wide" }
+    ],
+    "metrics": [
+        {
+            "key": "email_sent",
+            "label": "Emails sent",
+            "area": "Email",
+            "summary": "Campaign emails sent per week across all campaigns.",
+            "stat": { "value": 43837, "previous": 38120, "format": "number" },
+            "chart": null,
+            "table": null
+        },
+        {
+            "key": "email_open_rate",
+            "label": "Open rate",
+            "area": "Email",
+            "summary": "Unique opens as a share of delivered campaign emails, likely machine opens excluded.",
+            "stat": { "value": 0.288, "previous": 0.274, "format": "percent" },
+            "chart": null,
+            "table": null
+        },
+        {
+            "key": "email_engagement",
+            "label": "Sends, opens and clicks",
+            "area": "Email",
+            "summary": "Weekly emails sent, unique opens and unique clicks across all campaigns, likely machine opens excluded.",
+            "stat": null,
+            "chart": {
+                "index": "label",
+                "categories": [
+                    { "key": "sent", "label": "Sent" },
+                    { "key": "opens", "label": "Opens" },
+                    { "key": "clicks", "label": "Clicks" }
+                ],
+                "rows": [
+                    { "label": "Nov 6", "sent": 17980, "opens": 3139, "clicks": 667 },
+                    { "label": "Nov 13", "sent": 0, "opens": 2191, "clicks": 467 },
+                    { "label": "Nov 20", "sent": 0, "opens": 81, "clicks": 18 },
+                    { "label": "Nov 27", "sent": 24451, "opens": 6493, "clicks": 1846 },
+                    { "label": "Dec 4", "sent": 1406, "opens": 637, "clicks": 146 }
+                ],
+                "stacked": false
+            },
+            "table": null
+        },
+        {
+            "key": "campaign_performance",
+            "label": "Campaigns",
+            "area": "Email",
+            "summary": "Campaigns sent in this period with open and click rates.",
+            "stat": null,
+            "chart": null,
+            "table": {
+                "columns": [
+                    { "key": "name", "label": "Campaign", "format": "text" },
+                    { "key": "sent", "label": "Sent", "format": "number" },
+                    { "key": "open_rate", "label": "Open rate", "format": "percent" },
+                    { "key": "click_rate", "label": "Click rate", "format": "percent" },
+                    { "key": "unsubscribes", "label": "Unsubscribes", "format": "number" }
+                ],
+                "rows": [
+                    {
+                        "name": "Webinar reminder: data residency",
+                        "sent": 1406,
+                        "open_rate": 0.214,
+                        "click_rate": 0.031,
+                        "unsubscribes": 3
+                    },
+                    {
+                        "name": "Q4 product update",
+                        "sent": 18240,
+                        "open_rate": 0.278,
+                        "click_rate": 0.072,
+                        "unsubscribes": 36
+                    },
+                    {
+                        "name": "Black Friday pricing",
+                        "sent": 6211,
+                        "open_rate": 0.352,
+                        "click_rate": 0.118,
+                        "unsubscribes": 14
+                    },
+                    {
+                        "name": "November newsletter",
+                        "sent": 17980,
+                        "open_rate": 0.301,
+                        "click_rate": 0.064,
+                        "unsubscribes": 36
+                    }
+                ]
+            }
+        },
+        {
+            "key": "contacts_total",
+            "label": "Contacts",
+            "area": "Audience",
+            "summary": "Total contacts at the end of each week.",
+            "stat": { "value": 214386, "previous": 210994, "format": "number" },
+            "chart": {
+                "index": "label",
+                "categories": [{ "key": "contacts", "label": "Contacts" }],
+                "rows": [
+                    { "label": "Nov 6", "contacts": 211086 },
+                    { "label": "Nov 13", "contacts": 211948 },
+                    { "label": "Nov 20", "contacts": 212813 },
+                    { "label": "Nov 27", "contacts": 213475 },
+                    { "label": "Dec 5", "contacts": 214386 }
+                ],
+                "stacked": false
+            },
+            "table": null
+        },
+        {
+            "key": "list_sizes",
+            "label": "List and segment size",
+            "area": "Audience",
+            "summary": "Weekly member count from membership history for the largest lists and segments.",
+            "stat": null,
+            "chart": null,
+            "table": {
+                "columns": [
+                    { "key": "name", "label": "List or segment", "format": "text" },
+                    { "key": "end", "label": "Members", "format": "number" },
+                    { "key": "joined", "label": "Joined", "format": "number" },
+                    { "key": "left", "label": "Left", "format": "number" }
+                ],
+                "rows": [
+                    { "name": "Newsletter (Sendy)", "end": 28410, "joined": 1240, "left": 380 },
+                    { "name": "Product updates (Sendy)", "end": 9870, "joined": 610, "left": 290 },
+                    { "name": "Never opened, 6 months", "end": 5236, "joined": 1912, "left": 1488 },
+                    { "name": "Customers, all plans", "end": 3912, "joined": 148, "left": 21 },
+                    { "name": "Engaged EU leads", "end": 1284, "joined": 402, "left": 330 }
+                ]
+            }
+        },
+        {
+            "key": "lifecycle_funnel",
+            "label": "Lifecycle funnel",
+            "area": "Lifecycle",
+            "summary": "Contacts entering each lifecycle stage in this period, from subscriber to customer.",
+            "stat": null,
+            "chart": {
+                "index": "stage",
+                "categories": [{ "key": "entered", "label": "Entered stage" }],
+                "rows": [
+                    { "stage": "Subscriber", "entered": 2940 },
+                    { "stage": "Lead", "entered": 1184 },
+                    { "stage": "MQL", "entered": 455 },
+                    { "stage": "SQL", "entered": 172 },
+                    { "stage": "Opportunity", "entered": 91 },
+                    { "stage": "Customer", "entered": 34 }
+                ],
+                "stacked": false
+            },
+            "table": null
+        },
+        {
+            "key": "new_customers",
+            "label": "New customers",
+            "area": "Lifecycle",
+            "summary": "Contacts that moved to the customer stage.",
+            "stat": { "value": 34, "previous": 27, "format": "number" },
+            "chart": null,
+            "table": null
+        }
+    ]
+}

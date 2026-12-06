@@ -1,0 +1,71 @@
+{
+    "baseUrl": "https://crm.northwind.io",
+    "apps": [
+        {
+            "id": 1,
+            "name": "Support desk",
+            "app_id": "emb_7k2m9q4x",
+            "secret_hint": "4f2a",
+            "origins": ["https://support.northwind.io"],
+            "access": "user",
+            "created_at": "2026-10-14T09:20:00Z",
+            "created_by": "Matt Miranda",
+            "secret_rotated_at": null,
+            "last_used_at": "2026-12-05T17:41:00Z"
+        },
+        {
+            "id": 2,
+            "name": "Customer portal",
+            "app_id": "emb_3p8w1r6t",
+            "secret_hint": "b91c",
+            "origins": ["https://portal.northwind.io", "https://portal-staging.northwind.io"],
+            "access": "read_only",
+            "created_at": "2026-11-02T14:05:00Z",
+            "created_by": "Matt Miranda",
+            "secret_rotated_at": "2026-11-20T08:12:00Z",
+            "last_used_at": "2026-12-05T16:03:00Z"
+        }
+    ],
+    "newApp": {
+        "app_id": "emb_9d4h6j2v",
+        "secret": "wsemb_sk_9fH2kL5nQ8rT1vX4zB7dG0jMc3Yp6WaE1"
+    },
+    "views": [
+        {
+            "key": "contact",
+            "label": "Contact",
+            "name": "Contact card and timeline",
+            "icon": "i-lucide-id-card",
+            "patterns": ["/embed/contacts/{id}", "/embed/contacts?email={email}"],
+            "example": "/embed/contacts?email=j.alvarez%40northwind.io",
+            "height": 640
+        },
+        {
+            "key": "company",
+            "label": "Company",
+            "name": "Company, contacts and org chart",
+            "icon": "i-lucide-building-2",
+            "patterns": ["/embed/companies/{id}", "/embed/companies?domain={domain}"],
+            "example": "/embed/companies?domain=northwind.io",
+            "height": 720
+        },
+        {
+            "key": "dashboard",
+            "label": "Dashboard",
+            "name": "Shared dashboard",
+            "icon": "i-lucide-layout-dashboard",
+            "patterns": ["/embed/dashboards/{id}"],
+            "example": "/embed/dashboards/3",
+            "height": 800
+        },
+        {
+            "key": "widget",
+            "label": "Widget",
+            "name": "Single dashboard widget",
+            "icon": "i-lucide-chart-column",
+            "patterns": ["/embed/dashboards/{id}/widgets/{widget}"],
+            "example": "/embed/dashboards/3/widgets/12",
+            "height": 360
+        }
+    ]
+}

@@ -1,0 +1,92 @@
+{
+    "readOnly": false,
+    "appUrl": "https://crm.northwind.io/companies/12",
+    "company": {
+        "id": 12,
+        "name": "Northwind",
+        "domain": "northwind.io",
+        "owner": { "id": 2, "name": "Priya Shah" },
+        "contacts_count": 48,
+        "properties": {
+            "Industry": "Logistics",
+            "Employees": "1,200",
+            "HQ": "Madrid, Spain",
+            "Plan": "Enterprise",
+            "Renewal date": "Mar 1, 2027"
+        }
+    },
+    "contacts": [
+        {
+            "id": 1080,
+            "name": "Elena Marsh",
+            "email": "e.marsh@northwind.io",
+            "job_title": "CEO",
+            "lifecycle_stage": "customer",
+            "owner": { "id": 2, "name": "Priya Shah" },
+            "reports_to": null
+        },
+        {
+            "id": 1042,
+            "name": "Javier Alvarez",
+            "email": "j.alvarez@northwind.io",
+            "job_title": "VP Operations",
+            "lifecycle_stage": "opportunity",
+            "owner": { "id": 2, "name": "Priya Shah" },
+            "reports_to": 1080
+        },
+        {
+            "id": 1050,
+            "name": "Rasmus Lindqvist",
+            "email": "r.lindqvist@northwind.io",
+            "job_title": "Warehouse Manager",
+            "lifecycle_stage": "lead",
+            "owner": { "id": 5, "name": "Leo Martins" },
+            "reports_to": 1042
+        },
+        {
+            "id": 1061,
+            "name": "Sofia Herrera",
+            "email": "s.herrera@northwind.io",
+            "job_title": "Logistics Coordinator",
+            "lifecycle_stage": "customer",
+            "owner": { "id": 2, "name": "Priya Shah" },
+            "reports_to": 1042
+        },
+        {
+            "id": 1044,
+            "name": "Peter Okafor",
+            "email": "p.okafor@northwind.io",
+            "job_title": "CFO",
+            "lifecycle_stage": "mql",
+            "owner": { "id": 2, "name": "Priya Shah" },
+            "reports_to": 1080
+        },
+        {
+            "id": 1090,
+            "name": "Mei Tanaka",
+            "email": "m.tanaka@northwind.io",
+            "job_title": "Finance Manager",
+            "lifecycle_stage": "lead",
+            "owner": { "id": 4, "name": "Ana Costa" },
+            "reports_to": 1044
+        },
+        {
+            "id": 1091,
+            "name": "Noah Brennan",
+            "email": "n.brennan@northwind.io",
+            "job_title": "Head of IT",
+            "lifecycle_stage": "sql",
+            "owner": { "id": 4, "name": "Ana Costa" },
+            "reports_to": 1080
+        },
+        {
+            "id": 1077,
+            "name": "Daniel Moreau",
+            "email": "d.moreau@northwind.io",
+            "job_title": null,
+            "lifecycle_stage": "subscriber",
+            "owner": null,
+            "reports_to": null
+        }
+    ]
+}

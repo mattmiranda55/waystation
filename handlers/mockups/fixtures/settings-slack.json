@@ -1,0 +1,283 @@
+{
+    "connected": true,
+    "workspace": {
+        "name": "Northwind",
+        "domain": "northwind.slack.com",
+        "app_id": "A07NW4Y2K9Q",
+        "connected_by": "Matt Miranda",
+        "connected_at": "2026-11-18T10:24:00Z"
+    },
+    "setup": {
+        "manifest": "display_information:\n  name: Waystation\nfeatures:\n  bot_user:\n    display_name: Waystation\n  slash_commands:\n    - command: /waystation\n      url: https://crm.northwind.io/slack/commands\n      description: Look up a contact or company\n      usage_hint: email, name or company\noauth_config:\n  redirect_urls:\n    - https://crm.northwind.io/slack/oauth/callback\n  scopes:\n    bot:\n      - chat:write\n      - commands\n      - channels:read\n      - groups:read\n      - users:read\n      - users:read.email\nsettings:\n  interactivity:\n    is_enabled: true\n    request_url: https://crm.northwind.io/slack/interactions\n",
+        "slack_url": "https://api.slack.com/apps?new_app=1"
+    },
+    "channels": [
+        { "id": "C04SALES01", "name": "sales", "private": false },
+        { "id": "C04LEADS02", "name": "leads", "private": false },
+        { "id": "C04MKTG003", "name": "marketing", "private": false },
+        { "id": "G04DELIV04", "name": "deliverability", "private": true }
+    ],
+    "events": [
+        { "value": "lead.created", "label": "New lead" },
+        { "value": "lead.assigned", "label": "Lead assigned" },
+        { "value": "reply.received", "label": "Reply received" },
+        { "value": "campaign.sent", "label": "Campaign sent" },
+        { "value": "suppression.added", "label": "Suppression added" },
+        { "value": "task.overdue", "label": "Task overdue" }
+    ],
+    "rules": [
+        {
+            "id": 1,
+            "event": "lead.created",
+            "channel": "C04LEADS02",
+            "active": true,
+            "last_posted_at": "2026-12-05T16:42:00Z"
+        },
+        {
+            "id": 2,
+            "event": "lead.assigned",
+            "channel": "C04SALES01",
+            "active": true,
+            "last_posted_at": "2026-12-05T16:44:00Z"
+        },
+        {
+            "id": 3,
+            "event": "reply.received",
+            "channel": "C04SALES01",
+            "active": true,
+            "last_posted_at": "2026-12-05T15:18:00Z"
+        },
+        {
+            "id": 4,
+            "event": "campaign.sent",
+            "channel": "C04MKTG003",
+            "active": true,
+            "last_posted_at": "2026-12-04T09:31:00Z"
+        },
+        {
+            "id": 5,
+            "event": "suppression.added",
+            "channel": "G04DELIV04",
+            "active": true,
+            "last_posted_at": "2026-12-05T17:58:00Z"
+        },
+        {
+            "id": 6,
+            "event": "task.overdue",
+            "channel": "C04SALES01",
+            "active": false,
+            "last_posted_at": null
+        }
+    ],
+    "previews": {
+        "lead.created": {
+            "title": "New lead: Hannah Fischer at Contoso",
+            "text": null,
+            "fields": [
+                { "label": "Email", "value": "h.fischer@contoso.com" },
+                { "label": "Source", "value": "Demo request form" },
+                { "label": "Job title", "value": "Head of Supply Chain" },
+                { "label": "Owner", "value": "Unassigned" }
+            ],
+            "actions": [
+                { "label": "Claim", "primary": true },
+                { "label": "Assign", "primary": false },
+                { "label": "Open in Waystation", "primary": false }
+            ],
+            "context": "Routed by Inbound demo requests"
+        },
+        "lead.assigned": {
+            "title": "Hannah Fischer was assigned to Ana Costa",
+            "text": null,
+            "fields": [
+                { "label": "Company", "value": "Contoso" },
+                { "label": "Source", "value": "Demo request form" },
+                { "label": "Assigned by", "value": "Round robin, Priya Shah's team" }
+            ],
+            "actions": [
+                { "label": "Reassign", "primary": false },
+                { "label": "Open in Waystation", "primary": false }
+            ],
+            "context": null
+        },
+        "reply.received": {
+            "title": "Javier Alvarez replied to Renewal check-in, 60 days out",
+            "text": "Hi Priya, before we renew we need written confirmation that our data stays in the EU. Can you send the hosting details?",
+            "fields": [
+                { "label": "Company", "value": "Northwind" },
+                { "label": "Owner", "value": "Priya Shah" }
+            ],
+            "actions": [
+                { "label": "Enroll in sequence", "primary": false },
+                { "label": "Open in Waystation", "primary": false }
+            ],
+            "context": "Unenrolled from the sequence after the reply"
+        },
+        "campaign.sent": {
+            "title": "Q4 product update was sent",
+            "text": null,
+            "fields": [
+                { "label": "Sent to", "value": "Product updates subscribers" },
+                { "label": "Recipients", "value": "18,402" },
+                { "label": "Skipped", "value": "611 suppressed or opted out" },
+                { "label": "Sent by", "value": "Daniel Weber" }
+            ],
+            "actions": [{ "label": "View report", "primary": false }],
+            "context": null
+        },
+        "suppression.added": {
+            "title": "j.alvarez@northwind.io was suppressed",
+            "text": "550 5.1.1 The email account that you tried to reach does not exist",
+            "fields": [
+                { "label": "Reason", "value": "Hard bounce" },
+                { "label": "Source", "value": "Transactional mail" },
+                { "label": "Contact", "value": "Javier Alvarez, Northwind" }
+            ],
+            "actions": [{ "label": "View suppression", "primary": false }],
+            "context": null
+        },
+        "task.overdue": {
+            "title": "Overdue: Call about EU data residency",
+            "text": null,
+            "fields": [
+                { "label": "Contact", "value": "Javier Alvarez, Northwind" },
+                { "label": "Assignee", "value": "Priya Shah" },
+                { "label": "Due", "value": "Dec 4, 15:00" }
+            ],
+            "actions": [
+                { "label": "Complete task", "primary": true },
+                { "label": "Open in Waystation", "primary": false }
+            ],
+            "context": null
+        }
+    },
+    "people": [
+        {
+            "slack_id": "U01MATT",
+            "name": "Matt Miranda",
+            "handle": "matt",
+            "email": "matt@northwind.io",
+            "user": { "id": 1, "name": "Matt Miranda", "role": "admin" }
+        },
+        {
+            "slack_id": "U02PRIYA",
+            "name": "Priya Shah",
+            "handle": "priya",
+            "email": "priya.shah@northwind.io",
+            "user": { "id": 2, "name": "Priya Shah", "role": "manager" }
+        },
+        {
+            "slack_id": "U03DANIEL",
+            "name": "Daniel Weber",
+            "handle": "daniel.weber",
+            "email": "daniel.weber@northwind.io",
+            "user": { "id": 3, "name": "Daniel Weber", "role": "manager" }
+        },
+        {
+            "slack_id": "U04ANA",
+            "name": "Ana Costa",
+            "handle": "ana",
+            "email": "ana.costa@northwind.io",
+            "user": { "id": 4, "name": "Ana Costa", "role": "member" }
+        },
+        {
+            "slack_id": "U05LEO",
+            "name": "Leo Martins",
+            "handle": "leo",
+            "email": "leo@northwind.io",
+            "user": null
+        },
+        {
+            "slack_id": "U06SOFIA",
+            "name": "Sofia Reyes",
+            "handle": "sofia.reyes",
+            "email": "sofia.reyes@northwind.io",
+            "user": { "id": 6, "name": "Sofia Reyes", "role": "member" }
+        },
+        {
+            "slack_id": "U07GRACE",
+            "name": "Grace Lin",
+            "handle": "grace",
+            "email": "grace.lin@northwind.io",
+            "user": null
+        },
+        {
+            "slack_id": "U08TOM",
+            "name": "Tom Becker",
+            "handle": "tom.becker",
+            "email": "tom.becker@northwind.io",
+            "user": null
+        }
+    ],
+    "command": {
+        "name": "/waystation",
+        "examples": [
+            { "input": "/waystation j.alvarez@northwind.io", "label": "Contact by email" },
+            { "input": "/waystation Javier Alvarez", "label": "Contact by name" },
+            { "input": "/waystation northwind.io", "label": "Company by domain or name" }
+        ]
+    },
+    "lookupPreview": {
+        "title": "Javier Alvarez",
+        "text": "VP Operations at Northwind. j.alvarez@northwind.io",
+        "fields": [
+            { "label": "Lifecycle stage", "value": "Opportunity" },
+            { "label": "Owner", "value": "Priya Shah" },
+            { "label": "Sequence", "value": "None active" },
+            { "label": "Email", "value": "Suppressed, hard bounce" }
+        ],
+        "timeline": [
+            { "title": "Added to the suppression list", "at": "2026-12-04T14:22:00Z" },
+            { "title": "Clicked a link in Q4 product update", "at": "2026-12-04T14:02:00Z" },
+            { "title": "Email: Data residency question", "at": "2026-12-01T08:41:00Z" }
+        ],
+        "actions": [
+            { "label": "Assign", "primary": false },
+            { "label": "Enroll in sequence", "primary": false },
+            { "label": "Open in Waystation", "primary": false }
+        ],
+        "context": "Only you can see this reply"
+    },
+    "claimedPreview": {
+        "title": "New lead: Hannah Fischer at Contoso",
+        "text": null,
+        "fields": [
+            { "label": "Email", "value": "h.fischer@contoso.com" },
+            { "label": "Source", "value": "Demo request form" },
+            { "label": "Job title", "value": "Head of Supply Chain" },
+            { "label": "Owner", "value": "Ana Costa" }
+        ],
+        "actions": [{ "label": "Open in Waystation", "primary": false }],
+        "context": "Claimed by Ana Costa at 16:43"
+    },
+    "actions": [
+        {
+            "key": "claim_lead",
+            "label": "Claim lead",
+            "icon": "i-lucide-hand",
+            "appears_on": ["New lead"],
+            "enabled": true
+        },
+        {
+            "key": "assign_lead",
+            "label": "Assign lead",
+            "icon": "i-lucide-user-round-plus",
+            "appears_on": ["New lead", "Lead assigned", "Lookup"],
+            "enabled": true
+        },
+        {
+            "key": "complete_task",
+            "label": "Complete task",
+            "icon": "i-lucide-circle-check",
+            "appears_on": ["Task overdue"],
+            "enabled": true
+        },
+        {
+            "key": "enroll",
+            "label": "Enroll in sequence",
+            "icon": "i-lucide-route",
+            "appears_on": ["Reply received", "Lookup"],
+            "enabled": false
+        }
+    ]
+}

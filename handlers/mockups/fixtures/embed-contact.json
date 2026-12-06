@@ -1,0 +1,75 @@
+{
+    "readOnly": true,
+    "appUrl": "https://crm.northwind.io/contacts/1042",
+    "contact": {
+        "id": 1042,
+        "name": "Javier Alvarez",
+        "email": "j.alvarez@northwind.io",
+        "job_title": "VP Operations",
+        "company": { "id": 12, "name": "Northwind", "domain": "northwind.io" },
+        "owner": { "id": 2, "name": "Priya Shah" },
+        "lifecycle_stage": "opportunity",
+        "tags": ["Enterprise", "EU"],
+        "properties": {
+            "Phone": "+34 91 555 0142",
+            "Country": "Spain",
+            "Seats": "120",
+            "Renewal date": "Mar 1, 2027"
+        }
+    },
+    "suppression": {
+        "reason": "hard_bounce",
+        "source": "Transactional mail",
+        "suppressed_at": "2026-12-04T14:22:00Z"
+    },
+    "activity": [
+        {
+            "id": 9,
+            "type": "suppression",
+            "title": "Added to the suppression list",
+            "detail": "Hard bounce from Transactional mail",
+            "at": "2026-12-04T14:22:00Z",
+            "actor": null
+        },
+        {
+            "id": 8,
+            "type": "click",
+            "title": "Clicked a link in Q4 product update",
+            "detail": null,
+            "at": "2026-12-04T14:02:00Z",
+            "actor": null
+        },
+        {
+            "id": 11,
+            "type": "received",
+            "title": "Email from Javier Alvarez: Data residency question",
+            "detail": "Hi Priya, before we renew we need written confirmation that our data stays in the EU. Can you send the hosting details?",
+            "at": "2026-12-01T08:41:00Z",
+            "actor": null
+        },
+        {
+            "id": 5,
+            "type": "note",
+            "title": "Note",
+            "detail": "Call with Javier. They want EU data residency confirmed before renewal. Sending the hosting doc this week.",
+            "at": "2026-11-30T16:15:00Z",
+            "actor": "Priya Shah"
+        },
+        {
+            "id": 10,
+            "type": "sent",
+            "title": "Sequence email: Your renewal is coming up",
+            "detail": null,
+            "at": "2026-11-24T14:00:00Z",
+            "actor": null
+        },
+        {
+            "id": 4,
+            "type": "lifecycle",
+            "title": "Lifecycle stage changed from SQL to Opportunity",
+            "detail": null,
+            "at": "2026-11-21T11:00:00Z",
+            "actor": "Priya Shah"
+        }
+    ]
+}
