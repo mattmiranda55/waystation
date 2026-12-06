@@ -1,0 +1,1040 @@
+# Waystation API
+
+> Reference for the Waystation API, version 1.0.0.
+
+Base URL: `http://localhost:8000` (Local development).
+Authenticate with an `Authorization: Bearer <token>` header. Token format: wst_ token.
+
+## Companies
+
+### List companies
+
+`GET /api/v1/companies`
+
+Requires the `companies:read` scope.
+
+#### Query parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `domain` | string | No |  |
+| `owner_id` | integer (int64) | No |  |
+| `updated_since` | string (date-time) | No |  |
+| `limit` | integer (int64) | No |  |
+| `cursor` | string | No | The cursor of the page to read, from next_cursor or prev_cursor. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | [CompanyCursorPage](#companycursorpage) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Create company
+
+`POST /api/v1/companies`
+
+Requires the `companies:write` scope.
+
+#### Request body
+
+Send `application/json` with these fields.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | Yes | At most 255 characters. |
+| `domain` | string or null | No | Must be unique in companies.domain. At most 255 characters. Matches `(?i)^([a-z0-9-]+\.)+[a-z]{2,}$`. |
+| `owner_id` | integer (int64) or null | No | Must exist in users.id. |
+| `custom_fields` | Map of string to Any | No |  |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 201 | Object with `data` ([Company](#company)) | Created |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 422 | [ValidationError](#validationerror) | The input failed validation. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Show company
+
+`GET /api/v1/companies/{company}`
+
+Requires the `companies:read` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `company` | integer (int64) | Yes | The company's ID. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | Object with `data` ([Company](#company)) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Update company
+
+`PUT /api/v1/companies/{company}`
+
+Requires the `companies:write` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `company` | integer (int64) | Yes | The company's ID. |
+
+#### Request body
+
+Send `application/json` with these fields.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | No | At most 255 characters. |
+| `domain` | string or null | No | Must be unique in companies.domain. At most 255 characters. Matches `(?i)^([a-z0-9-]+\.)+[a-z]{2,}$`. |
+| `owner_id` | integer (int64) or null | No | Must exist in users.id. |
+| `custom_fields` | Map of string to Any | No |  |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | Object with `data` ([Company](#company)) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 422 | [ValidationError](#validationerror) | The input failed validation. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Update company
+
+`PATCH /api/v1/companies/{company}`
+
+Requires the `companies:write` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `company` | integer (int64) | Yes | The company's ID. |
+
+#### Request body
+
+Send `application/json` with these fields.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | No | At most 255 characters. |
+| `domain` | string or null | No | Must be unique in companies.domain. At most 255 characters. Matches `(?i)^([a-z0-9-]+\.)+[a-z]{2,}$`. |
+| `owner_id` | integer (int64) or null | No | Must exist in users.id. |
+| `custom_fields` | Map of string to Any | No |  |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | Object with `data` ([Company](#company)) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 422 | [ValidationError](#validationerror) | The input failed validation. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Delete company
+
+`DELETE /api/v1/companies/{company}`
+
+Requires the `companies:write` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `company` | integer (int64) | Yes | The company's ID. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 204 | None | No Content |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+## Contacts
+
+### List contacts
+
+`GET /api/v1/contacts`
+
+Requires the `contacts:read` scope.
+
+#### Query parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `email` | string | No |  |
+| `owner_id` | integer (int64) | No |  |
+| `company_id` | integer (int64) | No |  |
+| `lifecycle_stage` | string, one of `subscriber`, `lead`, `mql`, `sql`, `opportunity`, `customer`, `evangelist`, `other` | No |  |
+| `tag` | string | No |  |
+| `updated_since` | string (date-time) | No |  |
+| `limit` | integer (int64) | No |  |
+| `cursor` | string | No | The cursor of the page to read, from next_cursor or prev_cursor. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | [ContactCursorPage](#contactcursorpage) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Create contact
+
+`POST /api/v1/contacts`
+
+Requires the `contacts:write` scope.
+
+#### Request body
+
+Send `application/json` with these fields.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `email` | string (email) | Yes | Must be unique in contacts.normalized_email. At most 255 characters. |
+| `name` | string or null | No | At most 255 characters. |
+| `job_title` | string or null | No | At most 255 characters. |
+| `company_id` | integer (int64) or null | No | Must exist in companies.id. |
+| `reports_to_id` | integer (int64) or null | No | Must exist in contacts.id. |
+| `owner_id` | integer (int64) or null | No | Must exist in users.id. |
+| `lifecycle_stage` | string, one of `subscriber`, `lead`, `mql`, `sql`, `opportunity`, `customer`, `evangelist`, `other` | No |  |
+| `source` | string or null | No | At most 255 characters. |
+| `tags` | Array of string | No | At most 50 items. Each item: At most 100 characters. |
+| `custom_fields` | Map of string to Any | No |  |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 201 | Object with `data` ([Contact](#contact)) | Created |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 422 | [ValidationError](#validationerror) | The input failed validation. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Show contact
+
+`GET /api/v1/contacts/{contact}`
+
+Requires the `contacts:read` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `contact` | integer (int64) | Yes | The contact's ID. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | Object with `data` ([Contact](#contact)) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Update contact
+
+`PUT /api/v1/contacts/{contact}`
+
+Requires the `contacts:write` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `contact` | integer (int64) | Yes | The contact's ID. |
+
+#### Request body
+
+Send `application/json` with these fields.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `email` | string (email) | No | Must be unique in contacts.normalized_email. At most 255 characters. |
+| `name` | string or null | No | At most 255 characters. |
+| `job_title` | string or null | No | At most 255 characters. |
+| `company_id` | integer (int64) or null | No | Must exist in companies.id. |
+| `reports_to_id` | integer (int64) or null | No | Must exist in contacts.id. |
+| `owner_id` | integer (int64) or null | No | Must exist in users.id. |
+| `lifecycle_stage` | string, one of `subscriber`, `lead`, `mql`, `sql`, `opportunity`, `customer`, `evangelist`, `other` | No |  |
+| `source` | string or null | No | At most 255 characters. |
+| `tags` | Array of string | No | At most 50 items. Each item: At most 100 characters. |
+| `custom_fields` | Map of string to Any | No |  |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | Object with `data` ([Contact](#contact)) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 422 | [ValidationError](#validationerror) | The input failed validation. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Update contact
+
+`PATCH /api/v1/contacts/{contact}`
+
+Requires the `contacts:write` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `contact` | integer (int64) | Yes | The contact's ID. |
+
+#### Request body
+
+Send `application/json` with these fields.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `email` | string (email) | No | Must be unique in contacts.normalized_email. At most 255 characters. |
+| `name` | string or null | No | At most 255 characters. |
+| `job_title` | string or null | No | At most 255 characters. |
+| `company_id` | integer (int64) or null | No | Must exist in companies.id. |
+| `reports_to_id` | integer (int64) or null | No | Must exist in contacts.id. |
+| `owner_id` | integer (int64) or null | No | Must exist in users.id. |
+| `lifecycle_stage` | string, one of `subscriber`, `lead`, `mql`, `sql`, `opportunity`, `customer`, `evangelist`, `other` | No |  |
+| `source` | string or null | No | At most 255 characters. |
+| `tags` | Array of string | No | At most 50 items. Each item: At most 100 characters. |
+| `custom_fields` | Map of string to Any | No |  |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | Object with `data` ([Contact](#contact)) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 422 | [ValidationError](#validationerror) | The input failed validation. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Delete contact
+
+`DELETE /api/v1/contacts/{contact}`
+
+Requires the `contacts:write` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `contact` | integer (int64) | Yes | The contact's ID. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 204 | None | No Content |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+## Custom Fields
+
+### List custom fields
+
+`GET /api/v1/custom-fields`
+
+Requires authentication.
+
+#### Query parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `entity` | string, one of `contact`, `company` | No |  |
+| `limit` | integer (int64) | No |  |
+| `cursor` | string | No | The cursor of the page to read, from next_cursor or prev_cursor. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | [CustomFieldCursorPage](#customfieldcursorpage) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+## Me
+
+### Show me
+
+`GET /api/v1/me`
+
+Requires authentication.
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | Object with `data` ([Me](#me)) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+## Notes
+
+### List contact notes
+
+`GET /api/v1/contacts/{contact}/notes`
+
+Requires the `contacts:read` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `contact` | integer (int64) | Yes | The contact's ID. |
+
+#### Query parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `limit` | integer (int64) | No |  |
+| `cursor` | string | No | The cursor of the page to read, from next_cursor or prev_cursor. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | [NoteCursorPage](#notecursorpage) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Create contact note
+
+`POST /api/v1/contacts/{contact}/notes`
+
+Requires the `notes:write` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `contact` | integer (int64) | Yes | The contact's ID. |
+
+#### Request body
+
+Send `application/json` with these fields.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `body` | string | Yes | At most 65535 characters. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 201 | Object with `data` ([Note](#note)) | Created |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 422 | [ValidationError](#validationerror) | The input failed validation. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Show note
+
+`GET /api/v1/notes/{note}`
+
+Requires the `contacts:read` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `note` | integer (int64) | Yes | The note's ID. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | Object with `data` ([Note](#note)) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Update note
+
+`PUT /api/v1/notes/{note}`
+
+Requires the `notes:write` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `note` | integer (int64) | Yes | The note's ID. |
+
+#### Request body
+
+Send `application/json` with these fields.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `body` | string | No | At most 65535 characters. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | Object with `data` ([Note](#note)) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 422 | [ValidationError](#validationerror) | The input failed validation. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Update note
+
+`PATCH /api/v1/notes/{note}`
+
+Requires the `notes:write` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `note` | integer (int64) | Yes | The note's ID. |
+
+#### Request body
+
+Send `application/json` with these fields.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `body` | string | No | At most 65535 characters. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | Object with `data` ([Note](#note)) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 422 | [ValidationError](#validationerror) | The input failed validation. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Delete note
+
+`DELETE /api/v1/notes/{note}`
+
+Requires the `notes:write` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `note` | integer (int64) | Yes | The note's ID. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 204 | None | No Content |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+## Tags
+
+### List tags
+
+`GET /api/v1/tags`
+
+Requires authentication.
+
+#### Query parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `limit` | integer (int64) | No |  |
+| `cursor` | string | No | The cursor of the page to read, from next_cursor or prev_cursor. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | [TagCursorPage](#tagcursorpage) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+## Tasks
+
+### List tasks
+
+`GET /api/v1/tasks`
+
+Requires the `tasks:read` scope.
+
+#### Query parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `assignee_id` | integer (int64) | No |  |
+| `contact_id` | integer (int64) | No |  |
+| `status` | string, one of `open`, `completed` | No |  |
+| `updated_since` | string (date-time) | No |  |
+| `limit` | integer (int64) | No |  |
+| `cursor` | string | No | The cursor of the page to read, from next_cursor or prev_cursor. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | [TaskCursorPage](#taskcursorpage) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Create task
+
+`POST /api/v1/tasks`
+
+Requires the `tasks:write` scope.
+
+#### Request body
+
+Send `application/json` with these fields.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `assignee_id` | integer (int64) | No | Must exist in users.id. |
+| `contact_id` | integer (int64) or null | No | Must exist in contacts.id. |
+| `type` | string, one of `call`, `email`, `todo` | No |  |
+| `title` | string | Yes | At most 255 characters. |
+| `note` | string or null | No | At most 65535 characters. |
+| `due_at` | string (date-time) or null | No |  |
+| `completed_at` | string (date-time) or null | No |  |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 201 | Object with `data` ([Task](#task)) | Created |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 422 | [ValidationError](#validationerror) | The input failed validation. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Show task
+
+`GET /api/v1/tasks/{task}`
+
+Requires the `tasks:read` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `task` | integer (int64) | Yes | The task's ID. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | Object with `data` ([Task](#task)) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Update task
+
+`PUT /api/v1/tasks/{task}`
+
+Requires the `tasks:write` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `task` | integer (int64) | Yes | The task's ID. |
+
+#### Request body
+
+Send `application/json` with these fields.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `assignee_id` | integer (int64) | No | Must exist in users.id. |
+| `contact_id` | integer (int64) or null | No | Must exist in contacts.id. |
+| `type` | string, one of `call`, `email`, `todo` | No |  |
+| `title` | string | No | At most 255 characters. |
+| `note` | string or null | No | At most 65535 characters. |
+| `due_at` | string (date-time) or null | No |  |
+| `completed_at` | string (date-time) or null | No |  |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | Object with `data` ([Task](#task)) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 422 | [ValidationError](#validationerror) | The input failed validation. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Update task
+
+`PATCH /api/v1/tasks/{task}`
+
+Requires the `tasks:write` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `task` | integer (int64) | Yes | The task's ID. |
+
+#### Request body
+
+Send `application/json` with these fields.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `assignee_id` | integer (int64) | No | Must exist in users.id. |
+| `contact_id` | integer (int64) or null | No | Must exist in contacts.id. |
+| `type` | string, one of `call`, `email`, `todo` | No |  |
+| `title` | string | No | At most 255 characters. |
+| `note` | string or null | No | At most 65535 characters. |
+| `due_at` | string (date-time) or null | No |  |
+| `completed_at` | string (date-time) or null | No |  |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | Object with `data` ([Task](#task)) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 422 | [ValidationError](#validationerror) | The input failed validation. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Delete task
+
+`DELETE /api/v1/tasks/{task}`
+
+Requires the `tasks:write` scope.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `task` | integer (int64) | Yes | The task's ID. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 204 | None | No Content |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 403 | [Error](#error) | The request isn't allowed to do this. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+## Users
+
+### List users
+
+`GET /api/v1/users`
+
+Requires authentication.
+
+#### Query parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `role` | string, one of `admin`, `manager`, `member` | No |  |
+| `status` | string, one of `active`, `deactivated` | No |  |
+| `limit` | integer (int64) | No |  |
+| `cursor` | string | No | The cursor of the page to read, from next_cursor or prev_cursor. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | [UserCursorPage](#usercursorpage) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+### Show user
+
+`GET /api/v1/users/{user}`
+
+Requires authentication.
+
+#### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `user` | integer (int64) | Yes | The user's ID. |
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | Object with `data` ([User](#user)) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 404 | [Error](#error) | A record in the path doesn't exist. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+## Schemas
+
+### APIToken
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer (int64) | Yes |  |
+| `user_id` | integer (int64) | Yes |  |
+| `kind` | string, one of `personal`, `oauth` | Yes |  |
+| `name` | string | Yes |  |
+| `scopes` | Array of string or null | Yes |  |
+| `expires_at` | string (date-time) or null | Yes |  |
+| `last_used_at` | string (date-time) or null | Yes |  |
+| `revoked_at` | string (date-time) or null | Yes |  |
+| `created_at` | string (date-time) | Yes |  |
+| `updated_at` | string (date-time) | Yes |  |
+| `user` | [User](#user) or null | No |  |
+
+### Company
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer (int64) | Yes |  |
+| `name` | string | Yes |  |
+| `domain` | string or null | Yes |  |
+| `owner_id` | integer (int64) or null | Yes |  |
+| `custom_fields` | Map of string to Any | Yes |  |
+| `created_at` | string (date-time) | Yes |  |
+| `updated_at` | string (date-time) | Yes |  |
+| `owner` | [User](#user) or null | No |  |
+
+### CompanyCursorPage
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `data` | Array of [Company](#company) | Yes |  |
+| `path` | string | Yes |  |
+| `per_page` | integer | Yes |  |
+| `next_cursor` | string or null | Yes |  |
+| `next_page_url` | string or null | Yes |  |
+| `prev_cursor` | string or null | Yes |  |
+| `prev_page_url` | string or null | Yes |  |
+
+### Contact
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer (int64) | Yes |  |
+| `email` | string | Yes |  |
+| `name` | string or null | Yes |  |
+| `job_title` | string or null | Yes |  |
+| `company_id` | integer (int64) or null | Yes |  |
+| `reports_to_id` | integer (int64) or null | Yes |  |
+| `owner_id` | integer (int64) or null | Yes |  |
+| `lifecycle_stage` | string, one of `subscriber`, `lead`, `mql`, `sql`, `opportunity`, `customer`, `evangelist`, `other` | Yes |  |
+| `source` | string or null | Yes |  |
+| `custom_fields` | Map of string to Any | Yes |  |
+| `created_at` | string (date-time) | Yes |  |
+| `updated_at` | string (date-time) | Yes |  |
+| `company` | [Company](#company) or null | No |  |
+| `owner` | [User](#user) or null | No |  |
+| `tags` | Array of [Tag](#tag) | Yes |  |
+| `notes` | Array of [Note](#note) | No |  |
+
+### ContactCursorPage
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `data` | Array of [Contact](#contact) | Yes |  |
+| `path` | string | Yes |  |
+| `per_page` | integer | Yes |  |
+| `next_cursor` | string or null | Yes |  |
+| `next_page_url` | string or null | Yes |  |
+| `prev_cursor` | string or null | Yes |  |
+| `prev_page_url` | string or null | Yes |  |
+
+### CustomField
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer (int64) | Yes |  |
+| `entity` | string, one of `contact`, `company` | Yes |  |
+| `key` | string | Yes |  |
+| `label` | string | Yes |  |
+| `type` | string, one of `text`, `number`, `date`, `dropdown`, `boolean` | Yes |  |
+| `options` | Array of string or null | Yes |  |
+| `created_at` | string (date-time) | Yes |  |
+| `updated_at` | string (date-time) | Yes |  |
+
+### CustomFieldCursorPage
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `data` | Array of [CustomField](#customfield) | Yes |  |
+| `path` | string | Yes |  |
+| `per_page` | integer | Yes |  |
+| `next_cursor` | string or null | Yes |  |
+| `next_page_url` | string or null | Yes |  |
+| `prev_cursor` | string or null | Yes |  |
+| `prev_page_url` | string or null | Yes |  |
+
+### Error
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message` | string | Yes |  |
+
+### Me
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer (int64) | Yes |  |
+| `name` | string | Yes |  |
+| `email` | string | Yes |  |
+| `email_verified_at` | string (date-time) or null | Yes |  |
+| `role` | string, one of `admin`, `manager`, `member` | Yes |  |
+| `status` | string, one of `active`, `deactivated` | Yes |  |
+| `timezone` | string | Yes |  |
+| `created_at` | string (date-time) | Yes |  |
+| `updated_at` | string (date-time) | Yes |  |
+| `token` | [APIToken](#apitoken) | Yes |  |
+
+### Note
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer (int64) | Yes |  |
+| `contact_id` | integer (int64) | Yes |  |
+| `user_id` | integer (int64) or null | Yes |  |
+| `body` | string | Yes |  |
+| `created_at` | string (date-time) | Yes |  |
+| `updated_at` | string (date-time) | Yes |  |
+| `contact` | [Contact](#contact) or null | No |  |
+| `user` | [User](#user) or null | No |  |
+
+### NoteCursorPage
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `data` | Array of [Note](#note) | Yes |  |
+| `path` | string | Yes |  |
+| `per_page` | integer | Yes |  |
+| `next_cursor` | string or null | Yes |  |
+| `next_page_url` | string or null | Yes |  |
+| `prev_cursor` | string or null | Yes |  |
+| `prev_page_url` | string or null | Yes |  |
+
+### Tag
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer (int64) | Yes |  |
+| `name` | string | Yes |  |
+
+### TagCursorPage
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `data` | Array of [Tag](#tag) | Yes |  |
+| `path` | string | Yes |  |
+| `per_page` | integer | Yes |  |
+| `next_cursor` | string or null | Yes |  |
+| `next_page_url` | string or null | Yes |  |
+| `prev_cursor` | string or null | Yes |  |
+| `prev_page_url` | string or null | Yes |  |
+
+### Task
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer (int64) | Yes |  |
+| `assignee_id` | integer (int64) | Yes |  |
+| `contact_id` | integer (int64) or null | Yes |  |
+| `type` | string, one of `call`, `email`, `todo` | Yes |  |
+| `title` | string | Yes |  |
+| `note` | string or null | Yes |  |
+| `due_at` | string (date-time) or null | Yes |  |
+| `completed_at` | string (date-time) or null | Yes |  |
+| `created_at` | string (date-time) | Yes |  |
+| `updated_at` | string (date-time) | Yes |  |
+| `assignee` | [User](#user) or null | No |  |
+| `contact` | [Contact](#contact) or null | No |  |
+
+### TaskCursorPage
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `data` | Array of [Task](#task) | Yes |  |
+| `path` | string | Yes |  |
+| `per_page` | integer | Yes |  |
+| `next_cursor` | string or null | Yes |  |
+| `next_page_url` | string or null | Yes |  |
+| `prev_cursor` | string or null | Yes |  |
+| `prev_page_url` | string or null | Yes |  |
+
+### User
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer (int64) | Yes |  |
+| `name` | string | Yes |  |
+| `email` | string | Yes |  |
+| `email_verified_at` | string (date-time) or null | Yes |  |
+| `role` | string, one of `admin`, `manager`, `member` | Yes |  |
+| `status` | string, one of `active`, `deactivated` | Yes |  |
+| `timezone` | string | Yes |  |
+| `created_at` | string (date-time) | Yes |  |
+| `updated_at` | string (date-time) | Yes |  |
+
+### UserCursorPage
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `data` | Array of [User](#user) | Yes |  |
+| `path` | string | Yes |  |
+| `per_page` | integer | Yes |  |
+| `next_cursor` | string or null | Yes |  |
+| `next_page_url` | string or null | Yes |  |
+| `prev_cursor` | string or null | Yes |  |
+| `prev_page_url` | string or null | Yes |  |
+
+### ValidationError
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message` | string | Yes |  |
+| `errors` | Map of string to Array of string | Yes | The messages for each invalid field, keyed by its path, such as address.city or tags.0. |

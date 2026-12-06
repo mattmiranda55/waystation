@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,7 +13,7 @@ import (
 	"app/tests"
 )
 
-func TestTheOpenAPISpecIsUpToDate(t *testing.T) {
+func TestTheAPIDocsAreUpToDate(t *testing.T) {
 	root := filepath.Join("..", "..")
 
 	app, err := laravel.New(bootstrap.Options())
@@ -26,13 +27,29 @@ func TestTheOpenAPISpecIsUpToDate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := os.ReadFile(filepath.Join(root, apidocs.SpecPath))
+	dir := filepath.Join(root, apidocs.Dir)
+	got := map[string][]byte{}
+	err = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		name, _ := filepath.Rel(dir, path)
+		got[filepath.ToSlash(name)], err = os.ReadFile(path)
+		return err
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if string(got) != string(want) {
-		t.Errorf("%s is out of date. Run npm run api:docs and commit the result.", apidocs.SpecPath)
+	for name, contents := range want {
+		if string(got[name]) != string(contents) {
+			t.Errorf("%s/%s is out of date. Run npm run api:docs and commit the result.", apidocs.Dir, name)
+		}
+	}
+	for name := range got {
+		if _, ok := want[name]; !ok {
+			t.Errorf("%s/%s is no longer generated. Run npm run api:docs and commit the result.", apidocs.Dir, name)
+		}
 	}
 }
 
@@ -43,4 +60,19 @@ func TestTheOpenAPISpecIsServed(t *testing.T) {
 		AssertOK().
 		AssertHeader("Content-Type", "application/json").
 		AssertJSONPath("info.title", "Waystation API")
+}
+
+func TestTheMarkdownDocsAreServed(t *testing.T) {
+	client := tests.New(t)
+
+	client.Get("/api/v1/docs/llms.txt").
+		AssertOK().
+		AssertHeader("Content-Type", "text/plain; charset=utf-8").
+		AssertSee("Waystation API")
+
+	client.Get("/api/v1/docs/contacts.md").
+		AssertOK().
+		AssertHeader("Content-Type", "text/markdown; charset=utf-8")
+
+	client.Get("/api/v1/docs/missing.md").AssertNotFound()
 }
