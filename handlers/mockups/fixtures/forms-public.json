@@ -1,0 +1,63 @@
+{
+    "organization": {
+        "name": "Northwind",
+        "website": "https://northwind.io"
+    },
+    "form": {
+        "id": 1,
+        "heading": "Book a demo",
+        "fields": [
+            {
+                "key": "email",
+                "label": "Work email",
+                "type": "email",
+                "placeholder": "name@company.com",
+                "required": true,
+                "options": []
+            },
+            {
+                "key": "first_name",
+                "label": "First name",
+                "type": "text",
+                "placeholder": "",
+                "required": true,
+                "options": []
+            },
+            {
+                "key": "last_name",
+                "label": "Last name",
+                "type": "text",
+                "placeholder": "",
+                "required": true,
+                "options": []
+            },
+            {
+                "key": "company",
+                "label": "Company",
+                "type": "text",
+                "placeholder": "",
+                "required": true,
+                "options": []
+            },
+            {
+                "key": "seats",
+                "label": "Team size",
+                "type": "number",
+                "placeholder": "How many people will use it",
+                "required": false,
+                "options": []
+            },
+            {
+                "key": "country",
+                "label": "Country",
+                "type": "dropdown",
+                "placeholder": "Choose a country",
+                "required": false,
+                "options": ["Germany", "Portugal", "Spain", "United Kingdom", "United States"]
+            }
+        ],
+        "consents": [{ "subscription_type_id": 2, "label": "Send me product updates" }],
+        "submit_label": "Request a demo",
+        "success_message": "Thanks. Someone from our team will email you within one business day to find a time."
+    }
+}

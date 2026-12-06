@@ -1,0 +1,69 @@
+{
+    "appUrl": "https://crm.northwind.io",
+    "form": {
+        "id": 1,
+        "name": "Demo request",
+        "status": "active",
+        "heading": "Book a demo",
+        "fields": [
+            { "key": "email", "label": "Work email", "placeholder": "name@company.com", "required": true },
+            { "key": "first_name", "label": "First name", "placeholder": "", "required": true },
+            { "key": "last_name", "label": "Last name", "placeholder": "", "required": true },
+            { "key": "company", "label": "Company", "placeholder": "", "required": true },
+            { "key": "seats", "label": "Team size", "placeholder": "How many people will use it", "required": false },
+            { "key": "country", "label": "Country", "placeholder": "Choose a country", "required": false }
+        ],
+        "list_id": null,
+        "subscriptions": [
+            { "subscription_type_id": 1, "mode": "off", "label": "Send me the monthly newsletter" },
+            { "subscription_type_id": 2, "mode": "checkbox", "label": "Send me product updates" },
+            { "subscription_type_id": 3, "mode": "off", "label": "Invite me to webinars and events" },
+            { "subscription_type_id": 4, "mode": "off", "label": "Send me offers and pricing news" }
+        ],
+        "lifecycle_stage": "mql",
+        "after_submit": "message",
+        "success_message": "Thanks. Someone from our team will email you within one business day to find a time.",
+        "redirect_url": "",
+        "submit_label": "Request a demo",
+        "allowed_domains": ["northwind.io", "www.northwind.io"],
+        "updated_at": "2026-12-02T16:40:00Z",
+        "updated_by": { "id": 2, "name": "Priya Shah" }
+    },
+    "availableFields": [
+        { "key": "email", "label": "Email", "type": "email", "group": "contact", "options": [] },
+        { "key": "first_name", "label": "First name", "type": "text", "group": "contact", "options": [] },
+        { "key": "last_name", "label": "Last name", "type": "text", "group": "contact", "options": [] },
+        { "key": "company", "label": "Company", "type": "text", "group": "contact", "options": [] },
+        { "key": "job_title", "label": "Job title", "type": "text", "group": "contact", "options": [] },
+        { "key": "phone", "label": "Phone", "type": "text", "group": "custom", "options": [] },
+        {
+            "key": "country",
+            "label": "Country",
+            "type": "dropdown",
+            "group": "custom",
+            "options": ["Germany", "Portugal", "Spain", "United Kingdom", "United States"]
+        },
+        {
+            "key": "industry",
+            "label": "Industry",
+            "type": "dropdown",
+            "group": "custom",
+            "options": ["Logistics", "Manufacturing", "Retail", "Software"]
+        },
+        { "key": "seats", "label": "Seats", "type": "number", "group": "custom", "options": [] },
+        { "key": "renewal_date", "label": "Renewal date", "type": "date", "group": "custom", "options": [] },
+        { "key": "decision_maker", "label": "Decision maker", "type": "checkbox", "group": "custom", "options": [] }
+    ],
+    "lists": [
+        { "id": 3, "name": "Newsletter (Sendy)" },
+        { "id": 6, "name": "Product updates (Sendy)" },
+        { "id": 4, "name": "Webinar: data residency" },
+        { "id": 7, "name": "Trade show: SaaStr Europa" }
+    ],
+    "subscriptionTypes": [
+        { "id": 1, "name": "Newsletter" },
+        { "id": 2, "name": "Product updates" },
+        { "id": 3, "name": "Events and webinars" },
+        { "id": 4, "name": "Offers and pricing" }
+    ]
+}

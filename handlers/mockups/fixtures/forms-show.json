@@ -1,0 +1,189 @@
+{
+    "form": {
+        "id": 1,
+        "name": "Demo request",
+        "status": "active",
+        "list": null,
+        "created_at": "2026-10-06T13:10:00Z",
+        "created_by": { "id": 2, "name": "Priya Shah" }
+    },
+    "stats": {
+        "submissions_30d": 184,
+        "new_contacts_30d": 121,
+        "updated_contacts_30d": 63,
+        "submissions_total": 1247,
+        "trend": [38, 52, 44, 61, 47, 70, 55, 66, 49, 72, 80, 64, 77, 90, 100]
+    },
+    "filters": {
+        "search": "",
+        "outcome": "all",
+        "sort": "-submitted_at"
+    },
+    "counts": {
+        "all": 1247,
+        "new": 806,
+        "updated": 441
+    },
+    "exportColumns": [
+        { "key": "email", "label": "Email" },
+        { "key": "name", "label": "Name" },
+        { "key": "outcome", "label": "New or updated" },
+        { "key": "first_name", "label": "First name" },
+        { "key": "last_name", "label": "Last name" },
+        { "key": "company", "label": "Company" },
+        { "key": "seats", "label": "Team size" },
+        { "key": "country", "label": "Country" },
+        { "key": "product_updates", "label": "Opted in to Product updates" },
+        { "key": "page_url", "label": "Page URL" },
+        { "key": "referrer", "label": "Referrer", "default": false },
+        { "key": "ip_address", "label": "IP address", "default": false },
+        { "key": "submitted_at", "label": "Submitted" }
+    ],
+    "submissions": {
+        "total": 1247,
+        "page": 1,
+        "per_page": 25,
+        "data": [
+            {
+                "id": 1247,
+                "contact": { "id": 318, "name": "Marta Silva", "email": "marta.silva@litware.pt" },
+                "outcome": "new",
+                "fields": [
+                    { "label": "First name", "value": "Marta" },
+                    { "label": "Last name", "value": "Silva" },
+                    { "label": "Company", "value": "Litware" },
+                    { "label": "Team size", "value": "45" },
+                    { "label": "Country", "value": "Portugal" },
+                    { "label": "Send me product updates", "value": "Yes" }
+                ],
+                "page_url": "https://northwind.io/pricing",
+                "submitted_at": "2026-12-05T14:22:00Z"
+            },
+            {
+                "id": 1246,
+                "contact": { "id": 77, "name": "Dana Kim", "email": "dana.kim@contoso.com" },
+                "outcome": "updated",
+                "fields": [
+                    { "label": "First name", "value": "Dana" },
+                    { "label": "Last name", "value": "Kim" },
+                    { "label": "Company", "value": "Contoso" },
+                    { "label": "Team size", "value": "120" },
+                    { "label": "Country", "value": "United States" }
+                ],
+                "page_url": "https://northwind.io/demo",
+                "submitted_at": "2026-12-05T11:47:00Z"
+            },
+            {
+                "id": 1245,
+                "contact": { "id": 319, "name": "Jonas Weber", "email": "jonas.weber@fabrikam.co" },
+                "outcome": "new",
+                "fields": [
+                    { "label": "First name", "value": "Jonas" },
+                    { "label": "Last name", "value": "Weber" },
+                    { "label": "Company", "value": "Fabrikam" },
+                    { "label": "Country", "value": "Germany" }
+                ],
+                "page_url": "https://northwind.io/product/data-residency",
+                "submitted_at": "2026-12-05T09:05:00Z"
+            },
+            {
+                "id": 1244,
+                "contact": { "id": 320, "name": "Aisha Bello", "email": "aisha@tailspin.dev" },
+                "outcome": "new",
+                "fields": [
+                    { "label": "First name", "value": "Aisha" },
+                    { "label": "Last name", "value": "Bello" },
+                    { "label": "Company", "value": "Tailspin" },
+                    { "label": "Team size", "value": "12" },
+                    { "label": "Country", "value": "United Kingdom" },
+                    { "label": "Send me product updates", "value": "Yes" }
+                ],
+                "page_url": "https://www.northwind.io/",
+                "submitted_at": "2026-12-04T19:31:00Z"
+            },
+            {
+                "id": 1243,
+                "contact": { "id": 113, "name": "Lena Fischer", "email": "lena.fischer@adatum.net" },
+                "outcome": "updated",
+                "fields": [
+                    { "label": "First name", "value": "Lena" },
+                    { "label": "Last name", "value": "Fischer" },
+                    { "label": "Company", "value": "Adatum" },
+                    { "label": "Team size", "value": "300" },
+                    { "label": "Country", "value": "Germany" }
+                ],
+                "page_url": "https://northwind.io/pricing",
+                "submitted_at": "2026-12-04T15:12:00Z"
+            },
+            {
+                "id": 1242,
+                "contact": { "id": 321, "name": "Carlos Mendes", "email": "c.mendes@wingtip.com.br" },
+                "outcome": "new",
+                "fields": [
+                    { "label": "First name", "value": "Carlos" },
+                    { "label": "Last name", "value": "Mendes" },
+                    { "label": "Company", "value": "Wingtip Toys" },
+                    { "label": "Team size", "value": "60" }
+                ],
+                "page_url": "https://northwind.io/blog/self-hosting-your-crm",
+                "submitted_at": "2026-12-04T10:40:00Z"
+            },
+            {
+                "id": 1241,
+                "contact": { "id": 322, "name": "Hannah Lee", "email": "hannah.lee@proseware.io" },
+                "outcome": "new",
+                "fields": [
+                    { "label": "First name", "value": "Hannah" },
+                    { "label": "Last name", "value": "Lee" },
+                    { "label": "Company", "value": "Proseware" },
+                    { "label": "Team size", "value": "25" },
+                    { "label": "Country", "value": "United States" },
+                    { "label": "Send me product updates", "value": "Yes" }
+                ],
+                "page_url": "https://northwind.io/demo",
+                "submitted_at": "2026-12-03T21:18:00Z"
+            },
+            {
+                "id": 1240,
+                "contact": { "id": 89, "name": "Priya Raman", "email": "priya.raman@fabrikam.co" },
+                "outcome": "updated",
+                "fields": [
+                    { "label": "First name", "value": "Priya" },
+                    { "label": "Last name", "value": "Raman" },
+                    { "label": "Company", "value": "Fabrikam" },
+                    { "label": "Team size", "value": "80" }
+                ],
+                "page_url": "https://northwind.io/customers",
+                "submitted_at": "2026-12-03T14:02:00Z"
+            },
+            {
+                "id": 1239,
+                "contact": { "id": 323, "name": "Elif Yilmaz", "email": "elif.yilmaz@margie.travel" },
+                "outcome": "new",
+                "fields": [
+                    { "label": "First name", "value": "Elif" },
+                    { "label": "Last name", "value": "Yilmaz" },
+                    { "label": "Company", "value": "Margie's Travel" },
+                    { "label": "Country", "value": "Spain" }
+                ],
+                "page_url": "https://northwind.io/pricing",
+                "submitted_at": "2026-12-02T16:45:00Z"
+            },
+            {
+                "id": 1238,
+                "contact": { "id": 101, "name": "Tom Becker", "email": "tom@tailspin.dev" },
+                "outcome": "updated",
+                "fields": [
+                    { "label": "First name", "value": "Tom" },
+                    { "label": "Last name", "value": "Becker" },
+                    { "label": "Company", "value": "Tailspin" },
+                    { "label": "Team size", "value": "14" },
+                    { "label": "Country", "value": "United Kingdom" },
+                    { "label": "Send me product updates", "value": "Yes" }
+                ],
+                "page_url": "https://northwind.io/demo",
+                "submitted_at": "2026-12-02T09:27:00Z"
+            }
+        ]
+    }
+}
