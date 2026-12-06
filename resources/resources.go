@@ -5,7 +5,7 @@ import (
 	"io/fs"
 )
 
-//go:embed views api
+//go:embed views api/openapi.json
 var files embed.FS
 
 var Views, _ = fs.Sub(files, "views")

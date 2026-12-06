@@ -1,55 +1,36 @@
 package feature_test
 
 import (
-	"io/fs"
-	"os"
 	"path/filepath"
 	"testing"
 
-	laravel "go.laravel.com"
+	"github.com/mattmiranda55/openapi-go/project"
 
-	"app/bootstrap"
-	"app/support/apidocs"
 	"app/tests"
 )
 
 func TestTheAPIDocsAreUpToDate(t *testing.T) {
-	root := filepath.Join("..", "..")
-
-	app, err := laravel.New(bootstrap.Options())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer app.Close()
-
-	want, err := apidocs.Generate(t.Context(), root, app.Routes())
+	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	dir := filepath.Join(root, apidocs.Dir)
-	got := map[string][]byte{}
-	err = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		name, _ := filepath.Rel(dir, path)
-		got[filepath.ToSlash(name)], err = os.ReadFile(path)
-		return err
-	})
+	cfg, err := project.Load(filepath.Join(root, project.ConfigFile))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	for name, contents := range want {
-		if string(got[name]) != string(contents) {
-			t.Errorf("%s/%s is out of date. Run npm run api:docs and commit the result.", apidocs.Dir, name)
-		}
+	files, err := project.Generate(t.Context(), root, cfg, func(message string) { t.Log(message) })
+	if err != nil {
+		t.Fatal(err)
 	}
-	for name := range got {
-		if _, ok := want[name]; !ok {
-			t.Errorf("%s/%s is no longer generated. Run npm run api:docs and commit the result.", apidocs.Dir, name)
-		}
+
+	stale, err := project.Diff(root, cfg, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range stale {
+		t.Errorf("%s is out of date. Run npm run api:docs and commit the result.", file)
 	}
 }
 

@@ -56,7 +56,7 @@ Each page reads its props from a JSON file in `handlers/mockups/fixtures/`, name
 
 ## API docs
 
-The OpenAPI spec, the Markdown API docs and the Bruno collection are generated from the code. After changing an API route, handler, request struct or model, regenerate them and commit the result:
+The OpenAPI spec, the Markdown API docs and the Bruno collection are generated from the code by `go tool openapi`, configured in `openapi.config.json`. After changing an API route, handler, request struct or model, regenerate them and commit the result:
 
 ```bash
 npm run api:docs

@@ -5,7 +5,6 @@ import (
 	laravelmiddleware "go.laravel.com/middleware"
 	"go.laravel.com/routing"
 
-	"app/handlers/apispec"
 	"app/handlers/companies"
 	"app/handlers/contactnotes"
 	"app/handlers/contacts"
@@ -17,11 +16,12 @@ import (
 	"app/handlers/tasks"
 	"app/handlers/users"
 	"app/middleware"
+	apidocs "app/resources/api"
 )
 
 func API(route *routing.Router, cfg *config.Config) {
-	route.Get("/openapi.json", apispec.Show).Name("api.openapi.show")
-	route.Get("/docs/{file}", apispec.Docs).Name("api.docs.show")
+	route.Handle("GET /openapi.json", apidocs.Handler())
+	route.Handle("GET /docs/{file}", apidocs.Handler())
 	route.Middleware(middleware.Authenticate{}).Handle("/mcp", mcpserver.Handler()).Name("api.mcp")
 
 	route.Name("api.").
