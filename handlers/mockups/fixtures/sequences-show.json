@@ -89,7 +89,7 @@
         }
     ],
     "pausedForDeparture": {
-        "user": { "id": 6, "name": "Jordan Lee" },
+        "user": { "id": 7, "name": "Elena Fischer" },
         "count": 3
     },
     "filters": {
@@ -126,7 +126,7 @@
                 "id": 497,
                 "contact": { "id": 31, "name": "Hannah Clarke", "email": "hannah@tailspin.dev" },
                 "company": { "id": 4, "name": "Tailspin" },
-                "owner": { "id": 6, "name": "Jordan Lee", "active": false },
+                "owner": { "id": 7, "name": "Elena Fischer", "active": false },
                 "current_step": 3,
                 "status": "paused",
                 "note": "Rep left the company",
@@ -136,7 +136,7 @@
                 "id": 493,
                 "contact": { "id": 37, "name": "Diego Alvarez", "email": "diego.alvarez@adatum.net" },
                 "company": { "id": 5, "name": "Adatum" },
-                "owner": { "id": 6, "name": "Jordan Lee", "active": false },
+                "owner": { "id": 7, "name": "Elena Fischer", "active": false },
                 "current_step": 4,
                 "status": "paused",
                 "note": "Rep left the company",
@@ -166,7 +166,7 @@
                 "id": 481,
                 "contact": { "id": 51, "name": "Aisha Rahman", "email": "aisha@wingtiptoys.com" },
                 "company": { "id": 7, "name": "Wingtip Toys" },
-                "owner": { "id": 6, "name": "Jordan Lee", "active": false },
+                "owner": { "id": 7, "name": "Elena Fischer", "active": false },
                 "current_step": 2,
                 "status": "paused",
                 "note": "Rep left the company",
@@ -176,7 +176,7 @@
                 "id": 477,
                 "contact": { "id": 58, "name": "Oliver Grant", "email": "ogrant@adventure-works.com" },
                 "company": { "id": 8, "name": "Adventure Works" },
-                "owner": { "id": 3, "name": "Leo Martins", "active": true },
+                "owner": { "id": 5, "name": "Leo Martins", "active": true },
                 "current_step": 1,
                 "status": "bounced",
                 "note": "Mailbox does not exist",
@@ -254,7 +254,7 @@
     "reps": [
         { "id": 2, "name": "Priya Shah" },
         { "id": 1, "name": "Matt Miranda" },
-        { "id": 3, "name": "Leo Martins" },
+        { "id": 5, "name": "Leo Martins" },
         { "id": 4, "name": "Ana Costa" }
     ]
 }

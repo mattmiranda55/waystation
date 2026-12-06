@@ -37,7 +37,7 @@
             "has_text_part": true,
             "campaigns_count": 3,
             "updated_at": "2026-10-20T13:10:00Z",
-            "updated_by": { "id": 3, "name": "Leo Martins" }
+            "updated_by": { "id": 5, "name": "Leo Martins" }
         },
         {
             "id": 3,
@@ -46,7 +46,7 @@
             "has_text_part": false,
             "campaigns_count": 2,
             "updated_at": "2026-10-11T08:30:00Z",
-            "updated_by": { "id": 3, "name": "Leo Martins" }
+            "updated_by": { "id": 5, "name": "Leo Martins" }
         },
         {
             "id": 2,

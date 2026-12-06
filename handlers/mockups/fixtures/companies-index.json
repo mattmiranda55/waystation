@@ -44,7 +44,7 @@
                 "name": "Fabrikam",
                 "domain": "fabrikam.co",
                 "contacts_count": 23,
-                "owner": { "id": 3, "name": "Leo Martins" },
+                "owner": { "id": 5, "name": "Leo Martins" },
                 "industry": "Retail",
                 "last_activity_at": "2026-12-03T17:40:00Z"
             },
@@ -89,7 +89,7 @@
                 "name": "Adventure Works",
                 "domain": "adventure-works.com",
                 "contacts_count": 61,
-                "owner": { "id": 3, "name": "Leo Martins" },
+                "owner": { "id": 5, "name": "Leo Martins" },
                 "industry": "Outdoor equipment",
                 "last_activity_at": "2026-11-08T15:27:00Z"
             }

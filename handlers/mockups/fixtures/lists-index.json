@@ -52,7 +52,7 @@
             "member_count": 412,
             "change_30d": 412,
             "trend": [0, 0, 0, 0, 0, 0, 10, 30, 55, 80, 95, 100],
-            "owner": { "id": 3, "name": "Leo Martins" },
+            "owner": { "id": 5, "name": "Leo Martins" },
             "updated_at": "2026-11-20T15:40:00Z"
         },
         {
@@ -85,7 +85,7 @@
             "member_count": 233,
             "change_30d": 0,
             "trend": [100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100],
-            "owner": { "id": 3, "name": "Leo Martins" },
+            "owner": { "id": 5, "name": "Leo Martins" },
             "updated_at": "2026-10-14T12:30:00Z"
         }
     ]

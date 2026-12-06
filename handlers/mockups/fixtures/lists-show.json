@@ -173,7 +173,7 @@
             "contact": { "id": 5102, "name": "Grace Oyelaran", "email": "grace@litware.com" },
             "action": "joined",
             "via": "CSV import",
-            "user": { "id": 3, "name": "Leo Martins" },
+            "user": { "id": 5, "name": "Leo Martins" },
             "at": "2026-12-01T13:20:00Z"
         },
         {

@@ -119,7 +119,7 @@
                 "scheduled_at": "2026-11-27T13:00:00Z",
                 "sent_at": "2026-11-27T13:00:00Z",
                 "updated_at": "2026-11-27T13:00:00Z",
-                "updated_by": { "id": 3, "name": "Leo Martins" }
+                "updated_by": { "id": 5, "name": "Leo Martins" }
             },
             {
                 "id": 28,
