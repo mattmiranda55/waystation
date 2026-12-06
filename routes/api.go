@@ -1,16 +1,18 @@
 package routes
 
 import (
-	laravel "go.laravel.com"
 	"go.laravel.com/config"
+	laravelmiddleware "go.laravel.com/middleware"
 	"go.laravel.com/routing"
-	"go.laravel.com/web"
+
+	"app/handlers/me"
+	"app/middleware"
 )
 
 func API(route *routing.Router, cfg *config.Config) {
-	route.Get("/version", version)
-}
-
-func version(*web.Request) *web.Response {
-	return web.JSON(map[string]string{"laravel": laravel.Version})
+	route.Name("api.").
+		Middleware(middleware.Authenticate{}, laravelmiddleware.ThrottlePerMinute(120)).
+		Group(func(route *routing.Router) {
+			route.Get("/me", me.Show).Name("me.show")
+		})
 }
