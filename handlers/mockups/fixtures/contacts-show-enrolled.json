@@ -1,0 +1,127 @@
+{
+    "contact": {
+        "id": 42,
+        "name": "Grace Kim",
+        "email": "grace.kim@litware.com",
+        "company": { "id": 6, "name": "Litware", "domain": "litware.com" },
+        "owner": { "id": 1, "name": "Matt Miranda" },
+        "lifecycle_stage": "lead",
+        "source": "Demo request form",
+        "tags": ["Trial"],
+        "created_at": "2026-11-26T16:40:00Z",
+        "custom": {
+            "Phone": "+1 614 555 0142",
+            "Country": "United States",
+            "Industry": "Logistics",
+            "Seats": 40
+        },
+        "engagement": {
+            "last_sent_at": "2026-12-02T14:00:00Z",
+            "last_opened_at": "2026-12-02T15:12:00Z",
+            "last_clicked_at": null
+        }
+    },
+    "suppression": null,
+    "owners": [
+        { "id": 1, "name": "Matt Miranda" },
+        { "id": 2, "name": "Priya Shah" },
+        { "id": 3, "name": "Leo Martins" },
+        { "id": 4, "name": "Ana Costa" }
+    ],
+    "subscriptions": [{ "id": 2, "name": "Product updates", "status": "subscribed", "at": "2026-11-26T16:40:00Z" }],
+    "memberships": [{ "type": "segment", "id": 8, "name": "Open demo requests", "joined_at": "2026-11-26T17:00:00Z" }],
+    "enrollments": [
+        {
+            "id": 612,
+            "sequence": { "id": 1, "name": "Inbound demo request follow-up" },
+            "status": "active",
+            "step": 3,
+            "steps": 6,
+            "next": { "label": "Email 3", "at": "2026-12-08T14:00:00Z" },
+            "enrolled_at": "2026-11-26T17:05:00Z",
+            "ended_at": null
+        }
+    ],
+    "sequences": [
+        { "id": 1, "name": "Inbound demo request follow-up" },
+        { "id": 2, "name": "Trade show leads, Logistics Expo" },
+        { "id": 3, "name": "Renewal check-in, 60 days out" },
+        { "id": 4, "name": "Webinar attendees, warehouse automation" },
+        { "id": 5, "name": "Closed lost, 90 day re-engage" }
+    ],
+    "tasks": [
+        {
+            "id": 901,
+            "type": "call",
+            "title": "Call to book the demo",
+            "due_at": "2026-12-05T15:00:00Z",
+            "overdue": false,
+            "sequence": { "id": 1, "name": "Inbound demo request follow-up" }
+        }
+    ],
+    "activity": [
+        {
+            "id": 6,
+            "type": "open",
+            "title": "Opened Re: Your demo request",
+            "detail": null,
+            "link": { "label": "Inbound demo request follow-up", "href": "/sequences/1" },
+            "at": "2026-12-02T15:12:00Z",
+            "actor": null
+        },
+        {
+            "id": 7,
+            "type": "received",
+            "title": "Automatic reply from Grace Kim: Out of office",
+            "detail": "Out-of-office reply. The sequence continues.",
+            "link": { "label": "Inbound demo request follow-up", "href": "/sequences/1" },
+            "at": "2026-12-02T14:01:00Z",
+            "actor": null
+        },
+        {
+            "id": 5,
+            "type": "sent",
+            "title": "Sequence email: Re: Your demo request",
+            "detail": "From matt.miranda@northwind-crm.com, step 2 of Inbound demo request follow-up",
+            "link": { "label": "Inbound demo request follow-up", "href": "/sequences/1" },
+            "at": "2026-12-02T14:00:00Z",
+            "actor": null
+        },
+        {
+            "id": 4,
+            "type": "sent",
+            "title": "Sequence email: Your demo request",
+            "detail": "From matt.miranda@northwind-crm.com, step 1 of Inbound demo request follow-up",
+            "link": { "label": "Inbound demo request follow-up", "href": "/sequences/1" },
+            "at": "2026-11-27T14:00:00Z",
+            "actor": null
+        },
+        {
+            "id": 3,
+            "type": "sequence",
+            "title": "Enrolled in Inbound demo request follow-up",
+            "detail": null,
+            "link": { "label": "Inbound demo request follow-up", "href": "/sequences/1" },
+            "at": "2026-11-26T17:05:00Z",
+            "actor": "Matt Miranda"
+        },
+        {
+            "id": 2,
+            "type": "company",
+            "title": "Joined Litware",
+            "detail": "Matched by email domain litware.com",
+            "link": { "label": "Litware", "href": "/companies/6" },
+            "at": "2026-11-26T16:40:00Z",
+            "actor": null
+        },
+        {
+            "id": 1,
+            "type": "created",
+            "title": "Contact created",
+            "detail": "Demo request form",
+            "link": null,
+            "at": "2026-11-26T16:40:00Z",
+            "actor": null
+        }
+    ]
+}

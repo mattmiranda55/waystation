@@ -5,10 +5,47 @@ import { computed, ref, watch } from 'vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { useConfirm } from '@/lib/confirm';
-import { formatDate, formatDateTime, lifecycleStages, suppressionReasons } from '@/lib/format';
-import type { LifecycleStage, SuppressionReason } from '@/types';
+import {
+    enrollmentStatuses,
+    formatDate,
+    formatDateTime,
+    lifecycleStages,
+    suppressionReasons,
+    taskTypes,
+} from '@/lib/format';
+import type { EnrollmentStatus, LifecycleStage, SuppressionReason, TaskType } from '@/types';
 
-type ActivityType = 'suppression' | 'click' | 'open' | 'sent' | 'note' | 'lifecycle' | 'company' | 'created';
+type ActivityType =
+    | 'suppression'
+    | 'click'
+    | 'open'
+    | 'sent'
+    | 'received'
+    | 'sequence'
+    | 'note'
+    | 'lifecycle'
+    | 'company'
+    | 'created';
+
+interface Enrollment {
+    id: number;
+    sequence: { id: number; name: string };
+    status: EnrollmentStatus;
+    step: number;
+    steps: number;
+    next: { label: string; at: string } | null;
+    enrolled_at: string;
+    ended_at: string | null;
+}
+
+interface Task {
+    id: number;
+    type: TaskType;
+    title: string;
+    due_at: string;
+    overdue: boolean;
+    sequence: { id: number; name: string } | null;
+}
 
 interface Activity {
     id: number;
@@ -38,6 +75,9 @@ const props = defineProps<{
     owners: { id: number; name: string }[];
     subscriptions: { id: number; name: string; status: 'subscribed' | 'unsubscribed'; at: string }[];
     memberships: { type: 'list' | 'segment'; id: number; name: string; joined_at: string }[];
+    enrollments: Enrollment[];
+    sequences: { id: number; name: string }[];
+    tasks: Task[];
     activity: Activity[];
 }>();
 
@@ -98,9 +138,9 @@ const filterTabs = [
 ];
 
 const groups: Record<string, ActivityType[]> = {
-    email: ['sent', 'open', 'click', 'suppression'],
+    email: ['sent', 'received', 'open', 'click', 'suppression'],
     notes: ['note'],
-    changes: ['lifecycle', 'company', 'created'],
+    changes: ['sequence', 'lifecycle', 'company', 'created'],
 };
 
 const icons: Record<ActivityType, { icon: string; class: string }> = {
@@ -108,6 +148,8 @@ const icons: Record<ActivityType, { icon: string; class: string }> = {
     click: { icon: 'i-lucide-mouse-pointer-click', class: 'bg-primary/10 text-primary' },
     open: { icon: 'i-lucide-mail-open', class: 'bg-primary/10 text-primary' },
     sent: { icon: 'i-lucide-send', class: 'bg-elevated text-muted' },
+    received: { icon: 'i-lucide-mail', class: 'bg-info/10 text-info' },
+    sequence: { icon: 'i-lucide-route', class: 'bg-elevated text-muted' },
     note: { icon: 'i-lucide-sticky-note', class: 'bg-warning/10 text-warning' },
     lifecycle: { icon: 'i-lucide-milestone', class: 'bg-info/10 text-info' },
     company: { icon: 'i-lucide-building-2', class: 'bg-elevated text-muted' },
@@ -137,6 +179,57 @@ const actions = [
 function engagementDate(value: string | null) {
     return value ? formatDateTime(value) : 'Never';
 }
+
+const activeEnrollment = computed(() =>
+    props.enrollments.find((item) => item.status === 'active' || item.status === 'paused'),
+);
+const pastEnrollments = computed(() => props.enrollments.filter((item) => item !== activeEnrollment.value));
+
+const enrollOpen = ref(false);
+const enrolling = ref(false);
+const enrollSequence = ref<number | undefined>(undefined);
+
+function enroll() {
+    const sequence = props.sequences.find((item) => item.id === enrollSequence.value);
+    enrolling.value = true;
+    setTimeout(() => {
+        enrolling.value = false;
+        enrollOpen.value = false;
+        toast.add({ title: `Enrolled in ${sequence?.name}`, icon: 'i-lucide-check', color: 'success' });
+    }, 400);
+}
+
+async function unenroll(enrollment: Enrollment) {
+    const confirmed = await confirm({
+        title: `Unenroll from ${enrollment.sequence.name}?`,
+        description: 'No more emails or tasks from this sequence. Open tasks it created stay on the task list.',
+        confirmLabel: 'Unenroll',
+    });
+    if (confirmed) {
+        toast.add({ title: `Unenrolled from ${enrollment.sequence.name}`, icon: 'i-lucide-check', color: 'success' });
+    }
+}
+
+const completedTasks = ref<number[]>([]);
+
+function completeTask(task: Task) {
+    completedTasks.value.push(task.id);
+    toast.add({
+        title: 'Task completed',
+        icon: 'i-lucide-check',
+        color: 'success',
+        actions: [
+            {
+                label: 'Undo',
+                color: 'neutral',
+                variant: 'outline',
+                onClick: () => (completedTasks.value = completedTasks.value.filter((id) => id !== task.id)),
+            },
+        ],
+    });
+}
+
+const openTasks = computed(() => props.tasks.filter((task) => !completedTasks.value.includes(task.id)));
 </script>
 
 <template>
@@ -256,6 +349,129 @@ function engagementDate(value: string | null) {
                 <template #footer>
                     <UButton label="Edit properties" icon="i-lucide-pencil" color="neutral" variant="ghost" size="sm" />
                 </template>
+            </UCard>
+
+            <UCard :ui="{ body: 'p-0 sm:p-0' }">
+                <template #header>
+                    <div class="flex items-center justify-between gap-3">
+                        <h2 class="text-sm font-semibold text-highlighted">Sequence</h2>
+                        <UTooltip
+                            v-if="!activeEnrollment"
+                            :text="suppression ? 'Suppressed addresses can\'t be enrolled.' : undefined"
+                            :disabled="!suppression"
+                        >
+                            <span>
+                                <UButton
+                                    label="Enroll"
+                                    icon="i-lucide-plus"
+                                    color="neutral"
+                                    variant="outline"
+                                    size="xs"
+                                    :disabled="suppression !== null"
+                                    @click="enrollOpen = true"
+                                />
+                            </span>
+                        </UTooltip>
+                    </div>
+                </template>
+                <div v-if="activeEnrollment" class="flex flex-col gap-2 px-4 py-3 text-sm">
+                    <div class="flex items-start justify-between gap-3">
+                        <Link
+                            :href="`/sequences/${activeEnrollment.sequence.id}`"
+                            class="font-medium text-highlighted hover:underline"
+                        >
+                            {{ activeEnrollment.sequence.name }}
+                        </Link>
+                        <StatusBadge :tone="enrollmentStatuses[activeEnrollment.status].tone">
+                            {{ enrollmentStatuses[activeEnrollment.status].label }}
+                        </StatusBadge>
+                    </div>
+                    <UProgress
+                        :model-value="activeEnrollment.step"
+                        :max="activeEnrollment.steps"
+                        size="xs"
+                        :aria-label="`Step ${activeEnrollment.step} of ${activeEnrollment.steps}`"
+                    />
+                    <div class="flex flex-wrap justify-between gap-x-3 text-xs text-muted">
+                        <span>Step {{ activeEnrollment.step }} of {{ activeEnrollment.steps }}</span>
+                        <span v-if="activeEnrollment.next">
+                            Next: {{ activeEnrollment.next.label }}, {{ formatDateTime(activeEnrollment.next.at) }}
+                        </span>
+                    </div>
+                    <div>
+                        <UButton
+                            label="Unenroll"
+                            color="neutral"
+                            variant="ghost"
+                            size="xs"
+                            class="-ml-2"
+                            @click="unenroll(activeEnrollment)"
+                        />
+                    </div>
+                </div>
+                <p v-else-if="!pastEnrollments.length" class="px-4 py-3 text-sm text-muted">Never enrolled.</p>
+                <ul
+                    v-if="pastEnrollments.length"
+                    class="divide-y divide-default border-default text-sm"
+                    :class="activeEnrollment && 'border-t'"
+                >
+                    <li
+                        v-for="enrollment in pastEnrollments"
+                        :key="enrollment.id"
+                        class="flex items-center justify-between gap-4 px-4 py-2.5"
+                    >
+                        <div class="min-w-0">
+                            <Link :href="`/sequences/${enrollment.sequence.id}`" class="block truncate hover:underline">
+                                {{ enrollment.sequence.name }}
+                            </Link>
+                            <div v-if="enrollment.ended_at" class="text-xs text-muted">
+                                Ended {{ formatDate(enrollment.ended_at) }}
+                            </div>
+                        </div>
+                        <StatusBadge :tone="enrollmentStatuses[enrollment.status].tone">
+                            {{ enrollmentStatuses[enrollment.status].label }}
+                        </StatusBadge>
+                    </li>
+                </ul>
+            </UCard>
+
+            <UCard :ui="{ body: 'p-0 sm:p-0' }">
+                <template #header>
+                    <div class="flex items-center justify-between gap-3">
+                        <h2 class="text-sm font-semibold text-highlighted">Tasks</h2>
+                        <UButton
+                            label="Add task"
+                            icon="i-lucide-plus"
+                            color="neutral"
+                            variant="outline"
+                            size="xs"
+                            :to="`/tasks?new=1&contact=${contact.id}`"
+                        />
+                    </div>
+                </template>
+                <p v-if="!openTasks.length" class="px-4 py-3 text-sm text-muted">No open tasks.</p>
+                <ul v-else class="divide-y divide-default text-sm">
+                    <li v-for="task in openTasks" :key="task.id" class="flex items-start gap-3 px-4 py-2.5">
+                        <UCheckbox
+                            :model-value="false"
+                            :aria-label="`Mark ${task.title} done`"
+                            class="mt-0.5"
+                            @update:model-value="completeTask(task)"
+                        />
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5">
+                                <UIcon :name="taskTypes[task.type].icon" class="size-3.5 shrink-0 text-muted" />
+                                <span class="truncate text-highlighted">{{ task.title }}</span>
+                            </div>
+                            <div class="mt-0.5 text-xs" :class="task.overdue ? 'text-error' : 'text-muted'">
+                                {{ task.overdue ? 'Overdue, due' : 'Due' }} {{ formatDateTime(task.due_at) }}
+                                <template v-if="task.sequence">
+                                    <span class="text-muted">, from {{ task.sequence.name }}</span>
+                                </template>
+                            </div>
+                        </div>
+                    </li>
+                </ul>
             </UCard>
 
             <UCard :ui="{ body: 'p-0 sm:p-0' }">
@@ -393,4 +609,23 @@ function engagementDate(value: string | null) {
             </ol>
         </section>
     </div>
+
+    <UModal v-model:open="enrollOpen" :title="`Enroll ${contact.name}`" :ui="{ footer: 'justify-end' }">
+        <template #body>
+            <UFormField label="Sequence" name="sequence">
+                <USelectMenu
+                    v-model="enrollSequence"
+                    :items="sequences"
+                    value-key="id"
+                    label-key="name"
+                    placeholder="Choose a sequence…"
+                    class="w-full"
+                />
+            </UFormField>
+        </template>
+        <template #footer>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="enrollOpen = false" />
+            <UButton label="Enroll" :disabled="enrollSequence === undefined" :loading="enrolling" @click="enroll" />
+        </template>
+    </UModal>
 </template>
