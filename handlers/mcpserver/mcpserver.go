@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -15,7 +14,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"app/resources"
+	apidocs "app/resources/api"
 	"app/services"
 )
 
@@ -76,13 +75,8 @@ type spec struct {
 }
 
 func load() ([]operation, error) {
-	contents, err := fs.ReadFile(resources.API, "openapi.json")
-	if err != nil {
-		return nil, err
-	}
-
 	var doc spec
-	if err := json.Unmarshal(contents, &doc); err != nil {
+	if err := json.Unmarshal(apidocs.Spec(), &doc); err != nil {
 		return nil, fmt.Errorf("reading the OpenAPI spec: %w", err)
 	}
 

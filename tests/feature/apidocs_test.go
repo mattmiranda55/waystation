@@ -10,10 +10,7 @@ import (
 )
 
 func TestTheAPIDocsAreUpToDate(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", ".."))
-	if err != nil {
-		t.Fatal(err)
-	}
+	root := filepath.Join("..", "..")
 
 	cfg, err := project.Load(filepath.Join(root, project.ConfigFile))
 	if err != nil {
