@@ -42,6 +42,7 @@ type Contact struct {
 	Company *Company `json:"company,omitzero" model:"belongs_to"`
 	Owner   *User    `json:"owner,omitzero" model:"belongs_to"`
 	Tags    []Tag    `json:"tags" model:"belongs_to_many"`
+	Notes   []Note   `json:"notes,omitzero" model:"has_many"`
 }
 
 type LifecycleChange struct {
