@@ -1,0 +1,253 @@
+{
+    "exportColumns": [
+        { "key": "email", "label": "Email" },
+        { "key": "first_name", "label": "First name" },
+        { "key": "last_name", "label": "Last name" },
+        { "key": "company", "label": "Company" },
+        { "key": "source", "label": "Source" },
+        { "key": "owner", "label": "Owner" },
+        { "key": "routing_rule", "label": "Routing rule" },
+        { "key": "status", "label": "Status" },
+        { "key": "rejection_reason", "label": "Rejection reason" },
+        { "key": "received_at", "label": "Received" },
+        { "key": "fields", "label": "Submitted fields", "default": false }
+    ],
+    "filters": {
+        "status": "new",
+        "search": "",
+        "sources": [],
+        "owners": [],
+        "sort": "-received_at"
+    },
+    "counts": {
+        "new": 37,
+        "qualified": 1284,
+        "rejected": 412
+    },
+    "sources": [
+        { "value": "form:1", "label": "Demo request", "kind": "form" },
+        { "value": "form:2", "label": "Newsletter signup", "kind": "form" },
+        { "value": "form:3", "label": "Webinar registration", "kind": "form" },
+        { "value": "api:1", "label": "Website chat", "kind": "api" },
+        { "value": "api:2", "label": "Partner portal", "kind": "api" }
+    ],
+    "owners": [
+        { "id": 1, "name": "Matt Miranda", "team": null },
+        { "id": 2, "name": "Priya Shah", "team": "Sales EMEA" },
+        { "id": 3, "name": "Daniel Weber", "team": "Sales NA" },
+        { "id": 4, "name": "Ana Costa", "team": "Sales EMEA" },
+        { "id": 5, "name": "Leo Martins", "team": "Sales EMEA" },
+        { "id": 6, "name": "Sofia Reyes", "team": "Sales NA" }
+    ],
+    "rejectReasons": ["Spam or fake details", "Not a fit", "Duplicate", "Job seeker or student", "Competitor", "Other"],
+    "leads": {
+        "total": 37,
+        "page": 1,
+        "per_page": 25,
+        "data": [
+            {
+                "id": 9120,
+                "contact": {
+                    "id": 7301,
+                    "name": "Hannah Becker",
+                    "email": "hannah.becker@fabrikam.co",
+                    "company": { "id": 15, "name": "Fabrikam" },
+                    "existing": false
+                },
+                "source": { "value": "form:1", "id": 1, "name": "Demo request", "kind": "form" },
+                "owner": { "id": 4, "name": "Ana Costa" },
+                "routing": { "kind": "rule", "rule": { "id": 2, "name": "EMEA demo requests" } },
+                "fields": [
+                    { "label": "Country", "value": "Germany" },
+                    { "label": "Employees", "value": "850" },
+                    { "label": "Job title", "value": "Head of Marketing Ops" },
+                    { "label": "Message", "value": "We want to move off HubSpot before our renewal in March." }
+                ],
+                "received_at": "2026-12-05T09:41:00Z"
+            },
+            {
+                "id": 9119,
+                "contact": {
+                    "id": 3120,
+                    "name": "Tom Becker",
+                    "email": "tom@tailspin.dev",
+                    "company": { "id": 21, "name": "Tailspin" },
+                    "existing": true
+                },
+                "source": { "value": "api:1", "id": 1, "name": "Website chat", "kind": "api" },
+                "owner": { "id": 6, "name": "Sofia Reyes" },
+                "routing": { "kind": "rule", "rule": { "id": 3, "name": "North America demo requests" } },
+                "fields": [
+                    { "label": "Country", "value": "United States" },
+                    { "label": "Chat topic", "value": "Pricing for a self-hosted install" },
+                    { "label": "Page", "value": "/pricing" }
+                ],
+                "received_at": "2026-12-05T09:38:00Z"
+            },
+            {
+                "id": 9118,
+                "contact": {
+                    "id": 7300,
+                    "name": "Elise Moreau",
+                    "email": "e.moreau@adatum.net",
+                    "company": { "id": 9, "name": "Adatum" },
+                    "existing": false
+                },
+                "source": { "value": "form:1", "id": 1, "name": "Demo request", "kind": "form" },
+                "owner": { "id": 5, "name": "Leo Martins" },
+                "routing": { "kind": "rule", "rule": { "id": 2, "name": "EMEA demo requests" } },
+                "fields": [
+                    { "label": "Country", "value": "France" },
+                    { "label": "Employees", "value": "2,400" },
+                    {
+                        "label": "Message",
+                        "value": "Our customer data has to stay in the EU. Can we host it ourselves?"
+                    }
+                ],
+                "received_at": "2026-12-05T08:55:00Z"
+            },
+            {
+                "id": 9117,
+                "contact": {
+                    "id": 5122,
+                    "name": "Grace Mensah",
+                    "email": "grace.mensah@contoso.com",
+                    "company": { "id": 7, "name": "Contoso" },
+                    "existing": true
+                },
+                "source": { "value": "form:3", "id": 3, "name": "Webinar registration", "kind": "form" },
+                "owner": { "id": 4, "name": "Ana Costa" },
+                "routing": { "kind": "existing_owner" },
+                "fields": [
+                    { "label": "Webinar", "value": "Data residency for CRMs" },
+                    { "label": "Job title", "value": "IT Director" }
+                ],
+                "received_at": "2026-12-05T08:12:00Z"
+            },
+            {
+                "id": 9116,
+                "contact": {
+                    "id": 7299,
+                    "name": "Rafael Souza",
+                    "email": "rafael.souza@litware.com",
+                    "company": { "id": 18, "name": "Litware" },
+                    "existing": false
+                },
+                "source": { "value": "api:2", "id": 2, "name": "Partner portal", "kind": "api" },
+                "owner": { "id": 3, "name": "Daniel Weber" },
+                "routing": { "kind": "rule", "rule": { "id": 1, "name": "Partner referrals" } },
+                "fields": [
+                    { "label": "Referred by", "value": "Litware Consulting" },
+                    { "label": "Seats", "value": "40" },
+                    { "label": "Country", "value": "Brazil" }
+                ],
+                "received_at": "2026-12-04T15:22:00Z"
+            },
+            {
+                "id": 9115,
+                "contact": {
+                    "id": 7298,
+                    "name": "Ines Duarte",
+                    "email": "ines.duarte@gmail.com",
+                    "company": null,
+                    "existing": false
+                },
+                "source": { "value": "form:2", "id": 2, "name": "Newsletter signup", "kind": "form" },
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "routing": { "kind": "fallback" },
+                "fields": [{ "label": "Topics", "value": "Product updates" }],
+                "received_at": "2026-12-04T14:10:00Z"
+            },
+            {
+                "id": 9114,
+                "contact": {
+                    "id": 7297,
+                    "name": "Tomás García",
+                    "email": "tgarcia@austintexas.gov",
+                    "company": null,
+                    "existing": false
+                },
+                "source": { "value": "form:3", "id": 3, "name": "Webinar registration", "kind": "form" },
+                "owner": { "id": 2, "name": "Priya Shah" },
+                "routing": { "kind": "rule", "rule": { "id": 4, "name": "Large public sector accounts" } },
+                "fields": [
+                    { "label": "Webinar", "value": "Data residency for CRMs" },
+                    { "label": "Industry", "value": "Public sector" },
+                    { "label": "Job title", "value": "CIO" }
+                ],
+                "received_at": "2026-12-04T12:48:00Z"
+            },
+            {
+                "id": 9113,
+                "contact": {
+                    "id": 7296,
+                    "name": "Sanne de Vries",
+                    "email": "sanne@fabrikam.nl",
+                    "company": { "id": 15, "name": "Fabrikam" },
+                    "existing": false
+                },
+                "source": { "value": "form:1", "id": 1, "name": "Demo request", "kind": "form" },
+                "owner": { "id": 5, "name": "Leo Martins" },
+                "routing": { "kind": "reassigned", "by": "Priya Shah" },
+                "fields": [
+                    { "label": "Country", "value": "Netherlands" },
+                    { "label": "Employees", "value": "320" },
+                    { "label": "Message", "value": "Speaks Dutch and Portuguese, prefers a call in the morning." }
+                ],
+                "received_at": "2026-12-04T11:30:00Z"
+            },
+            {
+                "id": 9112,
+                "contact": {
+                    "id": 1044,
+                    "name": "Peter Okafor",
+                    "email": "p.okafor@northwind.io",
+                    "company": { "id": 12, "name": "Northwind" },
+                    "existing": true
+                },
+                "source": { "value": "form:1", "id": 1, "name": "Demo request", "kind": "form" },
+                "owner": { "id": 2, "name": "Priya Shah" },
+                "routing": { "kind": "existing_owner" },
+                "fields": [
+                    { "label": "Country", "value": "United Kingdom" },
+                    { "label": "Employees", "value": "5,000" },
+                    { "label": "Message", "value": "Second team wants a separate install." }
+                ],
+                "received_at": "2026-12-04T10:05:00Z"
+            },
+            {
+                "id": 9111,
+                "contact": {
+                    "id": 7295,
+                    "name": "Noah Fischer",
+                    "email": "noah.fischer@outlook.com",
+                    "company": null,
+                    "existing": false
+                },
+                "source": { "value": "form:2", "id": 2, "name": "Newsletter signup", "kind": "form" },
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "routing": { "kind": "fallback" },
+                "fields": [{ "label": "Topics", "value": "Product updates, Events" }],
+                "received_at": "2026-12-03T22:47:00Z"
+            },
+            {
+                "id": 9110,
+                "contact": {
+                    "id": 7294,
+                    "name": "asdf asdf",
+                    "email": "asdf@mailinator.com",
+                    "company": null,
+                    "existing": false
+                },
+                "source": { "value": "form:1", "id": 1, "name": "Demo request", "kind": "form" },
+                "owner": { "id": 1, "name": "Matt Miranda" },
+                "routing": { "kind": "fallback" },
+                "fields": [
+                    { "label": "Employees", "value": "1" },
+                    { "label": "Message", "value": "test test test" }
+                ],
+                "received_at": "2026-12-03T19:02:00Z"
+            }
+        ]
+    }
+}

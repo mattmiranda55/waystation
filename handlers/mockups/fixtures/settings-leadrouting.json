@@ -1,0 +1,177 @@
+{
+    "users": [
+        { "id": 1, "name": "Matt Miranda", "team": null },
+        { "id": 2, "name": "Priya Shah", "team": "Sales EMEA" },
+        { "id": 3, "name": "Daniel Weber", "team": "Sales NA" },
+        { "id": 4, "name": "Ana Costa", "team": "Sales EMEA" },
+        { "id": 5, "name": "Leo Martins", "team": "Sales EMEA" },
+        { "id": 6, "name": "Sofia Reyes", "team": "Sales NA" }
+    ],
+    "teams": [
+        {
+            "id": 2,
+            "name": "Sales EMEA",
+            "manager": { "id": 2, "name": "Priya Shah" },
+            "members": [
+                { "id": 4, "name": "Ana Costa" },
+                { "id": 5, "name": "Leo Martins" }
+            ]
+        },
+        {
+            "id": 3,
+            "name": "Sales NA",
+            "manager": { "id": 3, "name": "Daniel Weber" },
+            "members": [{ "id": 6, "name": "Sofia Reyes" }]
+        }
+    ],
+    "fields": [
+        {
+            "value": "source",
+            "label": "Source",
+            "type": "select",
+            "options": [
+                { "value": "form:1", "label": "Demo request" },
+                { "value": "form:2", "label": "Newsletter signup" },
+                { "value": "form:3", "label": "Webinar registration" },
+                { "value": "api:1", "label": "Website chat" },
+                { "value": "api:2", "label": "Partner portal" }
+            ]
+        },
+        {
+            "value": "country",
+            "label": "Country",
+            "type": "select",
+            "options": [
+                { "value": "DE", "label": "Germany" },
+                { "value": "FR", "label": "France" },
+                { "value": "GB", "label": "United Kingdom" },
+                { "value": "ES", "label": "Spain" },
+                { "value": "PT", "label": "Portugal" },
+                { "value": "NL", "label": "Netherlands" },
+                { "value": "SE", "label": "Sweden" },
+                { "value": "US", "label": "United States" },
+                { "value": "CA", "label": "Canada" },
+                { "value": "MX", "label": "Mexico" }
+            ]
+        },
+        { "value": "employees", "label": "Employees", "type": "number", "options": [] },
+        {
+            "value": "industry",
+            "label": "Industry",
+            "type": "select",
+            "options": [
+                { "value": "software", "label": "Software" },
+                { "value": "manufacturing", "label": "Manufacturing" },
+                { "value": "healthcare", "label": "Healthcare" },
+                { "value": "finance", "label": "Financial services" },
+                { "value": "public", "label": "Public sector" },
+                { "value": "retail", "label": "Retail" }
+            ]
+        },
+        { "value": "job_title", "label": "Job title", "type": "text", "options": [] },
+        { "value": "email_domain", "label": "Email domain", "type": "text", "options": [] }
+    ],
+    "rules": [
+        {
+            "id": 1,
+            "name": "Partner referrals",
+            "active": true,
+            "match": "all",
+            "conditions": [{ "field": "source", "operator": "in", "value": ["api:2"] }],
+            "method": "fixed",
+            "team_id": null,
+            "include_manager": false,
+            "user_id": 3,
+            "leads_30d": 18,
+            "last_matched_at": "2026-12-04T15:22:00Z"
+        },
+        {
+            "id": 2,
+            "name": "EMEA demo requests",
+            "active": true,
+            "match": "all",
+            "conditions": [
+                { "field": "source", "operator": "in", "value": ["form:1", "api:1"] },
+                { "field": "country", "operator": "in", "value": ["DE", "FR", "GB", "ES", "PT", "NL", "SE"] }
+            ],
+            "method": "round_robin",
+            "team_id": 2,
+            "include_manager": false,
+            "user_id": null,
+            "leads_30d": 142,
+            "last_matched_at": "2026-12-05T09:41:00Z"
+        },
+        {
+            "id": 3,
+            "name": "North America demo requests",
+            "active": true,
+            "match": "all",
+            "conditions": [
+                { "field": "source", "operator": "in", "value": ["form:1", "api:1"] },
+                { "field": "country", "operator": "in", "value": ["US", "CA", "MX"] }
+            ],
+            "method": "round_robin",
+            "team_id": 3,
+            "include_manager": true,
+            "user_id": null,
+            "leads_30d": 96,
+            "last_matched_at": "2026-12-05T08:12:00Z"
+        },
+        {
+            "id": 4,
+            "name": "Large public sector accounts",
+            "active": true,
+            "match": "any",
+            "conditions": [
+                { "field": "industry", "operator": "in", "value": ["public"] },
+                { "field": "email_domain", "operator": "ends_with", "value": ".gov" }
+            ],
+            "method": "fixed",
+            "team_id": null,
+            "include_manager": false,
+            "user_id": 2,
+            "leads_30d": 7,
+            "last_matched_at": "2026-12-02T13:05:00Z"
+        },
+        {
+            "id": 5,
+            "name": "Webinar directors",
+            "active": false,
+            "match": "all",
+            "conditions": [
+                { "field": "source", "operator": "in", "value": ["form:3"] },
+                { "field": "job_title", "operator": "contains", "value": "Director" }
+            ],
+            "method": "fixed",
+            "team_id": null,
+            "include_manager": false,
+            "user_id": 4,
+            "leads_30d": 0,
+            "last_matched_at": "2026-10-28T16:30:00Z"
+        }
+    ],
+    "fallbackOwner": 1,
+    "fallback30d": 31,
+    "intakeUrl": "https://crm.northwind.io/api/leads",
+    "apiSources": [
+        {
+            "id": 1,
+            "name": "Website chat",
+            "key_hint": "wsk_8Qx2",
+            "created_at": "2026-09-14T10:02:00Z",
+            "created_by": "Matt Miranda",
+            "last_received_at": "2026-12-05T09:38:00Z",
+            "leads_30d": 64
+        },
+        {
+            "id": 2,
+            "name": "Partner portal",
+            "key_hint": "wsk_r7Lm",
+            "created_at": "2026-10-03T14:45:00Z",
+            "created_by": "Matt Miranda",
+            "last_received_at": "2026-12-04T15:22:00Z",
+            "leads_30d": 18
+        }
+    ],
+    "newKey": "wsk_Vb4nT9qLx2Rk7HsW3eYp8JmC1dZ6fGaQ"
+}
