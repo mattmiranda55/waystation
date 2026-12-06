@@ -9,4 +9,7 @@ var All = []db.Migration{
 	{Name: "2026_12_06_000001_create_api_tokens_table", Run: createAPITokensTable},
 	{Name: "2026_12_06_000002_create_custom_fields_table", Run: createCustomFieldsTable},
 	{Name: "2026_12_06_000003_create_companies_table", Run: createCompaniesTable},
+	{Name: "2026_12_06_000004_create_contacts_table", Run: createContactsTable},
+	{Name: "2026_12_06_000005_create_tags_tables", Run: createTagsTables},
+	{Name: "2026_12_06_000006_create_lifecycle_changes_table", Run: createLifecycleChangesTable},
 }

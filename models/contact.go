@@ -1,0 +1,68 @@
+package models
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+)
+
+type LifecycleStage string
+
+const (
+	Subscriber  LifecycleStage = "subscriber"
+	Lead        LifecycleStage = "lead"
+	MQL         LifecycleStage = "mql"
+	SQL         LifecycleStage = "sql"
+	Opportunity LifecycleStage = "opportunity"
+	Customer    LifecycleStage = "customer"
+	Evangelist  LifecycleStage = "evangelist"
+	OtherStage  LifecycleStage = "other"
+)
+
+var LifecycleStages = []LifecycleStage{Subscriber, Lead, MQL, SQL, Opportunity, Customer, Evangelist, OtherStage}
+
+type Contact struct {
+	ID              int64                   `json:"id"`
+	Email           string                  `json:"email"`
+	NormalizedEmail string                  `json:"-"`
+	Name            *string                 `json:"name"`
+	JobTitle        *string                 `json:"job_title"`
+	CompanyID       *int64                  `json:"company_id"`
+	ReportsToID     *int64                  `json:"reports_to_id"`
+	OwnerID         *int64                  `json:"owner_id"`
+	LifecycleStage  LifecycleStage          `json:"lifecycle_stage" db:",default"`
+	Source          *string                 `json:"source"`
+	CustomFields    db.JSON[map[string]any] `json:"custom_fields"`
+	CreatedAt       time.Time               `json:"created_at"`
+	UpdatedAt       time.Time               `json:"updated_at"`
+
+	Company *Company `json:"company,omitzero" model:"belongs_to"`
+	Owner   *User    `json:"owner,omitzero" model:"belongs_to"`
+	Tags    []Tag    `json:"tags" model:"belongs_to_many"`
+}
+
+type LifecycleChange struct {
+	ID        int64           `json:"id"`
+	ContactID int64           `json:"contact_id"`
+	FromStage *LifecycleStage `json:"from_stage"`
+	ToStage   LifecycleStage  `json:"to_stage"`
+	UserID    *int64          `json:"user_id"`
+	ChangedAt time.Time       `json:"changed_at"`
+}
+
+func NormalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
+func UpdateContact(contact *Contact) auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		return auth.Allow(user.CanEditAnyRecord() || owns(user, contact.OwnerID))
+	}
+}
+
+func DeleteContact(contact *Contact) auth.Ability[User] {
+	return UpdateContact(contact)
+}
