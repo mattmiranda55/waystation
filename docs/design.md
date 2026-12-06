@@ -39,7 +39,7 @@ Fonts are bundled through Fontsource, so nothing loads from a font CDN. Icons ar
 
 ## Themes
 
-Light and dark are both supported. The default follows the operating system, and the toggle at the bottom of the sidebar switches between Light, Dark and System. The choice is saved in the browser.
+Light and dark are both supported. The default follows the operating system. The sun and moon button at the bottom of the sidebar shows the current theme and switches to the other one. Once someone uses it, their choice is saved in the browser and the OS setting no longer applies.
 
 ## Navigation
 

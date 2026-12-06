@@ -99,6 +99,7 @@ const user = computed(() => page.props.auth.user);
             :min-size="14"
             :max-size="20"
             :collapsed-size="4"
+            :menu="{ ui: { content: 'max-w-64' } }"
             :ui="{ header: 'h-16', footer: 'flex-col items-stretch gap-3 border-t border-default py-3' }"
         >
             <template #header="{ collapsed }">
@@ -123,7 +124,6 @@ const user = computed(() => page.props.auth.user);
             </template>
 
             <template #footer="{ collapsed }">
-                <ThemeToggle :compact="collapsed" :class="collapsed && 'self-center'" />
                 <div v-if="user" class="flex items-center gap-2.5" :class="collapsed && 'justify-center'">
                     <UTooltip text="Your account" :content="{ side: 'right' }">
                         <Link href="/account" class="shrink-0" aria-label="Your account">
@@ -145,7 +145,10 @@ const user = computed(() => page.props.auth.user);
                         />
                     </UTooltip>
                 </div>
-                <UDashboardSidebarCollapse :class="collapsed ? 'self-center' : 'self-start'" />
+                <div class="flex items-center justify-between" :class="collapsed && 'flex-col gap-3'">
+                    <UDashboardSidebarCollapse />
+                    <ThemeToggle />
+                </div>
             </template>
         </UDashboardSidebar>
 
