@@ -54,6 +54,16 @@ Emails preview in the browser at `/mail/invite`, `/mail/reset-password`, `/mail/
 
 Each page reads its props from a JSON file in `handlers/mockups/fixtures/`, named after the page (`Contacts/Show` reads `contacts-show.json`). A route can show another state of a page by naming a variant: `Auth/ResetPassword:expired` renders `Auth/ResetPassword` with `auth-resetpassword-expired.json`. The files are embedded in the Go binary, so restart the server after editing one. When a real handler replaces a mockup, remove its route and fixture.
 
+## API docs
+
+The OpenAPI spec, the Markdown API docs and the Bruno collection are generated from the code. After changing an API route, handler, request struct or model, regenerate them and commit the result:
+
+```bash
+npm run api:docs
+```
+
+`go test ./...` fails while the committed files are out of date. See the [API docs](api.md#spec-and-collections) for where each file is served.
+
 ## Checks
 
 Run these before committing:

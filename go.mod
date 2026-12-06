@@ -5,7 +5,7 @@ go 1.27
 ignore ./node_modules
 
 require (
-	github.com/mattmiranda55/openapi-go v0.0.0
+	github.com/mattmiranda55/openapi-go v0.0.0-20261206183651-df68643a74ef
 	go.laravel.com v0.2.0
 )
 
@@ -49,5 +49,3 @@ require (
 	google.golang.org/grpc v1.83.2 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 )
-
-replace github.com/mattmiranda55/openapi-go => ../openapi-go

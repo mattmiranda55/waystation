@@ -27,6 +27,8 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Personal access tokens with scopes, a rate limit of 120 requests a minute per user, and cursor pagination on every list
 - Users have a role (admin, manager or member), a status and a timezone
 - Development seeder with an admin, a manager and a member, each with an API token
+- OpenAPI spec, Markdown docs and `llms.txt` generated from the code with [openapi-go](https://github.com/mattmiranda55/openapi-go), served under `/api/v1`, plus a Bruno collection. `npm run api:docs` regenerates them.
+- Encryption rule: AES-256 only, with `APP_CIPHER` pinned to `AES-256-GCM`, and TLS 1.3 with ML-KEM at the proxy. See Encryption in the [scope document](waystation-scope.md).
 
 ### Changed
 

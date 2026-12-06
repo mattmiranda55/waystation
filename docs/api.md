@@ -2,7 +2,25 @@
 
 Waystation has a REST API under `/api/v1`. It reads and writes the same data as the app, as the user who owns the token, with that user's role and permissions.
 
-An OpenAPI spec generated from the code, plus Bruno and Postman collections, are coming. Until then, this page is the reference.
+## Spec and collections
+
+The reference is generated from the code, so it always matches the routes, validation rules and responses:
+
+| File | Served at | In the repo |
+| --- | --- | --- |
+| OpenAPI 3.1 spec | `/api/v1/openapi.json` | `resources/api/openapi.json` |
+| Markdown pages, one per resource | `/api/v1/docs/contacts.md` and so on | `resources/api/docs/` |
+| Index for LLMs and agents | `/api/v1/docs/llms.txt`, `/api/v1/docs/llms-full.txt` | `resources/api/docs/` |
+| Bruno collection | | `docs/api/bruno/` |
+
+To try the API from a client:
+
+- **Bruno**: open `docs/api/bruno` as a collection, pick the Local development environment and add a `token` variable with one of the tokens below.
+- **Postman**: Import, then paste `http://localhost:8000/api/v1/openapi.json`. Set the collection's `bearerToken` variable.
+- **Insomnia**: Import from URL with `http://localhost:8000/api/v1/openapi.json`.
+- **HTTPie** (desktop or web app): Import, choose OpenAPI and give it the same URL.
+
+After changing a route, handler, request struct or model, run `npm run api:docs` and commit the result. `go test ./...` fails while the committed files are out of date.
 
 ## Authentication
 
