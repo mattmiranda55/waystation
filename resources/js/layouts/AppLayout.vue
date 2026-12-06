@@ -99,13 +99,19 @@ const user = computed(() => page.props.auth.user);
             :min-size="14"
             :max-size="20"
             :collapsed-size="4"
-            :menu="{ ui: { content: 'max-w-64' } }"
-            :ui="{ header: 'h-16', footer: 'flex-col items-stretch gap-3 border-t border-default py-3' }"
+            :ui="{
+                header: 'h-16',
+                footer: 'flex-col items-stretch gap-3 border-t border-default py-3',
+                content: 'max-w-64 sm:max-w-64',
+            }"
         >
             <template #header="{ collapsed }">
-                <Link href="/contacts" class="inline-flex px-1" aria-label="Waystation home">
-                    <AppLogo :size="26" :wordmark="!collapsed" />
-                </Link>
+                <div class="flex min-w-0 flex-1 items-center justify-between gap-2">
+                    <Link href="/contacts" class="inline-flex px-1" aria-label="Waystation home">
+                        <AppLogo :size="26" :wordmark="!collapsed" />
+                    </Link>
+                    <ThemeToggle v-if="!collapsed" />
+                </div>
             </template>
 
             <template #default="{ collapsed }">
@@ -145,9 +151,10 @@ const user = computed(() => page.props.auth.user);
                         />
                     </UTooltip>
                 </div>
-                <div class="flex items-center justify-between" :class="collapsed && 'flex-col gap-3'">
+                <div class="flex flex-col gap-3" :class="collapsed ? 'items-center' : 'items-start'">
+                    <!-- The collapsed header has no room beside the logo. -->
+                    <ThemeToggle v-if="collapsed" />
                     <UDashboardSidebarCollapse />
-                    <ThemeToggle />
                 </div>
             </template>
         </UDashboardSidebar>
