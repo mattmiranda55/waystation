@@ -337,6 +337,7 @@ function validateCsv(state: typeof csv.value): FormError[] {
                                     variant="ghost"
                                     size="sm"
                                     trailing-icon="i-lucide-chevron-right"
+                                    :to="`/settings/imports/${row.original.id}`"
                                     :aria-label="`View report for ${row.original.name}`"
                                 />
                             </div>
