@@ -5,6 +5,7 @@ import (
 	laravelmiddleware "go.laravel.com/middleware"
 	"go.laravel.com/routing"
 
+	"app/handlers/apispec"
 	"app/handlers/companies"
 	"app/handlers/contactnotes"
 	"app/handlers/contacts"
@@ -18,6 +19,8 @@ import (
 )
 
 func API(route *routing.Router, cfg *config.Config) {
+	route.Get("/openapi.json", apispec.Show).Name("api.openapi.show")
+
 	route.Name("api.").
 		Middleware(middleware.Authenticate{}, laravelmiddleware.ThrottlePerMinute(120)).
 		Group(func(route *routing.Router) {
