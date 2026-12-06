@@ -1,0 +1,558 @@
+{
+    "filters": { "range": "30d" },
+    "timezone": "America/New_York",
+    "dashboards": [
+        { "id": 1, "name": "Marketing overview", "widgets_count": 9 },
+        { "id": 2, "name": "Campaign review", "widgets_count": 4 },
+        { "id": 6, "name": "Board pack, Q4", "widgets_count": 5 }
+    ],
+    "email": {
+        "totals": {
+            "sent": 43837,
+            "delivered": 43477,
+            "unique_opens": 20573,
+            "unique_opens_human": 12541,
+            "unique_clicks": 3144,
+            "bounces": 360,
+            "unsubscribes": 89,
+            "complaints": 9
+        },
+        "daily": [
+            {
+                "label": "Nov 6",
+                "sent": 0,
+                "opens": 0,
+                "opens_human": 0,
+                "clicks": 0,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 7",
+                "sent": 0,
+                "opens": 0,
+                "opens_human": 0,
+                "clicks": 0,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 8",
+                "sent": 0,
+                "opens": 0,
+                "opens_human": 0,
+                "clicks": 0,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 9",
+                "sent": 0,
+                "opens": 0,
+                "opens_human": 0,
+                "clicks": 0,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 10",
+                "sent": 0,
+                "opens": 0,
+                "opens_human": 0,
+                "clicks": 0,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 11",
+                "sent": 0,
+                "opens": 0,
+                "opens_human": 0,
+                "clicks": 0,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 12",
+                "sent": 17980,
+                "opens": 5964,
+                "opens_human": 3139,
+                "clicks": 667,
+                "bounces": 147,
+                "unsubscribes": 22,
+                "complaints": 4
+            },
+            {
+                "label": "Nov 13",
+                "sent": 0,
+                "opens": 1353,
+                "opens_human": 1082,
+                "clicks": 230,
+                "bounces": 0,
+                "unsubscribes": 8,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 14",
+                "sent": 0,
+                "opens": 541,
+                "opens_human": 433,
+                "clicks": 92,
+                "bounces": 0,
+                "unsubscribes": 3,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 15",
+                "sent": 0,
+                "opens": 338,
+                "opens_human": 271,
+                "clicks": 58,
+                "bounces": 0,
+                "unsubscribes": 2,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 16",
+                "sent": 0,
+                "opens": 203,
+                "opens_human": 162,
+                "clicks": 35,
+                "bounces": 0,
+                "unsubscribes": 1,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 17",
+                "sent": 0,
+                "opens": 135,
+                "opens_human": 108,
+                "clicks": 23,
+                "bounces": 0,
+                "unsubscribes": 1,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 18",
+                "sent": 0,
+                "opens": 101,
+                "opens_human": 81,
+                "clicks": 17,
+                "bounces": 0,
+                "unsubscribes": 1,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 19",
+                "sent": 0,
+                "opens": 68,
+                "opens_human": 54,
+                "clicks": 12,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 20",
+                "sent": 0,
+                "opens": 68,
+                "opens_human": 54,
+                "clicks": 12,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 21",
+                "sent": 0,
+                "opens": 34,
+                "opens_human": 27,
+                "clicks": 6,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 22",
+                "sent": 0,
+                "opens": 0,
+                "opens_human": 0,
+                "clicks": 0,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 23",
+                "sent": 0,
+                "opens": 0,
+                "opens_human": 0,
+                "clicks": 0,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 24",
+                "sent": 0,
+                "opens": 0,
+                "opens_human": 0,
+                "clicks": 0,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 25",
+                "sent": 0,
+                "opens": 0,
+                "opens_human": 0,
+                "clicks": 0,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 26",
+                "sent": 0,
+                "opens": 0,
+                "opens_human": 0,
+                "clicks": 0,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 27",
+                "sent": 6211,
+                "opens": 2409,
+                "opens_human": 1268,
+                "clicks": 425,
+                "bounces": 51,
+                "unsubscribes": 8,
+                "complaints": 1
+            },
+            {
+                "label": "Nov 28",
+                "sent": 0,
+                "opens": 547,
+                "opens_human": 437,
+                "clicks": 147,
+                "bounces": 0,
+                "unsubscribes": 3,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 29",
+                "sent": 0,
+                "opens": 219,
+                "opens_human": 175,
+                "clicks": 59,
+                "bounces": 0,
+                "unsubscribes": 1,
+                "complaints": 0
+            },
+            {
+                "label": "Nov 30",
+                "sent": 0,
+                "opens": 137,
+                "opens_human": 109,
+                "clicks": 37,
+                "bounces": 0,
+                "unsubscribes": 1,
+                "complaints": 0
+            },
+            {
+                "label": "Dec 1",
+                "sent": 18240,
+                "opens": 5670,
+                "opens_human": 3007,
+                "clicks": 784,
+                "bounces": 150,
+                "unsubscribes": 22,
+                "complaints": 4
+            },
+            {
+                "label": "Dec 2",
+                "sent": 0,
+                "opens": 1323,
+                "opens_human": 1058,
+                "clicks": 278,
+                "bounces": 0,
+                "unsubscribes": 8,
+                "complaints": 0
+            },
+            {
+                "label": "Dec 3",
+                "sent": 0,
+                "opens": 548,
+                "opens_human": 439,
+                "clicks": 116,
+                "bounces": 0,
+                "unsubscribes": 3,
+                "complaints": 0
+            },
+            {
+                "label": "Dec 4",
+                "sent": 0,
+                "opens": 344,
+                "opens_human": 276,
+                "clicks": 73,
+                "bounces": 0,
+                "unsubscribes": 2,
+                "complaints": 0
+            },
+            {
+                "label": "Dec 5",
+                "sent": 1406,
+                "opens": 571,
+                "opens_human": 361,
+                "clicks": 73,
+                "bounces": 12,
+                "unsubscribes": 3,
+                "complaints": 0
+            }
+        ],
+        "campaigns": [
+            {
+                "id": 35,
+                "name": "Webinar reminder: data residency",
+                "status": "sending",
+                "sent_at": "2026-12-05T15:00:00Z",
+                "sent": 1406,
+                "open_rate": 0.214,
+                "click_rate": 0.031,
+                "bounces": 12,
+                "unsubscribes": 3
+            },
+            {
+                "id": 31,
+                "name": "Q4 product update",
+                "status": "sent",
+                "sent_at": "2026-12-01T14:00:00Z",
+                "sent": 18240,
+                "open_rate": 0.278,
+                "click_rate": 0.072,
+                "bounces": 150,
+                "unsubscribes": 36
+            },
+            {
+                "id": 29,
+                "name": "Black Friday pricing",
+                "status": "sent",
+                "sent_at": "2026-11-27T13:00:00Z",
+                "sent": 6211,
+                "open_rate": 0.352,
+                "click_rate": 0.118,
+                "bounces": 51,
+                "unsubscribes": 14
+            },
+            {
+                "id": 30,
+                "name": "November newsletter",
+                "status": "sent",
+                "sent_at": "2026-11-12T14:00:00Z",
+                "sent": 17980,
+                "open_rate": 0.301,
+                "click_rate": 0.064,
+                "bounces": 147,
+                "unsubscribes": 36
+            }
+        ]
+    },
+    "audience": {
+        "totals": { "contacts": 214386, "added": 3604, "removed": 212, "joined": 4851, "left": 2701 },
+        "contacts": [
+            { "label": "Nov 6", "contacts": 211086 },
+            { "label": "Nov 7", "contacts": 211184 },
+            { "label": "Nov 8", "contacts": 211288 },
+            { "label": "Nov 9", "contacts": 211398 },
+            { "label": "Nov 10", "contacts": 211488 },
+            { "label": "Nov 11", "contacts": 211584 },
+            { "label": "Nov 12", "contacts": 211686 },
+            { "label": "Nov 13", "contacts": 211948 },
+            { "label": "Nov 14", "contacts": 212028 },
+            { "label": "Nov 15", "contacts": 212114 },
+            { "label": "Nov 16", "contacts": 212206 },
+            { "label": "Nov 17", "contacts": 212304 },
+            { "label": "Nov 18", "contacts": 212408 },
+            { "label": "Nov 19", "contacts": 212518 },
+            { "label": "Nov 20", "contacts": 212813 },
+            { "label": "Nov 21", "contacts": 212909 },
+            { "label": "Nov 22", "contacts": 213011 },
+            { "label": "Nov 23", "contacts": 213119 },
+            { "label": "Nov 24", "contacts": 213199 },
+            { "label": "Nov 25", "contacts": 213285 },
+            { "label": "Nov 26", "contacts": 213377 },
+            { "label": "Nov 27", "contacts": 213475 },
+            { "label": "Nov 28", "contacts": 213579 },
+            { "label": "Nov 29", "contacts": 213689 },
+            { "label": "Nov 30", "contacts": 213779 },
+            { "label": "Dec 1", "contacts": 213875 },
+            { "label": "Dec 2", "contacts": 214105 },
+            { "label": "Dec 3", "contacts": 214213 },
+            { "label": "Dec 4", "contacts": 214293 },
+            { "label": "Dec 5", "contacts": 214386 }
+        ],
+        "listGrowth": {
+            "categories": [
+                { "key": "list_6", "label": "Product updates (Sendy)" },
+                { "key": "segment_9", "label": "Never opened, 6 months" },
+                { "key": "segment_8", "label": "Customers, all plans" },
+                { "key": "segment_5", "label": "Engaged EU leads" }
+            ],
+            "rows": [
+                { "label": "Nov 6", "list_6": 9550, "segment_9": 4812, "segment_8": 3785, "segment_5": 1212 },
+                { "label": "Nov 9", "list_6": 9590, "segment_9": 4890, "segment_8": 3800, "segment_5": 1226 },
+                { "label": "Nov 16", "list_6": 9660, "segment_9": 4700, "segment_8": 3826, "segment_5": 1251 },
+                { "label": "Nov 23", "list_6": 9720, "segment_9": 5010, "segment_8": 3861, "segment_5": 1240 },
+                { "label": "Nov 30", "list_6": 9800, "segment_9": 5150, "segment_8": 3890, "segment_5": 1262 },
+                { "label": "Dec 5", "list_6": 9870, "segment_9": 5236, "segment_8": 3912, "segment_5": 1284 }
+            ]
+        },
+        "lists": [
+            {
+                "id": 3,
+                "kind": "list",
+                "name": "Newsletter (Sendy)",
+                "start": 27550,
+                "end": 28410,
+                "joined": 1240,
+                "left": 380
+            },
+            {
+                "id": 6,
+                "kind": "list",
+                "name": "Product updates (Sendy)",
+                "start": 9550,
+                "end": 9870,
+                "joined": 610,
+                "left": 290
+            },
+            {
+                "id": 9,
+                "kind": "segment",
+                "name": "Never opened, 6 months",
+                "start": 4812,
+                "end": 5236,
+                "joined": 1912,
+                "left": 1488
+            },
+            {
+                "id": 8,
+                "kind": "segment",
+                "name": "Customers, all plans",
+                "start": 3785,
+                "end": 3912,
+                "joined": 148,
+                "left": 21
+            },
+            {
+                "id": 5,
+                "kind": "segment",
+                "name": "Engaged EU leads",
+                "start": 1212,
+                "end": 1284,
+                "joined": 402,
+                "left": 330
+            },
+            {
+                "id": 4,
+                "kind": "list",
+                "name": "Webinar: data residency",
+                "start": 320,
+                "end": 412,
+                "joined": 96,
+                "left": 4
+            },
+            {
+                "id": 7,
+                "kind": "list",
+                "name": "Trade show: SaaStr Europa",
+                "start": 0,
+                "end": 233,
+                "joined": 233,
+                "left": 0
+            },
+            {
+                "id": 10,
+                "kind": "segment",
+                "name": "Trial signups, no sequence",
+                "start": 74,
+                "end": 96,
+                "joined": 210,
+                "left": 188
+            }
+        ]
+    },
+    "reps": {
+        "teams": [
+            { "id": 1, "name": "Sales EMEA", "manager": { "id": 2, "name": "Priya Shah" } },
+            { "id": 2, "name": "Sales NA", "manager": { "id": 3, "name": "Daniel Weber" } }
+        ],
+        "reps": [
+            {
+                "id": 2,
+                "name": "Priya Shah",
+                "team_id": 1,
+                "emails_sent": 312,
+                "replies": 41,
+                "tasks_completed": 58,
+                "leads_worked": 37
+            },
+            {
+                "id": 4,
+                "name": "Ana Costa",
+                "team_id": 1,
+                "emails_sent": 846,
+                "replies": 97,
+                "tasks_completed": 132,
+                "leads_worked": 118
+            },
+            {
+                "id": 5,
+                "name": "Leo Martins",
+                "team_id": 1,
+                "emails_sent": 712,
+                "replies": 66,
+                "tasks_completed": 104,
+                "leads_worked": 96
+            },
+            {
+                "id": 3,
+                "name": "Daniel Weber",
+                "team_id": 2,
+                "emails_sent": 268,
+                "replies": 29,
+                "tasks_completed": 47,
+                "leads_worked": 31
+            },
+            {
+                "id": 6,
+                "name": "Sofia Reyes",
+                "team_id": 2,
+                "emails_sent": 904,
+                "replies": 112,
+                "tasks_completed": 141,
+                "leads_worked": 127
+            }
+        ]
+    },
+    "funnel": {
+        "stages": [
+            { "stage": "subscriber", "entered": 2940, "converted": 612, "median_days": 41 },
+            { "stage": "lead", "entered": 1184, "converted": 402, "median_days": 12 },
+            { "stage": "mql", "entered": 455, "converted": 168, "median_days": 9 },
+            { "stage": "sql", "entered": 172, "converted": 88, "median_days": 6 },
+            { "stage": "opportunity", "entered": 91, "converted": 31, "median_days": 23 },
+            { "stage": "customer", "entered": 34, "converted": null, "median_days": null }
+        ],
+        "lead_to_customer_days": 50
+    }
+}

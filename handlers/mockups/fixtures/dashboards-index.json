@@ -1,0 +1,60 @@
+{
+    "mine": [
+        {
+            "id": 1,
+            "name": "Marketing overview",
+            "widgets_count": 9,
+            "owner": { "id": 1, "name": "Matt Miranda" },
+            "sharing": "everyone",
+            "team": null,
+            "updated_at": "2026-12-04T16:20:00Z"
+        },
+        {
+            "id": 2,
+            "name": "Campaign review",
+            "widgets_count": 4,
+            "owner": { "id": 1, "name": "Matt Miranda" },
+            "sharing": "private",
+            "team": null,
+            "updated_at": "2026-11-28T10:05:00Z"
+        },
+        {
+            "id": 6,
+            "name": "Board pack, Q4",
+            "widgets_count": 5,
+            "owner": { "id": 1, "name": "Matt Miranda" },
+            "sharing": "private",
+            "team": null,
+            "updated_at": "2026-11-15T09:40:00Z"
+        }
+    ],
+    "shared": [
+        {
+            "id": 3,
+            "name": "Sales EMEA weekly",
+            "widgets_count": 6,
+            "owner": { "id": 2, "name": "Priya Shah" },
+            "sharing": "team",
+            "team": { "id": 1, "name": "Sales EMEA" },
+            "updated_at": "2026-12-03T08:15:00Z"
+        },
+        {
+            "id": 4,
+            "name": "Sales NA pipeline",
+            "widgets_count": 5,
+            "owner": { "id": 3, "name": "Daniel Weber" },
+            "sharing": "team",
+            "team": { "id": 2, "name": "Sales NA" },
+            "updated_at": "2026-12-02T21:30:00Z"
+        },
+        {
+            "id": 5,
+            "name": "Lifecycle funnel",
+            "widgets_count": 3,
+            "owner": { "id": 2, "name": "Priya Shah" },
+            "sharing": "everyone",
+            "team": null,
+            "updated_at": "2026-11-20T14:00:00Z"
+        }
+    ]
+}
