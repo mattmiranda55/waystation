@@ -125,11 +125,7 @@ function createEndpoint() {
 
     <SettingsLayout>
         <div>
-            <SettingsSection
-                title="Incoming sources"
-                description="Other systems that send email report bounces, complaints and unsubscribes here. Incoming events only add suppressions. They never remove one."
-                stacked
-            >
+            <SettingsSection title="Incoming sources" stacked>
                 <template #actions>
                     <UButton label="Add source" icon="i-lucide-plus" @click="openSource" />
                 </template>
@@ -248,11 +244,7 @@ function createEndpoint() {
                 </div>
             </SettingsSection>
 
-            <SettingsSection
-                title="Outgoing endpoints"
-                description="Waystation sends signed events to these URLs. An event never goes back to the source it came from."
-                stacked
-            >
+            <SettingsSection title="Outgoing endpoints" stacked>
                 <template #actions>
                     <UButton label="Add endpoint" icon="i-lucide-plus" @click="openEndpoint" />
                 </template>
