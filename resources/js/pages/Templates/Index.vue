@@ -8,6 +8,7 @@ import SortHeader from '@/components/SortHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { useConfirm } from '@/lib/confirm';
 import { formatDateTime, plural } from '@/lib/format';
+import { useCanManageMarketing } from '@/lib/roles';
 
 interface Template {
     id: number;
@@ -19,6 +20,7 @@ interface Template {
     updated_by: { id: number; name: string } | null;
 }
 
+const canManage = useCanManageMarketing();
 const props = defineProps<{
     filters: { search: string };
     templates: Template[];
@@ -102,7 +104,7 @@ function actions(template: Template): DropdownMenuItem[] {
 
     <PageHeader title="Templates">
         <template #actions>
-            <UButton label="New template" icon="i-lucide-plus" to="/templates/create" />
+            <UButton v-if="canManage" label="New template" icon="i-lucide-plus" to="/templates/create" />
         </template>
     </PageHeader>
 
@@ -125,11 +127,13 @@ function actions(template: Template): DropdownMenuItem[] {
 
                 <template #name-cell="{ row }">
                     <Link
+                        v-if="canManage"
                         :href="`/templates/${row.original.id}/edit`"
                         class="font-medium text-highlighted hover:underline"
                     >
                         {{ row.original.name }}
                     </Link>
+                    <span v-else class="font-medium text-highlighted">{{ row.original.name }}</span>
                 </template>
                 <template #subject-cell="{ row }">
                     <span class="text-muted">{{ row.original.subject }}</span>
@@ -147,7 +151,7 @@ function actions(template: Template): DropdownMenuItem[] {
                     </div>
                 </template>
                 <template #actions-cell="{ row }">
-                    <div class="flex justify-end">
+                    <div v-if="canManage" class="flex justify-end">
                         <UDropdownMenu
                             :items="actions(row.original)"
                             :content="{ align: 'end' }"
@@ -177,7 +181,13 @@ function actions(template: Template): DropdownMenuItem[] {
                     </div>
                     <div v-else class="flex flex-col items-center gap-3 py-6">
                         <p class="text-sm text-muted">No templates yet. Campaigns need one before they can send.</p>
-                        <UButton label="New template" icon="i-lucide-plus" size="sm" to="/templates/create" />
+                        <UButton
+                            v-if="canManage"
+                            label="New template"
+                            icon="i-lucide-plus"
+                            size="sm"
+                            to="/templates/create"
+                        />
                     </div>
                 </template>
             </UTable>

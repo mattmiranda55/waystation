@@ -31,3 +31,7 @@ func Manager(_ *factory.Faker, user *models.User) {
 func Deactivated(_ *factory.Faker, user *models.User) {
 	user.Status = models.Deactivated
 }
+
+func Marketing(_ *factory.Faker, user *models.User) {
+	user.Role = models.Marketing
+}

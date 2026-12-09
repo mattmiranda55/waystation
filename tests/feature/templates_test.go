@@ -17,7 +17,7 @@ import (
 func TestPeopleCreateAndEditTemplates(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(factories.Marketing))
 	as := client.ActingAs(&user)
 
 	as.Get("/templates/create").AssertProp("template.id", nil).AssertProp("testRecipients", []any{user.Email})
@@ -51,7 +51,7 @@ func TestTestSendsUseSampleData(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
 	emails := mailtest.New(client)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(factories.Marketing))
 	company := client.Create(factories.Company, func(company *models.Company) { company.Name = "Contoso" })
 	client.Create(factories.Contact.State(factories.AtCompany(company)), func(contact *models.Contact) {
 		contact.Name = new("Dana Kim")

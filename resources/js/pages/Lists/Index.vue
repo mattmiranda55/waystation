@@ -7,6 +7,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDate, formatNumber, plural } from '@/lib/format';
+import { useCanManageMarketing } from '@/lib/roles';
 
 interface AudienceList {
     id: number;
@@ -20,6 +21,7 @@ interface AudienceList {
     updated_at: string;
 }
 
+const canManage = useCanManageMarketing();
 const props = defineProps<{ lists: AudienceList[] }>();
 
 const tab = ref('all');
@@ -98,14 +100,16 @@ function createList() {
         :description="`${plural(tabs[1].badge, 'list')}, ${plural(tabs[2].badge, 'segment')}`"
     >
         <template #actions>
-            <UButton
-                label="New list"
-                icon="i-lucide-list-plus"
-                color="neutral"
-                variant="outline"
-                @click="newListOpen = true"
-            />
-            <UButton label="New segment" icon="i-lucide-filter" to="/segments/create" />
+            <template v-if="canManage">
+                <UButton
+                    label="New list"
+                    icon="i-lucide-list-plus"
+                    color="neutral"
+                    variant="outline"
+                    @click="newListOpen = true"
+                />
+                <UButton label="New segment" icon="i-lucide-filter" to="/segments/create" />
+            </template>
         </template>
     </PageHeader>
 
@@ -129,9 +133,14 @@ function createList() {
                 <template #updated_at-header="{ column }"><SortHeader :column="column" label="Updated" /></template>
 
                 <template #name-cell="{ row }">
-                    <Link :href="href(row.original)" class="font-medium text-highlighted hover:underline">
+                    <Link
+                        v-if="row.original.kind === 'static' || canManage"
+                        :href="href(row.original)"
+                        class="font-medium text-highlighted hover:underline"
+                    >
                         {{ row.original.name }}
                     </Link>
+                    <span v-else class="font-medium text-highlighted">{{ row.original.name }}</span>
                     <p v-if="row.original.description" class="max-w-md truncate text-xs text-muted">
                         {{ row.original.description }}
                     </p>
@@ -192,11 +201,23 @@ function createList() {
                     </div>
                     <div v-else-if="tab === 'segment'" class="flex flex-col items-center gap-3">
                         <p class="text-sm text-muted">No segments yet.</p>
-                        <UButton label="New segment" icon="i-lucide-filter" size="sm" to="/segments/create" />
+                        <UButton
+                            v-if="canManage"
+                            label="New segment"
+                            icon="i-lucide-filter"
+                            size="sm"
+                            to="/segments/create"
+                        />
                     </div>
                     <div v-else class="flex flex-col items-center gap-3">
                         <p class="text-sm text-muted">No static lists yet.</p>
-                        <UButton label="New list" icon="i-lucide-list-plus" size="sm" @click="newListOpen = true" />
+                        <UButton
+                            v-if="canManage"
+                            label="New list"
+                            icon="i-lucide-list-plus"
+                            size="sm"
+                            @click="newListOpen = true"
+                        />
                     </div>
                 </template>
             </UTable>

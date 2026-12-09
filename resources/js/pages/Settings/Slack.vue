@@ -233,7 +233,7 @@ const peopleColumns: TableColumn<Person>[] = [
     { id: 'user', header: 'Waystation user' },
 ];
 
-const roles: Record<Role, string> = { admin: 'Admin', manager: 'Manager', member: 'Member' };
+const roles: Record<Role, string> = { admin: 'Admin', manager: 'Manager', marketing: 'Marketing', member: 'Member' };
 
 const refreshing = ref(false);
 

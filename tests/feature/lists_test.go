@@ -18,7 +18,7 @@ import (
 func TestPeopleCreateStaticListsAndAddContactsByEmail(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(factories.Marketing))
 	known := client.Create(factories.Contact, func(contact *models.Contact) {
 		contact.Email = "dana@contoso.com"
 		contact.NormalizedEmail = contact.Email
@@ -61,7 +61,7 @@ func TestPeopleCreateStaticListsAndAddContactsByEmail(t *testing.T) {
 func TestRemovingContactsFromAListKeepsTheHistory(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(factories.Marketing))
 	list := client.Create(factories.List, func(list *models.List) { list.OwnerID = user.ID })
 	contacts := client.CreateMany(3, factories.Contact.State(factories.ContactOwnedBy(user)))
 	ids := []int64{contacts[0].ID, contacts[1].ID, contacts[2].ID}
@@ -90,27 +90,32 @@ func TestRemovingContactsFromAListKeepsTheHistory(t *testing.T) {
 	}
 }
 
-func TestMembersOnlyChangeTheirOwnLists(t *testing.T) {
+func TestMembersViewListsButDontChangeThem(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
 	member := client.Create(factories.User)
 	theirs := client.Create(factories.List, func(list *models.List) { list.OwnerID = member.ID })
-	other := client.Create(factories.List)
 	contact := client.Create(factories.Contact)
 	as := client.ActingAs(&member)
 
-	as.Post("/lists/"+itoa(other.ID)+"/members", url.Values{"contacts[]": {itoa(contact.ID)}}).AssertForbidden()
-	as.Get("/contacts").AssertProp("lists", []any{map[string]any{"id": float64(theirs.ID), "name": theirs.Name}})
+	as.Get("/lists/" + itoa(theirs.ID)).AssertOK()
+	as.Post("/lists/"+itoa(theirs.ID)+"/members", url.Values{"contacts[]": {itoa(contact.ID)}}).AssertForbidden()
+	as.Post("/lists", url.Values{"name": {"Mine"}}).AssertForbidden()
+	as.Get("/segments/create").AssertForbidden()
+	as.Post("/campaigns", nil).AssertForbidden()
+	as.Get("/templates/create").AssertForbidden()
+	as.Post("/suppressions", url.Values{"emails[]": {"a@example.com"}, "reason": {"manual"}}).AssertForbidden()
+	as.Get("/contacts").AssertProp("lists", []any{})
 
-	manager := client.Create(factories.User.State(factories.Manager))
-	client.ActingAs(&manager).Post("/lists/"+itoa(other.ID)+"/members", url.Values{"contacts[]": {itoa(contact.ID)}}).
-		AssertFlash("toast.title", "Added 1 contact to "+other.Name)
+	marketer := client.Create(factories.User.State(factories.Marketing))
+	client.ActingAs(&marketer).Post("/lists/"+itoa(theirs.ID)+"/members", url.Values{"contacts[]": {itoa(contact.ID)}}).
+		AssertFlash("toast.title", "Added 1 contact to "+theirs.Name)
 }
 
 func TestSegmentsKeepTheirMembersInLineWithTheirRules(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(factories.Marketing))
 	partner := client.Create(factories.Tag, func(tag *models.Tag) { tag.Name = "Partner" })
 	customer := client.Create(factories.Contact, func(contact *models.Contact) { contact.LifecycleStage = models.Customer })
 	tagged := client.Create(factories.Contact, func(contact *models.Contact) { contact.LifecycleStage = models.Lead })
@@ -158,7 +163,7 @@ func TestSegmentsKeepTheirMembersInLineWithTheirRules(t *testing.T) {
 func TestSegmentsNeedCompleteConditions(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(factories.Marketing))
 	as := client.ActingAs(&user)
 
 	as.PostJSON("/segments", map[string]any{
@@ -178,7 +183,8 @@ func TestSegmentsNeedCompleteConditions(t *testing.T) {
 		list.Kind = models.SegmentList
 		list.Rules = new(db.NewJSON(models.SegmentRules{Match: models.MatchAll, Groups: []models.ConditionGroup{}}))
 	})
-	as.PatchJSON("/segments/"+itoa(segment.ID), map[string]any{"name": "Theirs", "match": "all", "groups": []any{}}).
+	member := client.Create(factories.User)
+	client.ActingAs(&member).PatchJSON("/segments/"+itoa(segment.ID), map[string]any{"name": "Theirs", "match": "all", "groups": []any{}}).
 		AssertForbidden()
 }
 
@@ -193,18 +199,19 @@ func assertMembers(t *testing.T, ctx context.Context, listID int64, want ...int6
 	}
 }
 
-func TestOwnersRenameAndDeleteTheirLists(t *testing.T) {
+func TestMarketingRenamesAndDeletesLists(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
+	marketer := client.Create(factories.User.State(factories.Marketing))
 	member := client.Create(factories.User)
 	theirs := client.Create(factories.List, func(list *models.List) { list.Name, list.OwnerID = "Trade show", member.ID })
 	other := client.Create(factories.List)
-	as := client.ActingAs(&member).From("/lists/" + itoa(theirs.ID))
+	as := client.ActingAs(&marketer).From("/lists/" + itoa(theirs.ID))
 
 	as.PutJSON("/lists/"+itoa(theirs.ID), map[string]any{"name": ""}).AssertInvalidMessage("name", "Enter a name for the list.")
 	as.PutJSON("/lists/"+itoa(theirs.ID), map[string]any{"name": " Trade show 2026 "}).AssertFlash("toast.title", "List renamed")
-	as.PutJSON("/lists/"+itoa(other.ID), map[string]any{"name": "Mine now"}).AssertForbidden()
-	as.Delete("/lists/" + itoa(other.ID)).AssertForbidden()
+	client.ActingAs(&member).PutJSON("/lists/"+itoa(other.ID), map[string]any{"name": "Mine now"}).AssertForbidden()
+	client.ActingAs(&member).Delete("/lists/" + itoa(theirs.ID)).AssertForbidden()
 
 	renamed, err := model.Find[models.List](client.Context(), theirs.ID)
 	if err != nil || renamed.Name != "Trade show 2026" {

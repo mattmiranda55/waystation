@@ -32,7 +32,7 @@ func (f *NewInvite) Rules() validation.Rules {
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
 		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255),
 			rule.Message(rule.Unique("users", "email"), "Someone with this email already has an account.")),
-		rule.Field(&f.Role, rule.Required, rule.In(models.Admin, models.Manager, models.Member)),
+		rule.Field(&f.Role, rule.Required, rule.In(models.Admin, models.Manager, models.Marketing, models.Member)),
 		rule.Field(&f.ManagerID, rule.Exists("users", "id")),
 	)
 }

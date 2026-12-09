@@ -14,6 +14,7 @@ import { useConfirm } from '@/lib/confirm';
 import { formatDate, formatDateTime, formatNumber, lifecycleStages, plural } from '@/lib/format';
 import { useServerTable } from '@/lib/serverTable';
 import type { LifecycleStage, Paginated } from '@/types';
+import { useCanManageMarketing } from '@/lib/roles';
 
 interface Member {
     id: number;
@@ -34,6 +35,7 @@ interface MembershipEvent {
     at: string;
 }
 
+const canManage = useCanManageMarketing();
 const props = defineProps<{
     filters: { search: string };
     list: {
@@ -214,10 +216,12 @@ function appendEmails(emails: string[]) {
                 variant="outline"
                 @click="exportOpen = true"
             />
-            <UButton label="Add contacts" icon="i-lucide-user-plus" @click="addOpen = true" />
-            <UDropdownMenu :items="listActions" :content="{ align: 'end' }">
-                <UButton icon="i-lucide-ellipsis" color="neutral" variant="outline" aria-label="More actions" />
-            </UDropdownMenu>
+            <template v-if="canManage">
+                <UButton label="Add contacts" icon="i-lucide-user-plus" @click="addOpen = true" />
+                <UDropdownMenu :items="listActions" :content="{ align: 'end' }">
+                    <UButton icon="i-lucide-ellipsis" color="neutral" variant="outline" aria-label="More actions" />
+                </UDropdownMenu>
+            </template>
         </template>
     </PageHeader>
 
@@ -356,7 +360,13 @@ function appendEmails(emails: string[]) {
                         </div>
                         <div v-else class="flex flex-col items-center gap-3">
                             <p class="text-sm text-muted">This list has no members yet.</p>
-                            <UButton label="Add contacts" icon="i-lucide-user-plus" size="sm" @click="addOpen = true" />
+                            <UButton
+                                v-if="canManage"
+                                label="Add contacts"
+                                icon="i-lucide-user-plus"
+                                size="sm"
+                                @click="addOpen = true"
+                            />
                         </div>
                     </template>
                 </UTable>

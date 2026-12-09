@@ -210,7 +210,7 @@ function appendEmails(emails: string[]) {
                 variant="outline"
                 @click="exportOpen = true"
             />
-            <UButton label="Add suppressions" icon="i-lucide-plus" @click="addOpen = true" />
+            <UButton v-if="canRemove" label="Add suppressions" icon="i-lucide-plus" @click="addOpen = true" />
         </template>
     </PageHeader>
 
@@ -293,7 +293,7 @@ function appendEmails(emails: string[]) {
                 />
                 <span v-else class="flex items-center gap-1.5 px-2 text-xs text-muted">
                     <UIcon name="i-lucide-lock" class="size-3.5" />
-                    Only managers and admins can remove addresses
+                    Only admins, managers and marketing can remove addresses
                 </span>
                 <UButton
                     label="Export"
@@ -395,7 +395,13 @@ function appendEmails(emails: string[]) {
                             No suppressed addresses yet. Bounces, complaints and unsubscribes are added here
                             automatically.
                         </p>
-                        <UButton label="Add suppressions" icon="i-lucide-plus" size="sm" @click="addOpen = true" />
+                        <UButton
+                            v-if="canRemove"
+                            label="Add suppressions"
+                            icon="i-lucide-plus"
+                            size="sm"
+                            @click="addOpen = true"
+                        />
                     </div>
                 </template>
             </UTable>

@@ -267,7 +267,7 @@ func TestCampaignReportsDuplicatesAndCancelledSends(t *testing.T) {
 	client.WithHeader("User-Agent", "Mozilla/5.0").Get("/o/" + recipients[0].Token).AssertOK()
 	client.WithoutRedirects().Get("/c/" + recipients[0].Token + "/1").AssertFound()
 
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(factories.Marketing))
 	as := client.ActingAs(&user)
 	path := "/campaigns/" + itoa(campaign.ID)
 

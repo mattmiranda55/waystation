@@ -2471,7 +2471,8 @@
             "enum": [
               "admin",
               "manager",
-              "member"
+              "member",
+              "marketing"
             ]
           },
           "status": {
@@ -2874,7 +2875,8 @@
             "enum": [
               "admin",
               "manager",
-              "member"
+              "member",
+              "marketing"
             ]
           },
           "status": {

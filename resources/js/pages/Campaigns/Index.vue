@@ -10,6 +10,7 @@ import SortHeader from '@/components/SortHeader.vue';
 import { formatDateTime, formatNumber, formatPercent } from '@/lib/format';
 import { useServerTable } from '@/lib/serverTable';
 import type { Paginated } from '@/types';
+import { useCanManageMarketing } from '@/lib/roles';
 
 interface Campaign {
     id: number;
@@ -29,6 +30,7 @@ interface Campaign {
 
 type StatusFilter = 'all' | CampaignStatus;
 
+const canManage = useCanManageMarketing();
 const props = defineProps<{
     filters: { status: StatusFilter; search: string; sort: string };
     counts: Record<StatusFilter, number>;
@@ -99,7 +101,9 @@ function newCampaign() {
 }
 
 function href(campaign: Campaign) {
-    return campaign.status === 'draft' ? `/campaigns/${campaign.id}/edit` : `/campaigns/${campaign.id}`;
+    return campaign.status === 'draft' && canManage.value
+        ? `/campaigns/${campaign.id}/edit`
+        : `/campaigns/${campaign.id}`;
 }
 
 function clearFilters() {
@@ -113,7 +117,7 @@ function clearFilters() {
 
     <PageHeader title="Campaigns">
         <template #actions>
-            <UButton label="New campaign" icon="i-lucide-plus" @click="newCampaign" />
+            <UButton v-if="canManage" label="New campaign" icon="i-lucide-plus" @click="newCampaign" />
         </template>
     </PageHeader>
 
@@ -212,7 +216,13 @@ function clearFilters() {
                     </div>
                     <div v-else class="flex flex-col items-center gap-3">
                         <p class="text-sm text-muted">No campaigns yet. Create one to send to a list or segment.</p>
-                        <UButton label="New campaign" icon="i-lucide-plus" size="sm" @click="newCampaign" />
+                        <UButton
+                            v-if="canManage"
+                            label="New campaign"
+                            icon="i-lucide-plus"
+                            size="sm"
+                            @click="newCampaign"
+                        />
                     </div>
                 </template>
             </UTable>

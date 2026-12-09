@@ -117,7 +117,7 @@ function remove() {
             />
             <p v-else class="flex items-center gap-1.5 text-sm text-muted">
                 <UIcon name="i-lucide-lock" class="size-4" />
-                Only managers and admins can remove addresses.
+                Only admins, managers and marketing can remove addresses.
             </p>
         </template>
     </PageHeader>

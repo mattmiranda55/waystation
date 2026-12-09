@@ -12,6 +12,7 @@ import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDateTime, formatNumber, formatPercent, plural, ratio } from '@/lib/format';
 import { useServerTable } from '@/lib/serverTable';
 import type { Paginated, Tone } from '@/types';
+import { useCanManageMarketing } from '@/lib/roles';
 
 type DeliveryStatus =
     | 'queued'
@@ -35,6 +36,7 @@ interface Recipient {
     detail: string | null;
 }
 
+const canManage = useCanManageMarketing();
 const props = defineProps<{
     campaign: {
         id: number;
@@ -225,6 +227,7 @@ const exportOpen = ref(false);
         </template>
         <template #actions>
             <UButton
+                v-if="canManage"
                 label="Edit template"
                 icon="i-lucide-file-code-2"
                 color="neutral"
@@ -232,14 +235,21 @@ const exportOpen = ref(false);
                 :to="`/templates/${campaign.template.id}/edit`"
             />
             <UButton
-                v-if="scheduled"
+                v-if="scheduled && canManage"
                 label="Cancel send"
                 icon="i-lucide-calendar-x"
                 color="neutral"
                 variant="outline"
                 @click="cancelOpen = true"
             />
-            <UButton label="Duplicate" icon="i-lucide-copy" color="neutral" variant="outline" @click="duplicate" />
+            <UButton
+                v-if="canManage"
+                label="Duplicate"
+                icon="i-lucide-copy"
+                color="neutral"
+                variant="outline"
+                @click="duplicate"
+            />
             <UButton
                 v-if="!scheduled"
                 label="Export recipients"
@@ -346,9 +356,14 @@ const exportOpen = ref(false);
                 <div>
                     <dt class="text-xs text-muted">Template</dt>
                     <dd>
-                        <Link :href="`/templates/${campaign.template.id}/edit`" class="text-primary hover:underline">
+                        <Link
+                            v-if="canManage"
+                            :href="`/templates/${campaign.template.id}/edit`"
+                            class="text-primary hover:underline"
+                        >
                             {{ campaign.template.name }}
                         </Link>
+                        <template v-else>{{ campaign.template.name }}</template>
                     </dd>
                 </div>
                 <div>

@@ -79,5 +79,5 @@ type SuppressionEvent struct {
 }
 
 func RemoveSuppressions(_ context.Context, user *User) error {
-	return auth.Allow(user.CanEditAnyRecord())
+	return auth.Allow(user.CanManageMarketing())
 }

@@ -132,55 +132,50 @@ func Web(route *routing.Router, cfg *config.Config) {
 		})
 
 		route.Get("/lists/{list}/export", listexports.Show).Name("lists.export")
-		route.Resource("lists", routing.Resource{Index: lists.Index, Store: lists.Store, Show: lists.Show, Update: lists.Update, Destroy: lists.Destroy})
-		route.Prefix("/lists/{list}").Name("lists.").Singleton("members", routing.Singleton{
-			Store:   listmembers.Store,
-			Destroy: listmembers.Destroy,
-		})
-		route.Resource("segments", routing.Resource{
-			Create: segments.Create,
-			Store:  segments.Store,
-			Edit:   segments.Edit,
-			Update: segments.Update,
-		})
-		route.Singleton("segment-preview", routing.Singleton{Store: segmentpreviews.Store})
-
+		route.Resource("lists", routing.Resource{Index: lists.Index, Show: lists.Show})
 		route.Get("/campaigns/{campaign}/export", recipientexports.Show).Name("campaigns.export")
-		route.Resource("campaigns", routing.Resource{
-			Index:  campaigns.Index,
-			Store:  campaigns.Store,
-			Show:   campaigns.Show,
-			Edit:   campaigns.Edit,
-			Update: campaigns.Update,
-		})
-		route.Prefix("/campaigns/{campaign}").Name("campaigns.").Group(func(route *routing.Router) {
-			route.Singleton("test", routing.Singleton{Store: campaigntests.Store})
-			route.Singleton("schedule", routing.Singleton{Store: campaignschedules.Store, Destroy: campaignschedules.Destroy})
-			route.Singleton("duplicate", routing.Singleton{Store: campaignduplicates.Store})
-		})
-
-		route.Resource("templates", routing.Resource{
-			Index:   templates.Index,
-			Create:  templates.Create,
-			Store:   templates.Store,
-			Edit:    templates.Edit,
-			Update:  templates.Update,
-			Destroy: templates.Destroy,
-		})
-		route.Prefix("/templates/{template}").Name("templates.").Singleton("duplicate", routing.Singleton{
-			Store: templateduplicates.Store,
-		})
-		route.Singleton("template-test", routing.Singleton{Store: templatetests.Store})
+		route.Resource("campaigns", routing.Resource{Index: campaigns.Index, Show: campaigns.Show})
+		route.Resource("templates", routing.Resource{Index: templates.Index})
 		route.Get("/preferences/preview", preferences.Preview)
-
 		route.Get("/suppressions/export", suppressionexports.Show).Name("suppressions.export")
-		route.Resource("suppressions", routing.Resource{
-			Index:   suppressions.Index,
-			Store:   suppressions.Store,
-			Show:    suppressions.Show,
-			Destroy: suppressions.Destroy,
+		route.Resource("suppressions", routing.Resource{Index: suppressions.Index, Show: suppressions.Show})
+
+		route.Middleware(middleware.Marketing{}).Group(func(route *routing.Router) {
+			route.Resource("lists", routing.Resource{Store: lists.Store, Update: lists.Update, Destroy: lists.Destroy})
+			route.Prefix("/lists/{list}").Name("lists.").Singleton("members", routing.Singleton{
+				Store:   listmembers.Store,
+				Destroy: listmembers.Destroy,
+			})
+			route.Resource("segments", routing.Resource{
+				Create: segments.Create,
+				Store:  segments.Store,
+				Edit:   segments.Edit,
+				Update: segments.Update,
+			})
+			route.Singleton("segment-preview", routing.Singleton{Store: segmentpreviews.Store})
+
+			route.Resource("campaigns", routing.Resource{Store: campaigns.Store, Edit: campaigns.Edit, Update: campaigns.Update})
+			route.Prefix("/campaigns/{campaign}").Name("campaigns.").Group(func(route *routing.Router) {
+				route.Singleton("test", routing.Singleton{Store: campaigntests.Store})
+				route.Singleton("schedule", routing.Singleton{Store: campaignschedules.Store, Destroy: campaignschedules.Destroy})
+				route.Singleton("duplicate", routing.Singleton{Store: campaignduplicates.Store})
+			})
+
+			route.Resource("templates", routing.Resource{
+				Create:  templates.Create,
+				Store:   templates.Store,
+				Edit:    templates.Edit,
+				Update:  templates.Update,
+				Destroy: templates.Destroy,
+			})
+			route.Prefix("/templates/{template}").Name("templates.").Singleton("duplicate", routing.Singleton{
+				Store: templateduplicates.Store,
+			})
+			route.Singleton("template-test", routing.Singleton{Store: templatetests.Store})
+
+			route.Resource("suppressions", routing.Resource{Store: suppressions.Store, Destroy: suppressions.Destroy})
+			route.Singleton("suppression-removal", routing.Singleton{Store: suppressionremovals.Store})
 		})
-		route.Singleton("suppression-removal", routing.Singleton{Store: suppressionremovals.Store})
 
 		route.Singleton("account", routing.Singleton{Show: account.Show, Update: account.Update})
 		route.Prefix("/account").Name("account.").Group(func(route *routing.Router) {

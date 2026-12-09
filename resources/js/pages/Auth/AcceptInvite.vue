@@ -5,16 +5,22 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AuthShell from '@/components/AuthShell.vue';
 import MicrosoftButton from '@/components/MicrosoftButton.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
+import type { Role } from '@/types';
 
 const props = defineProps<{
     organization: string;
     microsoftEnabled: boolean;
     passwordEnabled: boolean;
     expired: boolean;
-    invite: { email: string; name: string; role: 'admin' | 'manager' | 'member'; invited_by: string };
+    invite: { email: string; name: string; role: Role; invited_by: string };
 }>();
 
-const roles = { admin: 'an admin', manager: 'a manager', member: 'a member' };
+const roles: Record<Role, string> = {
+    admin: 'an admin',
+    manager: 'a manager',
+    marketing: 'a marketer',
+    member: 'a member',
+};
 
 const page = usePage();
 const form = useForm({ name: props.invite.name, password: '', password_confirmation: '' });

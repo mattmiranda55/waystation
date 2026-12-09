@@ -16,7 +16,7 @@ import (
 func TestPeopleAddSuppressionsByHand(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(factories.Marketing))
 	contact := client.Create(factories.Contact, func(contact *models.Contact) {
 		contact.Email = "Dana@Contoso.com"
 		contact.NormalizedEmail = "dana@contoso.com"
@@ -42,7 +42,7 @@ func TestPeopleAddSuppressionsByHand(t *testing.T) {
 		AssertProp("suppressions.data.0.contact.id", float64(contact.ID)).
 		AssertProp("suppressions.data.1.contact", nil).
 		AssertProp("summary.total", float64(2)).
-		AssertProp("canRemove", false)
+		AssertProp("canRemove", true)
 
 	as.Get("/contacts/"+itoa(contact.ID)).AssertProp("suppression.reason", "complaint")
 
@@ -56,11 +56,11 @@ func TestPeopleAddSuppressionsByHand(t *testing.T) {
 		AssertProp("history.0.user.id", float64(user.ID))
 }
 
-func TestOnlyManagersAndAdminsRemoveSuppressions(t *testing.T) {
+func TestMembersDontRemoveSuppressions(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
 	member := client.Create(factories.User)
-	admin := client.Create(factories.User.State(factories.Admin))
+	admin := client.Create(factories.User.State(factories.Marketing))
 	for _, email := range []string{"a@example.com", "b@example.com"} {
 		if _, err := actions.Suppress(client.Context(), actions.NewSuppression{
 			Email: email, Reason: models.HardBounce, SourceType: models.DeliverySource,

@@ -61,7 +61,7 @@ func TestPeopleDraftCampaigns(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
 	emails := mailtest.New(client)
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(factories.Marketing))
 	as := client.ActingAs(&user)
 
 	as.Post("/campaigns", nil).AssertRedirectContains("/campaigns/")
@@ -103,7 +103,7 @@ func TestCampaignsSkipSuppressedAndOptedOutContacts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	user := client.Create(factories.User)
+	user := client.Create(factories.User.State(factories.Marketing))
 	as := client.ActingAs(&user)
 	path := "/campaigns/" + itoa(campaign.ID)
 	as.Post(path+"/schedule", nil).AssertInvalidMessage("send_at", "Send a test email first.")

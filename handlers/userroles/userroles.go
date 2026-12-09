@@ -20,7 +20,7 @@ type Change struct {
 
 func (f *Change) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Role, rule.Required, rule.In(models.Admin, models.Manager, models.Member)),
+		rule.Field(&f.Role, rule.Required, rule.In(models.Admin, models.Manager, models.Marketing, models.Member)),
 	)
 }
 

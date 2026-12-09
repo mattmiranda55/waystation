@@ -43,7 +43,13 @@ const roleOptions: { value: Role; label: string; description: string }[] = [
     {
         value: 'manager',
         label: 'Manager',
-        description: 'Edits contacts owned by anyone on their team. Can remove addresses from the suppression list.',
+        description:
+            'Edits contacts owned by anyone on their team. Manages lists, campaigns, templates and suppressions.',
+    },
+    {
+        value: 'marketing',
+        label: 'Marketing',
+        description: 'Edits the contacts they own. Manages lists, campaigns, templates and suppressions.',
     },
     { value: 'member', label: 'Member', description: 'Edits the contacts they own. Views every contact.' },
 ];

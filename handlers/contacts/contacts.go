@@ -332,10 +332,10 @@ type membership struct {
 
 // editableLists are the static lists the current user may add contacts to.
 func editableLists(r *web.Request) ([]props.Ref, error) {
-	query := model.Query[models.List]().WhereEq("kind", models.StaticList).OrderBy("name")
-	if user := models.CurrentUser(r); !user.CanEditAnyRecord() {
-		query = query.WhereEq("owner_id", user.ID)
+	if !models.CurrentUser(r).CanManageMarketing() {
+		return []props.Ref{}, nil
 	}
+	query := model.Query[models.List]().WhereEq("kind", models.StaticList).OrderBy("name")
 
 	lists, err := query.Get(r)
 	if err != nil {

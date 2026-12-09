@@ -16,6 +16,8 @@ const (
 	Admin   Role = "admin"
 	Manager Role = "manager"
 	Member  Role = "member"
+	// Marketing edits contacts as a member does, and manages lists, segments, campaigns, templates and suppressions.
+	Marketing Role = "marketing"
 )
 
 type UserStatus string
@@ -85,9 +87,13 @@ func (u *User) CanEditAnyRecord() bool {
 	return u.Role == Admin || u.Role == Manager
 }
 
-var Roles = []Role{Admin, Manager, Member}
+func (u *User) CanManageMarketing() bool {
+	return u.Role == Admin || u.Role == Manager || u.Role == Marketing
+}
 
-var roleArticles = map[Role]string{Admin: "an admin", Manager: "a manager", Member: "a member"}
+var Roles = []Role{Admin, Manager, Marketing, Member}
+
+var roleArticles = map[Role]string{Admin: "an admin", Manager: "a manager", Member: "a member", Marketing: "a marketer"}
 
 // WithArticle is the role as a sentence reads it, like "a manager".
 func (r Role) WithArticle() string {

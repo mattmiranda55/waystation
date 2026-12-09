@@ -117,7 +117,7 @@
 | `name` | string | Yes |  |
 | `email` | string | Yes |  |
 | `email_verified_at` | string (date-time) or null | Yes |  |
-| `role` | string, one of `admin`, `manager`, `member` | Yes |  |
+| `role` | string, one of `admin`, `manager`, `member`, `marketing` | Yes |  |
 | `status` | string, one of `active`, `invited`, `deactivated` | Yes |  |
 | `timezone` | string | Yes |  |
 | `manager_id` | integer (int64) or null | Yes |  |
@@ -208,7 +208,7 @@
 | `name` | string | Yes |  |
 | `email` | string | Yes |  |
 | `email_verified_at` | string (date-time) or null | Yes |  |
-| `role` | string, one of `admin`, `manager`, `member` | Yes |  |
+| `role` | string, one of `admin`, `manager`, `member`, `marketing` | Yes |  |
 | `status` | string, one of `active`, `invited`, `deactivated` | Yes |  |
 | `timezone` | string | Yes |  |
 | `manager_id` | integer (int64) or null | Yes |  |

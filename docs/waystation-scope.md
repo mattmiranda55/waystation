@@ -175,8 +175,9 @@ Keeps the suppression list identical across every service that sends mail for th
 - An Entra app is needed only for Microsoft sign-in and for sequences (v0.2). A campaigns-only install that uses password login doesn't need one.
 - Password reset by email. Login attempts are throttled *(proposed)*.
 - First admin created with a CLI command; other users are invited by an admin *(proposed)*
-- Users and roles (admin, manager, member). Everyone can view all contacts. Members can edit only the contacts they own; managers and admins can edit any contact. v0.3 limits managers to their own team (see Sales hierarchy).
-- Admins also manage users, settings, sending domains, subscription types, imports and deletes. Companies, lists and campaigns are editable by every role *(proposed)*
+- Users and roles (admin, manager, marketing, member). Everyone can view all contacts. Members and marketing users can edit only the contacts they own; managers and admins can edit any contact. v0.3 limits managers to their own team (see Sales hierarchy).
+- Admins, managers and marketing users manage lists, segments, campaigns, templates and suppressions. Everyone can view them.
+- Admins also manage users, settings, sending domains, subscription types, imports and deletes. Companies are editable by every role *(proposed)*
 - Install timezone setting, used for campaign scheduling
 - Sending-domain setup screen that shows the DKIM/SPF/DMARC records to add and verifies them. Multiple sending domains per install, one SES account and region *(proposed)*
 
@@ -389,7 +390,7 @@ erDiagram
 
 | Entity | Key fields |
 | --- | --- |
-| User | name, email, password hash (null for users who only sign in with Microsoft), role (admin, manager, member), manager_id (v0.3), timezone, status (active, deactivated) |
+| User | name, email, password hash (null for users who only sign in with Microsoft), role (admin, manager, marketing, member), manager_id (v0.3), timezone, status (active, deactivated) |
 | Contact | email (required, unique), normalized email, name, job_title (v0.3), reports_to_id (v0.3, a contact at the same company), company_id, owner_id, lifecycle_stage, custom fields (JSON), source, lead_source_id and triage status (v0.3, inbound only), engagement rollups (last sent / opened / clicked) |
 | Lifecycle change | contact_id, from stage, to stage, user_id (optional), at |
 | Company | name, domain (unique), custom fields |
