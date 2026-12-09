@@ -35,7 +35,6 @@ const props = defineProps<{
 }>();
 
 const confirm = useConfirm();
-const toast = useToast();
 
 const sources: Record<Source, { label: string; icon: string }> = {
     csv: { label: 'CSV file', icon: 'i-lucide-file-spreadsheet' },
@@ -100,19 +99,7 @@ function start() {
         post('/settings/imports/hubspot', hubspot.value);
         return;
     }
-
-    const label = sources[source.value].label;
-    starting.value = true;
-    setTimeout(() => {
-        starting.value = false;
-        open.value = false;
-        toast.add({
-            title: `${label} import started`,
-            description: 'It shows in the history below while it runs.',
-            color: 'success',
-            icon: 'i-lucide-check',
-        });
-    }, 400);
+    post('/settings/imports/sendy', sendy.value);
 }
 
 async function cancelImport(item: Import) {
@@ -166,10 +153,14 @@ function validateSendy(state: typeof sendy.value): FormError[] {
 
 function testConnection() {
     testing.value = true;
-    setTimeout(() => {
-        testing.value = false;
-        toast.add({ title: `Connected to ${sendy.value.database}`, color: 'success', icon: 'i-lucide-plug' });
-    }, 600);
+    router.post('/settings/imports/sendy/connection', sendy.value, {
+        preserveScroll: true,
+        onBefore: () => {
+            errors.value = {};
+        },
+        onError: (fieldErrors) => (errors.value = fieldErrors),
+        onFinish: () => (testing.value = false),
+    });
 }
 
 const csv = ref({ file: null as File | null, updateExisting: true, list: '' });
@@ -435,7 +426,7 @@ function startCsv() {
                 class="grid grid-cols-3 gap-4"
                 @submit="start"
             >
-                <UFormField label="Host" name="host" class="col-span-3 sm:col-span-2" required>
+                <UFormField label="Host" name="host" :error="errors.host" class="col-span-3 sm:col-span-2" required>
                     <UInput
                         v-model="sendy.host"
                         placeholder="db.internal.example.com"
@@ -445,7 +436,7 @@ function startCsv() {
                         inputmode="url"
                     />
                 </UFormField>
-                <UFormField label="Port" name="port" class="col-span-3 sm:col-span-1">
+                <UFormField label="Port" name="port" :error="errors.port" class="col-span-3 sm:col-span-1">
                     <UInputNumber
                         v-model="sendy.port"
                         :min="1"
@@ -454,13 +445,25 @@ function startCsv() {
                         class="w-full"
                     />
                 </UFormField>
-                <UFormField label="Database" name="database" class="col-span-3" required>
+                <UFormField label="Database" name="database" :error="errors.database" class="col-span-3" required>
                     <UInput v-model="sendy.database" class="w-full" autocomplete="off" spellcheck="false" />
                 </UFormField>
-                <UFormField label="Username" name="username" class="col-span-3 sm:col-span-1" required>
+                <UFormField
+                    label="Username"
+                    name="username"
+                    :error="errors.username"
+                    class="col-span-3 sm:col-span-1"
+                    required
+                >
                     <UInput v-model="sendy.username" class="w-full" autocomplete="off" spellcheck="false" />
                 </UFormField>
-                <UFormField label="Password" name="password" class="col-span-3 sm:col-span-2" required>
+                <UFormField
+                    label="Password"
+                    name="password"
+                    :error="errors.password"
+                    class="col-span-3 sm:col-span-2"
+                    required
+                >
                     <UInput v-model="sendy.password" type="password" class="w-full" autocomplete="new-password" />
                 </UFormField>
             </UForm>

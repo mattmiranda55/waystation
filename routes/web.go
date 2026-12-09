@@ -6,6 +6,8 @@ import (
 	"app/handlers/hubspotimports"
 	"app/handlers/listexports"
 	"app/handlers/recipientexports"
+	"app/handlers/sendyconnections"
+	"app/handlers/sendyimports"
 	"app/handlers/suppressionexports"
 	"net/http"
 
@@ -231,6 +233,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Prefix("/imports").Name("imports.").Limits(web.Limits{Uploads: web.NoLimit}).Group(func(route *routing.Router) {
 					route.Singleton("csv", routing.Singleton{Store: csvimports.Store})
 					route.Singleton("hubspot", routing.Singleton{Store: hubspotimports.Store})
+					route.Singleton("sendy", routing.Singleton{Store: sendyimports.Store})
+					route.Prefix("/sendy").Name("sendy.").Group(func(route *routing.Router) {
+						route.Singleton("connection", routing.Singleton{Store: sendyconnections.Store})
+					})
 					route.Prefix("/{import}").Group(func(route *routing.Router) {
 						route.Singleton("cancellation", routing.Singleton{Store: importcancellations.Store})
 						route.Get("/skipped.csv", importskips.Index).Name("skipped")

@@ -155,9 +155,9 @@ func finishImport(ctx context.Context, id int64) error {
 		Data: map[string]any{
 			"source":  imp.Source.Label(),
 			"name":    imp.Name,
-			"created": groupDigits(imp.Created),
-			"updated": groupDigits(imp.Updated),
-			"skipped": groupDigits(imp.Skipped),
+			"created": GroupDigits(imp.Created),
+			"updated": GroupDigits(imp.Updated),
+			"skipped": GroupDigits(imp.Skipped),
 			"url":     urls.To(ctx, fmt.Sprintf("/settings/imports/%d", imp.ID)),
 		},
 	}
@@ -587,17 +587,13 @@ func truncate(text string, limit int) string {
 	return string(runes[:limit])
 }
 
-func groupDigits(n int) string {
+func GroupDigits(n int) string {
 	text := strconv.Itoa(n)
 	for i := len(text) - 3; i > 0; i -= 3 {
 		text = text[:i] + "," + text[i:]
 	}
 
 	return text
-}
-
-func (run *importRun) sendyStep(ctx context.Context) (bool, error) {
-	return false, &ImportProblem{"Sendy imports aren't available yet."}
 }
 
 // StartImport saves the import and queues its first step.

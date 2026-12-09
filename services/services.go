@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"go.laravel.com/db"
+	"go.laravel.com/db/mysql"
 	"net"
 	"net/http"
 
@@ -34,6 +36,9 @@ type Services struct {
 
 	// HubSpotURL is where HubSpot imports call the HubSpot API. Tests point it at a local server.
 	HubSpotURL string
+
+	// OpenSendy opens a Sendy install's MySQL database for a Sendy import.
+	OpenSendy func(url string) (*db.DB, error)
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -45,6 +50,9 @@ func New(env *config.Env, app *laravel.App) Services {
 		SESTopicARN:    env.String("SES_SNS_TOPIC_ARN", ""),
 		HTTP:           outbound.Client(),
 		HubSpotURL:     "https://api.hubapi.com",
+		OpenSendy: func(url string) (*db.DB, error) {
+			return db.Open(db.Config{URL: url, MaxConnections: 2}, mysql.Driver)
+		},
 	}
 }
 
