@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormError } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import CopyTextButton from '@/components/CopyTextButton.vue';
@@ -41,13 +41,11 @@ const props = defineProps<{
         suppressed_at: string;
         contact: { id: number; name: string; company: { id: number; name: string } | null } | null;
         trigger: Trigger | null;
-        detail: string;
+        detail: string | null;
     };
     history: HistoryEntry[];
     payload: Record<string, unknown>;
 }>();
-
-const toast = useToast();
 
 const sourceTypes: Record<SourceType, string> = {
     webhook: 'Incoming webhook',
@@ -85,17 +83,11 @@ function validateRemoval(state: typeof removal.value): FormError[] {
 }
 
 function remove() {
-    removing.value = true;
-    setTimeout(() => {
-        removing.value = false;
-        removeOpen.value = false;
-        removal.value = { note: '' };
-        toast.add({
-            title: `Removed ${props.suppression.email} from the suppression list`,
-            icon: 'i-lucide-check',
-            color: 'success',
-        });
-    }, 400);
+    router.delete(`/suppressions/${props.suppression.id}`, {
+        data: removal.value,
+        onStart: () => (removing.value = true),
+        onFinish: () => (removing.value = false),
+    });
 }
 </script>
 
@@ -152,7 +144,9 @@ function remove() {
                                 <p class="text-sm text-highlighted">
                                     <template v-if="entry.action === 'added'">
                                         Added as {{ suppressionReasons[entry.reason].label.toLowerCase() }} by
-                                        <span class="font-medium">{{ entry.source }}</span>
+                                        <span class="font-medium">{{
+                                            entry.user ? entry.user.name : entry.source
+                                        }}</span>
                                     </template>
                                     <template v-else>
                                         Removed by <span class="font-medium">{{ entry.user?.name }}</span>

@@ -47,6 +47,9 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Segment rules match contacts by their fields, tags and custom fields, with a live count and sample while you edit. Segment members refresh every hour and whenever the rules are saved.
 - Admins, managers and a list's owner can change a list. Members only change the lists they own.
 - Email templates save for real, with HTML and plain-text parts, merge fields for contact, company and custom fields, a preview filled from a real contact, duplicating, and test sends. A merge field that doesn't exist is rejected when you save.
+- Suppressions are real. Add addresses by hand, filter by reason, source and date, and see each address's history. Managers and admins can remove addresses with a note.
+- Admins can add and rename subscription types. Contacts are subscribed to every type until they opt out, and contact pages show their choices and any suppression.
+- Lists and segment previews count members whose address is suppressed.
 
 ### Changed
 

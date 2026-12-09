@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -171,7 +172,79 @@ func crm(ctx context.Context, users []models.User) error {
 		}
 	}
 
-	return lists(ctx, users, random)
+	if err := lists(ctx, users, random); err != nil {
+		return err
+	}
+
+	return emailPreferences(ctx, users)
+}
+
+// emailPreferences adds subscription types, a few opt-outs and suppressions from the last few weeks.
+func emailPreferences(ctx context.Context, users []models.User) error {
+	types := []models.SubscriptionType{
+		{Name: "Newsletter", Description: new("Monthly roundup of product news, guides and customer stories.")},
+		{Name: "Product updates", Description: new("Release notes and changes that affect how you use the product.")},
+		{Name: "Events and webinars", Description: new("Invites to webinars, meetups and conferences we attend.")},
+	}
+	for i := range types {
+		if err := model.Create(ctx, &types[i]); err != nil {
+			return err
+		}
+	}
+
+	contacts, err := model.Query[models.Contact]().OrderBy("id").Get(ctx)
+	if err != nil {
+		return err
+	}
+
+	now := date.Now(ctx)
+	for i, contact := range contacts {
+		switch {
+		case i%9 == 4:
+			if err := actions.SetSubscription(ctx, contact.ID, types[2].ID, false, "Preference center"); err != nil {
+				return err
+			}
+		case i%23 == 7:
+			if _, err := actions.Suppress(ctx, actions.NewSuppression{
+				Email:      contact.Email,
+				Reason:     models.Unsubscribed,
+				SourceType: models.UnsubscribeSource,
+				Detail:     new("Unsubscribed from all email"),
+			}); err != nil {
+				return err
+			}
+		case i%31 == 11:
+			if _, err := actions.Suppress(ctx, actions.NewSuppression{
+				Email:      contact.Email,
+				Reason:     models.HardBounce,
+				SourceType: models.DeliverySource,
+				Detail:     new("550 5.1.1 The email account that you tried to reach does not exist"),
+			}); err != nil {
+				return err
+			}
+		}
+	}
+
+	for _, email := range []string{"abuse-desk@example.org", "old-billing@example.net"} {
+		if _, err := actions.Suppress(ctx, actions.NewSuppression{
+			Email:      email,
+			Reason:     models.Manual,
+			SourceType: models.ManualSource,
+			User:       &users[0],
+			Note:       new("Asked us by phone to stop all email."),
+			Detail:     new("Asked us by phone to stop all email."),
+		}); err != nil {
+			return err
+		}
+	}
+
+	_, err = db.Exec(ctx, "update suppressions set suppressed_at = cast(? as timestamp) - (id * 37 % 70) * interval '1 day'", now)
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec(ctx, "update suppression_events set at = (select suppressed_at from suppressions where suppressions.email = suppression_events.email)")
+
+	return err
 }
 
 // lists adds two static lists whose members joined over the last ten weeks, and two segments.

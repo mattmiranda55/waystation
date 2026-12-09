@@ -28,6 +28,9 @@ import (
 	"app/handlers/settings"
 	"app/handlers/setup"
 	"app/handlers/signatures"
+	"app/handlers/subscriptiontypes"
+	"app/handlers/suppressionremovals"
+	"app/handlers/suppressions"
 	"app/handlers/tags"
 	"app/handlers/taskcompletions"
 	"app/handlers/templateduplicates"
@@ -109,6 +112,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		})
 		route.Singleton("template-test", routing.Singleton{Store: templatetests.Store})
 
+		route.Resource("suppressions", routing.Resource{
+			Index:   suppressions.Index,
+			Store:   suppressions.Store,
+			Show:    suppressions.Show,
+			Destroy: suppressions.Destroy,
+		})
+		route.Singleton("suppression-removal", routing.Singleton{Store: suppressionremovals.Store})
+
 		route.Singleton("account", routing.Singleton{Show: account.Show, Update: account.Update})
 		route.Prefix("/account").Name("account.").Group(func(route *routing.Router) {
 			route.Singleton("password", routing.Singleton{Update: accountpasswords.Update})
@@ -142,6 +153,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 					Destroy: fields.Destroy,
 				})
 				route.Resource("tags", routing.Resource{Update: tags.Update, Destroy: tags.Destroy})
+				route.Resource("subscription-types", routing.Resource{
+					Index:  subscriptiontypes.Index,
+					Store:  subscriptiontypes.Store,
+					Update: subscriptiontypes.Update,
+				})
 			})
 		})
 	})
@@ -180,22 +196,19 @@ var MockupMails = map[string]string{
 }
 
 var MockupPages = map[string]string{
-	"/errors/403":                             "Error:403",
-	"/errors/404":                             "Error:404",
-	"/errors/500":                             "Error:500",
-	"/errors/503":                             "Error:503",
-	"/sequences":                              "Sequences/Index",
-	"/sequences/{sequence}":                   "Sequences/Show",
-	"/sequences/{sequence}/edit":              "Sequences/Edit",
-	"/tasks":                                  "Tasks/Index",
-	"/campaigns":                              "Campaigns/Index",
-	"/campaigns/{campaign}":                   "Campaigns/Show",
-	"/campaigns/{campaign}/edit":              "Campaigns/Edit",
-	"/suppressions":                           "Suppressions/Index",
-	"/suppressions/{suppression}":             "Suppressions/Show",
-	"/settings/email-sending":                 "Settings/EmailSending",
-	"/settings/subscription-types":            "Settings/SubscriptionTypes",
-	"/settings/webhooks":                      "Settings/Webhooks",
+	"/errors/403":                "Error:403",
+	"/errors/404":                "Error:404",
+	"/errors/500":                "Error:500",
+	"/errors/503":                "Error:503",
+	"/sequences":                 "Sequences/Index",
+	"/sequences/{sequence}":      "Sequences/Show",
+	"/sequences/{sequence}/edit": "Sequences/Edit",
+	"/tasks":                     "Tasks/Index",
+	"/campaigns":                 "Campaigns/Index",
+	"/campaigns/{campaign}":      "Campaigns/Show",
+	"/campaigns/{campaign}/edit": "Campaigns/Edit",
+	"/settings/email-sending":    "Settings/EmailSending",
+	"/settings/webhooks":         "Settings/Webhooks",
 	"/settings/webhooks/endpoints/{endpoint}": "WebhookEndpoints/Show",
 	"/settings/imports":                       "Settings/Imports",
 	"/settings/imports/{import}":              "ImportReports/Show",

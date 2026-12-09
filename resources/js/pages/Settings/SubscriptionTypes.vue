@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormError, TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 import SettingsLayout from '@/components/SettingsLayout.vue';
@@ -10,7 +10,7 @@ import { formatDate, formatNumber, formatPercent, plural, ratio } from '@/lib/fo
 interface SubscriptionType {
     id: number;
     name: string;
-    description: string;
+    description: string | null;
     subscribed_count: number;
     opted_out_count: number;
     campaign_count: number;
@@ -19,8 +19,6 @@ interface SubscriptionType {
 }
 
 defineProps<{ subscriptionTypes: SubscriptionType[]; unsubscribedFromAll: number }>();
-
-const toast = useToast();
 
 const columns: TableColumn<SubscriptionType>[] = [
     { accessorKey: 'name', header: 'Type' },
@@ -39,7 +37,7 @@ const form = ref({ name: '', description: '' });
 
 function openForm(type: SubscriptionType | null) {
     editing.value = type;
-    form.value = type ? { name: type.name, description: type.description } : { name: '', description: '' };
+    form.value = type ? { name: type.name, description: type.description || '' } : { name: '', description: '' };
     formOpen.value = true;
 }
 
@@ -48,16 +46,19 @@ function validate(state: { name: string }): FormError[] {
 }
 
 function save() {
-    saving.value = true;
-    setTimeout(() => {
-        saving.value = false;
-        formOpen.value = false;
-        toast.add({
-            title: editing.value ? `${form.value.name} saved` : `${form.value.name} created`,
-            color: 'success',
-            icon: 'i-lucide-check',
-        });
-    }, 400);
+    const data = { name: form.value.name, description: form.value.description || null };
+    const options = {
+        preserveScroll: true,
+        onStart: () => (saving.value = true),
+        onFinish: () => (saving.value = false),
+        onSuccess: () => (formOpen.value = false),
+    };
+
+    if (editing.value) {
+        router.patch(`/settings/subscription-types/${editing.value.id}`, data, options);
+    } else {
+        router.post('/settings/subscription-types', data, options);
+    }
 }
 
 function optOutRate(type: SubscriptionType) {

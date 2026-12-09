@@ -2,6 +2,7 @@ package lists
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -207,6 +208,15 @@ func Show(r *web.Request) *web.Response {
 		joinedAt[row.ContactID] = row.JoinedAt
 	}
 
+	emails := make([]string, len(paginator.Items()))
+	for i, contact := range paginator.Items() {
+		emails[i] = contact.NormalizedEmail
+	}
+	suppressed, err := db.Table("suppressions").WhereIn("email", emails).Pluck[string](r, "email")
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	now := date.Now(r)
 	stats, err := listStats(r, &list, now)
 	if err != nil {
@@ -269,6 +279,7 @@ func Show(r *web.Request) *web.Response {
 				Company:        company,
 				LifecycleStage: contact.LifecycleStage,
 				JoinedAt:       joinedAt[contact.ID],
+				Suppressed:     slices.Contains(suppressed, contact.NormalizedEmail),
 			}
 		}),
 		"history":       events,
@@ -307,10 +318,19 @@ func listStats(r *web.Request, list *models.List, now time.Time) (map[string]any
 		count -= net[list.ID][k]
 	}
 
+	suppressed, err := db.Table("list_members").
+		Join("contacts", "contacts.id", "=", "list_members.contact_id").
+		WhereEq("list_members.list_id", list.ID).
+		WhereRaw("contacts.normalized_email in (select email from suppressions)").
+		Count(r)
+	if err != nil {
+		return nil, err
+	}
+
 	return map[string]any{
 		"joined_30d": moved.Joined,
 		"left_30d":   moved.Left,
-		"suppressed": 0,
+		"suppressed": suppressed,
 		"growth":     growth,
 	}, nil
 }

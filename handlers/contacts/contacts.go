@@ -262,6 +262,33 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	suppression, err := actions.FindSuppression(r, contact.Email)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var suppressed map[string]any
+	if suppression != nil {
+		suppressed = map[string]any{
+			"id":            suppression.ID,
+			"reason":        suppression.Reason,
+			"source":        suppression.SourceName,
+			"suppressed_at": suppression.SuppressedAt,
+		}
+	}
+
+	choices, err := actions.Subscriptions(r, &contact)
+	if err != nil {
+		return web.Fail(err)
+	}
+	subscriptions := make([]map[string]any, len(choices))
+	for i, choice := range choices {
+		status := "subscribed"
+		if !choice.Subscribed {
+			status = "unsubscribed"
+		}
+		subscriptions[i] = map[string]any{"id": choice.ID, "name": choice.Name, "status": status, "at": choice.ChangedAt}
+	}
+
 	var company map[string]any
 	if contact.Company != nil {
 		company = map[string]any{"id": contact.Company.ID, "name": contact.Company.Name, "domain": contact.Company.Domain}
@@ -283,10 +310,10 @@ func Show(r *web.Request) *web.Response {
 			"custom":          custom,
 			"engagement":      map[string]any{"last_sent_at": nil, "last_opened_at": nil, "last_clicked_at": nil},
 		},
-		"suppression":   nil,
+		"suppression":   suppressed,
 		"owners":        owners,
 		"colleagues":    colleagues,
-		"subscriptions": []any{},
+		"subscriptions": subscriptions,
 		"memberships":   memberships,
 		"lists":         lists,
 		"enrollments":   []any{},

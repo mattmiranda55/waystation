@@ -399,6 +399,10 @@ func PreviewSegment(ctx context.Context, rules models.SegmentRules, fields []Seg
 	if err != nil {
 		return SegmentPreview{}, err
 	}
+	suppressed, err := matching.WhereRaw("normalized_email in (select email from suppressions)").Count(ctx)
+	if err != nil {
+		return SegmentPreview{}, err
+	}
 
 	contacts, err := matching.With("company").OrderByRaw("last_activity_at desc nulls last").OrderBy("id").Limit(6).Get(ctx)
 	if err != nil {
@@ -412,7 +416,7 @@ func PreviewSegment(ctx context.Context, rules models.SegmentRules, fields []Seg
 		}
 	}
 
-	return SegmentPreview{Count: int(count), TotalContacts: int(total), Sample: sample}, nil
+	return SegmentPreview{Count: int(count), TotalContacts: int(total), Suppressed: int(suppressed), Sample: sample}, nil
 }
 
 // RefreshSegment brings the segment's members in line with its rules and records who joined and left.

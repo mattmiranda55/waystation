@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormError, TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
@@ -28,7 +28,7 @@ interface Suppression {
     suppressed_at: string;
     contact: { id: number; name: string } | null;
     trigger: Trigger | null;
-    detail: string;
+    detail: string | null;
 }
 
 const props = defineProps<{
@@ -44,8 +44,6 @@ const props = defineProps<{
     triggers: Trigger[];
     exportColumns: ExportColumn[];
 }>();
-
-const toast = useToast();
 
 const search = ref(props.filters.search);
 const selectedReasons = ref(props.filters.reasons);
@@ -125,24 +123,38 @@ const triggerOptions = props.triggers.map((trigger) => ({
     label: trigger.name,
     icon: triggerIcon(trigger),
 }));
-const addCount = computed(() => addForm.value.emails.split(/[\s,;]+/).filter((line) => line.includes('@')).length);
+const addEmails = computed(() => addForm.value.emails.split(/[\s,;]+/).filter(Boolean));
+const addCount = computed(() => addEmails.value.filter((line) => line.includes('@')).length);
+const addErrors = ref<Record<string, string>>({});
+const addEmailsError = computed(() => {
+    const key = Object.keys(addErrors.value).find((name) => name.startsWith('emails'));
+    if (!key) {
+        return undefined;
+    }
+
+    return addErrors.value[key];
+});
 
 function validateAdd(): FormError[] {
     return addCount.value ? [] : [{ name: 'emails', message: 'Enter at least one email address.' }];
 }
 
 function addSuppressions() {
-    adding.value = true;
-    setTimeout(() => {
-        toast.add({
-            title: `Suppressed ${plural(addCount.value, 'address', 'addresses')}`,
-            icon: 'i-lucide-check',
-            color: 'success',
-        });
-        adding.value = false;
-        addOpen.value = false;
-        addForm.value = { emails: '', reason: 'manual', trigger: undefined, note: '' };
-    }, 400);
+    router.post(
+        '/suppressions',
+        { emails: addEmails.value, reason: addForm.value.reason, note: addForm.value.note || null },
+        {
+            preserveScroll: true,
+            onStart: () => (adding.value = true),
+            onFinish: () => (adding.value = false),
+            onError: (errors) => (addErrors.value = errors),
+            onSuccess: () => {
+                addErrors.value = {};
+                addOpen.value = false;
+                addForm.value = { emails: '', reason: 'manual', trigger: undefined, note: '' };
+            },
+        },
+    );
 }
 
 const selectedRows = computed(() => props.suppressions.data.filter((row) => selectedIds.value.includes(row.id)));
@@ -159,19 +171,20 @@ function validateRemoval(state: typeof removal.value): FormError[] {
 }
 
 function removeSelected() {
-    const count = selectedIds.value.length;
-    removing.value = true;
-    setTimeout(() => {
-        removing.value = false;
-        removeOpen.value = false;
-        removal.value = { note: '' };
-        rowSelection.value = {};
-        toast.add({
-            title: `Removed ${plural(count, 'address', 'addresses')} from the suppression list`,
-            icon: 'i-lucide-check',
-            color: 'success',
-        });
-    }, 400);
+    router.post(
+        '/suppression-removal',
+        { suppressions: selectedIds.value, note: removal.value.note },
+        {
+            preserveScroll: true,
+            onStart: () => (removing.value = true),
+            onFinish: () => (removing.value = false),
+            onSuccess: () => {
+                removeOpen.value = false;
+                removal.value = { note: '' };
+                rowSelection.value = {};
+            },
+        },
+    );
 }
 </script>
 
@@ -404,6 +417,7 @@ function removeSelected() {
                     name="emails"
                     required
                     :hint="plural(addCount, 'address', 'addresses')"
+                    :error="addEmailsError"
                 >
                     <UTextarea
                         v-model="addForm.emails"
@@ -427,7 +441,12 @@ function removeSelected() {
                     <UFormField label="Reason" name="reason">
                         <USelect v-model="addForm.reason" name="reason" :items="reasonOptions" class="w-full" />
                     </UFormField>
-                    <UFormField label="Campaign or sequence" name="trigger" hint="Optional">
+                    <UFormField
+                        v-if="triggerOptions.length"
+                        label="Campaign or sequence"
+                        name="trigger"
+                        hint="Optional"
+                    >
                         <USelectMenu
                             v-model="addForm.trigger"
                             :items="triggerOptions"
