@@ -72,7 +72,7 @@ Everything Waystation plans to ship, grouped by milestone. Nothing here is relea
 - First-run setup creates the first admin. It asks for a one-time setup code printed in the server log, so nobody else can claim a new install.
 - Invites by email, valid for 7 days. The invited person signs in with Microsoft or sets a password.
 - Password reset by email, with throttled login attempts. Reset links work once, for 60 minutes.
-- Roles: admin, manager and member. Everyone can view all contacts; members edit the contacts they own.
+- Roles: admin, manager, marketing and member. Everyone can view all contacts; members and marketing users edit the contacts they own. Admins, managers and marketing users manage lists, segments, campaigns, templates and suppressions.
 - Sending-domain setup that shows the DKIM, SPF and DMARC records to add and checks them
 - Install timezone for campaign scheduling
 - Branding: a brand color and logo that replace Waystation's green and mark in the app, on public pages and in emails
