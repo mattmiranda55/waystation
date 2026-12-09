@@ -55,10 +55,10 @@ func CheckSendy(ctx context.Context, sendy SendyDatabase) (SendyCounts, error) {
 	defer conn.Close()
 
 	var counts SendyCounts
-	if counts.Lists, err = conn.SelectOne[int](ctx, "select count(*) from lists"); err != nil {
+	if counts.Lists, err = db.Table("lists").On(conn).Count(ctx); err != nil {
 		return counts, sendyProblem(sendy, err)
 	}
-	if counts.Subscribers, err = conn.SelectOne[int](ctx, "select count(distinct email) from subscribers"); err != nil {
+	if counts.Subscribers, err = db.Table("subscribers").On(conn).CountDistinct(ctx, "email"); err != nil {
 		return counts, sendyProblem(sendy, err)
 	}
 
@@ -126,7 +126,7 @@ func (run *importRun) sendyLists(ctx context.Context, conn *db.DB) error {
 		ID   int64  `db:"id"`
 		Name string `db:"name"`
 	}
-	lists, err := conn.Select[list](ctx, "select id, name from lists order by id")
+	lists, err := db.Table("lists").On(conn).Select("id", "name").OrderBy("id").Get[list](ctx)
 	if err != nil {
 		return err
 	}
@@ -152,14 +152,17 @@ type sendySubscriber struct {
 // sendySubscribers imports one page of subscriber rows. Sendy keeps a row per list, so one person can appear more than once.
 func (run *importRun) sendySubscribers(ctx context.Context, conn *db.DB) (bool, error) {
 	const pageSize = 1000
-	last, err := conn.SelectOne[*int64](ctx, "select max(id) from subscribers")
+	last, err := db.Table("subscribers").On(conn).Max[*int64](ctx, "id")
 	if err != nil || last == nil {
 		return false, err
 	}
 	after := int64(run.cursor.Row)
-	rows, err := conn.Select[sendySubscriber](ctx,
-		"select id, name, email, list, unsubscribed, bounced, complaint from subscribers where id > ? order by id limit ?",
-		after, pageSize)
+	rows, err := db.Table("subscribers").On(conn).
+		Select("id", "name", "email", "list", "unsubscribed", "bounced", "complaint").
+		WhereGt("id", after).
+		OrderBy("id").
+		Limit(pageSize).
+		Get[sendySubscriber](ctx)
 	if err != nil {
 		return false, err
 	}
@@ -258,7 +261,7 @@ func (run *importRun) sendyTemplates(ctx context.Context, conn *db.DB) error {
 		Name string `db:"template_name"`
 		HTML string `db:"html_text"`
 	}
-	templates, err := conn.Select[template](ctx, "select id, template_name, html_text from templates order by id")
+	templates, err := db.Table("templates").On(conn).Select("id", "template_name", "html_text").OrderBy("id").Get[template](ctx)
 	if err != nil {
 		return err
 	}

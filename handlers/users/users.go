@@ -19,7 +19,7 @@ func Index(r *web.Request) *web.Response {
 	users, err := model.Query[models.User]().
 		With("invite").
 		WithCount("owned_contacts").
-		OrderByRaw("status = 'deactivated'").
+		InOrderOf("status", models.Active, models.Invited).
 		OrderBy("name").
 		Get(r)
 	if err != nil {

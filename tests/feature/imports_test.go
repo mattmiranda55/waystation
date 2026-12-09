@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -149,7 +150,7 @@ func TestCancelingAnImportStopsLaterSteps(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
 	admin := client.Create(factories.User.State(factories.Admin))
-	imp := models.Import{Source: models.CSVImport, Name: "big.csv", UserID: &admin.ID, Status: models.ImportRunning}
+	imp := models.Import{Source: models.CSVImport, Name: "big.csv", UserID: &admin.ID, Status: models.ImportRunning, StartedAt: time.Now()}
 	imp.Breakdown = db.NewJSON([]models.ImportTally{})
 	if err := model.Create(client.Context(), &imp); err != nil {
 		t.Fatal(err)

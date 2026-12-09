@@ -1,6 +1,12 @@
 package models
 
-import "time"
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+)
 
 type CampaignStatus string
 
@@ -39,12 +45,64 @@ type Campaign struct {
 	UpdatedByID        *int64         `json:"updated_by_id"`
 	CreatedAt          time.Time      `json:"created_at"`
 	UpdatedAt          time.Time      `json:"updated_at"`
+	RecipientsCount    int            `json:"-" db:",default"`
+	OpenedCount        int            `json:"-" db:",default"`
+	ClickedCount       int            `json:"-" db:",default"`
+	OpenRate           *float64       `json:"-"`
+	ClickRate          *float64       `json:"-"`
+	// SortAt is when the campaign went out, is set to go out, or was last edited, for sorting the campaign list.
+	SortAt time.Time `json:"-"`
 
 	List             *List             `json:"list,omitzero" model:"belongs_to"`
 	SubscriptionType *SubscriptionType `json:"subscription_type,omitzero" model:"belongs_to"`
 	Template         *Template         `json:"template,omitzero" model:"belongs_to"`
 	SentBy           *User             `json:"sent_by,omitzero" model:"belongs_to"`
 	UpdatedBy        *User             `json:"updated_by,omitzero" model:"belongs_to"`
+}
+
+func (c *Campaign) Creating(ctx context.Context) error {
+	c.SortAt = CampaignSortAt(c.StartedAt, c.ScheduledAt, date.Now(ctx))
+
+	return nil
+}
+
+func (c *Campaign) Updating(_ context.Context, values db.Values) error {
+	started, scheduled, updated := c.StartedAt, c.ScheduledAt, c.UpdatedAt
+	if value, ok := values["started_at"]; ok {
+		started = timeValue(value)
+	}
+	if value, ok := values["scheduled_at"]; ok {
+		scheduled = timeValue(value)
+	}
+	if value, ok := values["updated_at"]; ok && timeValue(value) != nil {
+		updated = *timeValue(value)
+	}
+	values["sort_at"] = CampaignSortAt(started, scheduled, updated)
+
+	return nil
+}
+
+// CampaignSortAt is the first of when the campaign started, when it's scheduled, and when it was last edited.
+func CampaignSortAt(started, scheduled *time.Time, updated time.Time) time.Time {
+	switch {
+	case started != nil:
+		return *started
+	case scheduled != nil:
+		return *scheduled
+	}
+
+	return updated
+}
+
+func timeValue(value any) *time.Time {
+	switch value := value.(type) {
+	case time.Time:
+		return &value
+	case *time.Time:
+		return value
+	}
+
+	return nil
 }
 
 func (c *Campaign) FromAddress() string {

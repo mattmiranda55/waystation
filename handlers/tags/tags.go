@@ -3,6 +3,7 @@ package tags
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"go.laravel.com/db"
@@ -39,7 +40,7 @@ func Update(r *web.Request) *web.Response {
 	name := strings.TrimSpace(form.Name)
 
 	target, err := model.Query[models.Tag]().
-		WhereRaw("lower(name) = ?", strings.ToLower(name)).
+		WhereEq("normalized_name", strings.ToLower(name)).
 		WhereNe("id", tag.ID).
 		First(r)
 	if db.IsNotFound(err) {
@@ -55,11 +56,19 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	err = db.Transaction(r, func(tx context.Context) error {
-		_, err := db.Exec(tx, `insert into contact_tag (contact_id, tag_id)
-			select contact_id, ? from contact_tag where tag_id = ?
-			on conflict do nothing`, target.ID, tag.ID)
+		alreadyTagged := db.Table("contact_tag").Select("contact_id").WhereEq("tag_id", target.ID)
+		contactIDs, err := db.Table("contact_tag").WhereEq("tag_id", tag.ID).WhereNotIn("contact_id", alreadyTagged).Pluck[int64](tx, "contact_id")
 		if err != nil {
 			return err
+		}
+		for chunk := range slices.Chunk(contactIDs, 500) {
+			rows := make([]db.Values, len(chunk))
+			for i, contactID := range chunk {
+				rows[i] = db.Values{"contact_id": contactID, "tag_id": target.ID}
+			}
+			if err := db.Table("contact_tag").Insert(tx, rows...); err != nil {
+				return err
+			}
 		}
 
 		return model.Delete(tx, &tag)

@@ -289,7 +289,7 @@ func UnlinkReports(ctx context.Context, contact *models.Contact) error {
 }
 
 func findOrCreateTag(ctx context.Context, name string) (models.Tag, error) {
-	tag, err := model.Query[models.Tag]().WhereRaw("lower(name) = ?", strings.ToLower(name)).First(ctx)
+	tag, err := model.Query[models.Tag]().WhereEq("normalized_name", strings.ToLower(name)).First(ctx)
 	if err == nil {
 		return tag, nil
 	}

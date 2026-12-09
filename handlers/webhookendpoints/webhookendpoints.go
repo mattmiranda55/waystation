@@ -4,6 +4,7 @@ package webhookendpoints
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"time"
 
 	"go.laravel.com/crypt"
@@ -79,14 +80,20 @@ func Show(r *web.Request) *web.Response {
 		Failed24h    int `json:"failed_24h" db:"failed_24h"`
 		AverageMS    int `json:"average_ms" db:"average_ms"`
 	}
-	rows, err := db.Select[stats](r, `
-		select count(*) filter (where delivered_at is not null)::int as delivered_24h,
-			count(*) filter (where delivered_at is null and attempts > 0)::int as failed_24h,
-			coalesce(avg(duration_ms), 0)::int as average_ms
-		from webhook_deliveries where webhook_endpoint_id = ? and updated_at > ?`,
-		endpoint.ID, date.Now(r).Add(-24*time.Hour))
+	recent := db.Table("webhook_deliveries").WhereEq("webhook_endpoint_id", endpoint.ID).WhereGt("updated_at", date.Now(r).Add(-24*time.Hour))
+	var day stats
+	if day.Delivered24h, err = recent.WhereNotNull("delivered_at").Count(r); err != nil {
+		return web.Fail(err)
+	}
+	if day.Failed24h, err = recent.WhereNull("delivered_at").WhereGt("attempts", 0).Count(r); err != nil {
+		return web.Fail(err)
+	}
+	average, err := recent.Avg[*float64](r, "duration_ms")
 	if err != nil {
 		return web.Fail(err)
+	}
+	if average != nil {
+		day.AverageMS = int(math.Round(*average))
 	}
 
 	deliveries, err := model.Query[models.WebhookDelivery]().
@@ -108,7 +115,7 @@ func Show(r *web.Request) *web.Response {
 			"created_at": endpoint.CreatedAt,
 		},
 		"events":     models.WebhookEvents,
-		"stats":      rows[0],
+		"stats":      day,
 		"deliveries": tables.From(deliveries, deliveryRow),
 	})
 }

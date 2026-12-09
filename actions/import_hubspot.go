@@ -198,16 +198,16 @@ func (run *importRun) hubspotOwners(ctx context.Context, client hubspotClient) (
 	if run.imp.Owners != nil {
 		owners = run.imp.Owners.V
 	}
+	users, err := model.Query[models.User]().WhereEq("status", models.Active).Get(ctx)
+	if err != nil {
+		return false, err
+	}
 	for _, result := range page.Results {
 		owner := models.ImportOwner{SourceID: result.ID, SourceEmail: result.Email}
-		user, err := model.Query[models.User]().
-			WhereRaw("lower(email) = ?", strings.ToLower(result.Email)).
-			WhereEq("status", models.Active).
-			First(ctx)
-		if err == nil {
-			owner.UserID = &user.ID
-		} else if !db.IsNotFound(err) {
-			return false, err
+		for _, user := range users {
+			if strings.EqualFold(user.Email, result.Email) {
+				owner.UserID = &user.ID
+			}
 		}
 		owners = append(owners, owner)
 	}

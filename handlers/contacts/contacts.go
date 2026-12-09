@@ -18,6 +18,7 @@ import (
 
 	"app/actions"
 	"app/models"
+	"app/support/order"
 	"app/support/props"
 	"app/support/tables"
 )
@@ -209,7 +210,7 @@ func Show(r *web.Request) *web.Response {
 		atCompany, err := model.Query[models.Contact]().
 			WhereEq("company_id", *contact.CompanyID).
 			WhereNe("id", contact.ID).
-			OrderByRaw("coalesce(name, email)").
+			OrderBy("sort_name").
 			Get(r)
 		if err != nil {
 			return web.Fail(err)
@@ -222,10 +223,9 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 
-	tasks, err := model.Query[models.Task]().
+	tasks, err := order.NullsLast(model.Query[models.Task]().
 		WhereEq("contact_id", contact.ID).
-		WhereNull("completed_at").
-		OrderByRaw("due_at asc nulls last").
+		WhereNull("completed_at"), "due_at", db.Asc).
 		Get(r)
 	if err != nil {
 		return web.Fail(err)
@@ -458,11 +458,14 @@ func Filtered(filters Filters) *model.Builder[models.Contact] {
 	query := model.Query[models.Contact]()
 
 	if search := strings.TrimSpace(filters.Search); search != "" {
-		pattern := "%" + escapeLike(search) + "%"
+		pattern := "%" + search + "%"
+		companies := db.Table("companies").Select("id").WhereLike("name", pattern, false)
 		query = query.WhereGroup(func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
 			return q.WhereLike("name", pattern, false).
 				OrWhereLike("email", pattern, false).
-				OrWhereRaw("company_id in (select id from companies where name ilike ?)", pattern)
+				OrWhereGroup(func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
+					return q.WhereIn("company_id", companies)
+				})
 		})
 	}
 	if filters.Stage != "" {
@@ -487,31 +490,25 @@ func Filtered(filters Filters) *model.Builder[models.Contact] {
 
 func sorted(query *model.Builder[models.Contact], sort string) *model.Builder[models.Contact] {
 	column, desc := strings.CutPrefix(sort, "-")
-	direction := map[bool]string{false: "asc", true: "desc"}[desc]
+	direction := map[bool]db.Direction{false: db.Asc, true: db.Desc}[desc]
 
 	switch column {
 	case "name":
-		query = query.OrderByRaw("lower(coalesce(name, email)) " + direction)
+		query = query.OrderByDirection("sort_name", direction)
 	case "lifecycle_stage":
-		query = query.OrderByRaw(fmt.Sprintf("array_position(array['%s'], lifecycle_stage::text) %s", stageList(), direction))
+		stages := []any{}
+		for _, stage := range models.LifecycleStages {
+			stages = append(stages, stage)
+		}
+		if desc {
+			slices.Reverse(stages)
+		}
+		query = query.InOrderOf("lifecycle_stage", stages...)
 	case "last_activity_at":
-		query = query.OrderByRaw("last_activity_at " + direction + " nulls last")
+		query = order.NullsLast(query, "last_activity_at", direction)
 	}
 
 	return query.OrderBy("id")
-}
-
-func stageList() string {
-	names := make([]string, len(models.LifecycleStages))
-	for i, stage := range models.LifecycleStages {
-		names[i] = string(stage)
-	}
-
-	return strings.Join(names, "','")
-}
-
-func escapeLike(value string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(value)
 }
 
 func tagNames(tags []models.Tag) []string {

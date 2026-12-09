@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+	"slices"
 
 	"app/actions"
 	"app/models"
@@ -69,19 +70,19 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	type reasonCount struct {
-		Reason models.SkipReason `db:"reason"`
-		Count  int               `db:"count"`
-	}
-	counts, err := db.Select[reasonCount](r,
-		"select reason, count(*)::int as count from import_skips where import_id = ? group by reason order by count desc", imp.ID)
+	skipReasons, err := db.Table("import_skips").WhereEq("import_id", imp.ID).Distinct().Pluck[models.SkipReason](r, "reason")
 	if err != nil {
 		return web.Fail(err)
 	}
 	reasons := []map[string]any{}
-	for _, count := range counts {
-		reasons = append(reasons, map[string]any{"value": count.Reason, "label": count.Reason.Label(), "count": count.Count})
+	for _, reason := range skipReasons {
+		count, err := db.Table("import_skips").WhereEq("import_id", imp.ID).WhereEq("reason", reason).Count(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		reasons = append(reasons, map[string]any{"value": reason, "label": reason.Label(), "count": count})
 	}
+	slices.SortStableFunc(reasons, func(a, b map[string]any) int { return b["count"].(int) - a["count"].(int) })
 
 	skips := model.Query[models.ImportSkip]().WhereEq("import_id", imp.ID).OrderBy("id")
 	if filters.Reason != "all" {

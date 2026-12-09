@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -14,6 +15,7 @@ import (
 
 	"app/actions"
 	"app/models"
+	"app/support/order"
 	"app/support/props"
 	"app/support/tables"
 )
@@ -60,10 +62,10 @@ func Index(r *web.Request) *web.Response {
 	query := Filtered(filters)
 
 	column, desc := strings.CutPrefix(filters.Sort, "-")
-	direction := map[bool]string{false: "asc", true: "desc"}[desc]
+	direction := map[bool]db.Direction{false: db.Asc, true: db.Desc}[desc]
 	switch column {
 	case "name":
-		query = query.OrderByRaw("lower(name) " + direction)
+		query = query.OrderByDirection("normalized_name", direction)
 	case "contacts_count":
 		if desc {
 			query = query.OrderByCountDesc("contacts")
@@ -71,7 +73,19 @@ func Index(r *web.Request) *web.Response {
 			query = query.OrderByCount("contacts")
 		}
 	case "last_activity_at":
-		query = query.OrderByRaw("(select max(last_activity_at) from contacts where contacts.company_id = companies.id) " + direction + " nulls last")
+		latest := db.Table("contacts").
+			Select("last_activity_at").
+			WhereColumn("contacts.company_id", "=", "companies.id").
+			WhereNotNull("last_activity_at").
+			OrderByDesc("last_activity_at").
+			Limit(1)
+		// Databases disagree on where NULL sorts and the builder can't order by a subquery being NULL, so this line is raw.
+		query = query.OrderByRaw("not exists (select 1 from contacts where contacts.company_id = companies.id and last_activity_at is not null)")
+		if desc {
+			query = query.OrderBySubDesc(latest)
+		} else {
+			query = query.OrderBySub(latest)
+		}
 	}
 
 	paginator, err := query.OrderBy("id").Paginate(r, r.Page(filters.PerPage))
@@ -155,7 +169,9 @@ func Show(r *web.Request) *web.Response {
 	everyone, err := model.Query[models.Contact]().
 		With("owner").
 		WhereEq("company_id", company.ID).
-		OrderByRaw("last_activity_at desc nulls last").
+		Scope(func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
+			return order.NullsLast(q, "last_activity_at", db.Desc)
+		}).
 		OrderBy("id").
 		Get(r)
 	if err != nil {

@@ -1,8 +1,10 @@
 package suppressions
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -111,7 +113,7 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	campaigns, err := model.Query[models.Campaign]().
-		WhereRaw("id in (select campaign_id from suppressions)").
+		WhereIn("id", db.Table("suppressions").Select("campaign_id")).
 		OrderByDesc("started_at").
 		Get(r)
 	if err != nil {
@@ -338,31 +340,34 @@ type sourceSummary struct {
 func summarize(r *web.Request) (map[string]any, error) {
 	now := date.Now(r)
 
-	type bucket struct {
-		Reason   models.SuppressionReason
-		WeeksAgo int
-		Count    int
-	}
-	buckets, err := db.Select[bucket](r, `
-		select reason,
-			least(floor(extract(epoch from (cast(? as timestamp) - suppressed_at)) / 604800)::int, 12) as weeks_ago,
-			count(*)::int as count
-		from suppressions
-		group by 1, 2`, now)
-	if err != nil {
-		return nil, err
-	}
-
 	total := 0
 	counts := map[models.SuppressionReason]int{}
-	added := map[models.SuppressionReason]map[int]int{}
-	for _, item := range buckets {
-		total += item.Count
-		counts[item.Reason] += item.Count
-		if added[item.Reason] == nil {
-			added[item.Reason] = map[int]int{}
+	for _, reason := range models.SuppressionReasons {
+		count, err := db.Table("suppressions").WhereEq("reason", reason).Count(r)
+		if err != nil {
+			return nil, err
 		}
-		added[item.Reason][item.WeeksAgo] += item.Count
+		counts[reason] = count
+		total += count
+	}
+
+	type recent struct {
+		ID           int64                    `db:"id"`
+		Reason       models.SuppressionReason `db:"reason"`
+		SuppressedAt time.Time                `db:"suppressed_at"`
+	}
+	added := map[models.SuppressionReason]map[int]int{}
+	lastWeeks := db.Table("suppressions").Select("id", "reason", "suppressed_at").WhereGt("suppressed_at", now.Add(-12*week))
+	for rows, err := range lastWeeks.ChunkByID[recent](r, 1000, "id") {
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			if added[row.Reason] == nil {
+				added[row.Reason] = map[int]int{}
+			}
+			added[row.Reason][int(now.Sub(row.SuppressedAt)/week)]++
+		}
 	}
 
 	reasons := make([]reasonSummary, len(models.SuppressionReasons))
@@ -370,17 +375,26 @@ func summarize(r *web.Request) (map[string]any, error) {
 		reasons[i] = reasonSummary{Reason: reason, Count: counts[reason], Trend: trend(counts[reason], added[reason])}
 	}
 
-	sources, err := db.Select[sourceSummary](r, `
-		select source_name as label, count(*)::int as count
-		from suppressions
-		group by 1
-		order by 2 desc, 1`)
+	names, err := db.Table("suppressions").Distinct().Pluck[string](r, "source_name")
 	if err != nil {
 		return nil, err
 	}
+	sources := []sourceSummary{}
+	for _, name := range names {
+		count, err := db.Table("suppressions").WhereEq("source_name", name).Count(r)
+		if err != nil {
+			return nil, err
+		}
+		sources = append(sources, sourceSummary{Label: name, Count: count})
+	}
+	slices.SortFunc(sources, func(a, b sourceSummary) int {
+		return cmp.Or(cmp.Compare(b.Count, a.Count), strings.Compare(a.Label, b.Label))
+	})
 
 	return map[string]any{"total": total, "reasons": reasons, "sources": sources}, nil
 }
+
+const week = 7 * 24 * time.Hour
 
 // trend is the reason's size at the end of each of the last 12 weeks, as a percentage of the largest.
 func trend(current int, added map[int]int) []int {
@@ -465,7 +479,11 @@ func Filtered(r *web.Request, filters Filters) (*model.Builder[models.Suppressio
 				types = append(types, string(source))
 			}
 		}
-		query = query.WhereRaw("(source_type in (select unnest(?::text[])) or webhook_source_id in (select unnest(?::bigint[])))", types, webhookIDs)
+		query = query.WhereGroup(func(q *model.Builder[models.Suppression]) *model.Builder[models.Suppression] {
+			return q.WhereIn("source_type", types).OrWhereGroup(func(q *model.Builder[models.Suppression]) *model.Builder[models.Suppression] {
+				return q.WhereIn("webhook_source_id", webhookIDs)
+			})
+		})
 	}
 	if span, ok := periods[filters.Period]; ok {
 		query = query.Where("suppressed_at", ">=", date.Now(r).Add(-span))

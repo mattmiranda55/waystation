@@ -30,29 +30,21 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	sendable, err := db.Table("contacts").
-		WhereRaw("normalized_email not in (select email from suppressions)").
-		Count(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	type optOuts struct {
-		SubscriptionTypeID int64
-		Count              int
-	}
-	counts, err := db.Select[optOuts](r, `
-		select subscription_type_id, count(*)::int as count
-		from contact_subscriptions
-		join contacts on contacts.id = contact_subscriptions.contact_id
-		where not subscribed and contacts.normalized_email not in (select email from suppressions)
-		group by subscription_type_id`)
+	unsuppressed := db.Table("contacts").Select("id").WhereNotIn("normalized_email", db.Table("suppressions").Select("email"))
+	sendable, err := unsuppressed.Count(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	optedOut := map[int64]int{}
-	for _, count := range counts {
-		optedOut[count.SubscriptionTypeID] = count.Count
+	for _, subscriptionType := range types {
+		optedOut[subscriptionType.ID], err = db.Table("contact_subscriptions").
+			WhereEq("subscription_type_id", subscriptionType.ID).
+			WhereEq("subscribed", false).
+			WhereIn("contact_id", unsuppressed).
+			Count(r)
+		if err != nil {
+			return web.Fail(err)
+		}
 	}
 
 	rows := make([]row, len(types))

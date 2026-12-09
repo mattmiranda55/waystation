@@ -25,21 +25,23 @@ const (
 var LifecycleStages = []LifecycleStage{Subscriber, Lead, MQL, SQL, Opportunity, Customer, Evangelist, OtherStage}
 
 type Contact struct {
-	ID              int64                   `json:"id"`
-	Email           string                  `json:"email"`
-	NormalizedEmail string                  `json:"-"`
-	Name            *string                 `json:"name"`
-	JobTitle        *string                 `json:"job_title"`
-	CompanyID       *int64                  `json:"company_id"`
-	ReportsToID     *int64                  `json:"reports_to_id"`
-	OwnerID         *int64                  `json:"owner_id"`
-	LifecycleStage  LifecycleStage          `json:"lifecycle_stage" db:",default"`
-	Source          *string                 `json:"source"`
-	CustomFields    db.JSON[map[string]any] `json:"custom_fields"`
-	LastActivity    *string                 `json:"last_activity"`
-	LastActivityAt  *time.Time              `json:"last_activity_at"`
-	CreatedAt       time.Time               `json:"created_at"`
-	UpdatedAt       time.Time               `json:"updated_at"`
+	ID              int64  `json:"id"`
+	Email           string `json:"email"`
+	NormalizedEmail string `json:"-"`
+	// SortName is the lowercase name, or the email for contacts with no name, for sorting by name.
+	SortName       string                  `json:"-"`
+	Name           *string                 `json:"name"`
+	JobTitle       *string                 `json:"job_title"`
+	CompanyID      *int64                  `json:"company_id"`
+	ReportsToID    *int64                  `json:"reports_to_id"`
+	OwnerID        *int64                  `json:"owner_id"`
+	LifecycleStage LifecycleStage          `json:"lifecycle_stage" db:",default"`
+	Source         *string                 `json:"source"`
+	CustomFields   db.JSON[map[string]any] `json:"custom_fields"`
+	LastActivity   *string                 `json:"last_activity"`
+	LastActivityAt *time.Time              `json:"last_activity_at"`
+	CreatedAt      time.Time               `json:"created_at"`
+	UpdatedAt      time.Time               `json:"updated_at"`
 
 	Company *Company `json:"company,omitzero" model:"belongs_to"`
 	Owner   *User    `json:"owner,omitzero" model:"belongs_to"`
@@ -92,4 +94,44 @@ func (c *Contact) DisplayName() string {
 	}
 
 	return *c.Name
+}
+
+func (c *Contact) Creating(_ context.Context) error {
+	c.SortName = sortName(c.Name, c.Email)
+
+	return nil
+}
+
+func (c *Contact) Updating(_ context.Context, values db.Values) error {
+	name, nameChanged := values["name"]
+	email, emailChanged := values["email"]
+	if !nameChanged && !emailChanged {
+		return nil
+	}
+
+	current := c.Name
+	if nameChanged {
+		current = nil
+		switch name := name.(type) {
+		case string:
+			current = &name
+		case *string:
+			current = name
+		}
+	}
+	address := c.Email
+	if emailChanged {
+		address = email.(string)
+	}
+	values["sort_name"] = sortName(current, address)
+
+	return nil
+}
+
+func sortName(name *string, email string) string {
+	if name != nil && strings.TrimSpace(*name) != "" {
+		return strings.ToLower(strings.TrimSpace(*name))
+	}
+
+	return strings.ToLower(email)
 }

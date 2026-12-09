@@ -242,13 +242,25 @@ func emailPreferences(ctx context.Context, users []models.User) error {
 		}
 	}
 
-	_, err = db.Exec(ctx, "update suppressions set suppressed_at = cast(? as timestamp) - (id * 37 % 70) * interval '1 day'", now)
+	type suppressed struct {
+		ID    int64  `db:"id"`
+		Email string `db:"email"`
+	}
+	rows, err := db.Table("suppressions").Select("id", "email").OrderBy("id").Get[suppressed](ctx)
 	if err != nil {
 		return err
 	}
-	_, err = db.Exec(ctx, "update suppression_events set at = (select suppressed_at from suppressions where suppressions.email = suppression_events.email)")
+	for _, row := range rows {
+		at := now.AddDate(0, 0, -int(row.ID*37%70))
+		if _, err := db.Table("suppressions").WhereEq("id", row.ID).Update(ctx, db.Values{"suppressed_at": at}); err != nil {
+			return err
+		}
+		if _, err := db.Table("suppression_events").WhereEq("email", row.Email).Update(ctx, db.Values{"at": at}); err != nil {
+			return err
+		}
+	}
 
-	return err
+	return nil
 }
 
 // lists adds two static lists whose members joined over the last ten weeks, and two segments.
@@ -280,19 +292,16 @@ func lists(ctx context.Context, users []models.User, random *rand.Rand) error {
 			return err
 		}
 
-		_, err := db.Exec(ctx, `update list_members set joined_at = joined_at - random() * interval '70 days' where list_id = ?`, list.ID)
-		if err != nil {
-			return err
+		for _, contactID := range members {
+			joinedAt := list.CreatedAt.Add(-time.Duration(random.Float64() * float64(70*24*time.Hour)))
+			if _, err := db.Table("list_members").WhereEq("list_id", list.ID).WhereEq("contact_id", contactID).Update(ctx, db.Values{"joined_at": joinedAt}); err != nil {
+				return err
+			}
+			if _, err := db.Table("list_events").WhereEq("list_id", list.ID).WhereEq("contact_id", contactID).Update(ctx, db.Values{"at": joinedAt}); err != nil {
+				return err
+			}
 		}
-		_, err = db.Exec(ctx, `
-			update list_events set at = list_members.joined_at
-			from list_members
-			where list_events.list_id = list_members.list_id and list_events.contact_id = list_members.contact_id and list_events.list_id = ?`, list.ID)
-		if err != nil {
-			return err
-		}
-		_, err = db.Exec(ctx, `update lists set created_at = created_at - interval '75 days' where id = ?`, list.ID)
-		if err != nil {
+		if _, err := db.Table("lists").WhereEq("id", list.ID).Update(ctx, db.Values{"created_at": list.CreatedAt.AddDate(0, 0, -75)}); err != nil {
 			return err
 		}
 	}

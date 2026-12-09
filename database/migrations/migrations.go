@@ -28,4 +28,6 @@ var All = []db.Migration{
 	{Name: "2026_12_09_000012_create_webhooks_tables", Run: createWebhooksTables},
 	{Name: "2026_12_09_000013_create_imports_tables", Run: createImportsTables},
 	{Name: "2026_12_09_000014_create_import_records_table", Run: createImportRecordsTable},
+	{Name: "2026_12_09_000015_add_normalized_names", Run: addNormalizedNames},
+	{Name: "2026_12_09_000016_add_totals_to_campaigns_table", Run: addTotalsToCampaignsTable},
 }

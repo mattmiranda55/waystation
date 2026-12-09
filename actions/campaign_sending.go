@@ -2,6 +2,8 @@ package actions
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"regexp"
@@ -110,6 +112,7 @@ func StartCampaign(ctx context.Context, campaign *models.Campaign) error {
 			Update(ctx, db.Values{
 				"status":     string(models.CampaignSending),
 				"started_at": date.Now(ctx),
+				"sort_at":    date.Now(ctx),
 				"html":       template.HTML,
 				"text":       template.Text,
 			})
@@ -122,31 +125,42 @@ func StartCampaign(ctx context.Context, campaign *models.Campaign) error {
 			return err
 		}
 
-		_, err = db.Exec(ctx, `
-			insert into campaign_recipients (campaign_id, contact_id, email, token, status)
-			select distinct on (contacts.normalized_email)
-				cast(? as bigint), contacts.id, contacts.email, replace(gen_random_uuid()::text, '-', ''), 'queued'
-			from list_members
-			join contacts on contacts.id = list_members.contact_id
-			where list_members.list_id = ?
-				and contacts.normalized_email not in (select email from suppressions)
-				and not exists (
-					select 1 from contact_subscriptions
-					where contact_subscriptions.contact_id = contacts.id
-						and contact_subscriptions.subscription_type_id = ?
-						and not contact_subscriptions.subscribed
-				)
-			order by contacts.normalized_email, contacts.id`,
-			campaign.ID, list.ID, *campaign.SubscriptionTypeID)
-		if err != nil {
-			return err
+		optedOut := db.Table("contact_subscriptions").
+			Select("contact_id").
+			WhereEq("subscription_type_id", *campaign.SubscriptionTypeID).
+			WhereEq("subscribed", false)
+		recipients := db.Table("contacts").
+			WhereIn("id", db.Table("list_members").Select("contact_id").WhereEq("list_id", list.ID)).
+			WhereNotIn("normalized_email", db.Table("suppressions").Select("email")).
+			WhereNotIn("id", optedOut).
+			Select("id", "email")
+		type recipient struct {
+			ID    int64  `db:"id"`
+			Email string `db:"email"`
+		}
+		for chunk, err := range recipients.ChunkByID[recipient](ctx, 500, "id") {
+			if err != nil {
+				return err
+			}
+			rows := make([]db.Values, len(chunk))
+			for i, contact := range chunk {
+				rows[i] = db.Values{
+					"campaign_id": campaign.ID, "contact_id": contact.ID, "email": contact.Email,
+					"token": recipientToken(), "status": string(models.RecipientQueued),
+				}
+			}
+			if err := db.Table("campaign_recipients").Insert(ctx, rows...); err != nil {
+				return err
+			}
 		}
 
 		ids, err := db.Table("campaign_recipients").WhereEq("campaign_id", campaign.ID).OrderBy("id").Pluck[int64](ctx, "id")
 		if err != nil {
 			return err
 		}
-		if _, err := db.Table("campaigns").WhereEq("id", campaign.ID).Update(ctx, db.Values{"skipped_count": int(members) - len(ids)}); err != nil {
+		totals := CampaignTotals(len(ids), 0, 0)
+		totals["skipped_count"] = int(members) - len(ids)
+		if _, err := db.Table("campaigns").WhereEq("id", campaign.ID).Update(ctx, totals); err != nil {
 			return err
 		}
 
@@ -322,11 +336,46 @@ func RecipientValues(ctx context.Context, campaign *models.Campaign, recipient *
 
 // finishCampaign marks the campaign sent once no recipient is waiting.
 func finishCampaign(ctx context.Context, campaignID int64) error {
-	_, err := db.Exec(ctx, `
-		update campaigns set status = 'sent', finished_at = cast(? as timestamp)
-		where id = ? and status = 'sending'
-			and not exists (select 1 from campaign_recipients where campaign_id = ? and status = 'queued')`,
-		date.Now(ctx), campaignID, campaignID)
+	waiting := db.Table("campaign_recipients").WhereEq("campaign_id", campaignID).WhereEq("status", models.RecipientQueued)
+	_, err := db.Table("campaigns").
+		WhereEq("id", campaignID).
+		WhereEq("status", models.CampaignSending).
+		WhereNotExists(waiting).
+		Update(ctx, db.Values{"status": string(models.CampaignSent), "finished_at": date.Now(ctx)})
 
 	return err
+}
+
+// CampaignTotals is the stored recipient, open and click totals with the rates the campaign list sorts by.
+func CampaignTotals(recipients, opened, clicked int) db.Values {
+	values := db.Values{"recipients_count": recipients, "opened_count": opened, "clicked_count": clicked, "open_rate": nil, "click_rate": nil}
+	if recipients > 0 {
+		values["open_rate"] = float64(opened) / float64(recipients)
+		values["click_rate"] = float64(clicked) / float64(recipients)
+	}
+
+	return values
+}
+
+// countEngagement adds a recipient's first open or first click to the campaign's totals.
+func countEngagement(ctx context.Context, campaignID int64, opened, clicked int) error {
+	if opened == 0 && clicked == 0 {
+		return nil
+	}
+	campaign, err := model.Query[models.Campaign]().WhereEq("id", campaignID).LockForUpdate().First(ctx)
+	if err != nil {
+		return err
+	}
+	totals := CampaignTotals(campaign.RecipientsCount, campaign.OpenedCount+opened, campaign.ClickedCount+clicked)
+	_, err = db.Table("campaigns").WhereEq("id", campaignID).Update(ctx, totals)
+
+	return err
+}
+
+// recipientToken makes the unguessable token in a recipient's tracking and unsubscribe links.
+func recipientToken() string {
+	token := make([]byte, 16)
+	rand.Read(token)
+
+	return hex.EncodeToString(token)
 }

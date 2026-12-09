@@ -75,7 +75,7 @@ func webhookMAC(secret, timestamp string, body []byte) string {
 func QueueWebhooks(ctx context.Context, event string, data map[string]any) (int, error) {
 	endpoints, err := model.Query[models.WebhookEndpoint]().
 		WhereEq("active", true).
-		WhereRaw("events::jsonb @> ?::jsonb", `["`+event+`"]`).
+		WhereJSONContains("events", event).
 		Get(ctx)
 	if err != nil {
 		return 0, err

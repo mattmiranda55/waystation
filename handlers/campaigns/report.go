@@ -1,7 +1,9 @@
 package campaigns
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,6 +13,7 @@ import (
 	"go.laravel.com/validation/rule"
 
 	"app/models"
+	"app/support/order"
 	"app/support/props"
 )
 
@@ -28,24 +31,37 @@ type stats struct {
 }
 
 func campaignStats(ctx context.Context, campaign *models.Campaign) (stats, error) {
-	rows, err := db.Select[stats](ctx, `
-		select
-			count(*) filter (where status not in ('queued', 'failed'))::int as sent,
-			count(*) filter (where status = 'delivered')::int as delivered,
-			count(*) filter (where opened_at is not null)::int as unique_opens,
-			count(*) filter (where opened_at is not null and not machine_open)::int as unique_opens_human,
-			count(*) filter (where clicked_at is not null)::int as unique_clicks,
-			count(*) filter (where status = 'bounced')::int as hard_bounces,
-			count(*) filter (where status = 'soft_bounced')::int as soft_bounces,
-			count(*) filter (where unsubscribed_at is not null)::int as unsubscribes,
-			count(*) filter (where complained_at is not null)::int as complaints
-		from campaign_recipients where campaign_id = ?`, campaign.ID)
-	if err != nil {
-		return stats{}, err
+	recipients := func() *db.Query { return db.Table("campaign_recipients").WhereEq("campaign_id", campaign.ID) }
+	counts := []struct {
+		into  *int
+		query *db.Query
+	}{}
+	var result stats
+	add := func(into *int, query *db.Query) {
+		counts = append(counts, struct {
+			into  *int
+			query *db.Query
+		}{into, query})
 	}
-	rows[0].Skipped = campaign.SkippedCount
+	add(&result.Sent, recipients().WhereNotIn("status", []models.RecipientStatus{models.RecipientQueued, models.RecipientFailed}))
+	add(&result.Delivered, recipients().WhereEq("status", models.RecipientDelivered))
+	add(&result.UniqueOpens, recipients().WhereNotNull("opened_at"))
+	add(&result.UniqueOpensHuman, opened(recipients()))
+	add(&result.UniqueClicks, recipients().WhereNotNull("clicked_at"))
+	add(&result.HardBounces, recipients().WhereEq("status", models.RecipientBounced))
+	add(&result.SoftBounces, recipients().WhereEq("status", models.RecipientSoftBounce))
+	add(&result.Unsubscribes, recipients().WhereNotNull("unsubscribed_at"))
+	add(&result.Complaints, recipients().WhereNotNull("complained_at"))
+	for _, count := range counts {
+		n, err := count.query.Count(ctx)
+		if err != nil {
+			return stats{}, err
+		}
+		*count.into = n
+	}
+	result.Skipped = campaign.SkippedCount
 
-	return rows[0], nil
+	return result, nil
 }
 
 type point struct {
@@ -57,51 +73,85 @@ type point struct {
 
 // timeline counts opens and clicks per hour in the install's timezone, or per day once activity runs past two days.
 func timeline(ctx context.Context, campaignID int64, timezone string) ([]point, error) {
-	type bucket struct {
-		Period     time.Time
-		Opens      int
-		OpensHuman int
-		Clicks     int
+	loc, err := time.LoadLocation(timezone)
+	if err != nil {
+		return nil, err
 	}
-	count := func(unit string) ([]bucket, error) {
-		return db.Select[bucket](ctx, `
-			select date_trunc(?, (at at time zone 'UTC') at time zone ?) as period,
-				count(*) filter (where type = 'open')::int as opens,
-				count(*) filter (where type = 'open' and not machine)::int as opens_human,
-				count(*) filter (where type = 'click')::int as clicks
-			from campaign_events where campaign_id = ?
-			group by 1 order by 1`, unit, timezone, campaignID)
+	type event struct {
+		ID      int64     `db:"id"`
+		Type    string    `db:"type"`
+		Machine bool      `db:"machine"`
+		At      time.Time `db:"at"`
 	}
-
-	step := time.Hour
-	buckets, err := count("hour")
-	if err != nil || len(buckets) == 0 {
-		return []point{}, err
-	}
-	if buckets[len(buckets)-1].Period.Sub(buckets[0].Period) > 48*time.Hour {
-		step = 24 * time.Hour
-		if buckets, err = count("day"); err != nil {
+	events := []event{}
+	query := db.Table("campaign_events").Select("id", "type", "machine", "at").WhereEq("campaign_id", campaignID)
+	for chunk, err := range query.ChunkByID[event](ctx, 1000, "id") {
+		if err != nil {
 			return nil, err
 		}
+		events = append(events, chunk...)
+	}
+	if len(events) == 0 {
+		return []point{}, nil
 	}
 
-	byPeriod := map[time.Time]bucket{}
-	for _, b := range buckets {
-		byPeriod[b.Period] = b
+	first, last := events[0].At, events[0].At
+	for _, e := range events {
+		if e.At.Before(first) {
+			first = e.At
+		}
+		if e.At.After(last) {
+			last = e.At
+		}
 	}
-	points := []point{}
-	var previous time.Time
-	for period := buckets[0].Period; !period.After(buckets[len(buckets)-1].Period); period = period.Add(step) {
-		b := byPeriod[period]
-		label := period.Format("Jan 2")
-		if step == time.Hour {
-			label = period.Format("3 PM")
-			if previous.IsZero() || period.YearDay() != previous.YearDay() {
-				label = period.Format("Jan 2, 3 PM")
+	daily := last.Sub(first) > 48*time.Hour
+	period := func(at time.Time) time.Time {
+		at = at.In(loc)
+		if daily {
+			return time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, loc)
+		}
+		return time.Date(at.Year(), at.Month(), at.Day(), at.Hour(), 0, 0, 0, loc)
+	}
+	next := func(at time.Time) time.Time {
+		if daily {
+			return at.AddDate(0, 0, 1)
+		}
+		return at.Add(time.Hour)
+	}
+
+	byPeriod := map[int64]*point{}
+	for _, e := range events {
+		key := period(e.At).Unix()
+		if byPeriod[key] == nil {
+			byPeriod[key] = &point{}
+		}
+		switch {
+		case e.Type == "click":
+			byPeriod[key].Clicks++
+		case e.Type == "open":
+			byPeriod[key].Opens++
+			if !e.Machine {
+				byPeriod[key].OpensHuman++
 			}
 		}
-		points = append(points, point{Label: label, Opens: b.Opens, OpensHuman: b.OpensHuman, Clicks: b.Clicks})
-		previous = period
+	}
+
+	points := []point{}
+	var previous time.Time
+	for at := period(first); !at.After(period(last)); at = next(at) {
+		p := point{}
+		if counted := byPeriod[at.Unix()]; counted != nil {
+			p = *counted
+		}
+		p.Label = at.Format("Jan 2")
+		if !daily {
+			p.Label = at.Format("3 PM")
+			if previous.IsZero() || at.YearDay() != previous.YearDay() {
+				p.Label = at.Format("Jan 2, 3 PM")
+			}
+		}
+		points = append(points, p)
+		previous = at
 	}
 
 	return points, nil
@@ -114,22 +164,53 @@ type link struct {
 }
 
 func topLinks(ctx context.Context, campaignID int64) ([]link, error) {
-	return db.Select[link](ctx, `
-		select url, count(*)::int as clicks, count(distinct campaign_recipient_id)::int as unique_clicks
-		from campaign_events where campaign_id = ? and type = 'click'
-		group by url order by clicks desc, url limit 10`, campaignID)
+	clicks := func() *db.Query {
+		return db.Table("campaign_events").WhereEq("campaign_id", campaignID).WhereEq("type", "click")
+	}
+	urls, err := clicks().Distinct().Pluck[string](ctx, "url")
+	if err != nil {
+		return nil, err
+	}
+
+	links := []link{}
+	for _, url := range urls {
+		total, err := clicks().WhereEq("url", url).Count(ctx)
+		if err != nil {
+			return nil, err
+		}
+		unique, err := clicks().WhereEq("url", url).CountDistinct(ctx, "campaign_recipient_id")
+		if err != nil {
+			return nil, err
+		}
+		links = append(links, link{URL: url, Clicks: total, UniqueClicks: unique})
+	}
+	slices.SortFunc(links, func(a, b link) int {
+		return cmp.Or(cmp.Compare(b.Clicks, a.Clicks), strings.Compare(a.URL, b.URL))
+	})
+
+	return links[:min(len(links), 10)], nil
 }
 
 var activities = []string{"all", "opened", "clicked", "not_opened", "bounced", "unsubscribed", "complained"}
 
-// activityConditions are the SQL conditions behind each recipient activity tab. Opened means a likely human open.
-var activityConditions = map[string]string{
-	"opened":       "opened_at is not null and not machine_open",
-	"clicked":      "clicked_at is not null",
-	"not_opened":   "(opened_at is null or machine_open) and status not in ('bounced', 'soft_bounced', 'failed')",
-	"bounced":      "status in ('bounced', 'soft_bounced')",
-	"unsubscribed": "unsubscribed_at is not null",
-	"complained":   "complained_at is not null",
+func opened(q *db.Query) *db.Query {
+	return q.WhereNotNull("opened_at").WhereEq("machine_open", false)
+}
+
+// activityFilters are the conditions behind each recipient activity tab. Opened means a likely human open.
+var activityFilters = map[string]func(*db.Query) *db.Query{
+	"opened":  opened,
+	"clicked": func(q *db.Query) *db.Query { return q.WhereNotNull("clicked_at") },
+	"not_opened": func(q *db.Query) *db.Query {
+		return q.
+			WhereGroup(func(q *db.Query) *db.Query { return q.WhereNull("opened_at").OrWhereEq("machine_open", true) }).
+			WhereNotIn("status", []models.RecipientStatus{models.RecipientBounced, models.RecipientSoftBounce, models.RecipientFailed})
+	},
+	"bounced": func(q *db.Query) *db.Query {
+		return q.WhereIn("status", []models.RecipientStatus{models.RecipientBounced, models.RecipientSoftBounce})
+	},
+	"unsubscribed": func(q *db.Query) *db.Query { return q.WhereNotNull("unsubscribed_at") },
+	"complained":   func(q *db.Query) *db.Query { return q.WhereNotNull("complained_at") },
 }
 
 var recipientSorts = []string{"opened_at", "-opened_at", "clicks", "-clicks", "status", "-status"}
@@ -150,21 +231,20 @@ func (f *RecipientFilters) Rules() validation.Rules {
 }
 
 func activityCounts(ctx context.Context, campaignID int64) (map[string]int, error) {
-	type counts struct{ Total, Opened, Clicked, NotOpened, Bounced, Unsubscribed, Complained int }
-	columns := []string{"count(*)::int as total"}
-	for _, activity := range activities[1:] {
-		columns = append(columns, "count(*) filter (where "+activityConditions[activity]+")::int as "+activity)
+	counts := map[string]int{}
+	for _, activity := range activities {
+		query := db.Table("campaign_recipients").WhereEq("campaign_id", campaignID)
+		if filter, ok := activityFilters[activity]; ok {
+			query = query.Scope(filter)
+		}
+		n, err := query.Count(ctx)
+		if err != nil {
+			return nil, err
+		}
+		counts[activity] = n
 	}
-	rows, err := db.Select[counts](ctx, "select "+strings.Join(columns, ", ")+" from campaign_recipients where campaign_id = ?", campaignID)
-	if err != nil {
-		return nil, err
-	}
-	c := rows[0]
 
-	return map[string]int{
-		"all": c.Total, "opened": c.Opened, "clicked": c.Clicked, "not_opened": c.NotOpened,
-		"bounced": c.Bounced, "unsubscribed": c.Unsubscribed, "complained": c.Complained,
-	}, nil
+	return counts, nil
 }
 
 type recipientRow struct {
@@ -181,12 +261,17 @@ type recipientRow struct {
 // Recipients is the campaign's recipients that match the activity filter and search.
 func Recipients(campaignID int64, filters RecipientFilters) *model.Builder[models.CampaignRecipient] {
 	query := model.Query[models.CampaignRecipient]().With("contact").WhereEq("campaign_id", campaignID)
-	if condition, ok := activityConditions[filters.Activity]; ok {
-		query = query.WhereRaw(condition)
+	if filter, ok := activityFilters[filters.Activity]; ok {
+		query = query.WhereIn("id", db.Table("campaign_recipients").Select("id").WhereEq("campaign_id", campaignID).Scope(filter))
 	}
 	if search := strings.TrimSpace(filters.Search); search != "" {
 		pattern := "%" + search + "%"
-		query = query.WhereRaw("(email ilike ? or contact_id in (select id from contacts where name ilike ?))", pattern, pattern)
+		named := db.Table("contacts").Select("id").WhereLike("name", pattern, false)
+		query = query.WhereGroup(func(q *model.Builder[models.CampaignRecipient]) *model.Builder[models.CampaignRecipient] {
+			return q.WhereLike("email", pattern, false).OrWhereGroup(func(q *model.Builder[models.CampaignRecipient]) *model.Builder[models.CampaignRecipient] {
+				return q.WhereIn("contact_id", named)
+			})
+		})
 	}
 
 	return query
@@ -199,12 +284,9 @@ func recipientQuery(campaignID int64, filters RecipientFilters) *model.Builder[m
 	if column == "" {
 		return query.OrderBy("id")
 	}
-	direction := " asc nulls last"
-	if descending {
-		direction = " desc nulls last"
-	}
+	direction := map[bool]db.Direction{false: db.Asc, true: db.Desc}[descending]
 
-	return query.OrderByRaw(column + direction).OrderBy("id")
+	return order.NullsLast(query, column, direction).OrderBy("id")
 }
 
 // RecipientStatus shows a complaint or unsubscribe over the delivery status.

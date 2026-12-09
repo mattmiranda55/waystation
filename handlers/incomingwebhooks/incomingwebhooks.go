@@ -71,9 +71,11 @@ func Store(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	_, err = db.Exec(r, "update webhook_sources set events_received = events_received + ?, last_received_at = ? where id = ?",
-		len(events), date.Now(r), source.ID)
-	if err != nil {
+	received := db.Table("webhook_sources").WhereEq("id", source.ID)
+	if _, err := received.Increment(r, "events_received", len(events)); err != nil {
+		return web.Fail(err)
+	}
+	if _, err := received.Update(r, db.Values{"last_received_at": date.Now(r)}); err != nil {
 		return web.Fail(err)
 	}
 

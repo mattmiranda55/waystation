@@ -225,13 +225,32 @@ type Subscription struct {
 
 // Subscriptions lists every subscription type with the contact's choice. Types the contact never chose count as subscribed since the contact was created.
 func Subscriptions(ctx context.Context, contact *models.Contact) ([]Subscription, error) {
-	return db.Select[Subscription](ctx, `
-		select subscription_types.id, subscription_types.name, subscription_types.description,
-			coalesce(contact_subscriptions.subscribed, true) as subscribed,
-			coalesce(contact_subscriptions.changed_at, cast(? as timestamp)) as changed_at
-		from subscription_types
-		left join contact_subscriptions
-			on contact_subscriptions.subscription_type_id = subscription_types.id
-			and contact_subscriptions.contact_id = ?
-		order by subscription_types.name`, contact.CreatedAt, contact.ID)
+	types, err := model.Query[models.SubscriptionType]().OrderBy("name").OrderBy("id").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	type choice struct {
+		SubscriptionTypeID int64     `db:"subscription_type_id"`
+		Subscribed         bool      `db:"subscribed"`
+		ChangedAt          time.Time `db:"changed_at"`
+	}
+	choices, err := db.Table("contact_subscriptions").
+		Select("subscription_type_id", "subscribed", "changed_at").
+		WhereEq("contact_id", contact.ID).
+		Get[choice](ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	subscriptions := make([]Subscription, len(types))
+	for i, subscriptionType := range types {
+		subscriptions[i] = Subscription{ID: subscriptionType.ID, Name: subscriptionType.Name, Description: subscriptionType.Description, Subscribed: true, ChangedAt: contact.CreatedAt}
+		for _, choice := range choices {
+			if choice.SubscriptionTypeID == subscriptionType.ID {
+				subscriptions[i].Subscribed, subscriptions[i].ChangedAt = choice.Subscribed, choice.ChangedAt
+			}
+		}
+	}
+
+	return subscriptions, nil
 }

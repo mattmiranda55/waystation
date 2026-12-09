@@ -45,30 +45,20 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-
-	type recent struct {
-		ListID int64
-		Net    int
-		LastAt time.Time
-	}
-	activity, err := db.Select[recent](r, `
-		select list_id,
-			coalesce(sum(case when action = 'joined' then 1 else -1 end) filter (where at > ?), 0) as net,
-			max(at) as last_at
-		from list_events group by list_id`, now.AddDate(0, 0, -30))
+	change, err := netSince(r, now.AddDate(0, 0, -30))
 	if err != nil {
 		return web.Fail(err)
-	}
-	byList := map[int64]recent{}
-	for _, item := range activity {
-		byList[item.ListID] = item
 	}
 
 	rows := make([]row, len(lists))
 	for i, list := range lists {
 		updatedAt := list.UpdatedAt
-		if last := byList[list.ID].LastAt; last.After(updatedAt) {
-			updatedAt = last
+		last, err := db.Table("list_events").WhereEq("list_id", list.ID).Max[*time.Time](r, "at")
+		if err != nil {
+			return web.Fail(err)
+		}
+		if last != nil && last.After(updatedAt) {
+			updatedAt = *last
 		}
 
 		rows[i] = row{
@@ -77,7 +67,7 @@ func Index(r *web.Request) *web.Response {
 			Kind:        list.Kind,
 			Description: list.Description,
 			MemberCount: *list.MembersCount,
-			Change30d:   byList[list.ID].Net,
+			Change30d:   change[list.ID],
 			Trend:       trend(*list.MembersCount, net[list.ID]),
 			Owner:       props.UserRef(list.Owner),
 			UpdatedAt:   updatedAt,
@@ -183,7 +173,7 @@ func Show(r *web.Request) *web.Response {
 
 	paginator, err := Members(list.ID, filters.Search).
 		With("company").
-		OrderByRaw("(select joined_at from list_members where list_id = ? and contact_id = contacts.id) desc", list.ID).
+		OrderBySubDesc(db.Table("list_members").Select("joined_at").WhereEq("list_id", list.ID).WhereColumn("list_members.contact_id", "=", "contacts.id")).
 		OrderBy("id").
 		Paginate(r, r.Page(filters.PerPage))
 	if err != nil {
@@ -287,15 +277,12 @@ func Show(r *web.Request) *web.Response {
 }
 
 func listStats(r *web.Request, list *models.List, now time.Time) (map[string]any, error) {
-	type movement struct {
-		Joined int
-		Left   int
+	recent := db.Table("list_events").WhereEq("list_id", list.ID).WhereGt("at", now.AddDate(0, 0, -30))
+	joined, err := recent.WhereEq("action", models.Joined).Count(r)
+	if err != nil {
+		return nil, err
 	}
-	moved, err := db.Table("list_events").
-		SelectRaw("count(*) filter (where action = 'joined') as joined, count(*) filter (where action = 'left') as left").
-		WhereEq("list_id", list.ID).
-		WhereGt("at", now.AddDate(0, 0, -30)).
-		First[movement](r)
+	left, err := recent.WhereEq("action", models.Left).Count(r)
 	if err != nil {
 		return nil, err
 	}
@@ -320,47 +307,71 @@ func listStats(r *web.Request, list *models.List, now time.Time) (map[string]any
 	suppressed, err := db.Table("list_members").
 		Join("contacts", "contacts.id", "=", "list_members.contact_id").
 		WhereEq("list_members.list_id", list.ID).
-		WhereRaw("contacts.normalized_email in (select email from suppressions)").
+		WhereIn("contacts.normalized_email", db.Table("suppressions").Select("email")).
 		Count(r)
 	if err != nil {
 		return nil, err
 	}
 
 	return map[string]any{
-		"joined_30d": moved.Joined,
-		"left_30d":   moved.Left,
+		"joined_30d": joined,
+		"left_30d":   left,
 		"suppressed": suppressed,
 		"growth":     growth,
 	}, nil
 }
 
+type listEvent struct {
+	ID     int64             `db:"id"`
+	ListID int64             `db:"list_id"`
+	Action models.ListAction `db:"action"`
+	At     time.Time         `db:"at"`
+}
+
+// eventsSince calls each with every list event after since.
+func eventsSince(r *web.Request, since time.Time, each func(listEvent)) error {
+	query := db.Table("list_events").Select("id", "list_id", "action", "at").WhereGt("at", since)
+	for events, err := range query.ChunkByID[listEvent](r, 1000, "id") {
+		if err != nil {
+			return err
+		}
+		for _, event := range events {
+			each(event)
+		}
+	}
+
+	return nil
+}
+
+func (e listEvent) change() int {
+	if e.Action == models.Joined {
+		return 1
+	}
+
+	return -1
+}
+
+// netSince sums joins minus departures for each list since the given time.
+func netSince(r *web.Request, since time.Time) (map[int64]int, error) {
+	net := map[int64]int{}
+	err := eventsSince(r, since, func(event listEvent) {
+		net[event.ListID] += event.change()
+	})
+
+	return net, err
+}
+
 // weeklyNet sums joins minus departures for each list in each of the last few weeks. Week 0 is the seven days up to now.
 func weeklyNet(r *web.Request, now time.Time, weeks int) (map[int64]map[int]int, error) {
-	type bucket struct {
-		ListID   int64
-		WeeksAgo int
-		Net      int
-	}
-	buckets, err := db.Select[bucket](r, `
-		select list_id,
-			floor(extract(epoch from (cast(? as timestamp) - at)) / 604800)::int as weeks_ago,
-			sum(case when action = 'joined' then 1 else -1 end)::int as net
-		from list_events
-		where at > ?
-		group by 1, 2`, now, now.Add(-time.Duration(weeks)*week))
-	if err != nil {
-		return nil, err
-	}
-
 	net := map[int64]map[int]int{}
-	for _, item := range buckets {
-		if net[item.ListID] == nil {
-			net[item.ListID] = map[int]int{}
+	err := eventsSince(r, now.Add(-time.Duration(weeks)*week), func(event listEvent) {
+		if net[event.ListID] == nil {
+			net[event.ListID] = map[int]int{}
 		}
-		net[item.ListID][item.WeeksAgo] += item.Net
-	}
+		net[event.ListID][int(now.Sub(event.At)/week)] += event.change()
+	})
 
-	return net, nil
+	return net, err
 }
 
 // trend gives twelve weekly sizes, oldest first, as a percentage of the largest.
@@ -392,7 +403,7 @@ func Members(listID int64, search string) *model.Builder[models.Contact] {
 	members := db.Table("list_members").Select("contact_id").WhereEq("list_id", listID)
 	query := model.Query[models.Contact]().WhereIn("id", members)
 	if search := strings.TrimSpace(search); search != "" {
-		pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(search) + "%"
+		pattern := "%" + search + "%"
 		query = query.WhereGroup(func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
 			return q.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false)
 		})

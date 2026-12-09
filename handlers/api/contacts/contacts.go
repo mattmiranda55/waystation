@@ -1,6 +1,7 @@
 package contacts
 
 import (
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -54,7 +55,7 @@ func Index(r *web.Request) *web.Response {
 	if filters.Tag != "" {
 		tagged := db.Table("contact_tag").
 			Join("tags", "tags.id", "=", "contact_tag.tag_id").
-			WhereRaw("lower(tags.name) = lower(?)", filters.Tag).
+			WhereEq("tags.normalized_name", strings.ToLower(filters.Tag)).
 			Select("contact_tag.contact_id")
 		query = query.WhereIn("id", tagged)
 	}

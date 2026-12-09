@@ -37,7 +37,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	query := model.Query[models.Template]().With("updated_by").OrderByDesc("updated_at")
+	query := model.Query[models.Template]().With("updated_by").WithCount("campaigns").OrderByDesc("updated_at")
 	if search := strings.TrimSpace(filters.Search); search != "" {
 		pattern := "%" + search + "%"
 		query = query.WhereGroup(func(q *model.Builder[models.Template]) *model.Builder[models.Template] {
@@ -50,23 +50,6 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	type usage struct {
-		TemplateID int64
-		Count      int
-	}
-	usages, err := db.Table("campaigns").
-		SelectRaw("template_id, count(*)::int as count").
-		WhereNotNull("template_id").
-		GroupBy("template_id").
-		Get[usage](r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	used := map[int64]int{}
-	for _, item := range usages {
-		used[item.TemplateID] = item.Count
-	}
-
 	rows := make([]row, len(templates))
 	for i, template := range templates {
 		rows[i] = row{
@@ -74,7 +57,7 @@ func Index(r *web.Request) *web.Response {
 			Name:           template.Name,
 			Subject:        template.Subject,
 			HasTextPart:    strings.TrimSpace(template.Text) != "",
-			CampaignsCount: used[template.ID],
+			CampaignsCount: *template.CampaignsCount,
 			UpdatedAt:      template.UpdatedAt,
 			UpdatedBy:      props.UserRef(template.UpdatedBy),
 		}

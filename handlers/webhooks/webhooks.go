@@ -26,19 +26,12 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	type suppressionCount struct {
-		WebhookSourceID int64
-		Count           int
-	}
-	counts, err := db.Select[suppressionCount](r, `
-		select webhook_source_id, count(*)::int as count from suppressions
-		where webhook_source_id is not null group by webhook_source_id`)
-	if err != nil {
-		return web.Fail(err)
-	}
 	added := map[int64]int{}
-	for _, count := range counts {
-		added[count.WebhookSourceID] = count.Count
+	for _, source := range sources {
+		added[source.ID], err = db.Table("suppressions").WhereEq("webhook_source_id", source.ID).Count(r)
+		if err != nil {
+			return web.Fail(err)
+		}
 	}
 
 	sourceRows := make([]map[string]any, len(sources))
@@ -64,32 +57,19 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	type summary struct {
-		WebhookEndpointID int64
-		Failed            int
-		LastStatus        *int
-		LastAt            *time.Time
-	}
-	summaries, err := db.Select[summary](r, `
-		select webhook_endpoint_id,
-			count(*) filter (where delivered_at is null and attempts > 0 and updated_at > ?)::int as failed,
-			(array_agg(status_code order by updated_at desc) filter (where attempts > 0))[1] as last_status,
-			max(updated_at) filter (where attempts > 0) as last_at
-		from webhook_deliveries group by webhook_endpoint_id`, date.Now(r).Add(-24*time.Hour))
-	if err != nil {
-		return web.Fail(err)
-	}
-	byEndpoint := map[int64]summary{}
-	for _, s := range summaries {
-		byEndpoint[s.WebhookEndpointID] = s
-	}
-
 	endpointRows := make([]map[string]any, len(endpoints))
 	for i, endpoint := range endpoints {
-		s := byEndpoint[endpoint.ID]
+		attempted := model.Query[models.WebhookDelivery]().WhereEq("webhook_endpoint_id", endpoint.ID).WhereGt("attempts", 0)
+		failed, err := attempted.WhereNull("delivered_at").WhereGt("updated_at", date.Now(r).Add(-24*time.Hour)).Count(r)
+		if err != nil {
+			return web.Fail(err)
+		}
 		var last map[string]any
-		if s.LastAt != nil {
-			last = map[string]any{"status": s.LastStatus, "at": s.LastAt}
+		latest, err := attempted.OrderByDesc("updated_at").OrderByDesc("id").First(r)
+		if err == nil {
+			last = map[string]any{"status": latest.StatusCode, "at": latest.UpdatedAt}
+		} else if !db.IsNotFound(err) {
+			return web.Fail(err)
 		}
 		endpointRows[i] = map[string]any{
 			"id":            endpoint.ID,
@@ -98,7 +78,7 @@ func Show(r *web.Request) *web.Response {
 			"events":        endpoint.Events.V,
 			"active":        endpoint.Active,
 			"last_delivery": last,
-			"failed_24h":    s.Failed,
+			"failed_24h":    failed,
 		}
 	}
 

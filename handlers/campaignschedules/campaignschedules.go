@@ -82,7 +82,7 @@ func Destroy(r *web.Request) *web.Response {
 	cancelled, err := db.Table("campaigns").
 		WhereEq("id", campaign.ID).
 		WhereEq("status", string(models.CampaignScheduled)).
-		Update(r, db.Values{"status": string(models.CampaignDraft), "scheduled_at": nil, "sent_by_id": nil, "updated_at": date.Now(r)})
+		Update(r, db.Values{"status": string(models.CampaignDraft), "scheduled_at": nil, "sent_by_id": nil, "updated_at": date.Now(r), "sort_at": date.Now(r)})
 	if err != nil {
 		return web.Fail(err)
 	}

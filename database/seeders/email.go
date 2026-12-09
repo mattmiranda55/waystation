@@ -2,6 +2,8 @@ package seeders
 
 import (
 	"context"
+	crand "crypto/rand"
+	"encoding/hex"
 	"math/rand/v2"
 	"time"
 
@@ -9,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -76,19 +79,30 @@ func campaigns(ctx context.Context, users []models.User) error {
 		return err
 	}
 
-	inserted, err := db.Exec(ctx, `
-		insert into campaign_recipients (campaign_id, contact_id, email, token, status, sent_at)
-		select ?, contacts.id, contacts.email, replace(gen_random_uuid()::text, '-', ''), 'delivered', cast(? as timestamp)
-		from list_members join contacts on contacts.id = list_members.contact_id
-		where list_members.list_id = ? and contacts.email not in (select email from suppressions)`,
-		campaign.ID, started, list.ID)
+	type contact struct {
+		ID    int64  `db:"id"`
+		Email string `db:"email"`
+	}
+	audience, err := db.Table("contacts").
+		Select("id", "email").
+		WhereIn("id", db.Table("list_members").Select("contact_id").WhereEq("list_id", list.ID)).
+		WhereNotIn("email", db.Table("suppressions").Select("email")).
+		OrderBy("id").
+		Get[contact](ctx)
 	if err != nil {
 		return err
 	}
-	sent, err := inserted.RowsAffected()
-	if err != nil {
-		return err
+	for _, c := range audience {
+		token := make([]byte, 16)
+		crand.Read(token)
+		if err := db.Table("campaign_recipients").Insert(ctx, db.Values{
+			"campaign_id": campaign.ID, "contact_id": c.ID, "email": c.Email, "token": hex.EncodeToString(token),
+			"status": string(models.RecipientDelivered), "sent_at": started,
+		}); err != nil {
+			return err
+		}
 	}
+	sent := int64(len(audience))
 	members, err := db.Table("list_members").WhereEq("list_id", list.ID).Count(ctx)
 	if err != nil {
 		return err
@@ -156,5 +170,16 @@ func campaigns(ctx context.Context, users []models.User) error {
 		}
 	}
 
-	return nil
+	recipientsOf := func() *db.Query { return db.Table("campaign_recipients").WhereEq("campaign_id", campaign.ID) }
+	opened, err := recipientsOf().WhereNotNull("opened_at").Count(ctx)
+	if err != nil {
+		return err
+	}
+	clicked, err := recipientsOf().WhereNotNull("clicked_at").Count(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = db.Table("campaigns").WhereEq("id", campaign.ID).Update(ctx, actions.CampaignTotals(len(recipients), opened, clicked))
+
+	return err
 }

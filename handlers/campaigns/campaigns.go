@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -15,16 +14,17 @@ import (
 
 	"app/actions"
 	"app/models"
+	"app/support/order"
 	"app/support/props"
 	"app/support/tables"
 )
 
 var sorts = map[string]string{
-	"name":       "campaigns.name",
-	"recipients": "recipients",
+	"name":       "name",
+	"recipients": "recipients_count",
 	"open_rate":  "open_rate",
 	"click_rate": "click_rate",
-	"when":       "coalesce(campaigns.started_at, campaigns.scheduled_at, campaigns.updated_at)",
+	"when":       "sort_at",
 }
 
 type Filters struct {
@@ -47,74 +47,37 @@ func (f *Filters) Rules() validation.Rules {
 	)
 }
 
-type listing struct {
-	ID                   int64
-	Name                 string
-	Status               models.CampaignStatus
-	Subject              string
-	ListID               *int64
-	ListKind             *models.ListKind
-	ListName             *string
-	SubscriptionTypeID   *int64
-	SubscriptionTypeName *string
-	Recipients           int
-	OpenRate             *float64
-	ClickRate            *float64
-	ScheduledAt          *time.Time
-	SentAt               *time.Time
-	UpdatedAt            time.Time
-	UpdatedByID          *int64
-	UpdatedByName        *string
-}
-
 func Index(r *web.Request) *web.Response {
 	filters := Filters{Status: "all", Sort: "-when", PerPage: 25}
 	if err := r.QueryInto(&filters); err != nil {
 		return web.Fail(err)
 	}
 
-	query := db.Table("campaigns")
+	query := model.Query[models.Campaign]()
 	if search := strings.TrimSpace(filters.Search); search != "" {
 		pattern := "%" + search + "%"
-		query = query.WhereRaw("(campaigns.name ilike ? or campaigns.subject ilike ?)", pattern, pattern)
+		query = query.WhereGroup(func(q *model.Builder[models.Campaign]) *model.Builder[models.Campaign] {
+			return q.WhereLike("name", pattern, false).OrWhereLike("subject", pattern, false)
+		})
 	}
 
-	counts := map[string]int{"all": 0, "draft": 0, "scheduled": 0, "sending": 0, "sent": 0}
-	type statusCount struct {
-		Status string
-		Count  int
-	}
-	byStatus, err := query.SelectRaw("status, count(*)::int as count").GroupBy("status").Get[statusCount](r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	for _, row := range byStatus {
-		counts[row.Status] = row.Count
-		counts["all"] += row.Count
+	counts := map[string]int{"all": 0}
+	for _, status := range models.CampaignStatuses {
+		count, err := query.WhereEq("status", status).Count(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		counts[string(status)] = count
+		counts["all"] += count
 	}
 	if filters.Status != "all" {
-		query = query.WhereEq("campaigns.status", filters.Status)
+		query = query.WhereEq("status", filters.Status)
 	}
 
-	direction := "asc"
-	if strings.HasPrefix(filters.Sort, "-") {
-		direction = "desc"
-	}
-	paginator, err := query.
-		LeftJoin("lists", "lists.id", "=", "campaigns.list_id").
-		LeftJoin("subscription_types", "subscription_types.id", "=", "campaigns.subscription_type_id").
-		LeftJoin("users", "users.id", "=", "campaigns.updated_by_id").
-		SelectRaw(`campaigns.id, campaigns.name, campaigns.status, campaigns.subject,
-			lists.id as list_id, lists.kind as list_kind, lists.name as list_name,
-			subscription_types.id as subscription_type_id, subscription_types.name as subscription_type_name,
-			campaigns.scheduled_at, campaigns.started_at as sent_at, campaigns.updated_at,
-			users.id as updated_by_id, users.name as updated_by_name,
-			(select count(*) from campaign_recipients where campaign_id = campaigns.id)::int as recipients,
-			(select avg((opened_at is not null)::int)::float from campaign_recipients where campaign_id = campaigns.id) as open_rate,
-			(select avg((clicked_at is not null)::int)::float from campaign_recipients where campaign_id = campaigns.id) as click_rate`).
-		OrderByRaw(sorts[strings.TrimPrefix(filters.Sort, "-")] + " " + direction + " nulls last").
-		OrderByDesc("campaigns.id").
-		Paginate[listing](r, r.Page(filters.PerPage))
+	direction := map[bool]db.Direction{false: db.Asc, true: db.Desc}[strings.HasPrefix(filters.Sort, "-")]
+	paginator, err := order.NullsLast(query.With("list", "subscription_type", "updated_by"), sorts[strings.TrimPrefix(filters.Sort, "-")], direction).
+		OrderByDesc("id").
+		Paginate(r, r.Page(filters.PerPage))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -122,7 +85,7 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("Campaigns/Index", inertia.Props{
 		"filters": filters,
 		"counts":  counts,
-		"campaigns": tables.From(paginator, func(campaign listing) map[string]any {
+		"campaigns": tables.From(paginator, func(campaign models.Campaign) map[string]any {
 			row := map[string]any{
 				"id":                campaign.ID,
 				"name":              campaign.Name,
@@ -130,22 +93,22 @@ func Index(r *web.Request) *web.Response {
 				"subject":           campaign.Subject,
 				"audience":          nil,
 				"subscription_type": nil,
-				"recipients":        campaign.Recipients,
+				"recipients":        campaign.RecipientsCount,
 				"open_rate":         campaign.OpenRate,
 				"click_rate":        campaign.ClickRate,
 				"scheduled_at":      campaign.ScheduledAt,
-				"sent_at":           campaign.SentAt,
+				"sent_at":           campaign.StartedAt,
 				"updated_at":        campaign.UpdatedAt,
 				"updated_by":        nil,
 			}
-			if campaign.ListID != nil {
-				row["audience"] = map[string]any{"type": actions.AudienceType(*campaign.ListKind), "id": *campaign.ListID, "name": *campaign.ListName}
+			if campaign.List != nil {
+				row["audience"] = map[string]any{"type": actions.AudienceType(campaign.List.Kind), "id": campaign.List.ID, "name": campaign.List.Name}
 			}
-			if campaign.SubscriptionTypeID != nil {
-				row["subscription_type"] = props.Ref{ID: *campaign.SubscriptionTypeID, Name: *campaign.SubscriptionTypeName}
+			if campaign.SubscriptionType != nil {
+				row["subscription_type"] = props.Ref{ID: campaign.SubscriptionType.ID, Name: campaign.SubscriptionType.Name}
 			}
-			if campaign.UpdatedByID != nil {
-				row["updated_by"] = props.Ref{ID: *campaign.UpdatedByID, Name: *campaign.UpdatedByName}
+			if campaign.UpdatedBy != nil {
+				row["updated_by"] = props.Ref{ID: campaign.UpdatedBy.ID, Name: campaign.UpdatedBy.Name}
 			}
 
 			return row

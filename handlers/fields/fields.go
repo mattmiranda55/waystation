@@ -54,7 +54,7 @@ func Index(r *web.Request) *web.Response {
 		})
 	}
 
-	tags, err := model.Query[models.Tag]().WithCount("contacts").OrderByRaw("lower(name)").Get(r)
+	tags, err := model.Query[models.Tag]().WithCount("contacts").OrderBy("normalized_name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -167,7 +167,7 @@ func Update(r *web.Request) *web.Response {
 			if slices.Contains(options.V, removed) {
 				continue
 			}
-			used, err := db.Table(tables[field.Entity]).WhereRaw("custom_fields->>? = ?", field.Key, removed).Exists(r)
+			used, err := db.Table(tables[field.Entity]).WhereEq("custom_fields->"+field.Key, removed).Exists(r)
 			if err != nil {
 				return web.Fail(err)
 			}
@@ -195,11 +195,21 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	err = db.Transaction(r, func(tx context.Context) error {
-		_, err := db.Table(tables[field.Entity]).
-			WhereRaw("custom_fields->>? is not null", field.Key).
-			Update(tx, db.Values{"custom_fields": db.Raw("(custom_fields::jsonb - ?)::json", field.Key)})
-		if err != nil {
-			return err
+		type record struct {
+			ID           int64                   `db:"id"`
+			CustomFields db.JSON[map[string]any] `db:"custom_fields"`
+		}
+		filled := db.Table(tables[field.Entity]).Select("id", "custom_fields").WhereJSONContainsKey("custom_fields->" + field.Key)
+		for records, err := range filled.ChunkByID[record](tx, 500, "id") {
+			if err != nil {
+				return err
+			}
+			for _, record := range records {
+				delete(record.CustomFields.V, field.Key)
+				if _, err := db.Table(tables[field.Entity]).WhereEq("id", record.ID).Update(tx, db.Values{"custom_fields": record.CustomFields}); err != nil {
+					return err
+				}
+			}
 		}
 
 		return model.Delete(tx, &field)
@@ -236,5 +246,5 @@ func optionsFor(fieldType models.CustomFieldType, options []string) (*db.JSON[[]
 }
 
 func filledCount(ctx context.Context, field *models.CustomField) (int, error) {
-	return db.Table(tables[field.Entity]).WhereRaw("custom_fields->>? is not null", field.Key).Count(ctx)
+	return db.Table(tables[field.Entity]).WhereNotNull("custom_fields->" + field.Key).Count(ctx)
 }

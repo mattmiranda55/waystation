@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"app/models"
 )
@@ -38,39 +39,13 @@ func AudienceKey(list *models.List) string {
 
 // Audiences lists every list and segment with how many members are suppressed and how many opted out of each subscription type.
 func Audiences(ctx context.Context) ([]Audience, error) {
-	type size struct {
-		ID         int64
-		Kind       models.ListKind
-		Name       string
-		Contacts   int
-		Suppressed int
-	}
-	sizes, err := db.Select[size](ctx, `
-		select lists.id, lists.kind, lists.name,
-			count(contacts.id)::int as contacts,
-			count(contacts.id) filter (where contacts.normalized_email in (select email from suppressions))::int as suppressed
-		from lists
-		left join list_members on list_members.list_id = lists.id
-		left join contacts on contacts.id = list_members.contact_id
-		group by lists.id
-		order by lists.name`)
+	lists, err := model.Query[models.List]().WithCount("members").OrderBy("name").OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
-
-	type optOut struct {
-		ListID             int64
-		SubscriptionTypeID int64
-		Count              int
-	}
-	optOuts, err := db.Select[optOut](ctx, `
-		select list_members.list_id, contact_subscriptions.subscription_type_id, count(*)::int as count
-		from list_members
-		join contacts on contacts.id = list_members.contact_id
-		join contact_subscriptions on contact_subscriptions.contact_id = contacts.id
-		where not contact_subscriptions.subscribed
-			and contacts.normalized_email not in (select email from suppressions)
-		group by 1, 2`)
+	suppressed, err := memberCounts(ctx, func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
+		return q.WhereIn("normalized_email", db.Table("suppressions").Select("email"))
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -79,29 +54,49 @@ func Audiences(ctx context.Context) ([]Audience, error) {
 	if err != nil {
 		return nil, err
 	}
+	optedOut := map[int64]map[int64]int{}
+	for _, typeID := range types {
+		optedOut[typeID], err = memberCounts(ctx, func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
+			return q.
+				WhereIn("id", db.Table("contact_subscriptions").Select("contact_id").WhereEq("subscription_type_id", typeID).WhereEq("subscribed", false)).
+				WhereNotIn("normalized_email", db.Table("suppressions").Select("email"))
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
 
-	audiences := make([]Audience, len(sizes))
-	index := map[int64]int{}
-	for i, list := range sizes {
+	audiences := make([]Audience, len(lists))
+	for i, list := range lists {
 		audiences[i] = Audience{
-			Key:        AudienceKey(&models.List{ID: list.ID, Kind: list.Kind}),
+			Key:        AudienceKey(&list),
 			Type:       AudienceType(list.Kind),
 			ID:         list.ID,
 			Name:       list.Name,
-			Contacts:   list.Contacts,
-			Suppressed: list.Suppressed,
+			Contacts:   *list.MembersCount,
+			Suppressed: suppressed[list.ID],
 			OptedOut:   map[int64]int{},
 		}
-		for _, id := range types {
-			audiences[i].OptedOut[id] = 0
+		for _, typeID := range types {
+			audiences[i].OptedOut[typeID] = optedOut[typeID][list.ID]
 		}
-		index[list.ID] = i
-	}
-	for _, row := range optOuts {
-		audiences[index[row.ListID]].OptedOut[row.SubscriptionTypeID] = row.Count
 	}
 
 	return audiences, nil
+}
+
+// memberCounts counts each list's members that match the conditions.
+func memberCounts(ctx context.Context, conditions func(*model.Builder[models.Contact]) *model.Builder[models.Contact]) (map[int64]int, error) {
+	lists, err := model.Query[models.List]().WithCountQuery("members", conditions).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[int64]int{}
+	for _, list := range lists {
+		counts[list.ID] = *list.MembersCount
+	}
+
+	return counts, nil
 }
 
 // HasUnsubscribeLink reports whether the template links to the unsubscribe or preferences page.

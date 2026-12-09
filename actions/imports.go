@@ -478,7 +478,7 @@ func (run *importRun) companyNamed(ctx context.Context, name string) (int64, err
 		return id, nil
 	}
 
-	company, err := model.Query[models.Company]().WhereRaw("lower(name) = ?", key).OrderBy("id").First(ctx)
+	company, err := model.Query[models.Company]().WhereEq("normalized_name", key).OrderBy("id").First(ctx)
 	if db.IsNotFound(err) {
 		company = models.Company{Name: name, OwnerID: &run.imp.User.ID, CustomFields: db.NewJSON(map[string]any{})}
 		err = model.Create(ctx, &company)
