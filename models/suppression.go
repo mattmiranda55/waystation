@@ -34,22 +34,23 @@ const (
 	UnsubscribeSource SourceType = "unsubscribe"
 	ImportSource      SourceType = "import"
 	ManualSource      SourceType = "manual"
-	WebhookSource     SourceType = "webhook"
+	IncomingWebhook   SourceType = "webhook"
 )
 
 // Suppression is an address no campaign or sequence email goes to. Suppressions never expire.
 type Suppression struct {
-	ID           int64                    `json:"id"`
-	Email        string                   `json:"email"`
-	Reason       SuppressionReason        `json:"reason"`
-	SourceType   SourceType               `json:"source_type"`
-	SourceName   string                   `json:"source_name"`
-	Detail       *string                  `json:"detail"`
-	Payload      *db.JSON[map[string]any] `json:"payload"`
-	CampaignID   *int64                   `json:"campaign_id"`
-	SuppressedAt time.Time                `json:"suppressed_at"`
-	CreatedAt    time.Time                `json:"created_at"`
-	UpdatedAt    time.Time                `json:"updated_at"`
+	ID              int64                    `json:"id"`
+	Email           string                   `json:"email"`
+	Reason          SuppressionReason        `json:"reason"`
+	SourceType      SourceType               `json:"source_type"`
+	SourceName      string                   `json:"source_name"`
+	Detail          *string                  `json:"detail"`
+	Payload         *db.JSON[map[string]any] `json:"payload"`
+	CampaignID      *int64                   `json:"campaign_id"`
+	WebhookSourceID *int64                   `json:"webhook_source_id"`
+	SuppressedAt    time.Time                `json:"suppressed_at"`
+	CreatedAt       time.Time                `json:"created_at"`
+	UpdatedAt       time.Time                `json:"updated_at"`
 
 	Campaign *Campaign `json:"campaign,omitzero" model:"belongs_to"`
 }

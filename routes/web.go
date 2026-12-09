@@ -24,6 +24,7 @@ import (
 	"app/handlers/domainchecks"
 	"app/handlers/emailsending"
 	"app/handlers/fields"
+	"app/handlers/incomingwebhooks"
 	"app/handlers/inviteacceptances"
 	"app/handlers/invites"
 	"app/handlers/listmembers"
@@ -54,6 +55,12 @@ import (
 	"app/handlers/userpasswordresets"
 	"app/handlers/userroles"
 	"app/handlers/users"
+	"app/handlers/webhookendpoints"
+	"app/handlers/webhookretries"
+	"app/handlers/webhooks"
+	"app/handlers/webhooksecrets"
+	"app/handlers/webhooksources"
+	"app/handlers/webhooktests"
 	"app/middleware"
 )
 
@@ -62,6 +69,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/c/{token}/{link}", clicks.Show)
 	route.Get("/u/{token}", unsubscribes.Show)
 	route.Post("/u/{token}", unsubscribes.Store).Without(laravelmiddleware.ValidateCSRFToken{})
+	route.Get("/webhooks/incoming/{source}", incomingwebhooks.Show)
+	route.Post("/webhooks/incoming/{source}", incomingwebhooks.Store).Without(laravelmiddleware.ValidateCSRFToken{})
 	route.Get("/preferences/{token}", preferences.Show)
 	route.Patch("/preferences/{token}", preferences.Update)
 	route.Post("/preferences/{token}/suppression", preferencesuppressions.Store)
@@ -202,6 +211,22 @@ func Web(route *routing.Router, cfg *config.Config) {
 					Store:  subscriptiontypes.Store,
 					Update: subscriptiontypes.Update,
 				})
+				route.Singleton("webhooks", routing.Singleton{Show: webhooks.Show})
+				route.Prefix("/webhooks").Name("webhooks.").Group(func(route *routing.Router) {
+					route.Resource("sources", routing.Resource{Store: webhooksources.Store, Update: webhooksources.Update})
+					route.Resource("endpoints", routing.Resource{
+						Store:  webhookendpoints.Store,
+						Show:   webhookendpoints.Show,
+						Update: webhookendpoints.Update,
+					})
+					route.Prefix("/endpoints/{endpoint}").Name("endpoints.").Group(func(route *routing.Router) {
+						route.Singleton("secret", routing.Singleton{Update: webhooksecrets.Update})
+						route.Singleton("test", routing.Singleton{Store: webhooktests.Store})
+					})
+					route.Prefix("/deliveries/{delivery}").Name("deliveries.").Singleton("retry", routing.Singleton{
+						Store: webhookretries.Store,
+					})
+				})
 			})
 		})
 	})
@@ -240,32 +265,30 @@ var MockupMails = map[string]string{
 }
 
 var MockupPages = map[string]string{
-	"/errors/403":                "Error:403",
-	"/errors/404":                "Error:404",
-	"/errors/500":                "Error:500",
-	"/errors/503":                "Error:503",
-	"/sequences":                 "Sequences/Index",
-	"/sequences/{sequence}":      "Sequences/Show",
-	"/sequences/{sequence}/edit": "Sequences/Edit",
-	"/tasks":                     "Tasks/Index",
-	"/settings/webhooks":         "Settings/Webhooks",
-	"/settings/webhooks/endpoints/{endpoint}": "WebhookEndpoints/Show",
-	"/settings/imports":                       "Settings/Imports",
-	"/settings/imports/{import}":              "ImportReports/Show",
-	"/leads":                                  "Leads/Index",
-	"/forms":                                  "Forms/Index",
-	"/forms/{form}":                           "Forms/Show",
-	"/forms/{form}/edit":                      "Forms/Edit",
-	"/f/{form}":                               "Forms/Public",
-	"/analytics":                              "Analytics/Index",
-	"/dashboards":                             "Dashboards/Index",
-	"/dashboards/{dashboard}":                 "Dashboards/Show",
-	"/settings/branding":                      "Settings/Branding",
-	"/settings/lead-routing":                  "Settings/LeadRouting",
-	"/settings/slack":                         "Settings/Slack",
-	"/settings/embedding":                     "Settings/Embedding",
-	"/oauth/authorize":                        "Auth/Authorize",
-	"/embed/contacts/{contact}":               "Embed/Contact",
-	"/embed/companies/{company}":              "Embed/Company",
-	"/embed/dashboards/{dashboard}":           "Embed/Dashboard",
+	"/errors/403":                   "Error:403",
+	"/errors/404":                   "Error:404",
+	"/errors/500":                   "Error:500",
+	"/errors/503":                   "Error:503",
+	"/sequences":                    "Sequences/Index",
+	"/sequences/{sequence}":         "Sequences/Show",
+	"/sequences/{sequence}/edit":    "Sequences/Edit",
+	"/tasks":                        "Tasks/Index",
+	"/settings/imports":             "Settings/Imports",
+	"/settings/imports/{import}":    "ImportReports/Show",
+	"/leads":                        "Leads/Index",
+	"/forms":                        "Forms/Index",
+	"/forms/{form}":                 "Forms/Show",
+	"/forms/{form}/edit":            "Forms/Edit",
+	"/f/{form}":                     "Forms/Public",
+	"/analytics":                    "Analytics/Index",
+	"/dashboards":                   "Dashboards/Index",
+	"/dashboards/{dashboard}":       "Dashboards/Show",
+	"/settings/branding":            "Settings/Branding",
+	"/settings/lead-routing":        "Settings/LeadRouting",
+	"/settings/slack":               "Settings/Slack",
+	"/settings/embedding":           "Settings/Embedding",
+	"/oauth/authorize":              "Auth/Authorize",
+	"/embed/contacts/{contact}":     "Embed/Contact",
+	"/embed/companies/{company}":    "Embed/Company",
+	"/embed/dashboards/{dashboard}": "Embed/Dashboard",
 }

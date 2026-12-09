@@ -143,18 +143,8 @@ func Resubscribe(ctx context.Context, email string) error {
 		return err
 	}
 
-	return db.Transaction(ctx, func(ctx context.Context) error {
-		if err := model.Delete(ctx, suppression); err != nil {
-			return err
-		}
-
-		return model.Create(ctx, &models.SuppressionEvent{
-			Email:      suppression.Email,
-			Action:     models.SuppressionRemoved,
-			Reason:     suppression.Reason,
-			SourceName: preferenceCenter,
-			Note:       new("Subscribed again from the preference center."),
-			At:         date.Now(ctx),
-		})
+	return removeSuppression(ctx, suppression, models.SuppressionEvent{
+		SourceName: preferenceCenter,
+		Note:       new("Subscribed again from the preference center."),
 	})
 }

@@ -4,4 +4,6 @@ import "app/actions"
 
 var All = []any{
 	actions.SendCampaignBatch{},
+	actions.DeliverWebhook{},
+	actions.RecordIncomingEvents{},
 }

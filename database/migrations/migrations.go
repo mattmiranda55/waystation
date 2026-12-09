@@ -25,4 +25,5 @@ var All = []db.Migration{
 	{Name: "2026_12_09_000009_create_sending_domains_table", Run: createSendingDomainsTable},
 	{Name: "2026_12_09_000010_create_campaigns_tables", Run: createCampaignsTables},
 	{Name: "2026_12_09_000011_add_campaign_to_suppressions_table", Run: addCampaignToSuppressionsTable},
+	{Name: "2026_12_09_000012_create_webhooks_tables", Run: createWebhooksTables},
 }

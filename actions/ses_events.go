@@ -25,7 +25,6 @@ import (
 
 	"app/models"
 	"app/services"
-	"app/support/pqtls"
 )
 
 // SNSMessage is the envelope Amazon SNS posts to the SES events webhook.
@@ -130,7 +129,7 @@ func fetch(ctx context.Context, address string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	response, err := pqtls.Client().Do(request)
+	response, err := services.From(ctx).HTTP.Do(request)
 	if err != nil {
 		return "", err
 	}

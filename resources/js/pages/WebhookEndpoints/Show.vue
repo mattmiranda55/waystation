@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn, TableRow } from '@nuxt/ui';
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import CopyTextButton from '@/components/CopyTextButton.vue';
@@ -19,12 +19,12 @@ interface Delivery {
     event: string;
     status_code: number | null;
     attempts: number;
-    duration_ms: number;
+    duration_ms: number | null;
     created_at: string;
     delivered_at: string | null;
     next_retry_at: string | null;
     request: { headers: Record<string, string>; body: Record<string, unknown> };
-    response: { status: number; body: string } | null;
+    response: { status: number | null; body: string | null } | null;
 }
 
 const props = defineProps<{
@@ -37,14 +37,13 @@ const props = defineProps<{
         secret: string;
         created_at: string;
     };
+    events: string[];
     stats: { delivered_24h: number; failed_24h: number; average_ms: number };
     deliveries: Paginated & { data: Delivery[] };
 }>();
 
 const confirm = useConfirm();
-const toast = useToast();
-
-const active = ref(props.endpoint.active);
+const active = computed(() => props.endpoint.active);
 const selected = ref<Delivery | null>(null);
 
 const { page, perPage, getRowId } = useServerTable({
@@ -86,11 +85,32 @@ async function setActive(value: boolean) {
         }
     }
 
-    active.value = value;
-    toast.add({
-        title: value ? `Sending events to ${props.endpoint.name}` : `Stopped sending to ${props.endpoint.name}`,
-        color: 'success',
-        icon: 'i-lucide-check',
+    router.patch(
+        `/settings/webhooks/endpoints/${props.endpoint.id}`,
+        { name: props.endpoint.name, url: props.endpoint.url, events: props.endpoint.events, active: value },
+        { preserveScroll: true },
+    );
+}
+
+const editOpen = ref(false);
+const saving = ref(false);
+const editErrors = ref<Record<string, string>>({});
+const editForm = ref({ name: '', url: '', events: [] as string[] });
+const eventOptions = props.events.map((event) => ({ value: event, label: event }));
+
+function openEdit() {
+    editForm.value = { name: props.endpoint.name, url: props.endpoint.url, events: [...props.endpoint.events] };
+    editErrors.value = {};
+    editOpen.value = true;
+}
+
+function saveEndpoint() {
+    router.patch(`/settings/webhooks/endpoints/${props.endpoint.id}`, editForm.value, {
+        preserveScroll: true,
+        onStart: () => (saving.value = true),
+        onFinish: () => (saving.value = false),
+        onError: (errors) => (editErrors.value = errors),
+        onSuccess: () => (editOpen.value = false),
     });
 }
 
@@ -102,21 +122,16 @@ async function rotateSecret() {
         color: 'warning',
     });
     if (approved) {
-        toast.add({
-            title: 'Signing secret rotated',
-            description: 'Copy the new secret to the receiving system.',
-            color: 'success',
-            icon: 'i-lucide-check',
-        });
+        router.patch(`/settings/webhooks/endpoints/${props.endpoint.id}/secret`, undefined, { preserveScroll: true });
     }
 }
 
 function resend(delivery: Delivery) {
-    toast.add({ title: `Delivery ${delivery.id} queued to resend`, color: 'success', icon: 'i-lucide-rotate-cw' });
+    router.post(`/settings/webhooks/deliveries/${delivery.id}/retry`, undefined, { preserveScroll: true });
 }
 
 function sendTest() {
-    toast.add({ title: `Test event sent to ${props.endpoint.name}`, color: 'success', icon: 'i-lucide-send' });
+    router.post(`/settings/webhooks/endpoints/${props.endpoint.id}/test`, undefined, { preserveScroll: true });
 }
 </script>
 
@@ -135,7 +150,7 @@ function sendTest() {
         </template>
         <template #actions>
             <USwitch :model-value="active" label="Send events" class="mr-2" @update:model-value="setActive" />
-            <UButton label="Edit endpoint" icon="i-lucide-pencil" color="neutral" variant="outline" />
+            <UButton label="Edit endpoint" icon="i-lucide-pencil" color="neutral" variant="outline" @click="openEdit" />
             <UButton
                 label="Send test event"
                 icon="i-lucide-send"
@@ -178,7 +193,8 @@ function sendTest() {
                         </span>
                     </template>
                     <template #status_code-cell="{ row }">
-                        <StatusBadge :tone="delivered(row.original) ? 'ok' : 'danger'">
+                        <StatusBadge v-if="!row.original.attempts" tone="neutral">Queued</StatusBadge>
+                        <StatusBadge v-else :tone="delivered(row.original) ? 'ok' : 'danger'">
                             <template v-if="row.original.status_code">{{ row.original.status_code }}</template>
                             <template v-else>No response</template>
                         </StatusBadge>
@@ -190,7 +206,7 @@ function sendTest() {
                         </span>
                     </template>
                     <template #duration_ms-cell="{ row }">
-                        <span class="text-muted tabular-nums">{{
+                        <span v-if="row.original.duration_ms !== null" class="text-muted tabular-nums">{{
                             `${formatNumber(row.original.duration_ms)} ms`
                         }}</span>
                     </template>
@@ -289,11 +305,15 @@ function sendTest() {
         <template #body>
             <div v-if="selected" class="flex flex-col gap-6">
                 <div class="flex flex-wrap items-center gap-3 text-sm">
-                    <StatusBadge :tone="delivered(selected) ? 'ok' : 'danger'">
+                    <StatusBadge v-if="!selected.attempts" tone="neutral">Queued</StatusBadge>
+                    <StatusBadge v-else :tone="delivered(selected) ? 'ok' : 'danger'">
                         {{ delivered(selected) ? 'Delivered' : 'Failed' }}
                     </StatusBadge>
                     <span class="text-muted tabular-nums">
-                        {{ plural(selected.attempts, 'attempt') }}, {{ `${formatNumber(selected.duration_ms)} ms` }}
+                        {{ plural(selected.attempts, 'attempt') }}
+                        <template v-if="selected.duration_ms !== null"
+                            >, {{ `${formatNumber(selected.duration_ms)} ms` }}</template
+                        >
                     </span>
                     <span v-if="selected.next_retry_at" class="text-muted">
                         Next retry {{ formatDateTime(selected.next_retry_at) }}
@@ -334,7 +354,7 @@ function sendTest() {
                         v-if="selected.response"
                         class="mt-2 overflow-x-auto rounded-md bg-elevated p-3 font-mono text-xs leading-relaxed"
                         translate="no"
-                        >{{ selected.response.status }}&#10;{{ selected.response.body }}</pre>
+                        >{{ selected.response.status || 'No response' }}&#10;{{ selected.response.body }}</pre>
                     <p v-else class="mt-2 text-sm text-muted">The endpoint did not respond.</p>
                 </section>
             </div>
@@ -344,4 +364,32 @@ function sendTest() {
             <UButton v-if="selected" label="Resend" icon="i-lucide-rotate-cw" @click="resend(selected)" />
         </template>
     </USlideover>
+
+    <UModal v-model:open="editOpen" title="Edit endpoint" :ui="{ footer: 'justify-end' }">
+        <template #body>
+            <UForm id="endpoint-form" :state="editForm" class="flex flex-col gap-5" @submit="saveEndpoint">
+                <UFormField label="Name" name="name" required :error="editErrors.name">
+                    <UInput v-model="editForm.name" class="w-full" autocomplete="off" />
+                </UFormField>
+                <UFormField label="URL" name="url" required :error="editErrors.url">
+                    <UInput
+                        v-model="editForm.url"
+                        type="url"
+                        class="w-full"
+                        autocomplete="off"
+                        spellcheck="false"
+                        inputmode="url"
+                        :ui="{ base: 'font-mono' }"
+                    />
+                </UFormField>
+                <UFormField label="Events" name="events" required :error="editErrors.events">
+                    <UCheckboxGroup v-model="editForm.events" :items="eventOptions" :ui="{ label: 'font-mono' }" />
+                </UFormField>
+            </UForm>
+        </template>
+        <template #footer>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="editOpen = false" />
+            <UButton type="submit" form="endpoint-form" label="Save endpoint" :loading="saving" />
+        </template>
+    </UModal>
 </template>

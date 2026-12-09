@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"net"
+	"net/http"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
@@ -27,6 +28,9 @@ type Services struct {
 
 	// SESTopicARN is the SNS topic SES publishes delivery, bounce and complaint events to. Messages from other topics are refused.
 	SESTopicARN string
+
+	// HTTP makes outbound requests, such as webhook deliveries and SNS certificate fetches.
+	HTTP *http.Client
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -36,6 +40,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		SES:            sesv2.NewFromConfig(awsConfig(env)),
 		LookupTXT:      net.DefaultResolver.LookupTXT,
 		SESTopicARN:    env.String("SES_SNS_TOPIC_ARN", ""),
+		HTTP:           pqtls.Client(),
 	}
 }
 

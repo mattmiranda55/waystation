@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FormError } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 import CopyTextButton from '@/components/CopyTextButton.vue';
 import SecretField from '@/components/SecretField.vue';
@@ -28,7 +28,7 @@ interface Endpoint {
     url: string;
     events: string[];
     active: boolean;
-    last_delivery: { status: number; at: string } | null;
+    last_delivery: { status: number | null; at: string } | null;
     failed_24h: number;
 }
 
@@ -36,10 +36,7 @@ const props = defineProps<{
     sources: Source[];
     endpoints: Endpoint[];
     events: { value: string; description: string }[];
-    newSource: { url: string; secret: string };
 }>();
-
-const toast = useToast();
 
 const savedKeys = ref(
     Object.fromEntries(props.sources.map((source) => [source.id, source.sender_key ? source.sender_key : ''])),
@@ -54,8 +51,16 @@ function toggleKey(id: number) {
 }
 
 function saveKey(source: Source) {
-    savedKeys.value[source.id] = senderKeys.value[source.id];
-    toast.add({ title: `Signing key saved for ${source.name}`, color: 'success', icon: 'i-lucide-check' });
+    router.patch(
+        `/settings/webhooks/sources/${source.id}`,
+        { sender_key: senderKeys.value[source.id] },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                savedKeys.value[source.id] = senderKeys.value[source.id];
+            },
+        },
+    );
 }
 
 const sourceOpen = ref(false);
@@ -64,6 +69,7 @@ const creatingSource = ref(false);
 const sourceForm = ref({ name: '' });
 
 function openSource() {
+    sourceErrors.value = {};
     sourceForm.value = { name: '' };
     sourceCreated.value = false;
     sourceOpen.value = true;
@@ -73,12 +79,23 @@ function validateSource(state: { name: string }): FormError[] {
     return state.name.trim() ? [] : [{ name: 'name', message: 'Name the system that sends these events.' }];
 }
 
+const sourceErrors = ref<Record<string, string>>({});
+const endpointErrors = ref<Record<string, string>>({});
+const newSource = computed(() => props.sources[props.sources.length - 1]);
+
 function createSource() {
-    creatingSource.value = true;
-    setTimeout(() => {
-        creatingSource.value = false;
-        sourceCreated.value = true;
-    }, 400);
+    router.post('/settings/webhooks/sources', sourceForm.value, {
+        preserveScroll: true,
+        onStart: () => (creatingSource.value = true),
+        onFinish: () => (creatingSource.value = false),
+        onError: (errors) => (sourceErrors.value = errors),
+        onSuccess: () => {
+            sourceErrors.value = {};
+            senderKeys.value[newSource.value.id] = '';
+            savedKeys.value[newSource.value.id] = '';
+            sourceCreated.value = true;
+        },
+    });
 }
 
 const endpointOpen = ref(false);
@@ -91,6 +108,7 @@ const eventOptions = props.events.map((event) => ({
 }));
 
 function openEndpoint() {
+    endpointErrors.value = {};
     newEndpoint.value = { name: '', url: '', events: props.events.map((event) => event.value) };
     endpointOpen.value = true;
 }
@@ -111,12 +129,11 @@ function validateEndpoint(state: typeof newEndpoint.value): FormError[] {
 }
 
 function createEndpoint() {
-    creatingEndpoint.value = true;
-    setTimeout(() => {
-        creatingEndpoint.value = false;
-        endpointOpen.value = false;
-        toast.add({ title: `${newEndpoint.value.name} added`, color: 'success', icon: 'i-lucide-check' });
-    }, 400);
+    router.post('/settings/webhooks/endpoints', newEndpoint.value, {
+        onStart: () => (creatingEndpoint.value = true),
+        onFinish: () => (creatingEndpoint.value = false),
+        onError: (errors) => (endpointErrors.value = errors),
+    });
 }
 </script>
 
@@ -294,8 +311,14 @@ function createEndpoint() {
                                 <template v-if="endpoint.last_delivery">
                                     <div class="text-xs text-muted">Last delivery</div>
                                     <div class="mt-0.5 flex items-center gap-2 md:justify-end">
-                                        <StatusBadge :tone="endpoint.last_delivery.status < 300 ? 'ok' : 'danger'">
-                                            {{ endpoint.last_delivery.status }}
+                                        <StatusBadge
+                                            :tone="
+                                                endpoint.last_delivery.status && endpoint.last_delivery.status < 300
+                                                    ? 'ok'
+                                                    : 'danger'
+                                            "
+                                        >
+                                            {{ endpoint.last_delivery.status || 'No response' }}
                                         </StatusBadge>
                                         <span class="text-muted tabular-nums">
                                             {{ formatDateTime(endpoint.last_delivery.at) }}
@@ -325,7 +348,7 @@ function createEndpoint() {
                 :validate="validateSource"
                 @submit="createSource"
             >
-                <UFormField label="Name" name="name" required>
+                <UFormField label="Name" name="name" required :error="sourceErrors.name">
                     <UInput
                         v-model="sourceForm.name"
                         placeholder="For example, Billing app"
@@ -372,7 +395,7 @@ function createEndpoint() {
                 class="flex flex-col gap-5"
                 @submit="createEndpoint"
             >
-                <UFormField label="Name" name="name" required>
+                <UFormField label="Name" name="name" required :error="endpointErrors.name">
                     <UInput
                         v-model="newEndpoint.name"
                         placeholder="For example, Data warehouse"
@@ -380,7 +403,7 @@ function createEndpoint() {
                         autocomplete="off"
                     />
                 </UFormField>
-                <UFormField label="URL" name="url" required>
+                <UFormField label="URL" name="url" required :error="endpointErrors.url">
                     <UInput
                         v-model="newEndpoint.url"
                         type="url"
@@ -392,7 +415,7 @@ function createEndpoint() {
                         :ui="{ base: 'font-mono' }"
                     />
                 </UFormField>
-                <UFormField label="Events" name="events" required>
+                <UFormField label="Events" name="events" required :error="endpointErrors.events">
                     <UCheckboxGroup v-model="newEndpoint.events" :items="eventOptions" :ui="{ label: 'font-mono' }" />
                 </UFormField>
             </UForm>

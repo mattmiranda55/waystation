@@ -89,7 +89,19 @@ func Index(r *web.Request) *web.Response {
 		query = query.WhereIn("reason", stringsOf(filters.Reasons))
 	}
 	if len(filters.Sources) > 0 {
-		query = query.WhereIn("source_type", stringsOf(filters.Sources))
+		types, webhookIDs := []string{}, []int64{}
+		for _, source := range filters.Sources {
+			if id, ok := strings.CutPrefix(string(source), "webhook:"); ok {
+				parsed, err := strconv.ParseInt(id, 10, 64)
+				if err != nil {
+					return web.Invalid("sources", "Choose a source from the list.")
+				}
+				webhookIDs = append(webhookIDs, parsed)
+			} else {
+				types = append(types, string(source))
+			}
+		}
+		query = query.WhereRaw("(source_type in (select unnest(?::text[])) or webhook_source_id in (select unnest(?::bigint[])))", types, webhookIDs)
 	}
 	if span, ok := periods[filters.Period]; ok {
 		query = query.Where("suppressed_at", ">=", date.Now(r).Add(-span))
@@ -134,6 +146,13 @@ func Index(r *web.Request) *web.Response {
 	sources := []map[string]string{}
 	for _, source := range []models.SourceType{models.DeliverySource, models.UnsubscribeSource, models.ImportSource, models.ManualSource} {
 		sources = append(sources, map[string]string{"value": string(source), "label": actions.SourceName(source)})
+	}
+	webhookSources, err := model.Query[models.WebhookSource]().OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	for _, source := range webhookSources {
+		sources = append(sources, map[string]string{"value": fmt.Sprintf("webhook:%d", source.ID), "label": source.Name})
 	}
 
 	return inertia.Render("Suppressions/Index", inertia.Props{

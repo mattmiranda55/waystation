@@ -22,6 +22,8 @@ type NewSuppression struct {
 	User       *models.User
 	Note       *string
 	CampaignID *int64
+	// WebhookSourceID is set for suppressions reported by an incoming webhook source.
+	WebhookSourceID *int64
 }
 
 var sourceNames = map[models.SourceType]string{
@@ -46,16 +48,17 @@ func Suppress(ctx context.Context, input NewSuppression) (bool, error) {
 
 	now := date.Now(ctx)
 	values := db.Values{
-		"email":         email,
-		"reason":        string(input.Reason),
-		"source_type":   string(input.SourceType),
-		"source_name":   sourceName,
-		"detail":        input.Detail,
-		"payload":       nil,
-		"suppressed_at": now,
-		"campaign_id":   input.CampaignID,
-		"created_at":    now,
-		"updated_at":    now,
+		"email":             email,
+		"reason":            string(input.Reason),
+		"source_type":       string(input.SourceType),
+		"source_name":       sourceName,
+		"detail":            input.Detail,
+		"payload":           nil,
+		"suppressed_at":     now,
+		"campaign_id":       input.CampaignID,
+		"webhook_source_id": input.WebhookSourceID,
+		"created_at":        now,
+		"updated_at":        now,
 	}
 	if input.Payload != nil {
 		values["payload"] = db.NewJSON(input.Payload)
@@ -82,6 +85,17 @@ func Suppress(ctx context.Context, input NewSuppression) (bool, error) {
 			event.UserID = &input.User.ID
 		}
 
+		data := map[string]any{
+			"email":       email,
+			"reason":      input.Reason,
+			"source":      input.SourceType,
+			"source_name": sourceName,
+			"detail":      input.Detail,
+		}
+		if event.WebhooksSent, err = queueSuppressionWebhooks(ctx, models.SuppressionAddedEvent, data); err != nil {
+			return err
+		}
+
 		return model.Create(ctx, &event)
 	})
 
@@ -90,21 +104,52 @@ func Suppress(ctx context.Context, input NewSuppression) (bool, error) {
 
 // Unsuppress takes the address off the suppression list. The note is kept in its history.
 func Unsuppress(ctx context.Context, suppression *models.Suppression, user *models.User, note string) error {
+	return removeSuppression(ctx, suppression, models.SuppressionEvent{
+		SourceName: SourceName(models.ManualSource),
+		UserID:     &user.ID,
+		Note:       &note,
+	})
+}
+
+// removeSuppression deletes the suppression, records the removal in its history and tells outgoing webhooks.
+func removeSuppression(ctx context.Context, suppression *models.Suppression, event models.SuppressionEvent) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if err := model.Delete(ctx, suppression); err != nil {
 			return err
 		}
 
-		return model.Create(ctx, &models.SuppressionEvent{
-			Email:      suppression.Email,
-			Action:     models.SuppressionRemoved,
-			Reason:     suppression.Reason,
-			SourceName: SourceName(models.ManualSource),
-			UserID:     &user.ID,
-			Note:       &note,
-			At:         date.Now(ctx),
+		sent, err := queueSuppressionWebhooks(ctx, models.SuppressionRemovedEvent, map[string]any{
+			"email":       suppression.Email,
+			"reason":      suppression.Reason,
+			"source_name": event.SourceName,
+			"note":        event.Note,
 		})
+		if err != nil {
+			return err
+		}
+
+		event.Email = suppression.Email
+		event.Action = models.SuppressionRemoved
+		event.Reason = suppression.Reason
+		event.WebhooksSent = sent
+		event.At = date.Now(ctx)
+
+		return model.Create(ctx, &event)
 	})
+}
+
+// queueSuppressionWebhooks adds the contact with that address, if there is one, and queues the event.
+func queueSuppressionWebhooks(ctx context.Context, event string, data map[string]any) (int, error) {
+	contactID, err := model.Query[models.Contact]().WhereEq("normalized_email", data["email"]).Pluck[int64](ctx, "id")
+	if err != nil {
+		return 0, err
+	}
+	data["contact_id"] = nil
+	if len(contactID) > 0 {
+		data["contact_id"] = contactID[0]
+	}
+
+	return QueueWebhooks(ctx, event, data)
 }
 
 // FindSuppression returns the suppression for an address, or nil when it isn't suppressed.
@@ -120,9 +165,42 @@ func FindSuppression(ctx context.Context, email string) (*models.Suppression, er
 	return &suppression, nil
 }
 
-// SetSubscription records a contact opting in to or out of one subscription type.
+// SetSubscription records a contact opting in to or out of one subscription type, and tells outgoing webhooks when it changes.
 func SetSubscription(ctx context.Context, contactID, typeID int64, subscribed bool, source string) error {
-	_, err := db.Table("contact_subscriptions").Upsert(ctx,
+	current, err := db.Table("contact_subscriptions").
+		WhereEq("contact_id", contactID).
+		WhereEq("subscription_type_id", typeID).
+		Pluck[bool](ctx, "subscribed")
+	if err != nil {
+		return err
+	}
+	if (len(current) == 0 && subscribed) || (len(current) > 0 && current[0] == subscribed) {
+		return nil
+	}
+
+	contact, err := model.Find[models.Contact](ctx, contactID)
+	if err != nil {
+		return err
+	}
+	subscriptionType, err := model.Find[models.SubscriptionType](ctx, typeID)
+	if err != nil {
+		return err
+	}
+	status := "unsubscribed"
+	if subscribed {
+		status = "subscribed"
+	}
+	if _, err := QueueWebhooks(ctx, models.SubscriptionChanged, map[string]any{
+		"email":             contact.Email,
+		"contact_id":        contact.ID,
+		"subscription_type": map[string]any{"id": subscriptionType.ID, "name": subscriptionType.Name},
+		"status":            status,
+		"source":            source,
+	}); err != nil {
+		return err
+	}
+
+	_, err = db.Table("contact_subscriptions").Upsert(ctx,
 		[]db.Values{{
 			"contact_id":           contactID,
 			"subscription_type_id": typeID,
