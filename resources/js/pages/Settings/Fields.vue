@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormError, TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import SettingsLayout from '@/components/SettingsLayout.vue';
@@ -8,7 +8,7 @@ import SettingsSection from '@/components/SettingsSection.vue';
 import { useConfirm } from '@/lib/confirm';
 import { formatNumber, plural } from '@/lib/format';
 
-type FieldType = 'text' | 'number' | 'date' | 'dropdown' | 'checkbox';
+type FieldType = 'text' | 'number' | 'date' | 'dropdown' | 'boolean';
 type FieldObject = 'contact' | 'company';
 
 interface Field {
@@ -24,20 +24,19 @@ interface Tag {
     id: number;
     name: string;
     contact_count: number;
-    company_count: number;
 }
 
 const props = defineProps<{ contactFields: Field[]; companyFields: Field[]; tags: Tag[] }>();
 
 const confirm = useConfirm();
-const toast = useToast();
+const visit = { preserveScroll: true };
 
 const types: Record<FieldType, { label: string; icon: string }> = {
     text: { label: 'Text', icon: 'i-lucide-type' },
     number: { label: 'Number', icon: 'i-lucide-hash' },
     date: { label: 'Date', icon: 'i-lucide-calendar' },
     dropdown: { label: 'Dropdown', icon: 'i-lucide-list' },
-    checkbox: { label: 'Yes or no', icon: 'i-lucide-square-check' },
+    boolean: { label: 'Yes or no', icon: 'i-lucide-square-check' },
 };
 const typeItems = Object.entries(types).map(([value, type]) => ({ value, label: type.label, icon: type.icon }));
 
@@ -64,22 +63,20 @@ const fieldColumns: TableColumn<Field>[] = [
 const tagColumns: TableColumn<Tag>[] = [
     { accessorKey: 'name', header: 'Tag' },
     { accessorKey: 'contact_count', header: 'Contacts' },
-    { accessorKey: 'company_count', header: 'Companies' },
     { id: 'actions', header: '' },
 ];
 
 const mergeField = (object: FieldObject, key: string) => `{{${object}.${key}}}`;
 
 const fieldOpen = ref(false);
-const savingField = ref(false);
 const fieldObject = ref<FieldObject>('contact');
 const editingField = ref<Field | null>(null);
-const fieldForm = ref({ label: '', type: 'text' as FieldType, options: [] as string[] });
+const fieldForm = useForm({ label: '', type: 'text' as FieldType, options: [] as string[] });
 
 const fieldKey = computed(() => {
     const key = editingField.value
         ? editingField.value.key
-        : fieldForm.value.label
+        : fieldForm.label
               .trim()
               .toLowerCase()
               .replace(/[^a-z0-9]+/g, '_')
@@ -95,34 +92,33 @@ const typeLock = computed(() =>
 function openField(object: FieldObject, field: Field | null) {
     fieldObject.value = object;
     editingField.value = field;
-    fieldForm.value = field
-        ? { label: field.label, type: field.type, options: [...field.options] }
-        : { label: '', type: 'text', options: [] };
+    fieldForm.clearErrors();
+    fieldForm.label = field ? field.label : '';
+    fieldForm.type = field ? field.type : 'text';
+    fieldForm.options = field ? [...field.options] : [];
     fieldOpen.value = true;
 }
 
-function validateField(state: typeof fieldForm.value): FormError[] {
+function validateField(): FormError[] {
     const errors: FormError[] = [];
-    if (state.label.trim() === '') {
+    if (fieldForm.label.trim() === '') {
         errors.push({ name: 'label', message: 'Enter a name for the field.' });
     }
-    if (state.type === 'dropdown' && state.options.length < 2) {
+    if (fieldForm.type === 'dropdown' && fieldForm.options.length < 2) {
         errors.push({ name: 'options', message: 'Add at least two options.' });
     }
     return errors;
 }
 
 function saveField() {
-    savingField.value = true;
-    setTimeout(() => {
-        savingField.value = false;
-        fieldOpen.value = false;
-        toast.add({
-            title: editingField.value ? `${fieldForm.value.label} saved` : `${fieldForm.value.label} added`,
-            color: 'success',
-            icon: 'i-lucide-check',
-        });
-    }, 400);
+    const options = { ...visit, onSuccess: () => (fieldOpen.value = false) };
+    const field = editingField.value;
+
+    if (field) {
+        fieldForm.patch(`/settings/fields/${field.id}`, options);
+    } else {
+        fieldForm.transform((data) => ({ ...data, entity: fieldObject.value })).post('/settings/fields', options);
+    }
 }
 
 async function deleteField(object: FieldObject, field: Field) {
@@ -132,58 +128,49 @@ async function deleteField(object: FieldObject, field: Field) {
         confirmLabel: 'Delete field',
     });
     if (approved) {
-        toast.add({ title: `${field.label} deleted`, color: 'success', icon: 'i-lucide-check' });
+        router.delete(`/settings/fields/${field.id}`, visit);
     }
 }
 
 const tagOpen = ref(false);
-const savingTag = ref(false);
 const editingTag = ref<Tag | null>(null);
-const tagForm = ref({ name: '' });
+const tagForm = useForm({ name: '' });
 
-const tagUnchanged = computed(() => tagForm.value.name.trim() === editingTag.value?.name);
+const tagUnchanged = computed(() => tagForm.name.trim() === editingTag.value?.name);
 const mergeTarget = computed(() =>
     tagUnchanged.value
         ? undefined
         : props.tags.find(
-              (tag) =>
-                  tag.id !== editingTag.value?.id && tag.name.toLowerCase() === tagForm.value.name.trim().toLowerCase(),
+              (tag) => tag.id !== editingTag.value?.id && tag.name.toLowerCase() === tagForm.name.trim().toLowerCase(),
           ),
 );
 
 function openTag(tag: Tag) {
     editingTag.value = tag;
-    tagForm.value = { name: tag.name };
+    tagForm.clearErrors();
+    tagForm.name = tag.name;
     tagOpen.value = true;
 }
 
-function validateTag(state: typeof tagForm.value): FormError[] {
-    return state.name.trim() ? [] : [{ name: 'name', message: 'Enter a tag name.' }];
+function validateTag(): FormError[] {
+    return tagForm.name.trim() ? [] : [{ name: 'name', message: 'Enter a tag name.' }];
 }
 
 function saveTag() {
-    savingTag.value = true;
-    setTimeout(() => {
-        savingTag.value = false;
-        tagOpen.value = false;
-        toast.add({
-            title: mergeTarget.value
-                ? `${editingTag.value?.name} merged into ${mergeTarget.value.name}`
-                : `Renamed to ${tagForm.value.name}`,
-            color: 'success',
-            icon: 'i-lucide-check',
-        });
-    }, 400);
+    const tag = editingTag.value;
+    if (tag) {
+        tagForm.patch(`/settings/tags/${tag.id}`, { ...visit, onSuccess: () => (tagOpen.value = false) });
+    }
 }
 
 async function deleteTag(tag: Tag) {
     const approved = await confirm({
         title: `Delete the ${tag.name} tag?`,
-        description: `It's removed from ${plural(tag.contact_count, 'contact')} and ${plural(tag.company_count, 'company', 'companies')}. Segments that filter on it stop matching them.`,
+        description: `It's removed from ${plural(tag.contact_count, 'contact')}. Segments that filter on it stop matching them.`,
         confirmLabel: 'Delete tag',
     });
     if (approved) {
-        toast.add({ title: `${tag.name} deleted`, color: 'success', icon: 'i-lucide-check' });
+        router.delete(`/settings/tags/${tag.id}`, visit);
     }
 }
 </script>
@@ -272,19 +259,12 @@ async function deleteTag(tag: Tag) {
                         <template #contact_count-cell="{ row }">
                             <Link
                                 v-if="row.original.contact_count"
-                                :href="`/contacts?tag=${encodeURIComponent(row.original.name)}`"
+                                :href="`/contacts?tags[]=${encodeURIComponent(row.original.name)}`"
                                 class="text-primary tabular-nums hover:underline"
                                 :aria-label="`${plural(row.original.contact_count, 'contact')} tagged ${row.original.name}`"
                                 v-text="formatNumber(row.original.contact_count)"
                             />
                             <span v-else class="text-muted tabular-nums">0</span>
-                        </template>
-                        <template #company_count-cell="{ row }">
-                            <span
-                                class="tabular-nums"
-                                :class="!row.original.company_count && 'text-muted'"
-                                v-text="formatNumber(row.original.company_count)"
-                            />
                         </template>
                         <template #actions-cell="{ row }">
                             <div class="flex justify-end gap-1">
@@ -307,7 +287,7 @@ async function deleteTag(tag: Tag) {
                             </div>
                         </template>
                         <template #empty>
-                            <p class="text-sm text-muted">No tags yet. Add one from a contact or company page.</p>
+                            <p class="text-sm text-muted">No tags yet. Add one from a contact page.</p>
                         </template>
                     </UTable>
                 </div>
@@ -329,13 +309,18 @@ async function deleteTag(tag: Tag) {
                 class="flex flex-col gap-4"
                 @submit="saveField"
             >
-                <UFormField label="Name" name="label" required>
+                <UFormField label="Name" name="label" required :error="fieldForm.errors.label">
                     <UInput v-model="fieldForm.label" placeholder="Industry" autocomplete="off" class="w-full" />
                 </UFormField>
-                <UFormField label="Type" name="type" :help="typeLock || undefined">
+                <UFormField label="Type" name="type" :help="typeLock || undefined" :error="fieldForm.errors.type">
                     <USelect v-model="fieldForm.type" :items="typeItems" :disabled="typeLock !== ''" class="w-full" />
                 </UFormField>
-                <UFormField v-if="fieldForm.type === 'dropdown'" label="Options" name="options">
+                <UFormField
+                    v-if="fieldForm.type === 'dropdown'"
+                    label="Options"
+                    name="options"
+                    :error="fieldForm.errors.options"
+                >
                     <UInputTags v-model="fieldForm.options" placeholder="Add an option…" class="w-full" />
                 </UFormField>
                 <div v-if="fieldKey" class="text-sm">
@@ -350,7 +335,7 @@ async function deleteTag(tag: Tag) {
                 type="submit"
                 form="field-form"
                 :label="editingField ? 'Save field' : 'Add field'"
-                :loading="savingField"
+                :loading="fieldForm.processing"
             />
         </template>
     </UModal>
@@ -365,7 +350,7 @@ async function deleteTag(tag: Tag) {
                 class="flex flex-col gap-4"
                 @submit="saveTag"
             >
-                <UFormField label="Name" name="name" required>
+                <UFormField label="Name" name="name" required :error="tagForm.errors.name">
                     <UInput v-model="tagForm.name" autocomplete="off" class="w-full" />
                 </UFormField>
                 <UAlert
@@ -374,7 +359,7 @@ async function deleteTag(tag: Tag) {
                     variant="subtle"
                     icon="i-lucide-merge"
                     :title="`${mergeTarget.name} already exists`"
-                    :description="`Saving merges ${editingTag.name} into it. ${plural(editingTag.contact_count, 'contact')} and ${plural(editingTag.company_count, 'company', 'companies')} get the ${mergeTarget.name} tag. This can't be undone.`"
+                    :description="`Saving merges ${editingTag.name} into it. ${plural(editingTag.contact_count, 'contact')} get the ${mergeTarget.name} tag. This can't be undone.`"
                 />
             </UForm>
         </template>
@@ -386,7 +371,7 @@ async function deleteTag(tag: Tag) {
                 :label="mergeTarget ? 'Merge tags' : 'Save tag'"
                 :color="mergeTarget ? 'warning' : 'primary'"
                 :disabled="tagUnchanged"
-                :loading="savingTag"
+                :loading="tagForm.processing"
             />
         </template>
     </UModal>

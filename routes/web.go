@@ -12,6 +12,7 @@ import (
 	"app/handlers/contactnotes"
 	"app/handlers/contactowners"
 	"app/handlers/contacts"
+	"app/handlers/fields"
 	"app/handlers/inviteacceptances"
 	"app/handlers/invites"
 	"app/handlers/mockups"
@@ -19,6 +20,7 @@ import (
 	"app/handlers/sessions"
 	"app/handlers/settings"
 	"app/handlers/setup"
+	"app/handlers/tags"
 	"app/handlers/taskcompletions"
 	"app/handlers/userdeactivations"
 	"app/handlers/userpasswordresets"
@@ -87,6 +89,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 					Update:  invites.Update,
 					Destroy: invites.Destroy,
 				})
+				route.Resource("fields", routing.Resource{
+					Index:   fields.Index,
+					Store:   fields.Store,
+					Update:  fields.Update,
+					Destroy: fields.Destroy,
+				})
+				route.Resource("tags", routing.Resource{Update: tags.Update, Destroy: tags.Destroy})
 			})
 		})
 	})
@@ -144,7 +153,6 @@ var MockupPages = map[string]string{
 	"/templates/{template}/edit":   "Templates/Edit",
 	"/suppressions":                "Suppressions/Index",
 	"/suppressions/{suppression}":  "Suppressions/Show",
-	"/settings/fields":             "Settings/Fields",
 	"/settings/email-sending":      "Settings/EmailSending",
 	"/settings/subscription-types": "Settings/SubscriptionTypes",
 	"/settings/webhooks":           "Settings/Webhooks",

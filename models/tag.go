@@ -7,4 +7,7 @@ type Tag struct {
 	Name      string    `json:"name"`
 	CreatedAt time.Time `json:"-"`
 	UpdatedAt time.Time `json:"-"`
+
+	Contacts      []Contact `json:"-" model:"belongs_to_many"`
+	ContactsCount *int      `json:"-" model:"count"`
 }

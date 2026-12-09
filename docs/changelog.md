@@ -39,6 +39,8 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Admins can invite people by email. The invite link lasts 7 days and can be resent or canceled. Invited people pick their own name and password.
 - Admins can change roles, set each user's manager and team, deactivate and reactivate users, and send a password reset from the Users tab
 - Users show when they were last active and how many contacts they own
+- Admins can add, edit and delete contact and company fields. A field's type is locked once records have a value, and deleting a field clears its values.
+- Admins can rename and delete tags. Renaming a tag to an existing name merges the two.
 
 ### Changed
 
