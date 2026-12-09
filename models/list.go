@@ -81,3 +81,7 @@ func UpdateList(list *List) auth.Ability[User] {
 		return auth.Allow(user.CanEditAnyRecord() || list.OwnerID == user.ID)
 	}
 }
+
+func DeleteList(list *List) auth.Ability[User] {
+	return UpdateList(list)
+}

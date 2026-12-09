@@ -192,3 +192,52 @@ func assertMembers(t *testing.T, ctx context.Context, listID int64, want ...int6
 		t.Errorf("members are %v, want %v", got, want)
 	}
 }
+
+func TestOwnersRenameAndDeleteTheirLists(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	member := client.Create(factories.User)
+	theirs := client.Create(factories.List, func(list *models.List) { list.Name, list.OwnerID = "Trade show", member.ID })
+	other := client.Create(factories.List)
+	as := client.ActingAs(&member).From("/lists/" + itoa(theirs.ID))
+
+	as.PutJSON("/lists/"+itoa(theirs.ID), map[string]any{"name": ""}).AssertInvalidMessage("name", "Enter a name for the list.")
+	as.PutJSON("/lists/"+itoa(theirs.ID), map[string]any{"name": " Trade show 2026 "}).AssertFlash("toast.title", "List renamed")
+	as.PutJSON("/lists/"+itoa(other.ID), map[string]any{"name": "Mine now"}).AssertForbidden()
+	as.Delete("/lists/" + itoa(other.ID)).AssertForbidden()
+
+	renamed, err := model.Find[models.List](client.Context(), theirs.ID)
+	if err != nil || renamed.Name != "Trade show 2026" {
+		t.Errorf("the list is named %q: %v", renamed.Name, err)
+	}
+
+	as.Delete("/lists/"+itoa(theirs.ID)).AssertRedirect("/lists").AssertFlash("toast.title", "Trade show 2026 deleted")
+	if exists, _ := model.Query[models.List]().WhereEq("id", theirs.ID).Exists(client.Context()); exists {
+		t.Error("the list wasn't deleted")
+	}
+}
+
+func TestListsScheduledCampaignsSendToCantBeDeleted(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	admin := client.Create(factories.User.State(factories.Admin))
+	campaign := readyCampaign(t, client, nil)
+	as := client.ActingAs(&admin).From("/lists/" + itoa(*campaign.ListID))
+
+	as.Get("/lists/"+itoa(*campaign.ListID)).AssertProp("list.used_by.0.name", "December news")
+
+	if err := model.Update(client.Context(), &campaign, db.Values{"status": string(models.CampaignScheduled)}); err != nil {
+		t.Fatal(err)
+	}
+	as.Delete("/lists/"+itoa(*campaign.ListID)).
+		AssertFlash("toast.description", "December news is scheduled to send to it. Change that campaign's audience first.")
+
+	if err := model.Update(client.Context(), &campaign, db.Values{"status": string(models.CampaignSent)}); err != nil {
+		t.Fatal(err)
+	}
+	as.Delete("/lists/" + itoa(*campaign.ListID)).AssertRedirect("/lists")
+	sent, err := model.Find[models.Campaign](client.Context(), campaign.ID)
+	if err != nil || sent.ListID != nil {
+		t.Errorf("the sent campaign still points at list %v: %v", sent.ListID, err)
+	}
+}

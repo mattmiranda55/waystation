@@ -3,6 +3,7 @@ import type { FormError, TableColumn } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import EmailFileButton from '@/components/EmailFileButton.vue';
 import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SortHeader from '@/components/SortHeader.vue';
@@ -190,6 +191,10 @@ function removeSelected() {
             },
         },
     );
+}
+
+function appendEmails(emails: string[]) {
+    addForm.value.emails = [addForm.value.emails.trim(), ...emails].filter((line) => line !== '').join('\n');
 }
 </script>
 
@@ -436,13 +441,7 @@ function removeSelected() {
                         :ui="{ base: 'font-mono text-sm' }"
                     />
                 </UFormField>
-                <UButton
-                    label="Upload a CSV instead"
-                    icon="i-lucide-file-up"
-                    color="neutral"
-                    variant="link"
-                    class="self-start px-0"
-                />
+                <EmailFileButton @emails="appendEmails" />
                 <div class="grid gap-4 sm:grid-cols-2">
                     <UFormField label="Reason" name="reason">
                         <USelect v-model="addForm.reason" name="reason" :items="reasonOptions" class="w-full" />

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -175,6 +176,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	usedBy, err := campaignsUsing(r, list.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	paginator, err := Members(list.ID, filters.Search).
 		With("company").
 		OrderByRaw("(select joined_at from list_members where list_id = ? and contact_id = contacts.id) desc", list.ID).
@@ -256,7 +262,7 @@ func Show(r *web.Request) *web.Response {
 			"member_count": *list.MembersCount,
 			"owner":        props.UserRef(list.Owner),
 			"created_at":   list.CreatedAt,
-			"used_by":      []any{},
+			"used_by":      usedBy,
 		},
 		"stats": stats,
 		"members": tables.From(paginator, func(contact models.Contact) member {
@@ -393,4 +399,89 @@ func Members(listID int64, search string) *model.Builder[models.Contact] {
 	}
 
 	return query
+}
+
+type campaignRef struct {
+	ID     int64                 `json:"id" db:"id"`
+	Name   string                `json:"name" db:"name"`
+	Status models.CampaignStatus `json:"status" db:"status"`
+}
+
+func campaignsUsing(r *web.Request, listID int64) ([]campaignRef, error) {
+	return db.Table("campaigns").
+		Select("id", "name", "status").
+		WhereEq("list_id", listID).
+		OrderBy("id").
+		Get[campaignRef](r)
+}
+
+type ListName struct {
+	Name string `json:"name"`
+}
+
+func (f *ListName) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Message(rule.Required, "Enter a name for the list."), rule.Max(255)),
+	)
+}
+
+func Update(r *web.Request) *web.Response {
+	list, err := model.Query[models.List]().FromRoute(r, "list")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Authorize(r, models.UpdateList(&list)); err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[ListName]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := model.Update(r, &list, db.Values{"name": strings.TrimSpace(form.Name)}); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", map[string]string{"title": "List renamed", "color": "success"})
+
+	return web.Back()
+}
+
+// Destroy deletes a list and its membership history. Sent campaigns keep their reports and lose only the audience link.
+func Destroy(r *web.Request) *web.Response {
+	list, err := model.Query[models.List]().FromRoute(r, "list")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := auth.Authorize(r, models.DeleteList(&list)); err != nil {
+		return web.Fail(err)
+	}
+
+	usedBy, err := campaignsUsing(r, list.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	for _, campaign := range usedBy {
+		reason := ""
+		switch campaign.Status {
+		case models.CampaignScheduled:
+			reason = " is scheduled to send to it. Change that campaign's audience first."
+		case models.CampaignSending:
+			reason = " is sending to it. Delete the list once it's sent."
+		default:
+			continue
+		}
+		inertia.Flash(r, "toast", map[string]string{"title": list.Name + " wasn't deleted", "description": campaign.Name + reason, "color": "error"})
+
+		return web.Back()
+	}
+
+	if err := model.Delete(r, &list); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", map[string]string{"title": list.Name + " deleted", "color": "success"})
+
+	return web.Redirect("/lists")
 }

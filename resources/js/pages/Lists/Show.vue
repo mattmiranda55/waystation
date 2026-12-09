@@ -3,6 +3,7 @@ import type { TableColumn } from '@nuxt/ui';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import EmailFileButton from '@/components/EmailFileButton.vue';
 import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatCard from '@/components/StatCard.vue';
@@ -57,6 +58,42 @@ const props = defineProps<{
 
 const toast = useToast();
 const confirm = useConfirm();
+
+const renameOpen = ref(false);
+const renameForm = useForm({ name: props.list.name });
+
+function rename() {
+    renameForm.put(`/lists/${props.list.id}`, {
+        preserveScroll: true,
+        onSuccess: () => (renameOpen.value = false),
+    });
+}
+
+async function deleteList() {
+    const approved = await confirm({
+        title: `Delete ${props.list.name}?`,
+        description: `${plural(props.list.member_count, 'contact')} leave the list. The contacts themselves stay. This can't be undone.`,
+        confirmLabel: 'Delete list',
+    });
+    if (approved) {
+        router.delete(`/lists/${props.list.id}`);
+    }
+}
+
+const listActions = [
+    [
+        {
+            label: 'Rename list',
+            icon: 'i-lucide-pencil',
+            onSelect: () => {
+                renameForm.name = props.list.name;
+                renameForm.clearErrors();
+                renameOpen.value = true;
+            },
+        },
+    ],
+    [{ label: 'Delete list', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: deleteList }],
+];
 
 const tab = ref('members');
 const tabs = [
@@ -138,6 +175,10 @@ function addContacts() {
             },
         });
 }
+
+function appendEmails(emails: string[]) {
+    addForm.emails = [addForm.emails.trim(), ...emails].filter((line) => line !== '').join('\n');
+}
 </script>
 
 <template>
@@ -174,6 +215,9 @@ function addContacts() {
                 @click="exportOpen = true"
             />
             <UButton label="Add contacts" icon="i-lucide-user-plus" @click="addOpen = true" />
+            <UDropdownMenu :items="listActions" :content="{ align: 'end' }">
+                <UButton icon="i-lucide-ellipsis" color="neutral" variant="outline" aria-label="More actions" />
+            </UDropdownMenu>
         </template>
     </PageHeader>
 
@@ -393,13 +437,7 @@ function addContacts() {
                         :ui="{ base: 'font-mono text-sm' }"
                     />
                 </UFormField>
-                <UButton
-                    label="Upload a CSV instead"
-                    icon="i-lucide-file-up"
-                    color="neutral"
-                    variant="link"
-                    class="self-start px-0"
-                />
+                <EmailFileButton @emails="appendEmails" />
             </form>
         </template>
         <template #footer>
@@ -410,6 +448,20 @@ function addContacts() {
                 :loading="addForm.processing"
                 :label="addCount ? `Add ${plural(addCount, 'contact')}` : 'Add contacts'"
             />
+        </template>
+    </UModal>
+
+    <UModal v-model:open="renameOpen" title="Rename list" :ui="{ footer: 'justify-end' }">
+        <template #body>
+            <form id="rename-list" @submit.prevent="rename">
+                <UFormField label="Name" name="name" :error="renameForm.errors.name" required>
+                    <UInput v-model="renameForm.name" class="w-full" autofocus />
+                </UFormField>
+            </form>
+        </template>
+        <template #footer>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="renameOpen = false" />
+            <UButton type="submit" form="rename-list" label="Save name" :loading="renameForm.processing" />
         </template>
     </UModal>
 </template>

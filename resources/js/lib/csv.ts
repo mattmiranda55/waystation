@@ -51,3 +51,12 @@ function parseRows(text: string, limit: number): string[][] {
 
     return rows;
 }
+
+const emailPattern = /[^\s,;:"'<>()[\]]+@[^\s,;:"'<>()[\]]+\.[^\s,;:"'<>()[\]]+/g;
+
+// Finds every email address in a file, whatever its columns, without duplicates.
+export async function readEmails(file: File): Promise<string[]> {
+    const found = (await file.text()).match(emailPattern) ?? [];
+
+    return [...new Map(found.map((email) => [email.toLowerCase(), email])).values()];
+}

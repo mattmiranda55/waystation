@@ -132,7 +132,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		})
 
 		route.Get("/lists/{list}/export", listexports.Show).Name("lists.export")
-		route.Resource("lists", routing.Resource{Index: lists.Index, Store: lists.Store, Show: lists.Show})
+		route.Resource("lists", routing.Resource{Index: lists.Index, Store: lists.Store, Show: lists.Show, Update: lists.Update, Destroy: lists.Destroy})
 		route.Prefix("/lists/{list}").Name("lists.").Singleton("members", routing.Singleton{
 			Store:   listmembers.Store,
 			Destroy: listmembers.Destroy,
