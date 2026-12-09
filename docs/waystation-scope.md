@@ -75,17 +75,17 @@ Docker is optional. The primary install path is the binary itself, so it fits ho
 
 ### Encryption
 
-All encryption Waystation controls must be post-quantum: data stored in the database, and traffic between the browser and Waystation. Third parties that don't support post-quantum yet are the exception, so integrations with them keep working. In practice:
+Waystation stays ahead on post-quantum encryption without breaking clients and third parties that don't support it yet. Stored data is post-quantum only. Every connection offers ML-KEM first and falls back to classical key exchange only when the other side can't do ML-KEM. In TLS 1.3 an attacker can't strip the ML-KEM offer without breaking the handshake, so the fallback happens only for clients that lack support. Current Chrome, Edge, Firefox and Safari all use ML-KEM by default. In practice:
 
 - **Symmetric encryption** uses AES-256 only. `APP_CIPHER` is pinned to `AES-256-GCM`. The AES-128 ciphers the framework also offers are not allowed.
 - **Hashes and MACs** use SHA-256 or stronger: API tokens are stored as SHA-256, signed URLs use HMAC-SHA256, and passwords use bcrypt. Laravel's cookie name prefix uses HMAC-SHA1, which only tags the cookie name and protects nothing.
-- **TLS** must negotiate ML-KEM on TLS 1.3 with no classical fallback. The proxy in front of Waystation is where this is enforced:
-  - Nginx with OpenSSL 3.5 or later: `ssl_protocols TLSv1.3;` and `ssl_ecdh_curve X25519MLKEM768;`
-  - Apache with OpenSSL 3.5 or later: `SSLProtocol TLSv1.3` and `SSLOpenSSLConfCmd Groups X25519MLKEM768`
-  - Caddy offers X25519MLKEM768 by default. Restrict `curves` to `x25519mlkem768` to drop the fallback.
-- **Reverb** terminates TLS at the same proxy. Don't set Reverb's own certificate, because the framework's Reverb TLS allows TLS 1.2 and classical curves.
-- **Database and Redis** connections that leave the server use TLS 1.3 with ML-KEM, which needs OpenSSL 3.5 or later on the database side.
-- **Third parties**: calls to AWS, webhook receivers and other outside services offer ML-KEM first and fall back to classical key exchange (TLS 1.2 or later) when the other side doesn't support it. Third-party signatures are checked as the third party sends them: SNS uses RSA with SHA-256, and Mandrill uses HMAC-SHA1.
+- **TLS** at the proxy in front of Waystation offers X25519MLKEM768 first, with X25519 as the fallback. One hostname serves the app, webhooks and email links:
+  - Nginx with OpenSSL 3.5 or later: `ssl_protocols TLSv1.2 TLSv1.3;` and `ssl_ecdh_curve X25519MLKEM768:X25519;`
+  - Apache with OpenSSL 3.5 or later: `SSLProtocol -all +TLSv1.2 +TLSv1.3` and `SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519`
+  - Caddy offers X25519MLKEM768 first by default.
+- **Reverb** terminates TLS at the same proxy. Don't set Reverb's own certificate, because the framework's Reverb TLS doesn't offer ML-KEM.
+- **Database and Redis** connections that leave the server use TLS and offer ML-KEM first. ML-KEM needs OpenSSL 3.5 or later on the database side.
+- **Outbound calls** to AWS, webhook receivers and other outside services use the same order: ML-KEM first, classical fallback, TLS 1.2 or later. Third-party signatures are checked as the third party sends them: SNS uses RSA with SHA-256, and Mandrill uses HMAC-SHA1.
 - **Signatures**: Waystation signs nothing with public keys today. API tokens are opaque. Anything added later that needs a public-key signature (OAuth tokens, signed webhooks to third parties) uses ML-DSA.
 - **Certificates** are a gap: public CAs don't issue ML-DSA certificates yet, so certificate signatures stay RSA or ECDSA until they do.
 - **DKIM** is a gap too: there's no ML-DSA DKIM standard, and SES signs with RSA 2048.
