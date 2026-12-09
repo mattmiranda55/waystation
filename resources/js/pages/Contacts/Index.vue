@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormError, TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
@@ -21,9 +21,9 @@ interface Contact {
     lifecycle_stage: LifecycleStage;
     owner: { id: number; name: string } | null;
     tags: string[];
-    last_activity: string;
-    last_activity_at: string;
-    suppressed: boolean;
+    last_activity: string | null;
+    last_activity_at: string | null;
+    suppressed?: boolean;
 }
 
 interface Option {
@@ -50,6 +50,9 @@ const props = defineProps<{
 }>();
 
 const toast = useToast();
+const user = usePage().props.auth.user;
+
+const allCount = computed(() => props.stageCounts.reduce((sum, row) => sum + row.count, 0));
 
 const search = ref(props.filters.search);
 const stage = ref(props.filters.stage);
@@ -115,38 +118,42 @@ function addToList() {
 const ownerOpen = ref(false);
 const targetOwner = ref<number>();
 
+const changingOwner = ref(false);
+
 function changeOwner() {
-    const owner = props.owners.find((item) => item.id === targetOwner.value);
-    toast.add({
-        title: `${plural(selectedIds.value.length, 'contact')} now owned by ${owner ? owner.name : 'the new owner'}`,
-        icon: 'i-lucide-check',
-        color: 'success',
-    });
-    ownerOpen.value = false;
-    rowSelection.value = {};
-    targetOwner.value = undefined;
+    router.patch(
+        '/contact-owner',
+        { contacts: selectedIds.value, owner_id: targetOwner.value },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => (changingOwner.value = true),
+            onFinish: () => (changingOwner.value = false),
+            onSuccess: () => {
+                ownerOpen.value = false;
+                rowSelection.value = {};
+                targetOwner.value = undefined;
+            },
+            onError: (errors) => toast.add({ title: Object.values(errors)[0], color: 'error' }),
+        },
+    );
 }
 
 const newOpen = ref(false);
-const creating = ref(false);
-const newContact = ref({ name: '', email: '', owner: 1, stage: 'lead' });
+const newContact = useForm({ email: '', name: '', owner_id: user ? user.id : undefined, lifecycle_stage: 'lead' });
 
-function validateContact(state: typeof newContact.value): FormError[] {
-    if (!state.email) {
+function validateContact(): FormError[] {
+    if (!newContact.email) {
         return [{ name: 'email', message: 'Enter an email address.' }];
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newContact.email)) {
         return [{ name: 'email', message: 'Enter a full email address, like name@company.com.' }];
     }
     return [];
 }
 
 function createContact() {
-    creating.value = true;
-    toast.add({ title: `Created ${newContact.value.email}`, icon: 'i-lucide-check', color: 'success' });
-    creating.value = false;
-    newOpen.value = false;
-    newContact.value = { name: '', email: '', owner: 1, stage: 'lead' };
+    newContact.post('/contacts');
 }
 </script>
 
@@ -176,7 +183,7 @@ function createContact() {
             @click="stage = ''"
         >
             All
-            <span class="text-xs text-muted tabular-nums">{{ formatNumber(contacts.total) }}</span>
+            <span class="text-xs text-muted tabular-nums">{{ formatNumber(allCount) }}</span>
         </UButton>
         <UButton
             v-for="row in stageCounts"
@@ -247,6 +254,7 @@ function createContact() {
             <span>{{ selectedIds.length }} selected</span>
             <div class="flex gap-1">
                 <UButton
+                    v-if="lists.length"
                     label="Add to list"
                     icon="i-lucide-list-plus"
                     color="primary"
@@ -372,7 +380,8 @@ function createContact() {
                     </div>
                 </template>
                 <template #last_activity_at-cell="{ row }">
-                    <div class="max-w-60">
+                    <span v-if="!row.original.last_activity_at" class="text-muted">None</span>
+                    <div v-else class="max-w-60">
                         <div class="truncate text-sm">{{ row.original.last_activity }}</div>
                         <time :datetime="row.original.last_activity_at" class="text-xs text-muted tabular-nums">
                             {{ formatDateTime(row.original.last_activity_at) }}
@@ -459,7 +468,7 @@ function createContact() {
         </template>
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="ownerOpen = false" />
-            <UButton label="Change owner" :disabled="!targetOwner" @click="changeOwner" />
+            <UButton label="Change owner" :disabled="!targetOwner" :loading="changingOwner" @click="changeOwner" />
         </template>
     </UModal>
 
@@ -481,7 +490,7 @@ function createContact() {
                 class="flex flex-col gap-4"
                 @submit="createContact"
             >
-                <UFormField label="Email" name="email" required>
+                <UFormField label="Email" name="email" required :error="newContact.errors.email">
                     <UInput
                         v-model="newContact.email"
                         type="email"
@@ -492,28 +501,33 @@ function createContact() {
                         class="w-full"
                     />
                 </UFormField>
-                <UFormField label="Name" name="name">
+                <UFormField label="Name" name="name" :error="newContact.errors.name">
                     <UInput v-model="newContact.name" name="name" autocomplete="off" class="w-full" />
                 </UFormField>
                 <div class="grid grid-cols-2 gap-4">
-                    <UFormField label="Owner" name="owner">
+                    <UFormField label="Owner" name="owner_id" :error="newContact.errors.owner_id">
                         <USelect
-                            v-model="newContact.owner"
+                            v-model="newContact.owner_id"
                             :items="owners"
                             value-key="id"
                             label-key="name"
                             class="w-full"
                         />
                     </UFormField>
-                    <UFormField label="Lifecycle stage" name="stage">
-                        <USelect v-model="newContact.stage" :items="stageOptions" value-key="value" class="w-full" />
+                    <UFormField label="Lifecycle stage" name="lifecycle_stage">
+                        <USelect
+                            v-model="newContact.lifecycle_stage"
+                            :items="stageOptions"
+                            value-key="value"
+                            class="w-full"
+                        />
                     </UFormField>
                 </div>
             </UForm>
         </template>
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="newOpen = false" />
-            <UButton type="submit" form="new-contact" label="Create contact" :loading="creating" />
+            <UButton type="submit" form="new-contact" label="Create contact" :loading="newContact.processing" />
         </template>
     </UModal>
 </template>

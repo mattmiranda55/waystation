@@ -84,3 +84,12 @@ var lifecycleStageLabels = map[LifecycleStage]string{
 func (s LifecycleStage) Label() string {
 	return lifecycleStageLabels[s]
 }
+
+// DisplayName is the contact's name, or its email when it has none.
+func (c *Contact) DisplayName() string {
+	if c.Name == nil {
+		return c.Email
+	}
+
+	return *c.Name
+}

@@ -32,6 +32,7 @@ func database(ctx context.Context) error {
 		return err
 	}
 
+	users := []models.User{}
 	for _, dev := range devUsers {
 		user, err := factories.User.Create(ctx, func(user *models.User) {
 			user.Name = dev.name
@@ -49,7 +50,8 @@ func database(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		users = append(users, user)
 	}
 
-	return nil
+	return crm(ctx, users)
 }

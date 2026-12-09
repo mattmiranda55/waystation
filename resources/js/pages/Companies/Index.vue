@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormError, TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
@@ -14,11 +14,10 @@ import type { Paginated } from '@/types';
 interface Company {
     id: number;
     name: string;
-    domain: string;
+    domain: string | null;
     contacts_count: number;
     owner: { id: number; name: string } | null;
-    industry: string;
-    last_activity_at: string;
+    last_activity_at: string | null;
 }
 
 const props = defineProps<{
@@ -26,8 +25,6 @@ const props = defineProps<{
     companies: Paginated & { data: Company[] };
     exportColumns: ExportColumn[];
 }>();
-
-const toast = useToast();
 
 const search = ref(props.filters.search);
 
@@ -43,7 +40,6 @@ const { page, perPage, sorting } = useServerTable({
 const columns: TableColumn<Company>[] = [
     { accessorKey: 'name', header: 'Name' },
     { accessorKey: 'domain', header: 'Domain' },
-    { accessorKey: 'industry', header: 'Industry' },
     { accessorKey: 'contacts_count', header: 'Contacts' },
     { id: 'owner', header: 'Owner' },
     { accessorKey: 'last_activity_at', header: 'Last activity' },
@@ -52,26 +48,21 @@ const columns: TableColumn<Company>[] = [
 const exportOpen = ref(false);
 
 const newOpen = ref(false);
-const creating = ref(false);
-const newCompany = ref({ name: '', domain: '' });
+const newCompany = useForm({ name: '', domain: '' });
 
-function validateCompany(state: typeof newCompany.value): FormError[] {
+function validateCompany(): FormError[] {
     const errors: FormError[] = [];
-    if (!state.name.trim()) {
+    if (!newCompany.name.trim()) {
         errors.push({ name: 'name', message: 'Enter a company name.' });
     }
-    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(state.domain.trim())) {
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(newCompany.domain.trim())) {
         errors.push({ name: 'domain', message: 'Enter a domain like example.com.' });
     }
     return errors;
 }
 
 function createCompany() {
-    creating.value = true;
-    toast.add({ title: `Created ${newCompany.value.name}`, icon: 'i-lucide-check', color: 'success' });
-    creating.value = false;
-    newOpen.value = false;
-    newCompany.value = { name: '', domain: '' };
+    newCompany.post('/companies');
 }
 </script>
 
@@ -123,7 +114,10 @@ function createCompany() {
                     </Link>
                 </template>
                 <template #domain-cell="{ row }">
-                    <span class="font-mono text-xs text-muted" translate="no">{{ row.original.domain }}</span>
+                    <span v-if="row.original.domain" class="font-mono text-xs text-muted" translate="no">
+                        {{ row.original.domain }}
+                    </span>
+                    <span v-else class="text-muted">None</span>
                 </template>
                 <template #contacts_count-cell="{ row }">
                     <span class="tabular-nums">{{ formatNumber(row.original.contacts_count) }}</span>
@@ -136,7 +130,8 @@ function createCompany() {
                     <span v-else class="text-muted">Unassigned</span>
                 </template>
                 <template #last_activity_at-cell="{ row }">
-                    <time :datetime="row.original.last_activity_at" class="text-muted tabular-nums">
+                    <span v-if="!row.original.last_activity_at" class="text-muted">None</span>
+                    <time v-else :datetime="row.original.last_activity_at" class="text-muted tabular-nums">
                         {{ formatDateTime(row.original.last_activity_at) }}
                     </time>
                 </template>
@@ -182,10 +177,10 @@ function createCompany() {
                 class="flex flex-col gap-4"
                 @submit="createCompany"
             >
-                <UFormField label="Name" name="name" required>
+                <UFormField label="Name" name="name" required :error="newCompany.errors.name">
                     <UInput v-model="newCompany.name" name="name" autocomplete="off" class="w-full" />
                 </UFormField>
-                <UFormField label="Domain" name="domain" required>
+                <UFormField label="Domain" name="domain" required :error="newCompany.errors.domain">
                     <UInput
                         v-model="newCompany.domain"
                         name="domain"
@@ -200,7 +195,7 @@ function createCompany() {
         </template>
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="newOpen = false" />
-            <UButton type="submit" form="new-company" label="Create company" :loading="creating" />
+            <UButton type="submit" form="new-company" label="Create company" :loading="newCompany.processing" />
         </template>
     </UModal>
 </template>

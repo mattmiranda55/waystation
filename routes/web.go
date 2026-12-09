@@ -8,10 +8,15 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/companies"
+	"app/handlers/contactnotes"
+	"app/handlers/contactowners"
+	"app/handlers/contacts"
 	"app/handlers/mockups"
 	"app/handlers/passwords"
 	"app/handlers/sessions"
 	"app/handlers/setup"
+	"app/handlers/taskcompletions"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -31,6 +36,28 @@ func Web(route *routing.Router, cfg *config.Config) {
 			return web.Redirect("/contacts")
 		}).Name("home")
 		route.Post("/logout", sessions.Destroy).Name("logout")
+
+		route.Singleton("contact-owner", routing.Singleton{Update: contactowners.Update})
+		route.Resource("contacts", routing.Resource{
+			Index:   contacts.Index,
+			Store:   contacts.Store,
+			Show:    contacts.Show,
+			Update:  contacts.Update,
+			Destroy: contacts.Destroy,
+		})
+		route.Prefix("/contacts/{contact}").Name("contacts.").Resource("notes", routing.Resource{
+			Store: contactnotes.Store,
+		})
+		route.Prefix("/tasks/{task}").Name("tasks.").Singleton("completion", routing.Singleton{
+			Store:   taskcompletions.Store,
+			Destroy: taskcompletions.Destroy,
+		})
+
+		route.Resource("companies", routing.Resource{
+			Index: companies.Index,
+			Store: companies.Store,
+			Show:  companies.Show,
+		})
 	})
 
 	if cfg.App.Env == config.Local || cfg.App.Env == config.Testing {
@@ -74,11 +101,6 @@ var MockupPages = map[string]string{
 	"/errors/500":                  "Error:500",
 	"/errors/503":                  "Error:503",
 	"/account":                     "Account/Show",
-	"/contacts":                    "Contacts/Index",
-	"/contacts/{contact}":          "Contacts/Show",
-	"/contacts/42":                 "Contacts/Show:enrolled",
-	"/companies":                   "Companies/Index",
-	"/companies/{company}":         "Companies/Show",
 	"/lists":                       "Lists/Index",
 	"/lists/{list}":                "Lists/Show",
 	"/segments/{segment}/edit":     "Segments/Edit",

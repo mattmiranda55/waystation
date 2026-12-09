@@ -30,9 +30,14 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - OpenAPI spec, Markdown docs and `llms.txt` generated from the code with [openapi-go](https://github.com/mattmiranda55/openapi-go), served under `/api/v1`, plus a Bruno collection. `npm run api:docs` regenerates them.
 - MCP server at `/api/v1/mcp` with one tool per API operation, except deletes, authenticated with personal access tokens. See [the MCP docs](mcp.md).
 - Encryption rule: AES-256 only, with `APP_CIPHER` pinned to `AES-256-GCM`, and TLS 1.3 with ML-KEM at the proxy. See Encryption in the [scope document](waystation-scope.md).
+- Sign-in with email and password, password reset by email, and a first-run setup page that creates the organization and the first admin. Setup asks for a one-time code that Waystation writes to the server log.
+- The contact list, contact page, company list and company page run on real data: search, filters and sorting, creating contacts and companies, editing contact properties, notes, completing tasks, changing owners in bulk, and deleting contacts
+- Contacts keep their latest activity, which the contact and company lists show and sort by. The API returns it as `last_activity` and `last_activity_at`.
+- The development seeder adds sample companies, contacts, notes and tasks
 
 ### Changed
 
+- The starter welcome page is gone. `/` opens the contact list, or the sign-in page for guests.
 - Imports, Webhooks, Subscription types, Users and Sending domains moved into Settings as tabs. Sending domains is now Email sending and covers both the SES domains for campaigns and the Microsoft 365 connection for sequences.
 - Incoming webhook sources have one type in the interface. Mandrill payloads are detected in the backend.
 

@@ -6,7 +6,7 @@ This is a full-stack Laravel for Go application with an Inertia + Vue 3 + TypeSc
 
 - `bootstrap/app.go`: Application options (`bootstrap.Options()`), routes, middleware, database drivers, migrations, seeders, commands, schedule, listeners, jobs, and services.
 - `routes/`: Route definitions (`web.go`, `api.go`, `channels.go`).
-- `handlers/`: Request handler packages organized by resource.
+- `handlers/`: Request handler packages organized by resource. Web pages live at the top level, API handlers under `handlers/api/`, and shared save logic in `actions/`.
 - `models/`: Database models (and `CurrentUser`).
 - `services/`: Application services built in `services.New` and accessed via `services.From(ctx)`.
 - `commands/`: Console commands and scheduled tasks.

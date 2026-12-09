@@ -16,8 +16,8 @@ interface CompanyContact {
     job_title: string | null;
     lifecycle_stage: LifecycleStage;
     owner: { id: number; name: string } | null;
-    last_activity_at: string;
-    suppressed: boolean;
+    last_activity_at: string | null;
+    suppressed?: boolean;
 }
 
 interface OrgChartContact {
@@ -39,7 +39,7 @@ const props = defineProps<{
     company: {
         id: number;
         name: string;
-        domain: string;
+        domain: string | null;
         owner: { id: number; name: string } | null;
         created_at: string;
         contacts_count: number;
@@ -85,7 +85,7 @@ const columns: TableColumn<CompanyContact>[] = [
 
     <PageHeader :title="company.name" :back="{ href: '/companies', label: 'Companies' }">
         <template #meta>
-            <p class="mt-1 flex items-center gap-2 text-sm text-muted">
+            <p v-if="company.domain" class="mt-1 flex items-center gap-2 text-sm text-muted">
                 <UIcon name="i-lucide-globe" class="size-4" />
                 <span class="font-mono" translate="no">{{ company.domain }}</span>
             </p>
@@ -103,7 +103,8 @@ const columns: TableColumn<CompanyContact>[] = [
                 <dl class="divide-y divide-default text-sm">
                     <div class="flex justify-between gap-4 px-4 py-2.5">
                         <dt class="text-muted">Domain</dt>
-                        <dd class="font-mono text-xs leading-5">{{ company.domain }}</dd>
+                        <dd v-if="company.domain" class="font-mono text-xs leading-5">{{ company.domain }}</dd>
+                        <dd v-else class="text-muted">None</dd>
                     </div>
                     <div class="flex justify-between gap-4 px-4 py-2.5">
                         <dt class="text-muted">Owner</dt>
@@ -185,16 +186,14 @@ const columns: TableColumn<CompanyContact>[] = [
                             <span v-else class="text-muted">Unassigned</span>
                         </template>
                         <template #last_activity_at-cell="{ row }">
-                            <time :datetime="row.original.last_activity_at" class="text-muted tabular-nums">
+                            <span v-if="!row.original.last_activity_at" class="text-muted">None</span>
+                            <time v-else :datetime="row.original.last_activity_at" class="text-muted tabular-nums">
                                 {{ formatDateTime(row.original.last_activity_at) }}
                             </time>
                         </template>
                         <template #empty>
                             <div class="flex flex-col items-center gap-3">
-                                <p class="text-sm text-muted">
-                                    No contacts at {{ company.name }} yet. Contacts with a {{ company.domain }} email
-                                    join automatically.
-                                </p>
+                                <p class="text-sm text-muted">No contacts at {{ company.name }} yet.</p>
                                 <UButton label="Add contact" icon="i-lucide-user-plus" size="sm" />
                             </div>
                         </template>

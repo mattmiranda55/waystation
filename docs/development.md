@@ -52,7 +52,7 @@ While the backend is being built, every v0.1, v0.2 and v0.3 screen renders with 
 
 Emails preview in the browser at `/mail/invite`, `/mail/reset-password`, `/mail/mailbox-disconnected` and `/mail/import-finished`. Their views live in `resources/views/mails/`, except the password reset email, which overrides the framework's view in `resources/views/vendor/auth/`. Set `APP_NAME=Waystation` so the email header shows the product name.
 
-Each page reads its props from a JSON file in `handlers/mockups/fixtures/`, named after the page (`Contacts/Show` reads `contacts-show.json`). A route can show another state of a page by naming a variant: `Auth/ResetPassword:expired` renders `Auth/ResetPassword` with `auth-resetpassword-expired.json`. The files are embedded in the Go binary, so restart the server after editing one. When a real handler replaces a mockup, remove its route and fixture.
+Each page reads its props from a JSON file in `handlers/mockups/fixtures/`, named after the page (`Lists/Show` reads `lists-show.json`). A route can show another state of a page by naming a variant: `Auth/ResetPassword:expired` renders `Auth/ResetPassword` with `auth-resetpassword-expired.json`. The files are embedded in the Go binary, so restart the server after editing one. When a real handler replaces a mockup, remove its route and fixture.
 
 ## API docs
 

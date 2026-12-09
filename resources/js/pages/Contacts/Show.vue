@@ -42,13 +42,13 @@ interface Task {
     id: number;
     type: TaskType;
     title: string;
-    due_at: string;
+    due_at: string | null;
     overdue: boolean;
     sequence: { id: number; name: string } | null;
 }
 
 interface Activity {
-    id: number;
+    id: string;
     type: ActivityType;
     title: string;
     detail: string | null;
@@ -62,12 +62,12 @@ const props = defineProps<{
         id: number;
         name: string;
         email: string;
-        company: { id: number; name: string; domain: string } | null;
+        company: { id: number; name: string; domain: string | null } | null;
         job_title: string | null;
         reports_to: { id: number; name: string } | null;
         owner: { id: number; name: string } | null;
         lifecycle_stage: LifecycleStage;
-        source: string;
+        source: string | null;
         tags: string[];
         created_at: string;
         custom: Record<string, string | number>;
@@ -90,18 +90,24 @@ const confirm = useConfirm();
 const stage = ref(props.contact.lifecycle_stage);
 const owner = ref(props.contact.owner ? props.contact.owner.id : undefined);
 const note = ref('');
+const savingNote = ref(false);
+
+function save(changes: Record<string, string | number | null>, title: string) {
+    router.patch(`/contacts/${props.contact.id}`, changes, {
+        preserveScroll: true,
+        preserveState: true,
+        onSuccess: () => toast.add({ title, icon: 'i-lucide-check', color: 'success' }),
+        onError: (errors) => toast.add({ title: Object.values(errors)[0], color: 'error' }),
+    });
+}
 
 watch(stage, (value) => {
-    toast.add({
-        title: `Lifecycle stage set to ${lifecycleStages[value].label}`,
-        icon: 'i-lucide-check',
-        color: 'success',
-    });
+    save({ lifecycle_stage: value }, `Lifecycle stage set to ${lifecycleStages[value].label}`);
 });
 
 watch(owner, (value) => {
     const next = props.owners.find((item) => item.id === value);
-    toast.add({ title: `Owner set to ${next ? next.name : 'nobody'}`, icon: 'i-lucide-check', color: 'success' });
+    save({ owner_id: value === undefined ? null : value }, `Owner set to ${next ? next.name : 'nobody'}`);
 });
 
 const jobTitle = ref(props.contact.job_title === null ? '' : props.contact.job_title);
@@ -114,7 +120,7 @@ function saveJobTitle() {
         return;
     }
     savedJobTitle = value;
-    toast.add({ title: value ? 'Job title saved' : 'Job title removed', icon: 'i-lucide-check', color: 'success' });
+    save({ job_title: value }, value ? 'Job title saved' : 'Job title removed');
 }
 
 const reportsTo = ref(props.contact.reports_to ? props.contact.reports_to.id : null);
@@ -133,16 +139,25 @@ const reportsToOptions = computed(() => {
 
 watch(reportsTo, (value) => {
     const next = props.colleagues.find((colleague) => colleague.id === value);
-    toast.add({
-        title: next ? `Reports to set to ${next.name}` : 'Reports to cleared',
-        icon: 'i-lucide-check',
-        color: 'success',
-    });
+    save({ reports_to_id: value }, next ? `Reports to set to ${next.name}` : 'Reports to cleared');
 });
 
 function saveNote() {
-    toast.add({ title: 'Note saved', icon: 'i-lucide-check', color: 'success' });
-    note.value = '';
+    router.post(
+        `/contacts/${props.contact.id}/notes`,
+        { body: note.value },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => (savingNote.value = true),
+            onFinish: () => (savingNote.value = false),
+            onSuccess: () => {
+                note.value = '';
+                toast.add({ title: 'Note saved', icon: 'i-lucide-check', color: 'success' });
+            },
+            onError: (errors) => toast.add({ title: Object.values(errors)[0], color: 'error' }),
+        },
+    );
 }
 
 async function deleteContact() {
@@ -155,8 +170,7 @@ async function deleteContact() {
     if (!confirmed) {
         return;
     }
-    toast.add({ title: `Deleted ${props.contact.name}`, icon: 'i-lucide-trash-2' });
-    router.visit('/contacts');
+    router.delete(`/contacts/${props.contact.id}`);
 }
 
 const emptyActivity: Record<string, string> = {
@@ -249,26 +263,30 @@ async function unenroll(enrollment: Enrollment) {
     }
 }
 
-const completedTasks = ref<number[]>([]);
-
 function completeTask(task: Task) {
-    completedTasks.value.push(task.id);
-    toast.add({
-        title: 'Task completed',
-        icon: 'i-lucide-check',
-        color: 'success',
-        actions: [
-            {
-                label: 'Undo',
-                color: 'neutral',
-                variant: 'outline',
-                onClick: () => (completedTasks.value = completedTasks.value.filter((id) => id !== task.id)),
-            },
-        ],
-    });
+    const options = { preserveScroll: true, preserveState: true };
+    router.post(
+        `/tasks/${task.id}/completion`,
+        {},
+        {
+            ...options,
+            onSuccess: () =>
+                toast.add({
+                    title: 'Task completed',
+                    icon: 'i-lucide-check',
+                    color: 'success',
+                    actions: [
+                        {
+                            label: 'Undo',
+                            color: 'neutral',
+                            variant: 'outline',
+                            onClick: () => router.delete(`/tasks/${task.id}/completion`, options),
+                        },
+                    ],
+                }),
+        },
+    );
 }
-
-const openTasks = computed(() => props.tasks.filter((task) => !completedTasks.value.includes(task.id)));
 </script>
 
 <template>
@@ -394,7 +412,8 @@ const openTasks = computed(() => props.tasks.filter((task) => !completedTasks.va
                     </div>
                     <div class="flex justify-between gap-4 px-4 py-2.5">
                         <dt class="text-muted">Source</dt>
-                        <dd>{{ contact.source }}</dd>
+                        <dd v-if="contact.source">{{ contact.source }}</dd>
+                        <dd v-else class="text-muted">None</dd>
                     </div>
                     <div class="flex justify-between gap-4 px-4 py-2.5">
                         <dt class="text-muted">Created</dt>
@@ -525,9 +544,9 @@ const openTasks = computed(() => props.tasks.filter((task) => !completedTasks.va
                         />
                     </div>
                 </template>
-                <p v-if="!openTasks.length" class="px-4 py-3 text-sm text-muted">No open tasks.</p>
+                <p v-if="!tasks.length" class="px-4 py-3 text-sm text-muted">No open tasks.</p>
                 <ul v-else class="divide-y divide-default text-sm">
-                    <li v-for="task in openTasks" :key="task.id" class="flex items-start gap-3 px-4 py-2.5">
+                    <li v-for="task in tasks" :key="task.id" class="flex items-start gap-3 px-4 py-2.5">
                         <UCheckbox
                             :model-value="false"
                             :aria-label="`Mark ${task.title} done`"
@@ -540,7 +559,10 @@ const openTasks = computed(() => props.tasks.filter((task) => !completedTasks.va
                                 <span class="truncate text-highlighted">{{ task.title }}</span>
                             </div>
                             <div class="mt-0.5 text-xs" :class="task.overdue ? 'text-error' : 'text-muted'">
-                                {{ task.overdue ? 'Overdue, due' : 'Due' }} {{ formatDateTime(task.due_at) }}
+                                <template v-if="task.due_at">
+                                    {{ task.overdue ? 'Overdue, due' : 'Due' }} {{ formatDateTime(task.due_at) }}
+                                </template>
+                                <template v-else>No due date</template>
                                 <template v-if="task.sequence">
                                     <span class="text-muted">, from {{ task.sequence.name }}</span>
                                 </template>
@@ -629,7 +651,7 @@ const openTasks = computed(() => props.tasks.filter((task) => !completedTasks.va
                         autoresize
                     />
                     <div class="flex justify-end">
-                        <UButton label="Save note" :disabled="!note.trim()" @click="saveNote" />
+                        <UButton label="Save note" :disabled="!note.trim()" :loading="savingNote" @click="saveNote" />
                     </div>
                 </div>
             </UCard>
