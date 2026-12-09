@@ -41,6 +41,8 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Users show when they were last active and how many contacts they own
 - Admins can add, edit and delete contact and company fields. A field's type is locked once records have a value, and deleting a field clears its values.
 - Admins can rename and delete tags. Renaming a tag to an existing name merges the two.
+- The Account page saves your profile, password, email signature and business hours, creates and revokes API tokens, and lists apps connected through OAuth
+- Sign out on all devices ends your sessions in every browser
 
 ### Changed
 

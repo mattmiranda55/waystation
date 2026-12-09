@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { FormError } from '@nuxt/ui';
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { parseTime } from '@internationalized/date';
-import { computed, ref, shallowRef, type Ref } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 
 import CopyTextButton from '@/components/CopyTextButton.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -29,48 +29,42 @@ interface ConnectedApp {
 
 const props = defineProps<{
     account: { name: string; email: string; timezone: string; sign_in_method: 'password' | 'microsoft' };
-    timezones: string[];
-    mailbox: { address: string; status: 'connected' | 'disconnected'; connected_at: string } | null;
-    signature: string;
-    sending: {
+    mailbox: {
+        address: string;
+        status: 'connected' | 'disconnected';
+        connected_at: string;
         daily_limit: number;
         sent_today: number;
-        business_days: string[];
-        business_start: string;
-        business_end: string;
-    };
+    } | null;
+    signature: string;
+    sending: { business_days: string[]; business_start: string; business_end: string };
     mcpUrl: string;
     tokenScopes: { value: string; label: string }[];
     tokens: ApiToken[];
     connectedApps: ConnectedApp[];
 }>();
 
+const page = usePage();
 const confirm = useConfirm();
 const toast = useToast();
+const visit = { preserveScroll: true };
 
-function fakeSave(saving: Ref<boolean>, title: string) {
-    saving.value = true;
-    setTimeout(() => {
-        saving.value = false;
-        toast.add({ title, color: 'success' });
-    }, 400);
-}
+const timezones = Intl.supportedValuesOf('timeZone');
 
-const profile = ref({ name: props.account.name, email: props.account.email, timezone: props.account.timezone });
-const savingProfile = ref(false);
+const profile = useForm({ name: props.account.name, email: props.account.email, timezone: props.account.timezone });
 
-function validateProfile(state: typeof profile.value) {
+function validateProfile() {
     const errors: FormError[] = [];
-    if (state.name.trim() === '') {
+    if (profile.name.trim() === '') {
         errors.push({ name: 'name', message: 'Enter your name.' });
     }
-    if (!state.email.includes('@')) {
+    if (!profile.email.includes('@')) {
         errors.push({ name: 'email', message: 'Enter a valid email address.' });
     }
     return errors;
 }
 
-const saveProfile = () => fakeSave(savingProfile, 'Profile saved');
+const saveProfile = () => profile.patch('/account', visit);
 
 const mailbox = ref(props.mailbox);
 
@@ -87,25 +81,20 @@ async function disconnect() {
     }
 }
 
-const savedSignature = ref(props.signature);
-const signature = ref({ text: props.signature });
-const savingSignature = ref(false);
-const signatureDirty = computed(() => signature.value.text !== savedSignature.value);
+const signature = useForm({ text: props.signature });
+const signatureDirty = computed(() => signature.text !== props.signature);
 
-function saveSignature() {
-    fakeSave(savingSignature, 'Signature saved');
-    savedSignature.value = signature.value.text;
-}
+const resetSignature = () => (signature.text = props.signature);
+const saveSignature = () => signature.patch('/account/signature', visit);
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const hours = ref({ days: [...props.sending.business_days] });
+const hours = useForm({ days: [...props.sending.business_days], start: '', end: '' });
 const hoursStart = shallowRef(parseTime(props.sending.business_start));
 const hoursEnd = shallowRef(parseTime(props.sending.business_end));
-const savingHours = ref(false);
 
-function validateHours(state: typeof hours.value) {
+function validateHours() {
     const errors: FormError[] = [];
-    if (state.days.length === 0) {
+    if (hours.days.length === 0) {
         errors.push({ name: 'days', message: 'Pick at least one day.' });
     }
     if (hoursEnd.value.compare(hoursStart.value) <= 0) {
@@ -114,31 +103,36 @@ function validateHours(state: typeof hours.value) {
     return errors;
 }
 
-const saveHours = () => fakeSave(savingHours, 'Business hours saved');
+function saveHours() {
+    hours
+        .transform((data) => ({
+            ...data,
+            start: hoursStart.value.toString().slice(0, 5),
+            end: hoursEnd.value.toString().slice(0, 5),
+        }))
+        .patch('/account/business-hours', visit);
+}
 
-const password = ref({ current: '', next: '', confirm: '' });
-const savingPassword = ref(false);
+const password = useForm({ current_password: '', password: '', password_confirmation: '' });
 
-function validatePassword(state: typeof password.value) {
+function validatePassword() {
     const errors: FormError[] = [];
-    if (state.current === '') {
-        errors.push({ name: 'current', message: 'Enter your current password.' });
+    if (password.current_password === '') {
+        errors.push({ name: 'current_password', message: 'Enter your current password.' });
     }
-    if (state.next.length < 12) {
-        errors.push({ name: 'next', message: 'Use at least 12 characters.' });
+    if (password.password.length < 12) {
+        errors.push({ name: 'password', message: 'Use at least 12 characters.' });
     }
-    if (state.confirm !== state.next) {
-        errors.push({ name: 'confirm', message: "Passwords don't match." });
+    if (password.password_confirmation !== password.password) {
+        errors.push({ name: 'password_confirmation', message: "Passwords don't match." });
     }
     return errors;
 }
 
 function changePassword() {
-    fakeSave(savingPassword, 'Password changed');
-    password.value = { current: '', next: '', confirm: '' };
+    password.patch('/account/password', { ...visit, onFinish: () => password.reset() });
 }
 
-const tokens = ref([...props.tokens]);
 const scopeLabels = Object.fromEntries(props.tokenScopes.map((scope) => [scope.value, scope.label]));
 const now = new Date();
 
@@ -161,46 +155,34 @@ const expiryOptions = [
 ];
 
 const tokenOpen = ref(false);
-const creatingToken = ref(false);
-const tokenForm = ref({ name: '', access: 'full', scopes: [] as string[], expires: '90' });
+const tokenForm = useForm({ name: '', access: 'full', scopes: [] as string[], expires: '90' });
 const newToken = ref('');
 
 function openTokenModal() {
-    tokenForm.value = { name: '', access: 'full', scopes: [], expires: '90' };
+    tokenForm.reset();
+    tokenForm.clearErrors();
     newToken.value = '';
     tokenOpen.value = true;
 }
 
-function validateToken(state: typeof tokenForm.value) {
+function validateToken() {
     const errors: FormError[] = [];
-    if (state.name.trim() === '') {
+    if (tokenForm.name.trim() === '') {
         errors.push({ name: 'name', message: 'Enter a name for the token.' });
     }
-    if (state.access === 'scoped' && state.scopes.length === 0) {
+    if (tokenForm.access === 'scoped' && tokenForm.scopes.length === 0) {
         errors.push({ name: 'scopes', message: 'Pick at least one scope.' });
     }
     return errors;
 }
 
 function createToken() {
-    creatingToken.value = true;
-    setTimeout(() => {
-        const form = tokenForm.value;
-        const bytes = crypto.getRandomValues(new Uint8Array(24));
-        newToken.value = `wst_${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
-        tokens.value.unshift({
-            id: Date.now(),
-            name: form.name.trim(),
-            scopes: form.access === 'full' ? null : [...form.scopes],
-            created_at: new Date().toISOString(),
-            last_used_at: null,
-            expires_at:
-                form.expires === 'never'
-                    ? null
-                    : new Date(Date.now() + Number(form.expires) * 86_400_000).toISOString(),
-        });
-        creatingToken.value = false;
-    }, 400);
+    tokenForm.post('/account/tokens', {
+        ...visit,
+        onSuccess: () => {
+            newToken.value = String(page.flash.token);
+        },
+    });
 }
 
 async function revokeToken(token: ApiToken) {
@@ -210,12 +192,11 @@ async function revokeToken(token: ApiToken) {
         confirmLabel: 'Revoke token',
     });
     if (confirmed) {
-        tokens.value = tokens.value.filter((item) => item.id !== token.id);
-        toast.add({ title: 'Token revoked', color: 'neutral' });
+        router.delete(`/account/tokens/${token.id}`, visit);
     }
 }
 
-const apps = ref([...props.connectedApps]);
+const apps = computed(() => props.connectedApps);
 
 async function revokeApp(app: ConnectedApp) {
     const confirmed = await confirm({
@@ -224,8 +205,7 @@ async function revokeApp(app: ConnectedApp) {
         confirmLabel: 'Revoke access',
     });
     if (confirmed) {
-        apps.value = apps.value.filter((item) => item.id !== app.id);
-        toast.add({ title: `${app.name} disconnected`, color: 'neutral' });
+        router.delete(`/account/tokens/${app.id}`, visit);
     }
 }
 
@@ -256,12 +236,13 @@ async function signOutEverywhere() {
             @submit="saveProfile"
         >
             <div class="grid gap-5 md:grid-cols-2">
-                <UFormField label="Name" name="name" required>
+                <UFormField label="Name" name="name" required :error="profile.errors.name">
                     <UInput v-model="profile.name" autocomplete="name" class="w-full" />
                 </UFormField>
                 <UFormField
                     label="Email"
                     name="email"
+                    :error="profile.errors.email"
                     :help="
                         account.sign_in_method === 'microsoft' ? 'Comes from the account you sign in with.' : undefined
                     "
@@ -276,12 +257,12 @@ async function signOutEverywhere() {
                         class="w-full"
                     />
                 </UFormField>
-                <UFormField label="Timezone" name="timezone">
+                <UFormField label="Timezone" name="timezone" :error="profile.errors.timezone">
                     <USelectMenu v-model="profile.timezone" :items="timezones" class="w-full" />
                 </UFormField>
             </div>
             <div>
-                <UButton type="submit" label="Save profile" :loading="savingProfile" />
+                <UButton type="submit" label="Save profile" :loading="profile.processing" />
             </div>
         </UForm>
     </SettingsSection>
@@ -332,7 +313,7 @@ async function signOutEverywhere() {
     <SettingsSection title="Signature">
         <UForm :state="signature" class="flex flex-col gap-4" @submit="saveSignature">
             <div class="grid gap-4 lg:grid-cols-2">
-                <UFormField label="Signature" name="text">
+                <UFormField label="Signature" name="text" :error="signature.errors.text">
                     <UTextarea
                         v-model="signature.text"
                         :rows="6"
@@ -362,17 +343,22 @@ async function signOutEverywhere() {
                     color="neutral"
                     variant="ghost"
                     :disabled="!signatureDirty"
-                    @click="signature.text = savedSignature"
+                    @click="resetSignature"
                 />
-                <UButton type="submit" label="Save signature" :loading="savingSignature" :disabled="!signatureDirty" />
+                <UButton
+                    type="submit"
+                    label="Save signature"
+                    :loading="signature.processing"
+                    :disabled="!signatureDirty"
+                />
             </div>
         </UForm>
     </SettingsSection>
 
     <SettingsSection title="Business hours">
-        <template #aside>
+        <template v-if="mailbox" #aside>
             <p class="text-sm text-muted">
-                Daily send limit: {{ formatNumber(sending.daily_limit) }}. {{ formatNumber(sending.sent_today) }} sent
+                Daily send limit: {{ formatNumber(mailbox.daily_limit) }}. {{ formatNumber(mailbox.sent_today) }} sent
                 today. An admin sets this limit.
             </p>
         </template>
@@ -383,20 +369,26 @@ async function signOutEverywhere() {
             class="flex flex-col gap-5"
             @submit="saveHours"
         >
-            <UFormField name="days">
+            <UFormField name="days" :error="hours.errors.days">
                 <UCheckboxGroup v-model="hours.days" legend="Days" :items="weekdays" orientation="horizontal" />
             </UFormField>
             <div class="grid gap-5 sm:grid-cols-2 md:max-w-md">
                 <UFormField label="Start" name="start">
                     <UInputTime v-model="hoursStart" class="w-full" />
                 </UFormField>
-                <UFormField label="End" name="end">
+                <UFormField label="End" name="end" :error="hours.errors.end">
                     <UInputTime v-model="hoursEnd" class="w-full" />
                 </UFormField>
             </div>
             <p class="text-xs text-muted">Times are in {{ profile.timezone }}.</p>
             <div>
-                <UButton type="submit" label="Save hours" color="neutral" variant="outline" :loading="savingHours" />
+                <UButton
+                    type="submit"
+                    label="Save hours"
+                    color="neutral"
+                    variant="outline"
+                    :loading="hours.processing"
+                />
             </div>
         </UForm>
     </SettingsSection>
@@ -412,14 +404,34 @@ async function signOutEverywhere() {
             @submit="changePassword"
         >
             <div class="grid gap-5 md:grid-cols-2">
-                <UFormField label="Current password" name="current" class="md:col-span-2 md:max-w-sm">
-                    <UInput v-model="password.current" type="password" autocomplete="current-password" class="w-full" />
+                <UFormField
+                    label="Current password"
+                    name="current_password"
+                    class="md:col-span-2 md:max-w-sm"
+                    :error="password.errors.current_password"
+                >
+                    <UInput
+                        v-model="password.current_password"
+                        type="password"
+                        autocomplete="current-password"
+                        class="w-full"
+                    />
                 </UFormField>
-                <UFormField label="New password" name="next" help="At least 12 characters.">
-                    <UInput v-model="password.next" type="password" autocomplete="new-password" class="w-full" />
+                <UFormField
+                    label="New password"
+                    name="password"
+                    help="At least 12 characters."
+                    :error="password.errors.password"
+                >
+                    <UInput v-model="password.password" type="password" autocomplete="new-password" class="w-full" />
                 </UFormField>
-                <UFormField label="Confirm new password" name="confirm">
-                    <UInput v-model="password.confirm" type="password" autocomplete="new-password" class="w-full" />
+                <UFormField label="Confirm new password" name="password_confirmation">
+                    <UInput
+                        v-model="password.password_confirmation"
+                        type="password"
+                        autocomplete="new-password"
+                        class="w-full"
+                    />
                 </UFormField>
             </div>
             <div>
@@ -428,7 +440,7 @@ async function signOutEverywhere() {
                     label="Change password"
                     color="neutral"
                     variant="outline"
-                    :loading="savingPassword"
+                    :loading="password.processing"
                 />
             </div>
         </UForm>
@@ -560,7 +572,7 @@ async function signOutEverywhere() {
                 class="flex flex-col gap-5"
                 @submit="createToken"
             >
-                <UFormField label="Name" name="name" required>
+                <UFormField label="Name" name="name" required :error="tokenForm.errors.name">
                     <UInput
                         v-model="tokenForm.name"
                         placeholder="For example, Nightly warehouse sync"
@@ -571,7 +583,7 @@ async function signOutEverywhere() {
                 <UFormField label="Access" name="access">
                     <URadioGroup v-model="tokenForm.access" :items="accessOptions" />
                 </UFormField>
-                <UFormField v-if="tokenForm.access === 'scoped'" name="scopes">
+                <UFormField v-if="tokenForm.access === 'scoped'" name="scopes" :error="tokenForm.errors.scopes">
                     <UCheckboxGroup
                         v-model="tokenForm.scopes"
                         legend="Scopes"
@@ -604,7 +616,7 @@ async function signOutEverywhere() {
         <template #footer>
             <template v-if="!newToken">
                 <UButton label="Cancel" color="neutral" variant="ghost" @click="tokenOpen = false" />
-                <UButton type="submit" form="token-form" label="Create token" :loading="creatingToken" />
+                <UButton type="submit" form="token-form" label="Create token" :loading="tokenForm.processing" />
             </template>
             <UButton v-else label="Done" @click="tokenOpen = false" />
         </template>

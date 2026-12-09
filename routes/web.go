@@ -8,6 +8,9 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/account"
+	"app/handlers/accountpasswords"
+	"app/handlers/businesshours"
 	"app/handlers/companies"
 	"app/handlers/contactnotes"
 	"app/handlers/contactowners"
@@ -20,8 +23,10 @@ import (
 	"app/handlers/sessions"
 	"app/handlers/settings"
 	"app/handlers/setup"
+	"app/handlers/signatures"
 	"app/handlers/tags"
 	"app/handlers/taskcompletions"
+	"app/handlers/tokens"
 	"app/handlers/userdeactivations"
 	"app/handlers/userpasswordresets"
 	"app/handlers/userroles"
@@ -69,6 +74,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Index: companies.Index,
 			Store: companies.Store,
 			Show:  companies.Show,
+		})
+
+		route.Singleton("account", routing.Singleton{Show: account.Show, Update: account.Update})
+		route.Prefix("/account").Name("account.").Group(func(route *routing.Router) {
+			route.Singleton("password", routing.Singleton{Update: accountpasswords.Update})
+			route.Singleton("signature", routing.Singleton{Update: signatures.Update})
+			route.Singleton("business-hours", routing.Singleton{Update: businesshours.Update})
+			route.Resource("tokens", routing.Resource{Store: tokens.Store, Destroy: tokens.Destroy})
 		})
 
 		route.Middleware(middleware.Admin{}).Group(func(route *routing.Router) {
@@ -134,28 +147,27 @@ var MockupMails = map[string]string{
 }
 
 var MockupPages = map[string]string{
-	"/errors/403":                  "Error:403",
-	"/errors/404":                  "Error:404",
-	"/errors/500":                  "Error:500",
-	"/errors/503":                  "Error:503",
-	"/account":                     "Account/Show",
-	"/lists":                       "Lists/Index",
-	"/lists/{list}":                "Lists/Show",
-	"/segments/{segment}/edit":     "Segments/Edit",
-	"/sequences":                   "Sequences/Index",
-	"/sequences/{sequence}":        "Sequences/Show",
-	"/sequences/{sequence}/edit":   "Sequences/Edit",
-	"/tasks":                       "Tasks/Index",
-	"/campaigns":                   "Campaigns/Index",
-	"/campaigns/{campaign}":        "Campaigns/Show",
-	"/campaigns/{campaign}/edit":   "Campaigns/Edit",
-	"/templates":                   "Templates/Index",
-	"/templates/{template}/edit":   "Templates/Edit",
-	"/suppressions":                "Suppressions/Index",
-	"/suppressions/{suppression}":  "Suppressions/Show",
-	"/settings/email-sending":      "Settings/EmailSending",
-	"/settings/subscription-types": "Settings/SubscriptionTypes",
-	"/settings/webhooks":           "Settings/Webhooks",
+	"/errors/403":                             "Error:403",
+	"/errors/404":                             "Error:404",
+	"/errors/500":                             "Error:500",
+	"/errors/503":                             "Error:503",
+	"/lists":                                  "Lists/Index",
+	"/lists/{list}":                           "Lists/Show",
+	"/segments/{segment}/edit":                "Segments/Edit",
+	"/sequences":                              "Sequences/Index",
+	"/sequences/{sequence}":                   "Sequences/Show",
+	"/sequences/{sequence}/edit":              "Sequences/Edit",
+	"/tasks":                                  "Tasks/Index",
+	"/campaigns":                              "Campaigns/Index",
+	"/campaigns/{campaign}":                   "Campaigns/Show",
+	"/campaigns/{campaign}/edit":              "Campaigns/Edit",
+	"/templates":                              "Templates/Index",
+	"/templates/{template}/edit":              "Templates/Edit",
+	"/suppressions":                           "Suppressions/Index",
+	"/suppressions/{suppression}":             "Suppressions/Show",
+	"/settings/email-sending":                 "Settings/EmailSending",
+	"/settings/subscription-types":            "Settings/SubscriptionTypes",
+	"/settings/webhooks":                      "Settings/Webhooks",
 	"/settings/webhooks/endpoints/{endpoint}": "WebhookEndpoints/Show",
 	"/settings/imports":                       "Settings/Imports",
 	"/settings/imports/{import}":              "ImportReports/Show",

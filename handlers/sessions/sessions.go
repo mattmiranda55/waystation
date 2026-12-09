@@ -2,6 +2,7 @@ package sessions
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -75,7 +76,21 @@ func Store(r *web.Request) *web.Response {
 	return auth.RedirectIntended("/contacts")
 }
 
+type Logout struct {
+	AllDevices bool `json:"all_devices"`
+}
+
+// Destroy signs out. With all_devices it also ends the user's sessions in every other browser.
 func Destroy(r *web.Request) *web.Response {
+	form, err := r.Validate[Logout]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if form.AllDevices {
+		r.Session().DestroyOtherSessions(strconv.FormatInt(models.CurrentUser(r).ID, 10))
+	}
+
 	if err := auth.Logout(r); err != nil {
 		return web.Fail(err)
 	}
