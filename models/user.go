@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/mail"
+	"go.laravel.com/model"
 )
 
 type Role string
@@ -38,6 +40,27 @@ type User struct {
 
 func CurrentUser(ctx context.Context) *User {
 	return auth.User[User](ctx)
+}
+
+func (u User) MailAddress() mail.Address {
+	return mail.Address{Name: u.Name, Email: u.Email}
+}
+
+// Users keeps deactivated users from signing in, and signs them out on their next request.
+type Users struct {
+	auth.ModelUsers[User]
+}
+
+func (Users) Find(ctx context.Context, id string) (*User, error) {
+	user, err := model.Query[User]().WhereEq("status", Active).Find(ctx, id)
+
+	return auth.Found(&user, err)
+}
+
+func (Users) FindForLogin(ctx context.Context, email string) (*User, error) {
+	user, err := model.Query[User]().WhereEq("status", Active).WhereEq("email", email).First(ctx)
+
+	return auth.Found(&user, err)
 }
 
 func (u *User) IsAdmin() bool {

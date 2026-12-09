@@ -5,7 +5,7 @@ import ui from '@nuxt/ui/vue-plugin';
 import AppLayout from '@/layouts/AppLayout.vue';
 import RootLayout from '@/layouts/RootLayout.vue';
 
-const standalonePages = ['Auth/', 'Preferences/', 'Error', 'Welcome', 'Forms/Public', 'Embed/'];
+const standalonePages = ['Auth/', 'Preferences/', 'Error', 'Forms/Public', 'Embed/'];
 
 void createInertiaApp({
     serverHead: true,

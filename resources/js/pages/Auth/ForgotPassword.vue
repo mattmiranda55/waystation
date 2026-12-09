@@ -1,24 +1,24 @@
 <script setup lang="ts">
 import type { FormError } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 import AuthShell from '@/components/AuthShell.vue';
 
-const form = ref({ email: '' });
-const sending = ref(false);
+const form = useForm({ email: '' });
 const sentTo = ref('');
 
-function validate(state: typeof form.value): FormError[] {
-    return state.email.includes('@') ? [] : [{ name: 'email', message: 'Enter the email you sign in with.' }];
+function validate(): FormError[] {
+    return form.email.includes('@') ? [] : [{ name: 'email', message: 'Enter the email you sign in with.' }];
 }
 
 function submit() {
-    sending.value = true;
-    setTimeout(() => {
-        sending.value = false;
-        sentTo.value = form.value.email;
-    }, 400);
+    form.post('/forgot-password', {
+        preserveState: true,
+        onSuccess: () => {
+            sentTo.value = form.email;
+        },
+    });
 }
 </script>
 
@@ -41,7 +41,7 @@ function submit() {
         </div>
 
         <UForm v-else :state="form" :validate="validate" :validate-on="[]" class="flex flex-col gap-4" @submit="submit">
-            <UFormField label="Email" name="email">
+            <UFormField label="Email" name="email" :error="form.errors.email">
                 <UInput
                     v-model="form.email"
                     type="email"
@@ -53,7 +53,7 @@ function submit() {
                     class="w-full"
                 />
             </UFormField>
-            <UButton type="submit" label="Send reset link" size="lg" block :loading="sending" />
+            <UButton type="submit" label="Send reset link" size="lg" block :loading="form.processing" />
         </UForm>
 
         <template v-if="!sentTo" #footer>

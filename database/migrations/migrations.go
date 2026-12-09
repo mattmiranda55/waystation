@@ -14,4 +14,5 @@ var All = []db.Migration{
 	{Name: "2026_12_06_000006_create_lifecycle_changes_table", Run: createLifecycleChangesTable},
 	{Name: "2026_12_06_000007_create_notes_table", Run: createNotesTable},
 	{Name: "2026_12_06_000008_create_tasks_table", Run: createTasksTable},
+	{Name: "2026_12_09_000001_create_settings_table", Run: createSettingsTable},
 }

@@ -3,16 +3,35 @@ package routes
 import (
 	"net/http"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
 	"app/handlers/mockups"
-	"app/handlers/welcome"
+	"app/handlers/passwords"
+	"app/handlers/sessions"
+	"app/handlers/setup"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Get("/", welcome.Show)
+	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+		route.Get("/setup", setup.Show).Name("setup")
+		route.Post("/setup", setup.Store)
+		route.Get("/login", sessions.Create).Name("login")
+		route.Post("/login", sessions.Store)
+		route.Get("/forgot-password", passwords.ShowForgotPassword).Name("password.request")
+		route.Post("/forgot-password", passwords.SendResetLink)
+		route.Get("/reset-password/{token}", passwords.ShowResetPassword).Name("password.reset")
+		route.Post("/reset-password", passwords.ResetPassword)
+	})
+
+	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+		route.Get("/", func(*web.Request) *web.Response {
+			return web.Redirect("/contacts")
+		}).Name("home")
+		route.Post("/logout", sessions.Destroy).Name("logout")
+	})
 
 	if cfg.App.Env == config.Local || cfg.App.Env == config.Testing {
 		Mockups(route)
@@ -28,10 +47,6 @@ func Mockups(route *routing.Router) {
 	for uri, component := range MockupPages {
 		route.Get(uri, mockups.Page(component))
 	}
-
-	route.Post("/logout", func(*web.Request) *web.Response {
-		return web.Redirect("/login")
-	})
 
 	// The real 419 page renders before Inertia runs, so it's an HTML view.
 	route.Get("/errors/419", func(*web.Request) *web.Response {
@@ -52,11 +67,6 @@ var MockupMails = map[string]string{
 }
 
 var MockupPages = map[string]string{
-	"/setup":                       "Auth/Setup",
-	"/login":                       "Auth/Login",
-	"/forgot-password":             "Auth/ForgotPassword",
-	"/reset-password/{token}":      "Auth/ResetPassword",
-	"/reset-password/expired":      "Auth/ResetPassword:expired",
 	"/invites/{token}":             "Auth/AcceptInvite",
 	"/invites/expired":             "Auth/AcceptInvite:expired",
 	"/errors/403":                  "Error:403",

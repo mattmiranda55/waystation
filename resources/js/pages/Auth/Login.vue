@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { FormError } from '@nuxt/ui';
-import { Head, Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 
 import AuthShell from '@/components/AuthShell.vue';
 import MicrosoftButton from '@/components/MicrosoftButton.vue';
@@ -9,15 +8,14 @@ import PasswordInput from '@/components/PasswordInput.vue';
 
 defineProps<{ organization: string; microsoftEnabled: boolean; passwordEnabled: boolean }>();
 
-const form = ref({ email: '', password: '', remember: true });
-const error = ref('');
+const form = useForm({ email: '', password: '', remember: true });
 
-function validate(state: Partial<typeof form.value>): FormError[] {
+function validate(): FormError[] {
     const errors: FormError[] = [];
-    if (!state.email) {
+    if (!form.email) {
         errors.push({ name: 'email', message: 'Enter your email.' });
     }
-    if (!state.password) {
+    if (!form.password) {
         errors.push({ name: 'password', message: 'Enter your password.' });
     }
 
@@ -25,8 +23,7 @@ function validate(state: Partial<typeof form.value>): FormError[] {
 }
 
 function submit() {
-    error.value = '';
-    router.visit('/contacts');
+    form.post('/login', { onFinish: () => form.reset('password') });
 }
 </script>
 
@@ -38,17 +35,6 @@ function submit() {
 
         <USeparator v-if="microsoftEnabled && passwordEnabled" label="or" />
 
-        <div role="alert" aria-live="assertive" class="contents">
-            <UAlert
-                v-if="error"
-                color="error"
-                variant="subtle"
-                icon="i-lucide-circle-alert"
-                :title="error"
-                description="Check both and try again, or reset your password."
-            />
-        </div>
-
         <UForm
             v-if="passwordEnabled"
             :state="form"
@@ -57,7 +43,7 @@ function submit() {
             class="flex flex-col gap-4"
             @submit="submit"
         >
-            <UFormField label="Email" name="email">
+            <UFormField label="Email" name="email" :error="form.errors.email">
                 <UInput
                     v-model="form.email"
                     type="email"
@@ -69,14 +55,14 @@ function submit() {
                     class="w-full"
                 />
             </UFormField>
-            <UFormField label="Password" name="password">
+            <UFormField label="Password" name="password" :error="form.errors.password">
                 <template #hint>
                     <Link href="/forgot-password" class="text-xs text-primary hover:underline">Forgot password?</Link>
                 </template>
                 <PasswordInput v-model="form.password" autocomplete="current-password" />
             </UFormField>
             <UCheckbox v-model="form.remember" label="Keep me signed in" />
-            <UButton type="submit" label="Sign in" size="lg" block loading-auto />
+            <UButton type="submit" label="Sign in" size="lg" block :loading="form.processing" />
         </UForm>
 
         <template #footer>No account yet? Ask an admin at {{ organization }} to invite you.</template>

@@ -51,6 +51,7 @@ func Options() laravel.Options {
 		Jobs:      jobs.All,
 
 		Services: laravel.BuildServices(services.New),
+		Users:    []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
 	}
 }
 
@@ -58,5 +59,6 @@ func share(r *web.Request) (inertia.Props, error) {
 	return inertia.Props{
 		"name":   config.From(r).App.Name,
 		"status": r.Session().Get("status"),
+		"auth":   inertia.Props{"user": models.CurrentUser(r)},
 	}, nil
 }

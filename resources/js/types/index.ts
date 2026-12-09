@@ -27,12 +27,21 @@ export interface Paginated {
     per_page: number;
 }
 
+export interface Toast {
+    title: string;
+    description?: string;
+    color?: 'success' | 'error' | 'warning' | 'info' | 'neutral';
+}
+
 declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
             name: string;
             status: string | null;
             auth: { user: User | null };
+        };
+        flashDataType: {
+            toast?: Toast;
         };
     }
 }

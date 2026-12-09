@@ -1,58 +1,47 @@
 <script setup lang="ts">
 import type { FormError } from '@nuxt/ui';
-import { Head, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Head, useForm } from '@inertiajs/vue3';
 
 import AuthShell from '@/components/AuthShell.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 
-const props = defineProps<{ timezones: string[]; detectedTimezone: string }>();
+const timezones = Intl.supportedValuesOf('timeZone');
 
-const toast = useToast();
-const form = ref({
+const form = useForm({
     code: '',
     organization: '',
-    timezone: props.detectedTimezone,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     name: '',
     email: '',
     password: '',
-    confirm: '',
+    password_confirmation: '',
 });
-const saving = ref(false);
 
-function validate(state: typeof form.value): FormError[] {
+function validate(): FormError[] {
     const errors: FormError[] = [];
-    if (state.code.trim() === '') {
+    if (form.code.trim() === '') {
         errors.push({ name: 'code', message: 'Enter the setup code from the server log.' });
     }
-    if (state.organization.trim() === '') {
+    if (form.organization.trim() === '') {
         errors.push({ name: 'organization', message: 'Enter your company name.' });
     }
-    if (state.name.trim() === '') {
+    if (form.name.trim() === '') {
         errors.push({ name: 'name', message: 'Enter your name.' });
     }
-    if (!state.email.includes('@')) {
+    if (!form.email.includes('@')) {
         errors.push({ name: 'email', message: 'Enter a valid email address.' });
     }
-    if (state.password.length < 12) {
+    if (form.password.length < 12) {
         errors.push({ name: 'password', message: 'Use at least 12 characters.' });
     }
-    if (state.confirm !== state.password) {
-        errors.push({ name: 'confirm', message: "Passwords don't match." });
+    if (form.password_confirmation !== form.password) {
+        errors.push({ name: 'password_confirmation', message: "Passwords don't match." });
     }
     return errors;
 }
 
 function submit() {
-    saving.value = true;
-    setTimeout(() => {
-        toast.add({
-            title: 'Admin account created',
-            description: 'Next, set up a sending domain so campaigns can go out.',
-            color: 'success',
-        });
-        router.visit('/settings/email-sending');
-    }, 400);
+    form.post('/setup');
 }
 </script>
 
@@ -61,7 +50,7 @@ function submit() {
 
     <AuthShell title="Set up Waystation">
         <UForm :state="form" :validate="validate" :validate-on="[]" class="flex flex-col gap-4" @submit="submit">
-            <UFormField label="Setup code" name="code" help="Find it in the server log from the first start.">
+            <UFormField label="Setup code" name="code" help="Find it in the server log." :error="form.errors.code">
                 <UInput
                     v-model="form.code"
                     autocomplete="one-time-code"
@@ -76,19 +65,19 @@ function submit() {
 
             <USeparator label="Organization" class="mt-2" />
 
-            <UFormField label="Company name" name="organization">
+            <UFormField label="Company name" name="organization" :error="form.errors.organization">
                 <UInput v-model="form.organization" autocomplete="organization" size="lg" class="w-full" />
             </UFormField>
-            <UFormField label="Timezone" name="timezone">
+            <UFormField label="Timezone" name="timezone" :error="form.errors.timezone">
                 <USelectMenu v-model="form.timezone" :items="timezones" size="lg" class="w-full" />
             </UFormField>
 
             <USeparator label="Your account" class="mt-2" />
 
-            <UFormField label="Your name" name="name">
+            <UFormField label="Your name" name="name" :error="form.errors.name">
                 <UInput v-model="form.name" autocomplete="name" size="lg" class="w-full" />
             </UFormField>
-            <UFormField label="Work email" name="email">
+            <UFormField label="Work email" name="email" :error="form.errors.email">
                 <UInput
                     v-model="form.email"
                     type="email"
@@ -100,14 +89,21 @@ function submit() {
                     class="w-full"
                 />
             </UFormField>
-            <UFormField label="Password" name="password" help="At least 12 characters.">
+            <UFormField label="Password" name="password" help="At least 12 characters." :error="form.errors.password">
                 <PasswordInput v-model="form.password" autocomplete="new-password" />
             </UFormField>
-            <UFormField label="Confirm password" name="confirm">
-                <PasswordInput v-model="form.confirm" autocomplete="new-password" />
+            <UFormField label="Confirm password" name="password_confirmation">
+                <PasswordInput v-model="form.password_confirmation" autocomplete="new-password" />
             </UFormField>
 
-            <UButton type="submit" label="Create admin account" size="lg" block class="mt-2" :loading="saving" />
+            <UButton
+                type="submit"
+                label="Create admin account"
+                size="lg"
+                block
+                class="mt-2"
+                :loading="form.processing"
+            />
         </UForm>
     </AuthShell>
 </template>

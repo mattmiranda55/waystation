@@ -1,6 +1,5 @@
 import inertia from '@inertiajs/vite';
 import ui from '@nuxt/ui/vite';
-import { wgslVitePlugin } from '@vgpu/wgsl/loader-vite';
 import vue from '@vitejs/plugin-vue';
 import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
@@ -20,6 +19,8 @@ export default defineConfig({
             'resources/js/types/*.d.ts',
             '.claude/**',
             'skills-lock.json',
+            'resources/api/**',
+            'docs/api/**',
         ],
     },
     plugins: lazyPlugins(() => [
@@ -55,7 +56,6 @@ export default defineConfig({
             autoImport: { dts: 'resources/js/types/auto-imports.d.ts' },
             components: { dts: 'resources/js/types/components.d.ts' },
         }),
-        wgslVitePlugin(),
     ]),
     server: {
         host: 'localhost',

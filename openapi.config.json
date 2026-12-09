@@ -1,46 +1,46 @@
 {
-  "framework": "laravel",
-  "output": "resources/api",
-  "info": {
-    "title": "Waystation API",
-    "version": "1.0.0"
-  },
-  "servers": [
-    {
-      "url": "http://localhost:8000",
-      "description": "Local development"
-    }
-  ],
-  "securitySchemes": {
-    "bearer": {
-      "type": "http",
-      "scheme": "bearer",
-      "bearerFormat": "wst_ token"
-    }
-  },
-  "include": ["/api/v1/*"],
-  "docs": {
-    "spec": "../openapi.json"
-  },
-  "laravel": {
-    "middleware": {
-      "app/middleware.Authenticate": {
-        "responses": [401],
-        "security": "bearer"
-      },
-      "app/middleware.RequireScope": {
-        "responses": [403],
-        "security": "bearer",
-        "scopes": true
-      },
-      "go.laravel.com/middleware.Throttle": {
-        "responses": [429]
-      }
+    "framework": "laravel",
+    "output": "resources/api",
+    "info": {
+        "title": "Waystation API",
+        "version": "1.0.0"
     },
-    "responses": [
-      { "func": "app/support/api.Item", "status": 200, "wrap": "data" },
-      { "func": "app/support/api.Created", "status": 201, "wrap": "data" },
-      { "func": "app/support/api.List", "status": 200 }
-    ]
-  }
+    "servers": [
+        {
+            "url": "http://localhost:8000",
+            "description": "Local development"
+        }
+    ],
+    "securitySchemes": {
+        "bearer": {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "wst_ token"
+        }
+    },
+    "include": ["/api/v1/*"],
+    "docs": {
+        "spec": "../openapi.json"
+    },
+    "laravel": {
+        "middleware": {
+            "app/middleware.Authenticate": {
+                "responses": [401],
+                "security": "bearer"
+            },
+            "app/middleware.RequireScope": {
+                "responses": [403],
+                "security": "bearer",
+                "scopes": true
+            },
+            "go.laravel.com/middleware.Throttle": {
+                "responses": [429]
+            }
+        },
+        "responses": [
+            { "func": "app/support/api.Item", "status": 200, "wrap": "data" },
+            { "func": "app/support/api.Created", "status": 201, "wrap": "data" },
+            { "func": "app/support/api.List", "status": 200 }
+        ]
+    }
 }

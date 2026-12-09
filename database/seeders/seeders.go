@@ -26,6 +26,12 @@ var devUsers = []struct {
 }
 
 func database(ctx context.Context) error {
+	if _, err := factories.Settings.Create(ctx, func(settings *models.Settings) {
+		settings.OrganizationName = "Northwind Traders"
+	}); err != nil {
+		return err
+	}
+
 	for _, dev := range devUsers {
 		user, err := factories.User.Create(ctx, func(user *models.User) {
 			user.Name = dev.name
