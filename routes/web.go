@@ -15,6 +15,8 @@ import (
 	"app/handlers/contactnotes"
 	"app/handlers/contactowners"
 	"app/handlers/contacts"
+	"app/handlers/domainchecks"
+	"app/handlers/emailsending"
 	"app/handlers/fields"
 	"app/handlers/inviteacceptances"
 	"app/handlers/invites"
@@ -24,6 +26,7 @@ import (
 	"app/handlers/passwords"
 	"app/handlers/segmentpreviews"
 	"app/handlers/segments"
+	"app/handlers/sendingdomains"
 	"app/handlers/sessions"
 	"app/handlers/settings"
 	"app/handlers/setup"
@@ -153,6 +156,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 					Destroy: fields.Destroy,
 				})
 				route.Resource("tags", routing.Resource{Update: tags.Update, Destroy: tags.Destroy})
+				route.Singleton("email-sending", routing.Singleton{Show: emailsending.Show})
+				route.Resource("sending-domains", routing.Resource{
+					Store:   sendingdomains.Store,
+					Destroy: sendingdomains.Destroy,
+				})
+				route.Prefix("/sending-domains/{sending_domain}").Name("sending-domains.").Singleton("check", routing.Singleton{
+					Store: domainchecks.Store,
+				})
 				route.Resource("subscription-types", routing.Resource{
 					Index:  subscriptiontypes.Index,
 					Store:  subscriptiontypes.Store,
@@ -207,7 +218,6 @@ var MockupPages = map[string]string{
 	"/campaigns":                 "Campaigns/Index",
 	"/campaigns/{campaign}":      "Campaigns/Show",
 	"/campaigns/{campaign}/edit": "Campaigns/Edit",
-	"/settings/email-sending":    "Settings/EmailSending",
 	"/settings/webhooks":         "Settings/Webhooks",
 	"/settings/webhooks/endpoints/{endpoint}": "WebhookEndpoints/Show",
 	"/settings/imports":                       "Settings/Imports",

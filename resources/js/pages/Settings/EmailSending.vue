@@ -27,8 +27,8 @@ interface DnsRecord {
 interface Domain {
     id: number;
     domain: string;
-    status: 'verified' | 'pending';
-    checked_at: string;
+    status: 'verified' | 'pending' | 'failed';
+    checked_at: string | null;
     verified_at: string | null;
     campaigns_sent: number;
     records: DnsRecord[];
@@ -45,7 +45,7 @@ interface Mailbox {
 
 const props = defineProps<{
     domains: Domain[];
-    microsoft: {
+    microsoft: null | {
         tenant_name: string;
         tenant_id: string;
         consent: { granted: boolean; granted_at: string; granted_by: string };
@@ -71,6 +71,12 @@ function select(domain: Domain) {
     selectedId.value = domain.id;
     router.replace({ url: `/settings/email-sending?domain=${domain.id}`, preserveState: true, preserveScroll: true });
 }
+
+const domainStatuses: Record<Domain['status'], { label: string; tone: Tone }> = {
+    verified: { label: 'Verified', tone: 'ok' },
+    pending: { label: 'Pending', tone: 'warn' },
+    failed: { label: 'Failed', tone: 'danger' },
+};
 
 const recordStatuses: Record<RecordStatus, { label: string; tone: Tone }> = {
     verified: { label: 'Verified', tone: 'ok' },
@@ -113,22 +119,24 @@ const mailboxMeta = {
     },
 };
 
-const connectedCount = computed(
-    () => props.microsoft.mailboxes.filter((mailbox) => mailbox.status === 'connected').length,
+const connectedCount = computed(() =>
+    props.microsoft ? props.microsoft.mailboxes.filter((mailbox) => mailbox.status === 'connected').length : 0,
 );
-const reconnectCount = computed(
-    () => props.microsoft.mailboxes.filter((mailbox) => mailbox.status === 'needs_reconnect').length,
+const reconnectCount = computed(() =>
+    props.microsoft ? props.microsoft.mailboxes.filter((mailbox) => mailbox.status === 'needs_reconnect').length : 0,
 );
 
 function usage(mailbox: Mailbox) {
     return mailbox.daily_limit === 0 ? 0 : (mailbox.sent_today / mailbox.daily_limit) * 100;
 }
 
-async function verify() {
-    toast.add({
-        title: 'Checking DNS records',
-        description: 'Results update in a few seconds.',
-        icon: 'i-lucide-refresh-cw',
+const checking = ref(false);
+
+function verify(domain: Domain) {
+    router.post(`/settings/sending-domains/${domain.id}/check`, undefined, {
+        preserveScroll: true,
+        onStart: () => (checking.value = true),
+        onFinish: () => (checking.value = false),
     });
 }
 
@@ -140,7 +148,7 @@ async function remove(domain: Domain) {
         confirmLabel: 'Remove domain',
     });
     if (approved) {
-        toast.add({ title: `${domain.domain} removed`, color: 'success', icon: 'i-lucide-check' });
+        router.delete(`/settings/sending-domains/${domain.id}`);
     }
 }
 
@@ -160,19 +168,20 @@ function validateDomain(state: { domain: string }): FormError[] {
     return [];
 }
 
+const domainError = ref<string>();
+
 function addDomain() {
-    adding.value = true;
-    setTimeout(() => {
-        adding.value = false;
-        addOpen.value = false;
-        toast.add({
-            title: `${newDomain.value.domain} added`,
-            description: 'Add the DNS records shown to verify it.',
-            color: 'success',
-            icon: 'i-lucide-check',
-        });
-        newDomain.value = { domain: '' };
-    }, 400);
+    router.post('/settings/sending-domains', newDomain.value, {
+        onStart: () => (adding.value = true),
+        onFinish: () => (adding.value = false),
+        onError: (errors) => (domainError.value = errors.domain),
+        onSuccess: (page) => {
+            domainError.value = undefined;
+            addOpen.value = false;
+            newDomain.value = { domain: '' };
+            selectedId.value = Number(new URL(page.url, 'http://localhost').searchParams.get('domain'));
+        },
+    });
 }
 </script>
 
@@ -215,8 +224,8 @@ function addDomain() {
                                     {{ domain.domain }}
                                 </span>
                                 <span class="mt-2 flex items-center gap-2 text-xs text-muted">
-                                    <StatusBadge :tone="domain.status === 'verified' ? 'ok' : 'warn'">
-                                        {{ domain.status === 'verified' ? 'Verified' : 'Pending' }}
+                                    <StatusBadge :tone="domainStatuses[domain.status].tone">
+                                        {{ domainStatuses[domain.status].label }}
                                     </StatusBadge>
                                     <template v-if="domain.verified_at">
                                         since {{ formatDate(domain.verified_at) }}
@@ -235,7 +244,9 @@ function addDomain() {
                                 </h3>
                                 <p class="text-sm text-muted">
                                     {{ verifiedCount }} of {{ plural(selected.records.length, 'record') }} verified.
-                                    Last checked {{ formatDateTime(selected.checked_at) }}.
+                                    <template v-if="selected.checked_at">
+                                        Last checked {{ formatDateTime(selected.checked_at) }}.
+                                    </template>
                                 </p>
                             </div>
                             <div class="flex gap-2">
@@ -244,7 +255,8 @@ function addDomain() {
                                     icon="i-lucide-refresh-cw"
                                     color="neutral"
                                     variant="outline"
-                                    @click="verify"
+                                    :loading="checking"
+                                    @click="verify(selected)"
                                 />
                                 <UTooltip
                                     v-if="selected.campaigns_sent > 0"
@@ -272,7 +284,15 @@ function addDomain() {
                         </div>
 
                         <UAlert
-                            v-if="selected.status === 'pending'"
+                            v-if="selected.status === 'failed'"
+                            color="error"
+                            variant="subtle"
+                            icon="i-lucide-circle-x"
+                            title="SES couldn't verify this domain"
+                            description="Check that the DKIM and MAIL FROM records match exactly, then verify again."
+                        />
+                        <UAlert
+                            v-else-if="selected.status === 'pending'"
                             color="warning"
                             variant="subtle"
                             icon="i-lucide-clock"
@@ -328,7 +348,7 @@ function addDomain() {
                 </div>
             </SettingsSection>
 
-            <SettingsSection title="Sequences" stacked>
+            <SettingsSection v-if="microsoft" title="Sequences" stacked>
                 <template #actions>
                     <UButton
                         label="Review permissions"
@@ -463,7 +483,7 @@ function addDomain() {
     <UModal v-model:open="addOpen" title="Add sending domain" :ui="{ footer: 'justify-end' }">
         <template #body>
             <UForm id="domain-form" :state="newDomain" :validate="validateDomain" @submit="addDomain">
-                <UFormField label="Domain" name="domain" required>
+                <UFormField label="Domain" name="domain" required :error="domainError">
                     <UInput
                         v-model="newDomain.domain"
                         placeholder="mail.example.com"

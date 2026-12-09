@@ -86,7 +86,9 @@ All encryption must be post-quantum. In practice:
 - **Reverb** terminates TLS at the same proxy. Don't set Reverb's own certificate, because the framework's Reverb TLS allows TLS 1.2 and classical curves.
 - **Database and Redis** connections that leave the server use TLS 1.3 with ML-KEM, which needs OpenSSL 3.5 or later on the database side.
 - **Signatures**: Waystation signs nothing with public keys today. API tokens are opaque. Anything added later that needs a public-key signature (OAuth tokens, signed webhooks to third parties) uses ML-DSA.
-- **Certificates** are the one gap: public CAs don't issue ML-DSA certificates yet, so certificate signatures stay RSA or ECDSA until they do.
+- **Outbound calls to AWS** for sending domains go through a client that only offers TLS 1.3 with X25519MLKEM768. If an SES endpoint doesn't support ML-KEM, the call fails instead of falling back.
+- **Certificates** are a gap: public CAs don't issue ML-DSA certificates yet, so certificate signatures stay RSA or ECDSA until they do.
+- **DKIM** is a gap too: there's no ML-DSA DKIM standard, and SES signs with RSA 2048.
 
 **Docker / Compose** — shipped as a convenience for self-hosters who want it.
 

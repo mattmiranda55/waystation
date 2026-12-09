@@ -2,9 +2,16 @@ package services
 
 import (
 	"context"
+	"net"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/sesv2"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+
+	"app/support/pqtls"
 )
 
 type Services struct {
@@ -12,13 +19,42 @@ type Services struct {
 
 	// PasswordSignIn lives in .env so an admin account can't turn off the only way back in.
 	PasswordSignIn bool
+
+	// SES manages sending domains. It reads the same AWS settings as the ses mailer.
+	SES *sesv2.Client
+
+	LookupTXT func(ctx context.Context, name string) ([]string, error)
 }
 
 func New(env *config.Env, app *laravel.App) Services {
 	return Services{
 		App:            app,
 		PasswordSignIn: env.Bool("PASSWORD_SIGN_IN", true),
+		SES:            sesv2.NewFromConfig(awsConfig(env)),
+		LookupTXT:      net.DefaultResolver.LookupTXT,
 	}
+}
+
+func awsConfig(env *config.Env) aws.Config {
+	options := []func(*awsconfig.LoadOptions) error{
+		awsconfig.WithRegion(env.Require("AWS_DEFAULT_REGION")),
+		awsconfig.WithHTTPClient(pqtls.Client()),
+	}
+	if key := env.String("AWS_ACCESS_KEY_ID", ""); key != "" {
+		options = append(options, awsconfig.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(
+			key, env.String("AWS_SECRET_ACCESS_KEY", ""), env.String("AWS_SESSION_TOKEN", ""),
+		)))
+	}
+	if profile := env.String("AWS_PROFILE", ""); profile != "" {
+		options = append(options, awsconfig.WithSharedConfigProfile(profile))
+	}
+
+	cfg, err := awsconfig.LoadDefaultConfig(context.Background(), options...)
+	if err != nil {
+		panic(err)
+	}
+
+	return cfg
 }
 
 func From(ctx context.Context) *Services {

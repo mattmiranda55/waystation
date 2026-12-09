@@ -22,4 +22,5 @@ var All = []db.Migration{
 	{Name: "2026_12_09_000006_create_lists_tables", Run: createListsTables},
 	{Name: "2026_12_09_000007_create_templates_table", Run: createTemplatesTable},
 	{Name: "2026_12_09_000008_create_subscriptions_and_suppressions_tables", Run: createSubscriptionsAndSuppressionsTables},
+	{Name: "2026_12_09_000009_create_sending_domains_table", Run: createSendingDomainsTable},
 }

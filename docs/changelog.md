@@ -50,6 +50,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Suppressions are real. Add addresses by hand, filter by reason, source and date, and see each address's history. Managers and admins can remove addresses with a note.
 - Admins can add and rename subscription types. Contacts are subscribed to every type until they opt out, and contact pages show their choices and any suppression.
 - Lists and segment previews count members whose address is suppressed.
+- Admins can add sending domains for campaigns. Waystation registers each domain with Amazon SES, shows the DKIM, MAIL FROM, SPF and DMARC records to add, and rechecks them every hour or on request.
 
 ### Changed
 
