@@ -67,7 +67,7 @@ type row struct {
 	Detail       *string                  `json:"detail"`
 }
 
-var exportColumns = []props.ExportColumn{
+var ExportColumns = []props.ExportColumn{
 	{Key: "email", Label: "Email"},
 	{Key: "reason", Label: "Reason"},
 	{Key: "source", Label: "Source"},
@@ -81,30 +81,9 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	query := model.Query[models.Suppression]().With("campaign")
-	if search := strings.TrimSpace(filters.Search); search != "" {
-		query = query.WhereLike("email", "%"+search+"%", false)
-	}
-	if len(filters.Reasons) > 0 {
-		query = query.WhereIn("reason", stringsOf(filters.Reasons))
-	}
-	if len(filters.Sources) > 0 {
-		types, webhookIDs := []string{}, []int64{}
-		for _, source := range filters.Sources {
-			if id, ok := strings.CutPrefix(string(source), "webhook:"); ok {
-				parsed, err := strconv.ParseInt(id, 10, 64)
-				if err != nil {
-					return web.Invalid("sources", "Choose a source from the list.")
-				}
-				webhookIDs = append(webhookIDs, parsed)
-			} else {
-				types = append(types, string(source))
-			}
-		}
-		query = query.WhereRaw("(source_type in (select unnest(?::text[])) or webhook_source_id in (select unnest(?::bigint[])))", types, webhookIDs)
-	}
-	if span, ok := periods[filters.Period]; ok {
-		query = query.Where("suppressed_at", ">=", date.Now(r).Add(-span))
+	query, err := Filtered(r, filters)
+	if err != nil {
+		return web.Fail(err)
 	}
 
 	column, descending := strings.TrimPrefix(filters.Sort, "-"), strings.HasPrefix(filters.Sort, "-")
@@ -161,7 +140,7 @@ func Index(r *web.Request) *web.Response {
 		"sources":       sources,
 		"summary":       summary,
 		"triggers":      triggers,
-		"exportColumns": exportColumns,
+		"exportColumns": ExportColumns,
 		"suppressions": tables.From(paginator, func(suppression models.Suppression) row {
 			return toRow(suppression, contacts[suppression.Email])
 		}),
@@ -462,4 +441,35 @@ func Destroy(r *web.Request) *web.Response {
 	inertia.Flash(r, "toast", map[string]string{"title": "Removed " + suppression.Email + " from the suppression list", "color": "success"})
 
 	return web.Redirect("/suppressions")
+}
+
+// Filtered is the suppressions the filters match.
+func Filtered(r *web.Request, filters Filters) (*model.Builder[models.Suppression], error) {
+	query := model.Query[models.Suppression]().With("campaign")
+	if search := strings.TrimSpace(filters.Search); search != "" {
+		query = query.WhereLike("email", "%"+search+"%", false)
+	}
+	if len(filters.Reasons) > 0 {
+		query = query.WhereIn("reason", stringsOf(filters.Reasons))
+	}
+	if len(filters.Sources) > 0 {
+		types, webhookIDs := []string{}, []int64{}
+		for _, source := range filters.Sources {
+			if id, ok := strings.CutPrefix(string(source), "webhook:"); ok {
+				parsed, err := strconv.ParseInt(id, 10, 64)
+				if err != nil {
+					return nil, actions.Invalid("sources", "Choose a source from the list.")
+				}
+				webhookIDs = append(webhookIDs, parsed)
+			} else {
+				types = append(types, string(source))
+			}
+		}
+		query = query.WhereRaw("(source_type in (select unnest(?::text[])) or webhook_source_id in (select unnest(?::bigint[])))", types, webhookIDs)
+	}
+	if span, ok := periods[filters.Period]; ok {
+		query = query.Where("suppressed_at", ">=", date.Now(r).Add(-span))
+	}
+
+	return query, nil
 }

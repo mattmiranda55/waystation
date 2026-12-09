@@ -185,7 +185,7 @@ func Store(r *web.Request) *web.Response {
 	return web.Redirect(fmt.Sprintf("/campaigns/%d/edit", campaign.ID))
 }
 
-var recipientExportColumns = []props.ExportColumn{
+var RecipientExportColumns = []props.ExportColumn{
 	{Key: "email", Label: "Email"},
 	{Key: "name", Label: "Name"},
 	{Key: "status", Label: "Status"},
@@ -266,7 +266,7 @@ func Show(r *web.Request) *web.Response {
 		"filters":        filters,
 		"activityCounts": counts,
 		"recipients":     tables.From(recipients, toRecipientRow),
-		"exportColumns":  recipientExportColumns,
+		"exportColumns":  RecipientExportColumns,
 	})
 }
 

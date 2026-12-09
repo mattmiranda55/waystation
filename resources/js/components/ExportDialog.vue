@@ -11,22 +11,18 @@ export interface ExportColumn {
 
 const props = withDefaults(
     defineProps<{
+        url: string;
         singular: string;
         plural?: string;
         count: number;
         filtered?: boolean;
-        selected?: number;
+        selected?: number[];
         columns: ExportColumn[];
     }>(),
-    { plural: undefined, filtered: false, selected: 0 },
+    { plural: undefined, filtered: false, selected: () => [] },
 );
 
 const open = defineModel<boolean>('open', { required: true });
-
-const toast = useToast();
-
-// Bigger exports build in the background and arrive as an emailed link.
-const emailThreshold = 10000;
 
 const pluralForm = computed(() => props.plural || `${props.singular}s`);
 const scope = ref<'selected' | 'view'>('view');
@@ -34,7 +30,7 @@ const chosen = ref<string[]>([]);
 
 watch(open, (value) => {
     if (value) {
-        scope.value = props.selected ? 'selected' : 'view';
+        scope.value = props.selected.length ? 'selected' : 'view';
         chosen.value = props.columns.filter((column) => column.default !== false).map((column) => column.key);
     }
 });
@@ -46,25 +42,27 @@ const viewLabel = computed(() =>
 );
 
 const scopeItems = computed(() => [
-    { value: 'selected', label: `${formatNumber(props.selected)} selected` },
+    { value: 'selected', label: `${formatNumber(props.selected.length)} selected` },
     { value: 'view', label: viewLabel.value },
 ]);
 
-const rows = computed(() => (scope.value === 'selected' ? props.selected : props.count));
+const rows = computed(() => (scope.value === 'selected' ? props.selected.length : props.count));
 
+// The page keeps its filters in the URL, so the export uses the same ones.
 function exportRows() {
-    const file = `${pluralForm.value.replaceAll(' ', '-')}-${new Date().toISOString().slice(0, 10)}.csv`;
-
-    if (rows.value > emailThreshold) {
-        toast.add({
-            title: 'Preparing your export',
-            description: `You'll get an email with a link to ${file} when it's ready.`,
-            icon: 'i-lucide-mail',
-        });
-    } else {
-        toast.add({ title: `Downloading ${file}`, icon: 'i-lucide-download', color: 'success' });
+    const params = new URLSearchParams(window.location.search);
+    params.delete('page');
+    params.delete('per_page');
+    for (const column of chosen.value) {
+        params.append('columns[]', column);
+    }
+    if (scope.value === 'selected') {
+        for (const id of props.selected) {
+            params.append('ids[]', String(id));
+        }
     }
 
+    window.location.href = `${props.url}?${params}`;
     open.value = false;
 }
 </script>
@@ -73,7 +71,7 @@ function exportRows() {
     <UModal v-model:open="open" title="Export to CSV" :ui="{ footer: 'justify-end' }">
         <template #body>
             <div class="flex flex-col gap-5">
-                <URadioGroup v-if="selected" v-model="scope" legend="Rows" :items="scopeItems" />
+                <URadioGroup v-if="selected.length" v-model="scope" legend="Rows" :items="scopeItems" />
 
                 <UFormField label="Columns">
                     <template #hint>

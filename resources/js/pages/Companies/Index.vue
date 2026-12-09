@@ -161,6 +161,7 @@ function createCompany() {
 
     <ExportDialog
         v-model:open="exportOpen"
+        url="/companies/export"
         singular="company"
         plural="companies"
         :count="companies.total"

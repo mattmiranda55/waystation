@@ -63,6 +63,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Every TLS connection, including the proxy in front of Waystation, offers ML-KEM first and falls back to classical key exchange only when the other side can't do ML-KEM. Stored data stays AES-256-GCM only.
 - Sample Nginx, Apache and Caddy configs in `deploy/` serve Waystation and Reverb on one hostname with ML-KEM preferred. Waystation now trusts forwarded headers from a proxy on the same server, so links in emails use `https://`.
 - Admins import contacts from CSV files in Settings, Imports. Columns are matched to fields from their names and can be changed before starting, including custom fields. Contacts are matched on email and updated unless that's turned off, and every imported contact can go on a static list. Imports run in the background in steps with no file size cap, can be canceled, and email the person who started them when they finish. The report lists skipped rows with the reason, and they download as CSV with the original columns.
+- Export to CSV works on contacts, companies, list members, suppressions and campaign recipients. Exports use the page's current filters, or only the selected rows, and the chosen columns, including custom fields. They stream as they're written, so there's no size limit and no emailed link. Dates are in your timezone, and cells that look like spreadsheet formulas are written as text.
 
 ### Changed
 

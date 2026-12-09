@@ -397,7 +397,14 @@ function saveTask() {
         </div>
     </section>
 
-    <ExportDialog v-model:open="exportOpen" singular="task" :count="tasks.total" filtered :columns="exportColumns" />
+    <ExportDialog
+        v-model:open="exportOpen"
+        url="/tasks/export"
+        singular="task"
+        :count="tasks.total"
+        filtered
+        :columns="exportColumns"
+    />
 
     <UModal v-model:open="taskOpen" :title="modeText[taskMode].title" :ui="{ footer: 'justify-end' }">
         <template #body>

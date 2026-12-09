@@ -304,6 +304,7 @@ const exportOpen = ref(false);
 
     <ExportDialog
         v-model:open="exportOpen"
+        :url="`/forms/${form.id}/export`"
         singular="submission"
         :count="submissions.total"
         :filtered="filtered"

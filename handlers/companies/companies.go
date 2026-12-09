@@ -42,7 +42,7 @@ type row struct {
 	LastActivityAt *time.Time `json:"last_activity_at"`
 }
 
-var exportColumns = []props.ExportColumn{
+var ExportColumns = []props.ExportColumn{
 	{Key: "name", Label: "Name"},
 	{Key: "domain", Label: "Domain"},
 	{Key: "owner", Label: "Owner"},
@@ -57,13 +57,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	query := model.Query[models.Company]().With("owner").WithCount("contacts").WithMax("contacts", "last_activity_at")
-	if search := strings.TrimSpace(filters.Search); search != "" {
-		pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(search) + "%"
-		query = query.WhereGroup(func(q *model.Builder[models.Company]) *model.Builder[models.Company] {
-			return q.WhereLike("name", pattern, false).OrWhereLike("domain", pattern, false)
-		})
-	}
+	query := Filtered(filters)
 
 	column, desc := strings.CutPrefix(filters.Sort, "-")
 	direction := map[bool]string{false: "asc", true: "desc"}[desc]
@@ -85,7 +79,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	columns, err := props.ExportColumns(r, models.CompanyField, exportColumns)
+	columns, err := props.ExportColumns(r, models.CompanyField, ExportColumns)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -213,4 +207,17 @@ func Show(r *web.Request) *web.Response {
 		"orgChart":    chart,
 		"activity":    latest,
 	})
+}
+
+// Filtered is the companies the filters match, with their owner, contact count and latest contact activity.
+func Filtered(filters Filters) *model.Builder[models.Company] {
+	query := model.Query[models.Company]().With("owner").WithCount("contacts").WithMax("contacts", "last_activity_at")
+	if search := strings.TrimSpace(filters.Search); search != "" {
+		pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(search) + "%"
+		query = query.WhereGroup(func(q *model.Builder[models.Company]) *model.Builder[models.Company] {
+			return q.WhereLike("name", pattern, false).OrWhereLike("domain", pattern, false)
+		})
+	}
+
+	return query
 }

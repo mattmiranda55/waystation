@@ -499,10 +499,11 @@ function createContact() {
 
     <ExportDialog
         v-model:open="exportOpen"
+        url="/contacts/export"
         singular="contact"
         :count="contacts.total"
         :filtered="filtered"
-        :selected="selectedIds.length"
+        :selected="selectedIds"
         :columns="exportColumns"
     />
 

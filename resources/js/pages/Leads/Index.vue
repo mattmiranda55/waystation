@@ -599,10 +599,11 @@ const emptyText: Record<Status, string> = {
 
     <ExportDialog
         v-model:open="exportOpen"
+        url="/leads/export"
         singular="lead"
         :count="leads.total"
         :filtered="filtered"
-        :selected="selectedIds.length"
+        :selected="selectedIds"
         :columns="exportColumns"
     />
 </template>

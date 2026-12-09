@@ -178,7 +178,8 @@ type recipientRow struct {
 	Detail      *string    `json:"detail"`
 }
 
-func recipientQuery(campaignID int64, filters RecipientFilters) *model.Builder[models.CampaignRecipient] {
+// Recipients is the campaign's recipients that match the activity filter and search.
+func Recipients(campaignID int64, filters RecipientFilters) *model.Builder[models.CampaignRecipient] {
 	query := model.Query[models.CampaignRecipient]().With("contact").WhereEq("campaign_id", campaignID)
 	if condition, ok := activityConditions[filters.Activity]; ok {
 		query = query.WhereRaw(condition)
@@ -187,6 +188,12 @@ func recipientQuery(campaignID int64, filters RecipientFilters) *model.Builder[m
 		pattern := "%" + search + "%"
 		query = query.WhereRaw("(email ilike ? or contact_id in (select id from contacts where name ilike ?))", pattern, pattern)
 	}
+
+	return query
+}
+
+func recipientQuery(campaignID int64, filters RecipientFilters) *model.Builder[models.CampaignRecipient] {
+	query := Recipients(campaignID, filters)
 
 	column, descending := strings.TrimPrefix(filters.Sort, "-"), strings.HasPrefix(filters.Sort, "-")
 	if column == "" {
@@ -200,14 +207,20 @@ func recipientQuery(campaignID int64, filters RecipientFilters) *model.Builder[m
 	return query.OrderByRaw(column + direction).OrderBy("id")
 }
 
-func toRecipientRow(recipient models.CampaignRecipient) recipientRow {
-	status := string(recipient.Status)
+// RecipientStatus shows a complaint or unsubscribe over the delivery status.
+func RecipientStatus(recipient *models.CampaignRecipient) string {
 	switch {
 	case recipient.ComplainedAt != nil:
-		status = "complained"
+		return "complained"
 	case recipient.UnsubscribedAt != nil:
-		status = "unsubscribed"
+		return "unsubscribed"
 	}
+
+	return string(recipient.Status)
+}
+
+func toRecipientRow(recipient models.CampaignRecipient) recipientRow {
+	status := RecipientStatus(&recipient)
 
 	var contact *props.Ref
 	if recipient.Contact != nil {

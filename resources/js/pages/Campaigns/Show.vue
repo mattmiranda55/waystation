@@ -489,6 +489,7 @@ const exportOpen = ref(false);
 
     <ExportDialog
         v-model:open="exportOpen"
+        :url="`/campaigns/${campaign.id}/export`"
         singular="recipient"
         :count="recipients.total"
         :filtered="filtered"

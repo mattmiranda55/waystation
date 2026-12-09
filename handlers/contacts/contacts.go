@@ -54,7 +54,7 @@ type row struct {
 	LastActivityAt *time.Time            `json:"last_activity_at"`
 }
 
-var exportColumns = []props.ExportColumn{
+var ExportColumns = []props.ExportColumn{
 	{Key: "email", Label: "Email"},
 	{Key: "name", Label: "Name"},
 	{Key: "job_title", Label: "Job title"},
@@ -73,7 +73,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	paginator, err := sorted(filtered(filters).With("company", "owner", "tags"), filters.Sort).
+	paginator, err := sorted(Filtered(filters).With("company", "owner", "tags"), filters.Sort).
 		Paginate(r, r.Page(filters.PerPage))
 	if err != nil {
 		return web.Fail(err)
@@ -83,7 +83,7 @@ func Index(r *web.Request) *web.Response {
 	everyStage := filters
 	everyStage.Stage = ""
 	for _, stage := range models.LifecycleStages {
-		count, err := filtered(everyStage).WhereEq("lifecycle_stage", stage).Count(r)
+		count, err := Filtered(everyStage).WhereEq("lifecycle_stage", stage).Count(r)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -102,7 +102,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	columns, err := props.ExportColumns(r, models.ContactField, exportColumns)
+	columns, err := props.ExportColumns(r, models.ContactField, ExportColumns)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -454,7 +454,7 @@ func contactActivity(r *web.Request, contact *models.Contact) ([]activity, error
 	return items, nil
 }
 
-func filtered(filters Filters) *model.Builder[models.Contact] {
+func Filtered(filters Filters) *model.Builder[models.Contact] {
 	query := model.Query[models.Contact]()
 
 	if search := strings.TrimSpace(filters.Search); search != "" {

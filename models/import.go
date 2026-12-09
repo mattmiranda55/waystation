@@ -37,28 +37,28 @@ const (
 
 // Import brings contacts and related records in from a CSV file, HubSpot or Sendy. It runs as a chain of queued steps.
 type Import struct {
-	ID          int64                            `json:"id"`
-	Source      ImportOrigin                     `json:"source"`
-	Name        string                           `json:"name"`
-	Status      ImportStatus                     `json:"status" db:",default"`
-	UserID      *int64                           `json:"user_id"`
-	Options     db.JSON[ImportOptions]           `json:"-"`
-	Credentials *crypt.Encrypted[string]         `json:"-"`
-	FilePath    *string                          `json:"-"`
-	FileSize    int64                            `json:"-" db:",default"`
-	Cursor      *db.JSON[ImportCursor]           `json:"-"`
-	Progress    float64                          `json:"progress" db:",default"`
-	Created     int                              `json:"created" db:",default"`
-	Updated     int                              `json:"updated" db:",default"`
-	Skipped     int                              `json:"skipped" db:",default"`
-	Suppressed  int                              `json:"suppressed" db:",default"`
-	Breakdown   db.JSON[[]ImportTally]           `json:"breakdown"`
-	Owners      *db.JSON[[]ImportOwner]          `json:"-"`
-	Error       *string                          `json:"error"`
-	StartedAt   time.Time                        `json:"started_at"`
-	FinishedAt  *time.Time                       `json:"finished_at"`
-	CreatedAt   time.Time                        `json:"created_at"`
-	UpdatedAt   time.Time                        `json:"updated_at"`
+	ID          int64                    `json:"id"`
+	Source      ImportOrigin             `json:"source"`
+	Name        string                   `json:"name"`
+	Status      ImportStatus             `json:"status" db:",default"`
+	UserID      *int64                   `json:"user_id"`
+	Options     db.JSON[ImportOptions]   `json:"-"`
+	Credentials *crypt.Encrypted[string] `json:"-"`
+	FilePath    *string                  `json:"-"`
+	FileSize    int64                    `json:"-" db:",default"`
+	Cursor      *db.JSON[ImportCursor]   `json:"-"`
+	Progress    float64                  `json:"progress" db:",default"`
+	Created     int                      `json:"created" db:",default"`
+	Updated     int                      `json:"updated" db:",default"`
+	Skipped     int                      `json:"skipped" db:",default"`
+	Suppressed  int                      `json:"suppressed" db:",default"`
+	Breakdown   db.JSON[[]ImportTally]   `json:"breakdown"`
+	Owners      *db.JSON[[]ImportOwner]  `json:"-"`
+	Error       *string                  `json:"error"`
+	StartedAt   time.Time                `json:"started_at"`
+	FinishedAt  *time.Time               `json:"finished_at"`
+	CreatedAt   time.Time                `json:"created_at"`
+	UpdatedAt   time.Time                `json:"updated_at"`
 
 	User *User `json:"user,omitzero" model:"belongs_to"`
 }

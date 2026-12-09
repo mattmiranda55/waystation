@@ -400,11 +400,12 @@ function removeSelected() {
 
     <ExportDialog
         v-model:open="exportOpen"
+        url="/suppressions/export"
         singular="address"
         plural="addresses"
         :count="suppressions.total"
         :filtered="filtered"
-        :selected="selectedIds.length"
+        :selected="selectedIds"
         :columns="exportColumns"
     />
 

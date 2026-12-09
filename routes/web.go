@@ -1,6 +1,11 @@
 package routes
 
 import (
+	"app/handlers/companyexports"
+	"app/handlers/contactexports"
+	"app/handlers/listexports"
+	"app/handlers/recipientexports"
+	"app/handlers/suppressionexports"
 	"net/http"
 
 	"go.laravel.com/auth"
@@ -100,6 +105,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/logout", sessions.Destroy).Name("logout")
 
 		route.Singleton("contact-owner", routing.Singleton{Update: contactowners.Update})
+		route.Get("/contacts/export", contactexports.Show).Name("contacts.export")
 		route.Resource("contacts", routing.Resource{
 			Index:   contacts.Index,
 			Store:   contacts.Store,
@@ -115,12 +121,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Destroy: taskcompletions.Destroy,
 		})
 
+		route.Get("/companies/export", companyexports.Show).Name("companies.export")
 		route.Resource("companies", routing.Resource{
 			Index: companies.Index,
 			Store: companies.Store,
 			Show:  companies.Show,
 		})
 
+		route.Get("/lists/{list}/export", listexports.Show).Name("lists.export")
 		route.Resource("lists", routing.Resource{Index: lists.Index, Store: lists.Store, Show: lists.Show})
 		route.Prefix("/lists/{list}").Name("lists.").Singleton("members", routing.Singleton{
 			Store:   listmembers.Store,
@@ -134,6 +142,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		})
 		route.Singleton("segment-preview", routing.Singleton{Store: segmentpreviews.Store})
 
+		route.Get("/campaigns/{campaign}/export", recipientexports.Show).Name("campaigns.export")
 		route.Resource("campaigns", routing.Resource{
 			Index:  campaigns.Index,
 			Store:  campaigns.Store,
@@ -161,6 +170,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Singleton("template-test", routing.Singleton{Store: templatetests.Store})
 		route.Get("/preferences/preview", preferences.Preview)
 
+		route.Get("/suppressions/export", suppressionexports.Show).Name("suppressions.export")
 		route.Resource("suppressions", routing.Resource{
 			Index:   suppressions.Index,
 			Store:   suppressions.Store,

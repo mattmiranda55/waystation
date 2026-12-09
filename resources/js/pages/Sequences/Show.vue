@@ -486,6 +486,7 @@ function clearFilters() {
 
     <ExportDialog
         v-model:open="exportOpen"
+        :url="`/sequences/${sequence.id}/export`"
         singular="enrollment"
         :count="enrollments.total"
         :filtered="filtered"

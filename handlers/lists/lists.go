@@ -151,7 +151,7 @@ type growthPoint struct {
 	Count int    `json:"count"`
 }
 
-var exportColumns = []props.ExportColumn{
+var ExportColumns = []props.ExportColumn{
 	{Key: "email", Label: "Email"},
 	{Key: "name", Label: "Name"},
 	{Key: "company", Label: "Company"},
@@ -175,15 +175,8 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	members := db.Table("list_members").Select("contact_id").WhereEq("list_id", list.ID)
-	query := model.Query[models.Contact]().With("company").WhereIn("id", members)
-	if search := strings.TrimSpace(filters.Search); search != "" {
-		pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(search) + "%"
-		query = query.WhereGroup(func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
-			return q.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false)
-		})
-	}
-	paginator, err := query.
+	paginator, err := Members(list.ID, filters.Search).
+		With("company").
 		OrderByRaw("(select joined_at from list_members where list_id = ? and contact_id = contacts.id) desc", list.ID).
 		OrderBy("id").
 		Paginate(r, r.Page(filters.PerPage))
@@ -249,7 +242,7 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 
-	columns, err := props.ExportColumns(r, models.ContactField, exportColumns)
+	columns, err := props.ExportColumns(r, models.ContactField, ExportColumns)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -386,4 +379,18 @@ func trend(current int, net map[int]int) []int {
 	}
 
 	return sizes
+}
+
+// Members is the list's contacts that match the search.
+func Members(listID int64, search string) *model.Builder[models.Contact] {
+	members := db.Table("list_members").Select("contact_id").WhereEq("list_id", listID)
+	query := model.Query[models.Contact]().WhereIn("id", members)
+	if search := strings.TrimSpace(search); search != "" {
+		pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(search) + "%"
+		query = query.WhereGroup(func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
+			return q.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false)
+		})
+	}
+
+	return query
 }

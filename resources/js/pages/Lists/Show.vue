@@ -365,10 +365,11 @@ function addContacts() {
 
     <ExportDialog
         v-model:open="exportOpen"
+        :url="`/lists/${list.id}/export`"
         singular="member"
         :count="members.total"
         :filtered="search !== ''"
-        :selected="selectedIds.length"
+        :selected="selectedIds"
         :columns="exportColumns"
     />
 
