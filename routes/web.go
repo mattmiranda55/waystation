@@ -11,6 +11,9 @@ import (
 	"app/handlers/account"
 	"app/handlers/accountpasswords"
 	"app/handlers/businesshours"
+	"app/handlers/campaigns"
+	"app/handlers/campaignschedules"
+	"app/handlers/campaigntests"
 	"app/handlers/companies"
 	"app/handlers/contactnotes"
 	"app/handlers/contactowners"
@@ -101,6 +104,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Update: segments.Update,
 		})
 		route.Singleton("segment-preview", routing.Singleton{Store: segmentpreviews.Store})
+
+		route.Resource("campaigns", routing.Resource{
+			Index:  campaigns.Index,
+			Store:  campaigns.Store,
+			Edit:   campaigns.Edit,
+			Update: campaigns.Update,
+		})
+		route.Prefix("/campaigns/{campaign}").Name("campaigns.").Group(func(route *routing.Router) {
+			route.Singleton("test", routing.Singleton{Store: campaigntests.Store})
+			route.Singleton("schedule", routing.Singleton{Store: campaignschedules.Store})
+		})
 
 		route.Resource("templates", routing.Resource{
 			Index:   templates.Index,
@@ -215,9 +229,7 @@ var MockupPages = map[string]string{
 	"/sequences/{sequence}":      "Sequences/Show",
 	"/sequences/{sequence}/edit": "Sequences/Edit",
 	"/tasks":                     "Tasks/Index",
-	"/campaigns":                 "Campaigns/Index",
 	"/campaigns/{campaign}":      "Campaigns/Show",
-	"/campaigns/{campaign}/edit": "Campaigns/Edit",
 	"/settings/webhooks":         "Settings/Webhooks",
 	"/settings/webhooks/endpoints/{endpoint}": "WebhookEndpoints/Show",
 	"/settings/imports":                       "Settings/Imports",

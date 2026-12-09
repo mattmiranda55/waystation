@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import CampaignStatusBadge, { type CampaignStatus } from '@/components/CampaignStatusBadge.vue';
@@ -16,15 +16,15 @@ interface Campaign {
     name: string;
     status: CampaignStatus;
     subject: string;
-    audience: { type: 'list' | 'segment'; id: number; name: string };
-    subscription_type: { id: number; name: string };
+    audience: { type: 'list' | 'segment'; id: number; name: string } | null;
+    subscription_type: { id: number; name: string } | null;
     recipients: number;
     open_rate: number | null;
     click_rate: number | null;
     scheduled_at: string | null;
     sent_at: string | null;
     updated_at: string;
-    updated_by: { id: number; name: string };
+    updated_by: { id: number; name: string } | null;
 }
 
 type StatusFilter = 'all' | CampaignStatus;
@@ -94,6 +94,10 @@ const columns: TableColumn<Row>[] = [
 
 const filtered = computed(() => status.value !== 'all' || search.value !== '');
 
+function newCampaign() {
+    router.post('/campaigns');
+}
+
 function href(campaign: Campaign) {
     return campaign.status === 'draft' ? `/campaigns/${campaign.id}/edit` : `/campaigns/${campaign.id}`;
 }
@@ -109,7 +113,7 @@ function clearFilters() {
 
     <PageHeader title="Campaigns">
         <template #actions>
-            <UButton label="New campaign" icon="i-lucide-plus" to="/campaigns/32/edit" />
+            <UButton label="New campaign" icon="i-lucide-plus" @click="newCampaign" />
         </template>
     </PageHeader>
 
@@ -160,14 +164,17 @@ function clearFilters() {
                     <CampaignStatusBadge :status="row.original.status" />
                 </template>
                 <template #audience-cell="{ row }">
-                    <div class="flex items-center gap-1.5">
+                    <div v-if="row.original.audience" class="flex items-center gap-1.5">
                         <UIcon
                             :name="row.original.audience.type === 'list' ? 'i-lucide-list' : 'i-lucide-filter'"
                             class="size-3.5 text-muted"
                         />
                         <span class="text-highlighted">{{ row.original.audience.name }}</span>
                     </div>
-                    <div class="text-xs text-muted">{{ row.original.subscription_type.name }}</div>
+                    <div v-else class="text-muted">No audience yet</div>
+                    <div v-if="row.original.subscription_type" class="text-xs text-muted">
+                        {{ row.original.subscription_type.name }}
+                    </div>
                 </template>
                 <template #recipients-cell="{ row }">
                     <span class="tabular-nums">{{ formatNumber(row.original.recipients) }}</span>
@@ -187,7 +194,8 @@ function clearFilters() {
                 <template #when-cell="{ row }">
                     <div class="text-highlighted tabular-nums">{{ formatDateTime(row.original.activity.at) }}</div>
                     <div class="text-xs text-muted">
-                        {{ row.original.activity.label }} by {{ row.original.updated_by.name }}
+                        {{ row.original.activity.label
+                        }}<template v-if="row.original.updated_by"> by {{ row.original.updated_by.name }}</template>
                     </div>
                 </template>
 
@@ -204,7 +212,7 @@ function clearFilters() {
                     </div>
                     <div v-else class="flex flex-col items-center gap-3">
                         <p class="text-sm text-muted">No campaigns yet. Create one to send to a list or segment.</p>
-                        <UButton label="New campaign" icon="i-lucide-plus" size="sm" to="/campaigns/32/edit" />
+                        <UButton label="New campaign" icon="i-lucide-plus" size="sm" @click="newCampaign" />
                     </div>
                 </template>
             </UTable>

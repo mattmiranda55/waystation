@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormError } from '@nuxt/ui';
-import { CalendarDate, DateFormatter, Time, toCalendarDateTime } from '@internationalized/date';
+import { DateFormatter, Time, toCalendarDateTime, today } from '@internationalized/date';
 import { Head, router } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 
@@ -15,7 +15,7 @@ interface Audience {
     name: string;
     contacts: number;
     suppressed: number;
-    opted_out: number;
+    opted_out: Record<string, number>;
 }
 
 interface Template {
@@ -37,29 +37,38 @@ const props = defineProps<{
         subject: string;
         preheader: string;
         audience_key: string;
-        subscription_type_id: number;
-        template_id: number;
+        subscription_type_id: number | null;
+        template_id: number | null;
         track_opens: boolean;
         track_clicks: boolean;
         scheduled_at: string | null;
         last_test_sent_at: string | null;
         updated_at: string;
-        updated_by: { id: number; name: string };
+        updated_by: { id: number; name: string } | null;
     };
     timezone: string;
     sendingDomains: { domain: string; verified: boolean }[];
     audiences: Audience[];
-    subscriptionTypes: { id: number; name: string; description: string }[];
+    subscriptionTypes: { id: number; name: string; description: string | null }[];
     templates: Template[];
     testRecipients: string[];
 }>();
 
-const toast = useToast();
+function initialForm() {
+    return {
+        ...props.campaign,
+        subscription_type_id: props.campaign.subscription_type_id || undefined,
+        template_id: props.campaign.template_id || undefined,
+    };
+}
 
-const form = ref({ ...props.campaign });
+const form = ref(initialForm());
 const delivery = ref<'now' | 'later'>('later');
-const sendDate = shallowRef(new CalendarDate(2026, 12, 10));
+const sendDate = shallowRef(today(props.timezone).add({ days: 1 }));
 const sendTime = shallowRef(new Time(10, 0));
+const errors = ref<Record<string, string>>({});
+const saving = ref(false);
+const sending = ref(false);
 const testOpen = ref(false);
 const testRecipients = ref([...props.testRecipients]);
 const reviewOpen = ref(false);
@@ -95,7 +104,11 @@ function audienceOptions(type: Audience['type']) {
 }
 
 const subscriptionItems = computed(() =>
-    props.subscriptionTypes.map((type) => ({ label: type.name, value: type.id, description: type.description })),
+    props.subscriptionTypes.map((type) => ({
+        label: type.name,
+        value: type.id,
+        description: type.description || undefined,
+    })),
 );
 
 const templateItems = computed(() => props.templates.map((template) => ({ label: template.name, value: template.id })));
@@ -106,12 +119,15 @@ const subscriptionType = computed(() =>
 );
 const template = computed(() => props.templates.find((item) => item.id === form.value.template_id));
 const fromDomain = computed(() => props.sendingDomains.find((domain) => domain.domain === form.value.from_domain));
+const optedOut = computed(() =>
+    audience.value && form.value.subscription_type_id ? audience.value.opted_out[form.value.subscription_type_id] : 0,
+);
 const recipients = computed(() => {
     if (!audience.value) {
         return 0;
     }
 
-    return audience.value.contacts - audience.value.suppressed - audience.value.opted_out;
+    return audience.value.contacts - audience.value.suppressed - optedOut.value;
 });
 
 const checklist = computed(() => [
@@ -167,38 +183,96 @@ function validateTest(): FormError[] {
     return [];
 }
 
+function payload() {
+    return {
+        name: form.value.name,
+        from_name: form.value.from_name || null,
+        from_local: form.value.from_local || null,
+        from_domain: form.value.from_domain || null,
+        reply_to: form.value.reply_to || null,
+        subject: form.value.subject || null,
+        preheader: form.value.preheader || null,
+        audience_key: form.value.audience_key || null,
+        subscription_type_id: form.value.subscription_type_id || null,
+        template_id: form.value.template_id || null,
+        track_opens: form.value.track_opens,
+        track_clicks: form.value.track_clicks,
+    };
+}
+
+// Saves the draft, then runs next, so tests and sends always use what's on screen.
+function save(next?: () => void) {
+    router.patch(`/campaigns/${props.campaign.id}`, payload(), {
+        preserveScroll: true,
+        onStart: () => (saving.value = true),
+        onFinish: () => (saving.value = false),
+        onError: (response) => (errors.value = response),
+        onSuccess: () => {
+            errors.value = {};
+            saved.value = snapshot();
+            next?.();
+        },
+    });
+}
+
 function saveDraft() {
-    saved.value = snapshot();
-    toast.add({ title: 'Draft saved', icon: 'i-lucide-check' });
+    save();
 }
 
 function discardChanges() {
-    form.value = { ...props.campaign };
+    form.value = initialForm();
     delivery.value = 'later';
-    sendDate.value = new CalendarDate(2026, 12, 10);
+    sendDate.value = today(props.timezone).add({ days: 1 });
     sendTime.value = new Time(10, 0);
     saved.value = snapshot();
 }
 
 function sendTest() {
-    form.value.last_test_sent_at = new Date().toISOString();
-    testOpen.value = false;
-    toast.add({
-        title: 'Test sent',
-        description: `Sent to ${plural(testRecipients.value.length, 'address', 'addresses')}.`,
-    });
+    save(() =>
+        router.post(
+            `/campaigns/${props.campaign.id}/test`,
+            { recipients: testRecipients.value },
+            {
+                preserveScroll: true,
+                onStart: () => (sending.value = true),
+                onFinish: () => (sending.value = false),
+                onError: (response) => (errors.value = response),
+                onSuccess: () => {
+                    testOpen.value = false;
+                    form.value.last_test_sent_at = props.campaign.last_test_sent_at;
+                    saved.value = snapshot();
+                },
+            },
+        ),
+    );
 }
 
+const testError = computed(() => {
+    const key = Object.keys(errors.value).find((name) => name.startsWith('recipients'));
+    if (!key) {
+        return undefined;
+    }
+
+    return errors.value[key];
+});
+
 function confirmSend() {
-    reviewOpen.value = false;
-    saved.value = snapshot();
-    toast.add({
-        title: delivery.value === 'now' ? 'Campaign is sending' : 'Campaign scheduled',
-        description:
-            delivery.value === 'now'
-                ? `Sending to ${plural(recipients.value, 'contact')}.`
-                : `Sending starts ${scheduleLabel.value}.`,
-    });
+    const sendAt =
+        delivery.value === 'later'
+            ? toCalendarDateTime(sendDate.value, sendTime.value).toDate(props.timezone).toISOString()
+            : null;
+
+    save(() =>
+        router.post(
+            `/campaigns/${props.campaign.id}/schedule`,
+            { send_at: sendAt },
+            {
+                onStart: () => (sending.value = true),
+                onFinish: () => (sending.value = false),
+                onError: (response) => (errors.value = response),
+            },
+        ),
+    );
 }
 
 const unsavedMessage = 'You have unsaved changes. Leave without saving?';
@@ -213,8 +287,8 @@ let removeRouterGuard: () => void;
 
 onMounted(() => {
     window.addEventListener('beforeunload', warnBeforeUnload);
-    removeRouterGuard = router.on('before', () => {
-        if (dirty.value) {
+    removeRouterGuard = router.on('before', (event) => {
+        if (event.detail.visit.method === 'get' && dirty.value) {
             return window.confirm(unsavedMessage);
         }
     });
@@ -236,7 +310,8 @@ onBeforeUnmount(() => {
         </template>
         <template #meta>
             <p class="mt-1 text-sm text-muted">
-                Last saved {{ formatDateTime(campaign.updated_at) }} by {{ campaign.updated_by.name }}.
+                Last saved {{ formatDateTime(campaign.updated_at)
+                }}<template v-if="campaign.updated_by"> by {{ campaign.updated_by.name }}</template>.
             </p>
         </template>
         <template #actions>
@@ -260,7 +335,7 @@ onBeforeUnmount(() => {
                 label="Save draft"
                 color="neutral"
                 variant="outline"
-                loading-auto
+                :loading="saving"
                 :disabled="!dirty"
             />
         </template>
@@ -272,13 +347,13 @@ onBeforeUnmount(() => {
                 <template #header>
                     <h2 class="text-sm font-semibold text-highlighted">Details</h2>
                 </template>
-                <UFormField label="Campaign name" name="name" class="sm:col-span-2">
+                <UFormField label="Campaign name" name="name" class="sm:col-span-2" :error="errors.name">
                     <UInput v-model="form.name" class="w-full" />
                 </UFormField>
-                <UFormField label="From name" name="from_name">
+                <UFormField label="From name" name="from_name" :error="errors.from_name">
                     <UInput v-model="form.from_name" class="w-full" />
                 </UFormField>
-                <UFormField label="From address" name="from_local">
+                <UFormField label="From address" name="from_local" :error="errors.from_local || errors.from_domain">
                     <UFieldGroup class="w-full">
                         <UInput
                             v-model="form.from_local"
@@ -296,7 +371,7 @@ onBeforeUnmount(() => {
                         />
                     </UFieldGroup>
                 </UFormField>
-                <UFormField label="Reply-to" name="reply_to" class="sm:col-span-2">
+                <UFormField label="Reply-to" name="reply_to" class="sm:col-span-2" :error="errors.reply_to">
                     <UInput v-model="form.reply_to" type="email" class="w-full" autocomplete="off" spellcheck="false" />
                 </UFormField>
                 <UFormField
@@ -322,7 +397,7 @@ onBeforeUnmount(() => {
                     <h2 class="text-sm font-semibold text-highlighted">Audience</h2>
                 </template>
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <UFormField label="Send to" name="audience_key">
+                    <UFormField label="Send to" name="audience_key" :error="errors.audience_key">
                         <USelectMenu
                             v-model="form.audience_key"
                             :items="audienceItems"
@@ -361,7 +436,7 @@ onBeforeUnmount(() => {
                             {{ subscriptionType ? `Opted out of ${subscriptionType.name}` : 'Opted out' }}
                         </dt>
                         <dd class="mt-1 font-semibold text-highlighted tabular-nums">
-                            {{ formatNumber(audience.opted_out) }}
+                            {{ formatNumber(optedOut) }}
                         </dd>
                     </div>
                 </dl>
@@ -509,7 +584,12 @@ onBeforeUnmount(() => {
         <template #body>
             <UForm id="test-form" :state="{ recipients: testRecipients }" :validate="validateTest" @submit="sendTest">
                 <div class="flex flex-col gap-4">
-                    <UFormField label="Send to" name="recipients" help="Press Enter or comma after each address.">
+                    <UFormField
+                        label="Send to"
+                        name="recipients"
+                        help="Press Enter or comma after each address."
+                        :error="testError"
+                    >
                         <UInputTags
                             v-model="testRecipients"
                             placeholder="name@example.com"
@@ -522,15 +602,21 @@ onBeforeUnmount(() => {
                         />
                     </UFormField>
                     <p class="text-xs text-muted">
-                        Merge fields are filled from the first contact in the audience. Tests skip tracking and the
-                        subject starts with [Test].
+                        Merge fields are filled from a recent contact. Tests skip tracking and the subject starts with
+                        [Test].
                     </p>
                 </div>
             </UForm>
         </template>
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="testOpen = false" />
-            <UButton type="submit" form="test-form" label="Send test" icon="i-lucide-send" loading-auto />
+            <UButton
+                type="submit"
+                form="test-form"
+                label="Send test"
+                icon="i-lucide-send"
+                :loading="saving || sending"
+            />
         </template>
     </UModal>
 
@@ -549,13 +635,21 @@ onBeforeUnmount(() => {
                 <p v-if="delivery === 'later'" class="text-muted">
                     Sending starts {{ scheduleLabel }} ({{ timezone }}). You can cancel until then.
                 </p>
-                <p v-else class="text-muted">Sending starts right away. You can pause it while it is sending.</p>
+                <p v-else class="text-muted">Sending starts right away.</p>
+                <UAlert
+                    v-if="errors.send_at"
+                    color="error"
+                    variant="subtle"
+                    icon="i-lucide-circle-x"
+                    :title="errors.send_at"
+                />
             </div>
         </template>
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="reviewOpen = false" />
             <UButton
                 :label="delivery === 'now' ? `Send to ${plural(recipients, 'contact')}` : 'Schedule campaign'"
+                :loading="saving || sending"
                 @click="confirmSend"
             />
         </template>
