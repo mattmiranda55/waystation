@@ -49,6 +49,37 @@ See the [full feature list](docs/features.md) for everything planned, by milesto
   </tr>
 </table>
 
+## Self-hosting
+
+Waystation runs as one binary behind a reverse proxy that handles TLS. Sample configs for each supported proxy are in [`deploy/`](deploy):
+
+- [`nginx.conf`](deploy/nginx.conf) for Nginx with OpenSSL 3.5 or later
+- [`apache.conf`](deploy/apache.conf) for Apache 2.4.47 or later with OpenSSL 3.5 or later
+- [`Caddyfile`](deploy/Caddyfile) for Caddy 2.10 or later
+
+Each one serves the app, webhooks and email links on one hostname. It forwards to Waystation on port 8000 and Reverb on port 8080, both on the same server. Waystation only trusts `X-Forwarded-*` headers from `127.0.0.1` and `::1`, so run the proxy on the same machine.
+
+For Reverb behind the proxy, set these in `.env`:
+
+```ini
+REVERB_SERVER_HOST=127.0.0.1
+REVERB_SERVER_PORT=8080
+REVERB_HOST=crm.example.com
+REVERB_PORT=443
+REVERB_SCHEME=https
+```
+
+### Encryption
+
+Waystation prefers post-quantum encryption and falls back to classical only when the other side can't use it.
+
+- Data stored in the database uses AES-256-GCM. Keep `APP_CIPHER=AES-256-GCM`.
+- The proxy samples offer the X25519MLKEM768 key exchange first, with X25519 as the fallback. Current Chrome, Edge, Firefox and Safari use ML-KEM by default.
+- Calls to AWS and webhook receivers follow the same order.
+- Database and Redis connections that leave the server offer ML-KEM when the server runs OpenSSL 3.5 or later.
+
+The [deployment and encryption notes](docs/waystation-scope.md#deployment) cover multi-server installs and the known gaps (certificates and DKIM).
+
 ## Built with
 
 [Laravel for Go](https://laravel.com/go), Inertia, Vue 3, Nuxt UI and Tailwind. It ships as a single binary that serves the app, the tracking endpoint and the queue workers. PostgreSQL, MySQL and SQLite are supported.
