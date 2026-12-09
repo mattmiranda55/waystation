@@ -21,6 +21,7 @@ const (
 	ViaHandRemoval   = "Removed by hand"
 	ViaContactDelete = "Contact deleted"
 	ViaSegmentRules  = "Segment rules"
+	ViaImport        = "Import"
 )
 
 type FieldType string

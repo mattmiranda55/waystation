@@ -7,10 +7,6 @@ crm.example.com {
 		curves x25519mlkem768 x25519
 	}
 
-	request_body {
-		max_size 20MB
-	}
-
 	handle /app/* {
 		reverse_proxy 127.0.0.1:8080
 	}

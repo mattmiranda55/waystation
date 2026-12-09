@@ -21,9 +21,13 @@ import (
 	"app/handlers/contactnotes"
 	"app/handlers/contactowners"
 	"app/handlers/contacts"
+	"app/handlers/csvimports"
 	"app/handlers/domainchecks"
 	"app/handlers/emailsending"
 	"app/handlers/fields"
+	"app/handlers/importcancellations"
+	"app/handlers/imports"
+	"app/handlers/importskips"
 	"app/handlers/incomingwebhooks"
 	"app/handlers/inviteacceptances"
 	"app/handlers/invites"
@@ -211,6 +215,15 @@ func Web(route *routing.Router, cfg *config.Config) {
 					Store:  subscriptiontypes.Store,
 					Update: subscriptiontypes.Update,
 				})
+				route.Resource("imports", routing.Resource{Index: imports.Index, Show: imports.Show})
+				// Imports have no size cap; files stream to storage and import in steps.
+				route.Prefix("/imports").Name("imports.").Limits(web.Limits{Uploads: web.NoLimit}).Group(func(route *routing.Router) {
+					route.Singleton("csv", routing.Singleton{Store: csvimports.Store})
+					route.Prefix("/{import}").Group(func(route *routing.Router) {
+						route.Singleton("cancellation", routing.Singleton{Store: importcancellations.Store})
+						route.Get("/skipped.csv", importskips.Index).Name("skipped")
+					})
+				})
 				route.Singleton("webhooks", routing.Singleton{Show: webhooks.Show})
 				route.Prefix("/webhooks").Name("webhooks.").Group(func(route *routing.Router) {
 					route.Resource("sources", routing.Resource{Store: webhooksources.Store, Update: webhooksources.Update})
@@ -273,8 +286,6 @@ var MockupPages = map[string]string{
 	"/sequences/{sequence}":         "Sequences/Show",
 	"/sequences/{sequence}/edit":    "Sequences/Edit",
 	"/tasks":                        "Tasks/Index",
-	"/settings/imports":             "Settings/Imports",
-	"/settings/imports/{import}":    "ImportReports/Show",
 	"/leads":                        "Leads/Index",
 	"/forms":                        "Forms/Index",
 	"/forms/{form}":                 "Forms/Show",

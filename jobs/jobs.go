@@ -6,4 +6,5 @@ var All = []any{
 	actions.SendCampaignBatch{},
 	actions.DeliverWebhook{},
 	actions.RecordIncomingEvents{},
+	actions.ImportStep{},
 }

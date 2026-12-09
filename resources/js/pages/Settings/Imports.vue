@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import type { FormError, TableColumn } from '@nuxt/ui';
-import { Head } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Head, router } from '@inertiajs/vue3';
+import { computed, onUnmounted, ref, watch } from 'vue';
 
 import SettingsLayout from '@/components/SettingsLayout.vue';
 import SettingsSection from '@/components/SettingsSection.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { useConfirm } from '@/lib/confirm';
+import { readPreview } from '@/lib/csv';
 import { formatDateTime, formatNumber, formatPercent } from '@/lib/format';
 import type { Tone } from '@/types';
 
 type Source = 'hubspot' | 'sendy' | 'csv';
-type Status = 'running' | 'completed' | 'completed_with_skips' | 'failed';
+type Status = 'running' | 'completed' | 'completed_with_skips' | 'failed' | 'canceled';
 
 interface Import {
     id: number;
@@ -19,14 +20,18 @@ interface Import {
     name: string;
     status: Status;
     progress: number;
-    started_by: { id: number; name: string };
+    started_by: { id: number; name: string } | null;
     started_at: string;
     finished_at: string | null;
     counts: { created: number; updated: number; skipped: number; suppressed: number };
-    error?: string;
+    error: string | null;
 }
 
-const props = defineProps<{ imports: Import[]; lists: string[] }>();
+const props = defineProps<{
+    imports: Import[];
+    lists: { id: number; name: string }[];
+    fields: { value: string; label: string }[];
+}>();
 
 const confirm = useConfirm();
 const toast = useToast();
@@ -44,7 +49,23 @@ const statuses: Record<Status, { label: string; tone: Tone }> = {
     completed: { label: 'Completed', tone: 'ok' },
     completed_with_skips: { label: 'Completed with skips', tone: 'warn' },
     failed: { label: 'Failed', tone: 'danger' },
+    canceled: { label: 'Canceled', tone: 'neutral' },
 };
+
+const running = computed(() => props.imports.some((item) => item.status === 'running'));
+let poll: ReturnType<typeof setInterval> | undefined;
+
+watch(
+    running,
+    (value) => {
+        clearInterval(poll);
+        if (value) {
+            poll = setInterval(() => router.reload({ only: ['imports'] }), 3000);
+        }
+    },
+    { immediate: true },
+);
+onUnmounted(() => clearInterval(poll));
 
 const columns: TableColumn<Import>[] = [
     { accessorKey: 'name', header: 'Import' },
@@ -63,10 +84,18 @@ const starting = ref(false);
 
 function openImport() {
     source.value = 'csv';
+    csv.value = { file: null, updateExisting: true, list: '' };
+    mapping.value = [];
+    errors.value = {};
     open.value = true;
 }
 
 function start() {
+    if (source.value === 'csv') {
+        startCsv();
+        return;
+    }
+
     const label = sources[source.value].label;
     starting.value = true;
     setTimeout(() => {
@@ -88,7 +117,7 @@ async function cancelImport(item: Import) {
         confirmLabel: 'Cancel import',
     });
     if (approved) {
-        toast.add({ title: 'Import canceled', color: 'success', icon: 'i-lucide-check' });
+        router.post(`/settings/imports/${item.id}/cancellation`, {}, { preserveScroll: true });
     }
 }
 
@@ -139,25 +168,61 @@ function testConnection() {
 }
 
 const csv = ref({ file: null as File | null, updateExisting: true, list: '' });
-const listOptions = ref([...props.lists]);
-const fieldOptions = [
-    { value: 'email', label: 'Email' },
-    { value: 'first_name', label: 'First name' },
-    { value: 'last_name', label: 'Last name' },
-    { value: 'company', label: 'Company name' },
-    { value: 'lifecycle_stage', label: 'Lifecycle stage' },
-    { value: 'tags', label: 'Tags' },
-    { value: 'custom.industry', label: 'Custom field: Industry' },
-    { value: 'skip', label: 'Do not import' },
-];
-const mapping = ref([
-    { column: 'Email Address', sample: 'j.alvarez@northwind.io', field: 'email' },
-    { column: 'First Name', sample: 'Javier', field: 'first_name' },
-    { column: 'Last Name', sample: 'Alvarez', field: 'last_name' },
-    { column: 'Company', sample: 'Northwind', field: 'company' },
-    { column: 'Industry', sample: 'Logistics', field: 'custom.industry' },
-    { column: 'Badge Scanned', sample: 'Yes', field: 'skip' },
-]);
+const listOptions = ref(props.lists.map((list) => list.name));
+const mapping = ref<{ column: string; sample: string; field: string }[]>([]);
+const errors = ref<Record<string, string>>({});
+
+const aliases: Record<string, string> = {
+    emailaddress: 'email',
+    email: 'email',
+    fullname: 'name',
+    name: 'name',
+    firstname: 'first_name',
+    lastname: 'last_name',
+    surname: 'last_name',
+    jobtitle: 'job_title',
+    title: 'job_title',
+    company: 'company',
+    companyname: 'company',
+    organization: 'company',
+    lifecyclestage: 'lifecycle_stage',
+    stage: 'lifecycle_stage',
+    tags: 'tags',
+    source: 'source',
+};
+
+function guessField(column: string, taken: Set<string>): string {
+    const key = column.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const custom = props.fields.find(
+        (field) =>
+            field.value.startsWith('custom.') &&
+            field.label
+                .replace('Custom field: ', '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]/g, '') === key,
+    );
+    const field = aliases[key] || custom?.value || 'skip';
+
+    return field !== 'skip' && taken.has(field) ? 'skip' : field;
+}
+
+watch(
+    () => csv.value.file,
+    async (file) => {
+        mapping.value = [];
+        if (!file) {
+            return;
+        }
+        const { header, sample } = await readPreview(file);
+        const taken = new Set<string>();
+        mapping.value = header.map((column, index) => {
+            const field = guessField(column, taken);
+            taken.add(field);
+
+            return { column, sample: sample[index] || '', field };
+        });
+    },
+);
 
 function createList(name: string) {
     listOptions.value.push(name);
@@ -168,11 +233,33 @@ function validateCsv(state: typeof csv.value): FormError[] {
     if (!state.file) {
         return [{ name: 'file', message: 'Choose a CSV file.' }];
     }
-    if (!mapping.value.some((row) => row.field === 'email')) {
+    if (mapping.value.filter((row) => row.field === 'email').length !== 1) {
         return [{ name: 'mapping', message: 'Map one column to Email.' }];
     }
 
     return [];
+}
+
+function startCsv() {
+    const list = props.lists.find((item) => item.name === csv.value.list);
+    starting.value = true;
+    router.post(
+        '/settings/imports/csv',
+        {
+            file: csv.value.file,
+            mapping: JSON.stringify(mapping.value.map((row) => row.field)),
+            update_existing: csv.value.updateExisting,
+            list_id: list ? list.id : null,
+            new_list: !list && csv.value.list ? csv.value.list : '',
+        },
+        {
+            forceFormData: true,
+            preserveScroll: true,
+            onError: (fieldErrors) => (errors.value = fieldErrors),
+            onSuccess: () => (open.value = false),
+            onFinish: () => (starting.value = false),
+        },
+    );
 }
 </script>
 
@@ -240,7 +327,9 @@ function validateCsv(state: typeof csv.value): FormError[] {
                         </template>
                         <template #started-cell="{ row }">
                             <div class="text-muted tabular-nums">{{ formatDateTime(row.original.started_at) }}</div>
-                            <div class="text-xs text-muted">{{ row.original.started_by.name }}</div>
+                            <div v-if="row.original.started_by" class="text-xs text-muted">
+                                {{ row.original.started_by.name }}
+                            </div>
                         </template>
                         <template #actions-cell="{ row }">
                             <div class="flex justify-end">
@@ -368,7 +457,7 @@ function validateCsv(state: typeof csv.value): FormError[] {
                 class="flex flex-col gap-5"
                 @submit="start"
             >
-                <UFormField name="file">
+                <UFormField name="file" :error="errors.file">
                     <UFileUpload
                         v-model="csv.file"
                         accept=".csv"
@@ -378,7 +467,7 @@ function validateCsv(state: typeof csv.value): FormError[] {
                     />
                 </UFormField>
 
-                <UFormField name="mapping">
+                <UFormField name="mapping" :error="errors.mapping">
                     <h3 class="text-sm font-medium text-highlighted">Map columns</h3>
                     <template v-if="csv.file">
                         <p class="text-xs text-muted">
@@ -386,8 +475,8 @@ function validateCsv(state: typeof csv.value): FormError[] {
                         </p>
                         <div class="mt-3 divide-y divide-default rounded-md border border-default">
                             <div
-                                v-for="row in mapping"
-                                :key="row.column"
+                                v-for="(row, index) in mapping"
+                                :key="index"
                                 class="grid grid-cols-1 gap-1.5 px-3 py-2 text-sm sm:grid-cols-[1fr_1fr_14rem] sm:items-center sm:gap-3"
                             >
                                 <span class="font-medium text-highlighted" translate="no">{{ row.column }}</span>
@@ -396,7 +485,7 @@ function validateCsv(state: typeof csv.value): FormError[] {
                                 </span>
                                 <USelect
                                     v-model="row.field"
-                                    :items="fieldOptions"
+                                    :items="fields"
                                     size="sm"
                                     class="w-full"
                                     :aria-label="`Field for ${row.column}`"
@@ -414,7 +503,12 @@ function validateCsv(state: typeof csv.value): FormError[] {
 
                 <div class="flex flex-col gap-3">
                     <UCheckbox v-model="csv.updateExisting" label="Update contacts that already exist" />
-                    <UFormField label="Add every imported contact to a static list" name="list" hint="Optional">
+                    <UFormField
+                        label="Add every imported contact to a static list"
+                        name="list_id"
+                        hint="Optional"
+                        :error="errors.list_id || errors.new_list"
+                    >
                         <UInputMenu
                             v-model="csv.list"
                             :items="listOptions"

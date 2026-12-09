@@ -11,7 +11,7 @@ import { formatDateTime, formatNumber, plural } from '@/lib/format';
 import { useServerTable } from '@/lib/serverTable';
 import type { Paginated, Tone } from '@/types';
 
-type Status = 'running' | 'completed' | 'completed_with_skips' | 'failed';
+type Status = 'running' | 'completed' | 'completed_with_skips' | 'failed' | 'canceled';
 
 interface Breakdown {
     type: string;
@@ -41,10 +41,11 @@ const props = defineProps<{
         source: 'hubspot' | 'sendy' | 'csv';
         name: string;
         status: Status;
-        started_by: { id: number; name: string };
+        started_by: { id: number; name: string } | null;
         started_at: string;
         finished_at: string | null;
         counts: { created: number; updated: number; skipped: number; suppressed: number };
+        error: string | null;
     };
     breakdown: Breakdown[];
     owners: Owner[];
@@ -53,14 +54,13 @@ const props = defineProps<{
     filters: { reason: string };
 }>();
 
-const toast = useToast();
-
 const sources = { hubspot: 'HubSpot', sendy: 'Sendy', csv: 'CSV file' };
 const statuses: Record<Status, { label: string; tone: Tone }> = {
     running: { label: 'Running', tone: 'info' },
     completed: { label: 'Completed', tone: 'ok' },
     completed_with_skips: { label: 'Completed with skips', tone: 'warn' },
     failed: { label: 'Failed', tone: 'danger' },
+    canceled: { label: 'Canceled', tone: 'neutral' },
 };
 
 const reason = ref(props.filters.reason);
@@ -94,14 +94,20 @@ const skippedColumns: TableColumn<Skipped>[] = [
     { accessorKey: 'record', header: 'Record' },
     { accessorKey: 'type', header: 'Type' },
     { accessorKey: 'reason', header: 'Reason' },
-    { accessorKey: 'source_id', header: `${sources[props.report.source]} ID` },
+    ...(props.report.source === 'csv'
+        ? []
+        : [{ accessorKey: 'source_id', header: `${sources[props.report.source]} ID` } as TableColumn<Skipped>]),
 ];
 
-const unmatched = props.owners.filter((owner) => owner.user === null);
+const summary = [
+    sources[props.report.source],
+    `started ${props.report.started_by ? `by ${props.report.started_by.name} ` : ''}on ${formatDateTime(props.report.started_at)}`,
+    props.report.finished_at && `finished ${formatDateTime(props.report.finished_at)}`,
+]
+    .filter(Boolean)
+    .join(', ');
 
-function download() {
-    toast.add({ title: 'Preparing the CSV', description: 'The download starts when it is ready.', color: 'neutral' });
-}
+const unmatched = props.owners.filter((owner) => owner.user === null);
 </script>
 
 <template>
@@ -112,11 +118,7 @@ function download() {
             <StatusBadge :tone="statuses[report.status].tone">{{ statuses[report.status].label }}</StatusBadge>
         </template>
         <template #meta>
-            <p class="mt-1 text-sm text-muted">
-                {{ sources[report.source] }}, started by {{ report.started_by.name }} on
-                {{ formatDateTime(report.started_at) }}
-                <template v-if="report.finished_at">, finished {{ formatDateTime(report.finished_at) }}</template>
-            </p>
+            <p class="mt-1 text-sm text-muted">{{ summary }}</p>
         </template>
         <template #actions>
             <UButton
@@ -125,10 +127,21 @@ function download() {
                 icon="i-lucide-download"
                 color="neutral"
                 variant="outline"
-                @click="download"
+                :to="`/settings/imports/${report.id}/skipped.csv`"
+                external
+                download
             />
         </template>
     </PageHeader>
+
+    <UAlert
+        v-if="report.error"
+        color="error"
+        variant="subtle"
+        icon="i-lucide-circle-alert"
+        title="The import stopped"
+        :description="report.error"
+    />
 
     <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Created" :value="formatNumber(report.counts.created)" />
