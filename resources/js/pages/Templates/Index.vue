@@ -16,7 +16,7 @@ interface Template {
     has_text_part: boolean;
     campaigns_count: number;
     updated_at: string;
-    updated_by: { id: number; name: string };
+    updated_by: { id: number; name: string } | null;
 }
 
 const props = defineProps<{
@@ -24,7 +24,6 @@ const props = defineProps<{
     templates: Template[];
 }>();
 
-const toast = useToast();
 const confirm = useConfirm();
 
 const search = ref(props.filters.search);
@@ -70,7 +69,7 @@ async function destroy(template: Template) {
         color: 'error',
     });
     if (ok) {
-        toast.add({ title: 'Template deleted', description: template.name });
+        router.delete(`/templates/${template.id}`, { preserveScroll: true });
     }
 }
 
@@ -82,7 +81,7 @@ function actions(template: Template): DropdownMenuItem[] {
         {
             label: 'Duplicate',
             icon: 'i-lucide-copy',
-            onSelect: () => toast.add({ title: 'Template duplicated', description: `Copy of ${template.name}` }),
+            onSelect: () => router.post(`/templates/${template.id}/duplicate`),
         },
         {
             label: 'Delete',
@@ -103,7 +102,7 @@ function actions(template: Template): DropdownMenuItem[] {
 
     <PageHeader title="Templates">
         <template #actions>
-            <UButton label="New template" icon="i-lucide-plus" to="/templates/7/edit" />
+            <UButton label="New template" icon="i-lucide-plus" to="/templates/create" />
         </template>
     </PageHeader>
 
@@ -143,7 +142,9 @@ function actions(template: Template): DropdownMenuItem[] {
                 </template>
                 <template #updated_at-cell="{ row }">
                     <div class="tabular-nums">{{ formatDateTime(row.original.updated_at) }}</div>
-                    <div class="text-xs text-muted">{{ row.original.updated_by.name }}</div>
+                    <div v-if="row.original.updated_by" class="text-xs text-muted">
+                        {{ row.original.updated_by.name }}
+                    </div>
                 </template>
                 <template #actions-cell="{ row }">
                     <div class="flex justify-end">
@@ -176,7 +177,7 @@ function actions(template: Template): DropdownMenuItem[] {
                     </div>
                     <div v-else class="flex flex-col items-center gap-3 py-6">
                         <p class="text-sm text-muted">No templates yet. Campaigns need one before they can send.</p>
-                        <UButton label="New template" icon="i-lucide-plus" size="sm" to="/templates/7/edit" />
+                        <UButton label="New template" icon="i-lucide-plus" size="sm" to="/templates/create" />
                     </div>
                 </template>
             </UTable>

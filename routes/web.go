@@ -30,6 +30,9 @@ import (
 	"app/handlers/signatures"
 	"app/handlers/tags"
 	"app/handlers/taskcompletions"
+	"app/handlers/templateduplicates"
+	"app/handlers/templates"
+	"app/handlers/templatetests"
 	"app/handlers/tokens"
 	"app/handlers/userdeactivations"
 	"app/handlers/userpasswordresets"
@@ -92,6 +95,19 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Update: segments.Update,
 		})
 		route.Singleton("segment-preview", routing.Singleton{Store: segmentpreviews.Store})
+
+		route.Resource("templates", routing.Resource{
+			Index:   templates.Index,
+			Create:  templates.Create,
+			Store:   templates.Store,
+			Edit:    templates.Edit,
+			Update:  templates.Update,
+			Destroy: templates.Destroy,
+		})
+		route.Prefix("/templates/{template}").Name("templates.").Singleton("duplicate", routing.Singleton{
+			Store: templateduplicates.Store,
+		})
+		route.Singleton("template-test", routing.Singleton{Store: templatetests.Store})
 
 		route.Singleton("account", routing.Singleton{Show: account.Show, Update: account.Update})
 		route.Prefix("/account").Name("account.").Group(func(route *routing.Router) {
@@ -175,8 +191,6 @@ var MockupPages = map[string]string{
 	"/campaigns":                              "Campaigns/Index",
 	"/campaigns/{campaign}":                   "Campaigns/Show",
 	"/campaigns/{campaign}/edit":              "Campaigns/Edit",
-	"/templates":                              "Templates/Index",
-	"/templates/{template}/edit":              "Templates/Edit",
 	"/suppressions":                           "Suppressions/Index",
 	"/suppressions/{suppression}":             "Suppressions/Show",
 	"/settings/email-sending":                 "Settings/EmailSending",

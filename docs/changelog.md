@@ -46,6 +46,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Static lists and segments run on real data. People create static lists and add contacts by pasting email addresses, which creates any contact that doesn't exist yet, or from the contact list and contact page. Each list keeps a history of who joined and left, and shows its size over time.
 - Segment rules match contacts by their fields, tags and custom fields, with a live count and sample while you edit. Segment members refresh every hour and whenever the rules are saved.
 - Admins, managers and a list's owner can change a list. Members only change the lists they own.
+- Email templates save for real, with HTML and plain-text parts, merge fields for contact, company and custom fields, a preview filled from a real contact, duplicating, and test sends. A merge field that doesn't exist is rejected when you save.
 
 ### Changed
 

@@ -20,4 +20,5 @@ var All = []db.Migration{
 	{Name: "2026_12_09_000004_create_invites_table", Run: createInvitesTable},
 	{Name: "2026_12_09_000005_add_sending_preferences_to_users_table", Run: addSendingPreferencesToUsersTable},
 	{Name: "2026_12_09_000006_create_lists_tables", Run: createListsTables},
+	{Name: "2026_12_09_000007_create_templates_table", Run: createTemplatesTable},
 }

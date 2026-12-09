@@ -15,21 +15,19 @@ interface MergeField {
 
 const props = defineProps<{
     template: {
-        id: number;
+        id: number | null;
         name: string;
         subject: string;
         html: string;
         text: string;
         campaigns_count: number;
         active_campaigns: { id: number; name: string; status: string }[];
-        updated_at: string;
-        updated_by: { id: number; name: string };
+        updated_at: string | null;
+        updated_by: { id: number; name: string } | null;
     };
     testRecipients: string[];
     mergeFields: MergeField[];
 }>();
-
-const toast = useToast();
 
 const form = ref({
     name: props.template.name,
@@ -44,6 +42,9 @@ const testOpen = ref(false);
 const testRecipients = ref([...props.testRecipients]);
 
 const saved = ref(JSON.stringify(form.value));
+const errors = ref<Record<string, string>>({});
+const saving = ref(false);
+const sendingTest = ref(false);
 const dirty = computed(() => JSON.stringify(form.value) !== saved.value);
 
 const sampleName = computed(() =>
@@ -76,8 +77,22 @@ function validateTest(): FormError[] {
 }
 
 function save() {
-    saved.value = JSON.stringify(form.value);
-    toast.add({ title: 'Template saved', icon: 'i-lucide-check' });
+    const options = {
+        preserveScroll: true,
+        onStart: () => (saving.value = true),
+        onFinish: () => (saving.value = false),
+        onSuccess: () => {
+            errors.value = {};
+            saved.value = JSON.stringify(form.value);
+        },
+        onError: (response: Record<string, string>) => (errors.value = response),
+    };
+
+    if (props.template.id) {
+        router.patch(`/templates/${props.template.id}`, form.value, options);
+    } else {
+        router.post('/templates', form.value, options);
+    }
 }
 
 function discardChanges() {
@@ -91,12 +106,28 @@ function discardChanges() {
 }
 
 function sendTest() {
-    testOpen.value = false;
-    toast.add({
-        title: 'Test sent',
-        description: `Sent to ${plural(testRecipients.value.length, 'address', 'addresses')}.`,
-    });
+    router.post(
+        '/template-test',
+        { recipients: testRecipients.value, subject: form.value.subject, html: form.value.html, text: form.value.text },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => (sendingTest.value = true),
+            onFinish: () => (sendingTest.value = false),
+            onSuccess: () => (testOpen.value = false),
+            onError: (response) => (errors.value = response),
+        },
+    );
 }
+
+const testError = computed(() => {
+    const key = Object.keys(errors.value).find((name) => name.startsWith('recipients'));
+    if (!key) {
+        return undefined;
+    }
+
+    return errors.value[key];
+});
 
 function warnBeforeUnload(event: BeforeUnloadEvent) {
     if (dirty.value) {
@@ -108,8 +139,8 @@ let removeRouterGuard: () => void;
 
 onMounted(() => {
     window.addEventListener('beforeunload', warnBeforeUnload);
-    removeRouterGuard = router.on('before', () => {
-        if (dirty.value) {
+    removeRouterGuard = router.on('before', (event) => {
+        if (event.detail.visit.method === 'get' && dirty.value) {
             return window.confirm('You have unsaved changes. Leave without saving?');
         }
     });
@@ -196,16 +227,17 @@ async function insert(key: string) {
 </script>
 
 <template>
-    <Head :title="`Edit ${template.name}`" />
+    <Head :title="template.id ? `Edit ${template.name}` : 'New template'" />
 
     <PageHeader :title="form.name" :back="{ href: '/templates', label: 'Templates' }">
         <template #badges>
             <UBadge v-if="dirty" label="Unsaved changes" color="warning" variant="subtle" size="sm" />
         </template>
         <template #meta>
-            <p class="mt-1 text-sm text-muted">
+            <p v-if="template.updated_at" class="mt-1 text-sm text-muted">
                 Used by {{ plural(template.campaigns_count, 'campaign') }}. Last saved
-                {{ formatDateTime(template.updated_at) }} by {{ template.updated_by.name }}.
+                {{ formatDateTime(template.updated_at)
+                }}<template v-if="template.updated_by"> by {{ template.updated_by.name }}</template>.
             </p>
         </template>
         <template #actions>
@@ -228,7 +260,7 @@ async function insert(key: string) {
                 form="template-form"
                 label="Save template"
                 icon="i-lucide-check"
-                loading-auto
+                :loading="saving"
                 :disabled="!dirty"
             />
         </template>
@@ -254,10 +286,10 @@ async function insert(key: string) {
         class="grid grid-cols-1 gap-4 md:grid-cols-2"
         @submit="save"
     >
-        <UFormField label="Template name" name="name">
+        <UFormField label="Template name" name="name" :error="errors.name">
             <UInput v-model="form.name" class="w-full" />
         </UFormField>
-        <UFormField label="Default subject" name="subject">
+        <UFormField label="Default subject" name="subject" :error="errors.subject">
             <UInput v-model="form.subject" class="w-full" />
         </UFormField>
     </UForm>
@@ -275,6 +307,8 @@ async function insert(key: string) {
             </ul>
         </template>
     </UAlert>
+
+    <UAlert v-if="errors.html" color="error" variant="subtle" icon="i-lucide-circle-x" :title="errors.html" />
 
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <section
@@ -340,7 +374,12 @@ async function insert(key: string) {
                 @submit="sendTest"
             >
                 <div class="flex flex-col gap-4">
-                    <UFormField label="Send to" name="recipients" help="Press Enter or comma after each address.">
+                    <UFormField
+                        label="Send to"
+                        name="recipients"
+                        help="Press Enter or comma after each address."
+                        :error="testError"
+                    >
                         <UInputTags
                             v-model="testRecipients"
                             placeholder="name@example.com"
@@ -357,7 +396,13 @@ async function insert(key: string) {
         </template>
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="testOpen = false" />
-            <UButton type="submit" form="template-test-form" label="Send test" icon="i-lucide-send" loading-auto />
+            <UButton
+                type="submit"
+                form="template-test-form"
+                label="Send test"
+                icon="i-lucide-send"
+                :loading="sendingTest"
+            />
         </template>
     </UModal>
 </template>

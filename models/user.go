@@ -27,22 +27,23 @@ const (
 )
 
 type User struct {
-	ID              int64             `json:"id"`
-	Name            string            `json:"name"`
-	Email           string            `json:"email"`
-	EmailVerifiedAt *time.Time        `json:"email_verified_at"`
-	Password        string            `json:"-"`
-	Role            Role              `json:"role" db:",default"`
-	Status          UserStatus        `json:"status" db:",default"`
-	Timezone        string            `json:"timezone" db:",default"`
-	RememberToken   *string           `json:"-"`
-	ManagerID       *int64            `json:"manager_id"`
-	Team            *string           `json:"team"`
-	LastActiveAt    *time.Time        `json:"last_active_at"`
-	Signature       string            `json:"-" db:",default"`
-	BusinessDays    db.JSON[[]string] `json:"-" db:",default"`
-	BusinessStart   string            `json:"-" db:",default"`
-	BusinessEnd     string            `json:"-" db:",default"`
+	ID              int64              `json:"id"`
+	Name            string             `json:"name"`
+	Email           string             `json:"email"`
+	EmailVerifiedAt *time.Time         `json:"email_verified_at"`
+	Password        string             `json:"-"`
+	Role            Role               `json:"role" db:",default"`
+	Status          UserStatus         `json:"status" db:",default"`
+	Timezone        string             `json:"timezone" db:",default"`
+	RememberToken   *string            `json:"-"`
+	ManagerID       *int64             `json:"manager_id"`
+	Team            *string            `json:"team"`
+	LastActiveAt    *time.Time         `json:"last_active_at"`
+	Signature       string             `json:"-" db:",default"`
+	BusinessDays    db.JSON[[]string]  `json:"-" db:",default"`
+	BusinessStart   string             `json:"-" db:",default"`
+	BusinessEnd     string             `json:"-" db:",default"`
+	TestRecipients  *db.JSON[[]string] `json:"-"`
 
 	OwnedContacts      []Contact `json:"-" model:"has_many,foreign_key=owner_id"`
 	OwnedContactsCount *int      `json:"-" model:"count"`

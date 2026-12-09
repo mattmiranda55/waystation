@@ -365,3 +365,8 @@ func sameID(a, b *int64) bool {
 
 	return *a == *b
 }
+
+// Invalid reports a validation error on one field, for handlers that check input after r.Validate.
+func Invalid(field, message string) error {
+	return invalid(field, message)
+}
