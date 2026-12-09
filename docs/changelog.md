@@ -61,6 +61,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Admins add incoming webhook sources in Settings, Webhooks. Each gets a URL and signing secret. Senders post `{"events": [{"type", "email", "detail"}]}` signed with `Waystation-Signature: t=<unix>,v1=<hex HMAC-SHA256 of "t.body">`. Mandrill posts are detected and checked against the sender's signing key. Reported hard bounces, complaints and unsubscribes are suppressed under the source's name, and the suppression list filters by source.
 - Outgoing endpoints get `suppression.added`, `suppression.removed` and `subscription.changed`, signed the same way with the endpoint's secret. Failed deliveries retry five times over about nine hours. The endpoint page lists deliveries with their request and response, and can resend one, send a test event, rotate the secret or stop sending.
 - Every TLS connection, including the proxy in front of Waystation, offers ML-KEM first and falls back to classical key exchange only when the other side can't do ML-KEM. Stored data stays AES-256-GCM only.
+- Sample Nginx, Apache and Caddy configs in `deploy/` serve Waystation and Reverb on one hostname with ML-KEM preferred. Waystation now trusts forwarded headers from a proxy on the same server, so links in emails use `https://`.
 
 ### Changed
 

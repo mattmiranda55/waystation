@@ -59,11 +59,12 @@ Docker is optional. The primary install path is the binary itself, so it fits ho
 3. Run migrations with the binary's migrate command.
 4. Create the first admin with the binary's CLI command *(proposed)*.
 5. Run the web process and the queue worker as two systemd services.
-6. Put Apache or Nginx in front as a reverse proxy for TLS, set up as described in Encryption below.
+6. Put Nginx, Apache or Caddy in front as a reverse proxy for TLS. Sample configs are in `deploy/`: `nginx.conf`, `apache.conf` and `Caddyfile`. Each forwards to Waystation on port 8000 and Reverb on 8080, on the same server. Waystation trusts `X-Forwarded-*` headers only from `127.0.0.1` and `::1`.
+7. For Reverb behind the proxy, set `REVERB_SERVER_HOST=127.0.0.1`, `REVERB_SERVER_PORT=8080`, `REVERB_HOST` to the public hostname, `REVERB_PORT=443` and `REVERB_SCHEME=https`.
 
 **Behind existing Apache servers (e.g. 4 load-balanced PHP boxes)**
 - Run the binary on each server as a systemd service on a local port (e.g. 8080).
-- Add an Apache vhost with `mod_proxy` / `mod_proxy_http`: `ProxyPass / http://127.0.0.1:8080/`. Existing PHP vhosts are untouched.
+- Add an Apache vhost based on `deploy/apache.conf`. Existing PHP vhosts are untouched.
 - The load balancer routes the CRM hostname to all four, as with any other site.
 - Requires MySQL or Postgres; SQLite is not supported for multi-server installs.
 - Shared state lives outside the servers: one MySQL/Postgres database, plus Redis or SQS for queues. Sessions, cache, locks, queues and durable workflow state must use these shared stores, never local disk or memory.
@@ -79,7 +80,7 @@ Waystation stays ahead on post-quantum encryption without breaking clients and t
 
 - **Symmetric encryption** uses AES-256 only. `APP_CIPHER` is pinned to `AES-256-GCM`. The AES-128 ciphers the framework also offers are not allowed.
 - **Hashes and MACs** use SHA-256 or stronger: API tokens are stored as SHA-256, signed URLs use HMAC-SHA256, and passwords use bcrypt. Laravel's cookie name prefix uses HMAC-SHA1, which only tags the cookie name and protects nothing.
-- **TLS** at the proxy in front of Waystation offers X25519MLKEM768 first, with X25519 as the fallback. One hostname serves the app, webhooks and email links:
+- **TLS** at the proxy in front of Waystation offers X25519MLKEM768 first, with X25519 as the fallback. One hostname serves the app, webhooks and email links. The samples in `deploy/` are set up this way:
   - Nginx with OpenSSL 3.5 or later: `ssl_protocols TLSv1.2 TLSv1.3;` and `ssl_ecdh_curve X25519MLKEM768:X25519;`
   - Apache with OpenSSL 3.5 or later: `SSLProtocol -all +TLSv1.2 +TLSv1.3` and `SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519`
   - Caddy offers X25519MLKEM768 first by default.
