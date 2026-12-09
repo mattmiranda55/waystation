@@ -74,6 +74,16 @@ type ImportOptions struct {
 	Port           int      `json:"port,omitempty"`
 	Database       string   `json:"database,omitempty"`
 	Username       string   `json:"username,omitempty"`
+	// Properties are the HubSpot custom properties the import brings in as custom fields.
+	Properties []ImportProperty `json:"properties,omitempty"`
+}
+
+type ImportProperty struct {
+	Entity CustomFieldEntity `json:"entity"`
+	Name   string            `json:"name"`
+	Key    string            `json:"key"`
+	// Labels maps option values to the labels the dropdown field stores.
+	Labels map[string]string `json:"labels,omitempty"`
 }
 
 // ImportCursor is where the next step picks up.
@@ -93,6 +103,7 @@ type ImportTally struct {
 
 // ImportOwner pairs a record owner in the source system with the Waystation user of the same email.
 type ImportOwner struct {
+	SourceID    string `json:"source_id"`
 	SourceEmail string `json:"source_email"`
 	UserID      *int64 `json:"user_id"`
 	Contacts    int    `json:"contacts"`

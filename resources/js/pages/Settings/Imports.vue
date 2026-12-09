@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { FormDataConvertible } from '@inertiajs/core';
 import type { FormError, TableColumn } from '@nuxt/ui';
 import { Head, router } from '@inertiajs/vue3';
 import { computed, onUnmounted, ref, watch } from 'vue';
@@ -93,6 +94,10 @@ function openImport() {
 function start() {
     if (source.value === 'csv') {
         startCsv();
+        return;
+    }
+    if (source.value === 'hubspot') {
+        post('/settings/imports/hubspot', hubspot.value);
         return;
     }
 
@@ -238,6 +243,16 @@ function validateCsv(state: typeof csv.value): FormError[] {
     }
 
     return [];
+}
+
+function post(url: string, data: Record<string, unknown>) {
+    starting.value = true;
+    router.post(url, data as Record<string, FormDataConvertible>, {
+        preserveScroll: true,
+        onError: (fieldErrors) => (errors.value = fieldErrors),
+        onSuccess: () => (open.value = false),
+        onFinish: () => (starting.value = false),
+    });
 }
 
 function startCsv() {
@@ -389,6 +404,7 @@ function startCsv() {
                 <UFormField
                     label="Private app access token"
                     name="token"
+                    :error="errors.token"
                     help="Create a private app in HubSpot with read access to CRM objects, lists and owners."
                     required
                 >
@@ -402,7 +418,7 @@ function startCsv() {
                         :ui="{ base: 'font-mono' }"
                     />
                 </UFormField>
-                <UFormField label="What to import" name="parts">
+                <UFormField label="What to import" name="parts" :error="errors.parts">
                     <UCheckboxGroup
                         v-model="hubspot.parts"
                         :items="hubspotOptions"

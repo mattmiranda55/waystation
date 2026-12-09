@@ -215,6 +215,7 @@ func (run *importRun) save(ctx context.Context) error {
 		WhereEq("status", models.ImportRunning).
 		Update(ctx, db.Values{
 			"cursor":     db.NewJSON(run.cursor),
+			"options":    imp.Options,
 			"progress":   imp.Progress,
 			"created":    imp.Created,
 			"updated":    imp.Updated,
@@ -593,10 +594,6 @@ func groupDigits(n int) string {
 	}
 
 	return text
-}
-
-func (run *importRun) hubspotStep(ctx context.Context) (bool, error) {
-	return false, &ImportProblem{"HubSpot imports aren't available yet."}
 }
 
 func (run *importRun) sendyStep(ctx context.Context) (bool, error) {

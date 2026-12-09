@@ -3,6 +3,7 @@ package routes
 import (
 	"app/handlers/companyexports"
 	"app/handlers/contactexports"
+	"app/handlers/hubspotimports"
 	"app/handlers/listexports"
 	"app/handlers/recipientexports"
 	"app/handlers/suppressionexports"
@@ -229,6 +230,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				// Imports have no size cap; files stream to storage and import in steps.
 				route.Prefix("/imports").Name("imports.").Limits(web.Limits{Uploads: web.NoLimit}).Group(func(route *routing.Router) {
 					route.Singleton("csv", routing.Singleton{Store: csvimports.Store})
+					route.Singleton("hubspot", routing.Singleton{Store: hubspotimports.Store})
 					route.Prefix("/{import}").Group(func(route *routing.Router) {
 						route.Singleton("cancellation", routing.Singleton{Store: importcancellations.Store})
 						route.Get("/skipped.csv", importskips.Index).Name("skipped")

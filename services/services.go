@@ -31,6 +31,9 @@ type Services struct {
 
 	// HTTP makes outbound requests, such as webhook deliveries and SNS certificate fetches.
 	HTTP *http.Client
+
+	// HubSpotURL is where HubSpot imports call the HubSpot API. Tests point it at a local server.
+	HubSpotURL string
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -41,6 +44,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		LookupTXT:      net.DefaultResolver.LookupTXT,
 		SESTopicARN:    env.String("SES_SNS_TOPIC_ARN", ""),
 		HTTP:           outbound.Client(),
+		HubSpotURL:     "https://api.hubapi.com",
 	}
 }
 
