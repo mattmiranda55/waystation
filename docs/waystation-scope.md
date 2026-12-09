@@ -75,7 +75,7 @@ Docker is optional. The primary install path is the binary itself, so it fits ho
 
 ### Encryption
 
-All encryption must be post-quantum. In practice:
+All encryption Waystation controls must be post-quantum: data stored in the database, and traffic between the browser and Waystation. Third parties that don't support post-quantum yet are the exception, so integrations with them keep working. In practice:
 
 - **Symmetric encryption** uses AES-256 only. `APP_CIPHER` is pinned to `AES-256-GCM`. The AES-128 ciphers the framework also offers are not allowed.
 - **Hashes and MACs** use SHA-256 or stronger: API tokens are stored as SHA-256, signed URLs use HMAC-SHA256, and passwords use bcrypt. Laravel's cookie name prefix uses HMAC-SHA1, which only tags the cookie name and protects nothing.
@@ -85,8 +85,8 @@ All encryption must be post-quantum. In practice:
   - Caddy offers X25519MLKEM768 by default. Restrict `curves` to `x25519mlkem768` to drop the fallback.
 - **Reverb** terminates TLS at the same proxy. Don't set Reverb's own certificate, because the framework's Reverb TLS allows TLS 1.2 and classical curves.
 - **Database and Redis** connections that leave the server use TLS 1.3 with ML-KEM, which needs OpenSSL 3.5 or later on the database side.
+- **Third parties**: calls to AWS, webhook receivers and other outside services offer ML-KEM first and fall back to classical key exchange (TLS 1.2 or later) when the other side doesn't support it. Third-party signatures are checked as the third party sends them: SNS uses RSA with SHA-256, and Mandrill uses HMAC-SHA1.
 - **Signatures**: Waystation signs nothing with public keys today. API tokens are opaque. Anything added later that needs a public-key signature (OAuth tokens, signed webhooks to third parties) uses ML-DSA.
-- **Outbound calls to AWS** for sending domains go through a client that only offers TLS 1.3 with X25519MLKEM768. If an SES endpoint doesn't support ML-KEM, the call fails instead of falling back.
 - **Certificates** are a gap: public CAs don't issue ML-DSA certificates yet, so certificate signatures stay RSA or ECDSA until they do.
 - **DKIM** is a gap too: there's no ML-DSA DKIM standard, and SES signs with RSA 2048.
 

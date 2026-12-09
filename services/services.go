@@ -12,7 +12,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 
-	"app/support/pqtls"
+	"app/support/outbound"
 )
 
 type Services struct {
@@ -40,14 +40,14 @@ func New(env *config.Env, app *laravel.App) Services {
 		SES:            sesv2.NewFromConfig(awsConfig(env)),
 		LookupTXT:      net.DefaultResolver.LookupTXT,
 		SESTopicARN:    env.String("SES_SNS_TOPIC_ARN", ""),
-		HTTP:           pqtls.Client(),
+		HTTP:           outbound.Client(),
 	}
 }
 
 func awsConfig(env *config.Env) aws.Config {
 	options := []func(*awsconfig.LoadOptions) error{
 		awsconfig.WithRegion(env.Require("AWS_DEFAULT_REGION")),
-		awsconfig.WithHTTPClient(pqtls.Client()),
+		awsconfig.WithHTTPClient(outbound.Client()),
 	}
 	if key := env.String("AWS_ACCESS_KEY_ID", ""); key != "" {
 		options = append(options, awsconfig.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(
