@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
@@ -12,7 +12,7 @@ interface AudienceList {
     id: number;
     name: string;
     kind: 'static' | 'segment';
-    description: string;
+    description: string | null;
     member_count: number;
     change_30d: number;
     trend: number[];
@@ -28,8 +28,16 @@ const sorting = ref([{ id: 'member_count', desc: true }]);
 
 const tabs = computed(() => [
     { label: 'All', value: 'all', badge: props.lists.length },
-    { label: 'Static lists', value: 'static', badge: props.lists.filter((list) => list.kind === 'static').length },
-    { label: 'Segments', value: 'segment', badge: props.lists.filter((list) => list.kind === 'segment').length },
+    {
+        label: 'Static lists',
+        value: 'static',
+        badge: props.lists.filter((list) => list.kind === 'static').length,
+    },
+    {
+        label: 'Segments',
+        value: 'segment',
+        badge: props.lists.filter((list) => list.kind === 'segment').length,
+    },
 ]);
 
 const rows = computed(() =>
@@ -74,19 +82,11 @@ function trendSummary(trend: number[]) {
     return 'Flat over 12 weeks';
 }
 
-const toast = useToast();
-
 const newListOpen = ref(false);
-const newList = ref({ name: '' });
-
-function validateList(state: typeof newList.value) {
-    return state.name.trim() ? [] : [{ name: 'name', message: 'Enter a name for the list.' }];
-}
+const newList = useForm({ name: '' });
 
 function createList() {
-    toast.add({ title: `Created ${newList.value.name}`, icon: 'i-lucide-check', color: 'success' });
-    newListOpen.value = false;
-    newList.value = { name: '' };
+    newList.post('/lists', { onSuccess: () => newList.reset() });
 }
 </script>
 
@@ -105,7 +105,7 @@ function createList() {
                 variant="outline"
                 @click="newListOpen = true"
             />
-            <UButton label="New segment" icon="i-lucide-filter" to="/segments/new/edit" />
+            <UButton label="New segment" icon="i-lucide-filter" to="/segments/create" />
         </template>
     </PageHeader>
 
@@ -132,7 +132,9 @@ function createList() {
                     <Link :href="href(row.original)" class="font-medium text-highlighted hover:underline">
                         {{ row.original.name }}
                     </Link>
-                    <p class="max-w-md truncate text-xs text-muted">{{ row.original.description }}</p>
+                    <p v-if="row.original.description" class="max-w-md truncate text-xs text-muted">
+                        {{ row.original.description }}
+                    </p>
                 </template>
                 <template #kind-cell="{ row }">
                     <StatusBadge :tone="row.original.kind === 'static' ? 'neutral' : 'accent'">
@@ -190,7 +192,7 @@ function createList() {
                     </div>
                     <div v-else-if="tab === 'segment'" class="flex flex-col items-center gap-3">
                         <p class="text-sm text-muted">No segments yet.</p>
-                        <UButton label="New segment" icon="i-lucide-filter" size="sm" to="/segments/new/edit" />
+                        <UButton label="New segment" icon="i-lucide-filter" size="sm" to="/segments/create" />
                     </div>
                     <div v-else class="flex flex-col items-center gap-3">
                         <p class="text-sm text-muted">No static lists yet.</p>
@@ -203,8 +205,8 @@ function createList() {
 
     <UModal v-model:open="newListOpen" title="New static list" :ui="{ footer: 'justify-end' }">
         <template #body>
-            <UForm id="new-list" :state="newList" :validate="validateList" @submit="createList">
-                <UFormField label="Name" name="name" required>
+            <form id="new-list" @submit.prevent="createList">
+                <UFormField label="Name" name="name" :error="newList.errors.name" required>
                     <UInput
                         v-model="newList.name"
                         name="name"
@@ -214,11 +216,11 @@ function createList() {
                         autofocus
                     />
                 </UFormField>
-            </UForm>
+            </form>
         </template>
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="newListOpen = false" />
-            <UButton type="submit" form="new-list" label="Create list" />
+            <UButton type="submit" form="new-list" label="Create list" :loading="newList.processing" />
         </template>
     </UModal>
 </template>

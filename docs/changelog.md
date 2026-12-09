@@ -43,6 +43,9 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Admins can rename and delete tags. Renaming a tag to an existing name merges the two.
 - The Account page saves your profile, password, email signature and business hours, creates and revokes API tokens, and lists apps connected through OAuth
 - Sign out on all devices ends your sessions in every browser
+- Static lists and segments run on real data. People create static lists and add contacts by pasting email addresses, which creates any contact that doesn't exist yet, or from the contact list and contact page. Each list keeps a history of who joined and left, and shows its size over time.
+- Segment rules match contacts by their fields, tags and custom fields, with a live count and sample while you edit. Segment members refresh every hour and whenever the rules are saved.
+- Admins, managers and a list's owner can change a list. Members only change the lists they own.
 
 ### Changed
 

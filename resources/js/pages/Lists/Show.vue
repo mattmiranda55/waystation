@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
@@ -26,7 +26,7 @@ interface Member {
 
 interface MembershipEvent {
     id: number;
-    contact: { id: number; name: string; email: string };
+    contact: { id: number | null; name: string; email: string };
     action: 'joined' | 'left';
     via: string;
     user: { id: number; name: string } | null;
@@ -38,13 +38,18 @@ const props = defineProps<{
     list: {
         id: number;
         name: string;
-        description: string;
+        description: string | null;
         member_count: number;
         owner: { id: number; name: string };
         created_at: string;
         used_by: { id: number; name: string; status: string }[];
     };
-    stats: { joined_30d: number; left_30d: number; suppressed: number; growth: { label: string; count: number }[] };
+    stats: {
+        joined_30d: number;
+        left_30d: number;
+        suppressed: number;
+        growth: { label: string; count: number }[];
+    };
     members: Paginated & { data: Member[] };
     history: MembershipEvent[];
     exportColumns: ExportColumn[];
@@ -101,30 +106,37 @@ async function removeSelected() {
     if (!confirmed) {
         return;
     }
-    rowSelection.value = {};
-    toast.add({
-        title: `Removed ${plural(count, 'contact')} from ${props.list.name}`,
-        icon: 'i-lucide-check',
-        color: 'success',
+    router.delete(`/lists/${props.list.id}/members`, {
+        data: { contacts: selectedIds.value },
+        preserveScroll: true,
+        onSuccess: () => (rowSelection.value = {}),
+        onError: (errors) => toast.add({ title: Object.values(errors)[0], color: 'error' }),
     });
 }
 
 const addOpen = ref(false);
-const addEmails = ref('');
-const addCount = computed(() => addEmails.value.split(/[\s,;]+/).filter((line) => line.includes('@')).length);
+const addForm = useForm({ emails: '' });
+const addEmails = computed(() => addForm.emails.split(/[\s,;]+/).filter((line) => line !== ''));
+const addCount = computed(() => addEmails.value.length);
+const addError = computed(() => {
+    const key = Object.keys(addForm.errors).find((name) => name.startsWith('emails'));
+    if (!key) {
+        return undefined;
+    }
 
-function validateAdd() {
-    return addCount.value ? [] : [{ name: 'emails', message: 'Enter at least one email address.' }];
-}
+    return addForm.errors[key as 'emails'];
+});
 
 function addContacts() {
-    toast.add({
-        title: `Added ${plural(addCount.value, 'contact')} to ${props.list.name}`,
-        icon: 'i-lucide-check',
-        color: 'success',
-    });
-    addOpen.value = false;
-    addEmails.value = '';
+    addForm
+        .transform(() => ({ emails: addEmails.value }))
+        .post(`/lists/${props.list.id}/members`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                addOpen.value = false;
+                addForm.reset();
+            },
+        });
 }
 </script>
 
@@ -328,16 +340,20 @@ function addContacts() {
                     </span>
                     <div class="min-w-0 flex-1">
                         <Link
+                            v-if="event.contact.id"
                             :href="`/contacts/${event.contact.id}`"
                             class="font-medium text-highlighted hover:underline"
                         >
                             {{ event.contact.name }}
                         </Link>
+                        <span v-else class="font-medium text-highlighted">{{ event.contact.name }}</span>
                         {{ event.action === 'joined' ? 'joined' : 'left' }}
                         <span class="text-muted">
                             · {{ event.via }}<template v-if="event.user"> by {{ event.user.name }}</template>
                         </span>
-                        <div class="font-mono text-xs text-muted" translate="no">{{ event.contact.email }}</div>
+                        <div class="font-mono text-xs text-muted" translate="no">
+                            {{ event.contact.email }}
+                        </div>
                     </div>
                     <time :datetime="event.at" class="shrink-0 text-xs text-muted tabular-nums">
                         {{ formatDateTime(event.at) }}
@@ -358,16 +374,15 @@ function addContacts() {
 
     <UModal v-model:open="addOpen" title="Add contacts to this list" :ui="{ footer: 'justify-end' }">
         <template #body>
-            <UForm
-                id="add-contacts"
-                :state="{ emails: addEmails }"
-                :validate="validateAdd"
-                class="flex flex-col gap-4"
-                @submit="addContacts"
-            >
-                <UFormField label="Email addresses" name="emails" :hint="plural(addCount, 'address', 'addresses')">
+            <form id="add-contacts" class="flex flex-col gap-4" @submit.prevent="addContacts">
+                <UFormField
+                    label="Email addresses"
+                    name="emails"
+                    :hint="plural(addCount, 'address', 'addresses')"
+                    :error="addError"
+                >
                     <UTextarea
-                        v-model="addEmails"
+                        v-model="addForm.emails"
                         name="emails"
                         :rows="6"
                         placeholder="One per line, or separated by commas…"
@@ -384,13 +399,14 @@ function addContacts() {
                     variant="link"
                     class="self-start px-0"
                 />
-            </UForm>
+            </form>
         </template>
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="addOpen = false" />
             <UButton
                 type="submit"
                 form="add-contacts"
+                :loading="addForm.processing"
                 :label="addCount ? `Add ${plural(addCount, 'contact')}` : 'Add contacts'"
             />
         </template>

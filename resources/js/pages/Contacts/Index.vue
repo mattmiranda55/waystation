@@ -66,7 +66,12 @@ const { page, perPage, sorting, rowSelection, selectedIds, getRowId } = useServe
     perPage: props.contacts.per_page,
     sort: props.filters.sort,
     search,
-    filters: { stage, owners: selectedOwners, tags: selectedTags, companies: selectedCompanies },
+    filters: {
+        stage,
+        owners: selectedOwners,
+        tags: selectedTags,
+        companies: selectedCompanies,
+    },
 });
 
 const filtered = computed(
@@ -103,16 +108,25 @@ const exportOpen = ref(false);
 const listOpen = ref(false);
 const targetList = ref<number>();
 
+const addingToList = ref(false);
+
 function addToList() {
-    const list = props.lists.find((item) => item.id === targetList.value);
-    toast.add({
-        title: `Added ${plural(selectedIds.value.length, 'contact')} to ${list ? list.name : 'the list'}`,
-        icon: 'i-lucide-check',
-        color: 'success',
-    });
-    listOpen.value = false;
-    rowSelection.value = {};
-    targetList.value = undefined;
+    router.post(
+        `/lists/${targetList.value}/members`,
+        { contacts: selectedIds.value },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => (addingToList.value = true),
+            onFinish: () => (addingToList.value = false),
+            onSuccess: () => {
+                listOpen.value = false;
+                rowSelection.value = {};
+                targetList.value = undefined;
+            },
+            onError: (errors) => toast.add({ title: Object.values(errors)[0], color: 'error' }),
+        },
+    );
 }
 
 const ownerOpen = ref(false);
@@ -140,14 +154,24 @@ function changeOwner() {
 }
 
 const newOpen = ref(false);
-const newContact = useForm({ email: '', name: '', owner_id: user ? user.id : undefined, lifecycle_stage: 'lead' });
+const newContact = useForm({
+    email: '',
+    name: '',
+    owner_id: user ? user.id : undefined,
+    lifecycle_stage: 'lead',
+});
 
 function validateContact(): FormError[] {
     if (!newContact.email) {
         return [{ name: 'email', message: 'Enter an email address.' }];
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newContact.email)) {
-        return [{ name: 'email', message: 'Enter a full email address, like name@company.com.' }];
+        return [
+            {
+                name: 'email',
+                message: 'Enter a full email address, like name@company.com.',
+            },
+        ];
     }
     return [];
 }
@@ -443,6 +467,7 @@ function createContact() {
             <UButton
                 :label="`Add ${plural(selectedIds.length, 'contact')}`"
                 :disabled="!targetList"
+                :loading="addingToList"
                 @click="addToList"
             />
         </template>

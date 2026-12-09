@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FormError, SelectMenuItem } from '@nuxt/ui';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, useHttp } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
@@ -12,20 +12,20 @@ type FieldType = 'text' | 'select' | 'tags' | 'number' | 'campaign' | 'days' | '
 type Match = 'all' | 'any';
 type ConditionValue = string | string[] | number | null;
 
-interface Condition {
+type Condition = {
     field: string;
     operator: string;
     value: ConditionValue;
-}
+};
 
-interface Group {
+type Group = {
     match: Match;
     conditions: Condition[];
-}
+};
 
-interface KeyedCondition extends Condition {
+type KeyedCondition = Condition & {
     key: number;
-}
+};
 
 interface KeyedGroup {
     key: number;
@@ -41,30 +41,37 @@ interface Field {
     options: { value: string; label: string }[];
 }
 
-const props = defineProps<{
-    segment: {
+interface Preview {
+    count: number;
+    total_contacts: number;
+    suppressed: number;
+    sample: {
         id: number;
         name: string;
-        description: string;
+        email: string;
+        company: string | null;
+        lifecycle_stage: LifecycleStage;
+    }[];
+}
+
+const props = defineProps<{
+    segment: {
+        id: number | null;
+        name: string;
+        description: string | null;
         match: Match;
         groups: Group[];
         owner: { id: number; name: string };
-        updated_at: string;
+        updated_at: string | null;
         used_by: { id: number; name: string }[];
     };
     fields: Field[];
-    preview: {
-        count: number;
+    preview: Preview & {
         saved_count: number;
-        total_contacts: number;
-        suppressed: number;
-        last_computed_at: string;
-        next_computed_at: string;
-        sample: { id: number; name: string; email: string; company: string; lifecycle_stage: LifecycleStage }[];
+        last_computed_at: string | null;
+        next_computed_at: string | null;
     };
 }>();
-
-const toast = useToast();
 
 const operators: Record<FieldType, { value: string; label: string }[]> = {
     text: [
@@ -104,7 +111,21 @@ function keyed(groups: Group[]): KeyedGroup[] {
     return groups.map((group) => ({
         key: nextKey++,
         match: group.match,
-        conditions: group.conditions.map((condition) => ({ ...condition, key: nextKey++ })),
+        conditions: group.conditions.map((condition) => ({
+            ...condition,
+            key: nextKey++,
+        })),
+    }));
+}
+
+function plainGroups(): Group[] {
+    return groups.value.map((group) => ({
+        match: group.match,
+        conditions: group.conditions.map(({ field, operator, value }) => ({
+            field,
+            operator,
+            value,
+        })),
     }));
 }
 
@@ -113,20 +134,22 @@ function snapshot() {
         name: form.value.name,
         description: form.value.description,
         match: form.value.match,
-        groups: groups.value.map((group) => ({
-            match: group.match,
-            conditions: group.conditions.map(({ field, operator, value }) => ({ field, operator, value })),
-        })),
+        groups: plainGroups(),
     });
 }
 
-const form = ref({ name: props.segment.name, description: props.segment.description, match: props.segment.match });
+const form = ref({
+    name: props.segment.name,
+    description: props.segment.description || '',
+    match: props.segment.match,
+});
 const groups = ref<KeyedGroup[]>(keyed(JSON.parse(JSON.stringify(props.segment.groups))));
 
 const savedName = ref(props.segment.name);
 const saved = ref(snapshot());
 const dirty = computed(() => snapshot() !== saved.value);
 const saving = ref(false);
+const errors = ref<Record<string, string>>({});
 
 const matchOptions = [
     { value: 'all', label: 'all' },
@@ -171,7 +194,12 @@ function emptyValue(type: FieldType): ConditionValue {
 }
 
 function newCondition(): KeyedCondition {
-    return { key: nextKey++, field: 'lifecycle_stage', operator: 'in', value: [] };
+    return {
+        key: nextKey++,
+        field: 'lifecycle_stage',
+        operator: 'in',
+        value: [],
+    };
 }
 
 function changeField(condition: Condition, value: string) {
@@ -193,20 +221,40 @@ function removeCondition(group: KeyedGroup, index: number) {
 }
 
 function addGroup() {
-    groups.value.push({ key: nextKey++, match: 'all', conditions: [newCondition()] });
+    groups.value.push({
+        key: nextKey++,
+        match: 'all',
+        conditions: [newCondition()],
+    });
 }
 
 const conditionCount = computed(() => groups.value.reduce((sum, group) => sum + group.conditions.length, 0));
-const delta = computed(() => props.preview.count - props.preview.saved_count);
+const preview = ref<Preview>(props.preview);
+const delta = computed(() => preview.value.count - props.preview.saved_count);
 
+const previewRequest = useHttp<{ match: Match; groups: Group[] }, Preview>('post', '/segment-preview', {
+    match: props.segment.match,
+    groups: [],
+});
 const previewUpdating = ref(false);
 let previewTimer: ReturnType<typeof setTimeout>;
+
+function refreshPreview() {
+    previewRequest.cancel();
+    previewRequest.match = form.value.match;
+    previewRequest.groups = plainGroups();
+    previewRequest.submit({
+        onSuccess: (result) => (preview.value = result),
+        onFinish: () => (previewUpdating.value = false),
+    });
+}
+
 watch(
     [groups, () => form.value.match],
     () => {
         previewUpdating.value = true;
         clearTimeout(previewTimer);
-        previewTimer = setTimeout(() => (previewUpdating.value = false), 500);
+        previewTimer = setTimeout(refreshPreview, 400);
     },
     { deep: true },
 );
@@ -215,19 +263,38 @@ function validate(state: typeof form.value): FormError[] {
     return state.name.trim() ? [] : [{ name: 'name', message: 'Enter a name for the segment.' }];
 }
 
+function conditionError(groupIndex: number, index: number) {
+    return errors.value[`groups.${groupIndex}.conditions.${index}`];
+}
+
 function save() {
-    saving.value = true;
-    setTimeout(() => {
-        saved.value = snapshot();
-        savedName.value = form.value.name;
-        saving.value = false;
-        toast.add({ title: `Saved ${form.value.name}`, icon: 'i-lucide-check', color: 'success' });
-    }, 400);
+    const data = { ...form.value, groups: plainGroups() };
+    const options = {
+        preserveScroll: true,
+        onStart: () => (saving.value = true),
+        onFinish: () => (saving.value = false),
+        onSuccess: () => {
+            errors.value = {};
+            saved.value = snapshot();
+            savedName.value = form.value.name;
+        },
+        onError: (response: Record<string, string>) => (errors.value = response),
+    };
+
+    if (props.segment.id) {
+        router.patch(`/segments/${props.segment.id}`, data, options);
+    } else {
+        router.post('/segments', data, options);
+    }
 }
 
 function discard() {
     const original = JSON.parse(saved.value);
-    form.value = { name: original.name, description: original.description, match: original.match };
+    form.value = {
+        name: original.name,
+        description: original.description,
+        match: original.match,
+    };
     groups.value = keyed(original.groups);
 }
 
@@ -252,17 +319,20 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <Head :title="`Edit ${savedName}`" />
+    <Head :title="segment.id ? `Edit ${savedName}` : 'New segment'" />
 
-    <PageHeader :title="savedName" :back="{ href: '/lists', label: 'Lists and segments' }">
+    <PageHeader :title="segment.id ? savedName : 'New segment'" :back="{ href: '/lists', label: 'Lists and segments' }">
         <template #badges>
             <StatusBadge tone="accent">Segment</StatusBadge>
             <StatusBadge v-if="dirty" tone="warn">Unsaved changes</StatusBadge>
         </template>
         <template #meta>
             <p class="mt-1 text-xs text-muted">
-                Owned by {{ segment.owner.name }}. Last saved
-                <time :datetime="segment.updated_at">{{ formatDateTime(segment.updated_at) }}</time>.
+                Owned by {{ segment.owner.name }}.
+                <template v-if="segment.updated_at">
+                    Last saved
+                    <time :datetime="segment.updated_at">{{ formatDateTime(segment.updated_at) }}</time>.
+                </template>
             </p>
         </template>
         <template #actions>
@@ -287,10 +357,10 @@ onBeforeUnmount(() => {
                 class="grid grid-cols-1 gap-4 rounded-md border border-default bg-default p-4 sm:grid-cols-2"
                 @submit="save"
             >
-                <UFormField label="Name" name="name" required>
+                <UFormField label="Name" name="name" :error="errors.name" required>
                     <UInput v-model="form.name" name="name" autocomplete="off" class="w-full" />
                 </UFormField>
-                <UFormField label="Description" name="description">
+                <UFormField label="Description" name="description" :error="errors.description">
                     <UInput v-model="form.description" name="description" autocomplete="off" class="w-full" />
                 </UFormField>
             </UForm>
@@ -433,6 +503,9 @@ onBeforeUnmount(() => {
                                     class="ml-auto"
                                     @click="removeCondition(group, index)"
                                 />
+                                <p v-if="conditionError(groupIndex, index)" class="w-full pl-12 text-xs text-error">
+                                    {{ conditionError(groupIndex, index) }}
+                                </p>
                             </div>
                             <UButton
                                 label="Add condition"
@@ -477,7 +550,7 @@ onBeforeUnmount(() => {
                         formatNumber(preview.count)
                     }}</span>
                     <span
-                        v-if="delta !== 0"
+                        v-if="segment.id && delta !== 0"
                         class="text-sm tabular-nums"
                         :class="delta > 0 ? 'text-success' : 'text-error'"
                     >
@@ -485,7 +558,7 @@ onBeforeUnmount(() => {
                     </span>
                 </div>
                 <UProgress
-                    :model-value="(preview.count / preview.total_contacts) * 100"
+                    :model-value="preview.total_contacts ? (preview.count / preview.total_contacts) * 100 : 0"
                     size="sm"
                     class="mt-3"
                     aria-label="Share of all contacts"
@@ -512,7 +585,9 @@ onBeforeUnmount(() => {
                                 >
                                     {{ contact.name }}
                                 </Link>
-                                <div class="truncate text-xs text-muted">{{ contact.company }}</div>
+                                <div v-if="contact.company" class="truncate text-xs text-muted">
+                                    {{ contact.company }}
+                                </div>
                             </div>
                             <StatusBadge :tone="lifecycleStages[contact.lifecycle_stage].tone" :dot="false">
                                 {{ lifecycleStages[contact.lifecycle_stage].label }}
@@ -523,11 +598,12 @@ onBeforeUnmount(() => {
             </section>
 
             <UAlert
+                v-if="props.preview.last_computed_at && props.preview.next_computed_at"
                 icon="i-lucide-refresh-cw"
                 color="neutral"
                 variant="subtle"
                 title="Membership updates hourly and before each send"
-                :description="`Last run ${formatDateTime(preview.last_computed_at)}, next ${formatDateTime(preview.next_computed_at)}.`"
+                :description="`Last run ${formatDateTime(props.preview.last_computed_at)}, next ${formatDateTime(props.preview.next_computed_at)}.`"
             />
 
             <section class="rounded-md border border-default bg-default p-4 text-sm">

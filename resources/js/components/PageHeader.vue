@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 
-defineProps<{ title: string; description?: string; back?: { href: string; label: string } }>();
+defineProps<{
+    title: string;
+    description?: string | null;
+    back?: { href: string; label: string };
+}>();
 </script>
 
 <template>
@@ -16,10 +20,14 @@ defineProps<{ title: string; description?: string; back?: { href: string; label:
                 {{ back.label }}
             </Link>
             <div class="flex flex-wrap items-center gap-3">
-                <h1 class="truncate text-2xl font-semibold tracking-tight text-highlighted">{{ title }}</h1>
+                <h1 class="truncate text-2xl font-semibold tracking-tight text-highlighted">
+                    {{ title }}
+                </h1>
                 <slot name="badges" />
             </div>
-            <p v-if="description" class="mt-1 text-sm text-muted">{{ description }}</p>
+            <p v-if="description" class="mt-1 text-sm text-muted">
+                {{ description }}
+            </p>
             <slot name="meta" />
         </div>
         <div v-if="$slots.actions" class="flex shrink-0 flex-wrap items-center gap-2">

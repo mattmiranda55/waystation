@@ -106,6 +106,10 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	lists, err := editableLists(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	companyRefs := make([]props.Ref, len(companies))
 	for i, company := range companies {
@@ -117,7 +121,7 @@ func Index(r *web.Request) *web.Response {
 		"owners":        owners,
 		"tags":          tags,
 		"companies":     companyRefs,
-		"lists":         []props.Ref{},
+		"lists":         lists,
 		"exportColumns": columns,
 		"stageCounts":   props.StageCounts(counts),
 		"contacts": tables.From(paginator, func(contact models.Contact) row {
@@ -243,6 +247,21 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	lists, err := editableLists(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	memberships, err := db.Table("list_members").
+		Join("lists", "lists.id", "=", "list_members.list_id").
+		Select("lists.id", "lists.name", "lists.kind", "list_members.joined_at").
+		WhereEq("list_members.contact_id", contact.ID).
+		OrderBy("lists.name").
+		Get[membership](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	var company map[string]any
 	if contact.Company != nil {
 		company = map[string]any{"id": contact.Company.ID, "name": contact.Company.Name, "domain": contact.Company.Domain}
@@ -268,12 +287,40 @@ func Show(r *web.Request) *web.Response {
 		"owners":        owners,
 		"colleagues":    colleagues,
 		"subscriptions": []any{},
-		"memberships":   []any{},
+		"memberships":   memberships,
+		"lists":         lists,
 		"enrollments":   []any{},
 		"sequences":     []any{},
 		"tasks":         open,
 		"activity":      timeline,
 	})
+}
+
+type membership struct {
+	ID       int64           `json:"id"`
+	Name     string          `json:"name"`
+	Kind     models.ListKind `json:"type"`
+	JoinedAt time.Time       `json:"joined_at"`
+}
+
+// editableLists are the static lists the current user may add contacts to.
+func editableLists(r *web.Request) ([]props.Ref, error) {
+	query := model.Query[models.List]().WhereEq("kind", models.StaticList).OrderBy("name")
+	if user := models.CurrentUser(r); !user.CanEditAnyRecord() {
+		query = query.WhereEq("owner_id", user.ID)
+	}
+
+	lists, err := query.Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	refs := make([]props.Ref, len(lists))
+	for i, list := range lists {
+		refs[i] = props.Ref{ID: list.ID, Name: list.Name}
+	}
+
+	return refs, nil
 }
 
 func Update(r *web.Request) *web.Response {
@@ -308,7 +355,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Delete(r, &contact); err != nil {
+	if err := actions.DeleteContact(r, &contact, models.CurrentUser(r)); err != nil {
 		return web.Fail(err)
 	}
 

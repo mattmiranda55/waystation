@@ -171,5 +171,79 @@ func crm(ctx context.Context, users []models.User) error {
 		}
 	}
 
+	return lists(ctx, users, random)
+}
+
+// lists adds two static lists whose members joined over the last ten weeks, and two segments.
+func lists(ctx context.Context, users []models.User, random *rand.Rand) error {
+	ids, err := model.Query[models.Contact]().OrderBy("id").Pluck[int64](ctx, "id")
+	if err != nil {
+		return err
+	}
+
+	for _, static := range []struct {
+		name, description string
+		share             int
+	}{
+		{"Newsletter", "Main newsletter audience.", 2},
+		{"Webinar: data residency", "Registrants for the November webinar.", 5},
+	} {
+		list := models.List{Name: static.name, Kind: models.StaticList, Description: new(static.description), OwnerID: users[0].ID}
+		if err := model.Create(ctx, &list); err != nil {
+			return err
+		}
+
+		members := []int64{}
+		for _, id := range ids {
+			if random.IntN(static.share) == 0 {
+				members = append(members, id)
+			}
+		}
+		if _, err := actions.AddToList(ctx, &list, members, &users[random.IntN(len(users))]); err != nil {
+			return err
+		}
+
+		_, err := db.Exec(ctx, `update list_members set joined_at = joined_at - random() * interval '70 days' where list_id = ?`, list.ID)
+		if err != nil {
+			return err
+		}
+		_, err = db.Exec(ctx, `
+			update list_events set at = list_members.joined_at
+			from list_members
+			where list_events.list_id = list_members.list_id and list_events.contact_id = list_members.contact_id and list_events.list_id = ?`, list.ID)
+		if err != nil {
+			return err
+		}
+		_, err = db.Exec(ctx, `update lists set created_at = created_at - interval '75 days' where id = ?`, list.ID)
+		if err != nil {
+			return err
+		}
+	}
+
+	for _, segment := range []struct {
+		name  string
+		rules models.SegmentRules
+	}{
+		{"Customers", models.SegmentRules{Match: models.MatchAll, Groups: []models.ConditionGroup{{
+			Match:      models.MatchAll,
+			Conditions: []models.Condition{{Field: "lifecycle_stage", Operator: "in", Value: []string{"customer", "evangelist"}}},
+		}}}},
+		{"EU partners", models.SegmentRules{Match: models.MatchAll, Groups: []models.ConditionGroup{{
+			Match: models.MatchAll,
+			Conditions: []models.Condition{
+				{Field: "tags", Operator: "all", Value: []string{"EU", "Partner"}},
+				{Field: "lifecycle_stage", Operator: "not_in", Value: []string{"other"}},
+			},
+		}}}},
+	} {
+		list := models.List{Name: segment.name, Kind: models.SegmentList, OwnerID: users[1].ID, Rules: new(db.NewJSON(segment.rules))}
+		if err := model.Create(ctx, &list); err != nil {
+			return err
+		}
+		if err := actions.RefreshSegment(ctx, &list); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }

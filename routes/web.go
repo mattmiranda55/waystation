@@ -18,8 +18,12 @@ import (
 	"app/handlers/fields"
 	"app/handlers/inviteacceptances"
 	"app/handlers/invites"
+	"app/handlers/listmembers"
+	"app/handlers/lists"
 	"app/handlers/mockups"
 	"app/handlers/passwords"
+	"app/handlers/segmentpreviews"
+	"app/handlers/segments"
 	"app/handlers/sessions"
 	"app/handlers/settings"
 	"app/handlers/setup"
@@ -75,6 +79,19 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Store: companies.Store,
 			Show:  companies.Show,
 		})
+
+		route.Resource("lists", routing.Resource{Index: lists.Index, Store: lists.Store, Show: lists.Show})
+		route.Prefix("/lists/{list}").Name("lists.").Singleton("members", routing.Singleton{
+			Store:   listmembers.Store,
+			Destroy: listmembers.Destroy,
+		})
+		route.Resource("segments", routing.Resource{
+			Create: segments.Create,
+			Store:  segments.Store,
+			Edit:   segments.Edit,
+			Update: segments.Update,
+		})
+		route.Singleton("segment-preview", routing.Singleton{Store: segmentpreviews.Store})
 
 		route.Singleton("account", routing.Singleton{Show: account.Show, Update: account.Update})
 		route.Prefix("/account").Name("account.").Group(func(route *routing.Router) {
@@ -151,9 +168,6 @@ var MockupPages = map[string]string{
 	"/errors/404":                             "Error:404",
 	"/errors/500":                             "Error:500",
 	"/errors/503":                             "Error:503",
-	"/lists":                                  "Lists/Index",
-	"/lists/{list}":                           "Lists/Show",
-	"/segments/{segment}/edit":                "Segments/Edit",
 	"/sequences":                              "Sequences/Index",
 	"/sequences/{sequence}":                   "Sequences/Show",
 	"/sequences/{sequence}/edit":              "Sequences/Edit",

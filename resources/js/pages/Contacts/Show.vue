@@ -71,13 +71,38 @@ const props = defineProps<{
         tags: string[];
         created_at: string;
         custom: Record<string, string | number>;
-        engagement: { last_sent_at: string | null; last_opened_at: string | null; last_clicked_at: string | null };
+        engagement: {
+            last_sent_at: string | null;
+            last_opened_at: string | null;
+            last_clicked_at: string | null;
+        };
     };
-    suppression: { id: number; reason: SuppressionReason; source: string; suppressed_at: string } | null;
+    suppression: {
+        id: number;
+        reason: SuppressionReason;
+        source: string;
+        suppressed_at: string;
+    } | null;
     owners: { id: number; name: string }[];
-    colleagues: { id: number; name: string; job_title: string | null; reports_to_id: number | null }[];
-    subscriptions: { id: number; name: string; status: 'subscribed' | 'unsubscribed'; at: string }[];
-    memberships: { type: 'list' | 'segment'; id: number; name: string; joined_at: string }[];
+    colleagues: {
+        id: number;
+        name: string;
+        job_title: string | null;
+        reports_to_id: number | null;
+    }[];
+    subscriptions: {
+        id: number;
+        name: string;
+        status: 'subscribed' | 'unsubscribed';
+        at: string;
+    }[];
+    memberships: {
+        type: 'static' | 'segment';
+        id: number;
+        name: string;
+        joined_at: string;
+    }[];
+    lists: { id: number; name: string }[];
     enrollments: Enrollment[];
     sequences: { id: number; name: string }[];
     tasks: Task[];
@@ -153,7 +178,11 @@ function saveNote() {
             onFinish: () => (savingNote.value = false),
             onSuccess: () => {
                 note.value = '';
-                toast.add({ title: 'Note saved', icon: 'i-lucide-check', color: 'success' });
+                toast.add({
+                    title: 'Note saved',
+                    icon: 'i-lucide-check',
+                    color: 'success',
+                });
             },
             onError: (errors) => toast.add({ title: Object.values(errors)[0], color: 'error' }),
         },
@@ -198,7 +227,10 @@ const groups: Record<string, ActivityType[]> = {
 
 const icons: Record<ActivityType, { icon: string; class: string }> = {
     suppression: { icon: 'i-lucide-shield-ban', class: 'bg-error/10 text-error' },
-    click: { icon: 'i-lucide-mouse-pointer-click', class: 'bg-primary/10 text-primary' },
+    click: {
+        icon: 'i-lucide-mouse-pointer-click',
+        class: 'bg-primary/10 text-primary',
+    },
     open: { icon: 'i-lucide-mail-open', class: 'bg-primary/10 text-primary' },
     sent: { icon: 'i-lucide-send', class: 'bg-elevated text-muted' },
     received: { icon: 'i-lucide-mail', class: 'bg-info/10 text-info' },
@@ -217,16 +249,49 @@ const visibleActivity = computed(() => {
     return props.activity.filter((item) => groups[filter.value].includes(item.type));
 });
 
+const listOpen = ref(false);
+const targetList = ref<number>();
+const addingToList = ref(false);
+
+function addToList() {
+    router.post(
+        `/lists/${targetList.value}/members`,
+        { contacts: [props.contact.id] },
+        {
+            preserveScroll: true,
+            onStart: () => (addingToList.value = true),
+            onFinish: () => (addingToList.value = false),
+            onSuccess: () => {
+                listOpen.value = false;
+                targetList.value = undefined;
+            },
+            onError: (errors) => toast.add({ title: Object.values(errors)[0], color: 'error' }),
+        },
+    );
+}
+
 const actions = [
     [
-        { label: 'Add to list', icon: 'i-lucide-list-plus' },
+        {
+            label: 'Add to list',
+            icon: 'i-lucide-list-plus',
+            disabled: !props.lists.length,
+            onSelect: () => (listOpen.value = true),
+        },
         {
             label: 'Export contact',
             icon: 'i-lucide-download',
             onSelect: () => toast.add({ title: 'Export started', icon: 'i-lucide-download' }),
         },
     ],
-    [{ label: 'Delete contact', icon: 'i-lucide-trash-2', color: 'error' as const, onSelect: deleteContact }],
+    [
+        {
+            label: 'Delete contact',
+            icon: 'i-lucide-trash-2',
+            color: 'error' as const,
+            onSelect: deleteContact,
+        },
+    ],
 ];
 
 function engagementDate(value: string | null) {
@@ -248,7 +313,11 @@ function enroll() {
     setTimeout(() => {
         enrolling.value = false;
         enrollOpen.value = false;
-        toast.add({ title: `Enrolled in ${sequence?.name}`, icon: 'i-lucide-check', color: 'success' });
+        toast.add({
+            title: `Enrolled in ${sequence?.name}`,
+            icon: 'i-lucide-check',
+            color: 'success',
+        });
     }, 400);
 }
 
@@ -259,7 +328,11 @@ async function unenroll(enrollment: Enrollment) {
         confirmLabel: 'Unenroll',
     });
     if (confirmed) {
-        toast.add({ title: `Unenrolled from ${enrollment.sequence.name}`, icon: 'i-lucide-check', color: 'success' });
+        toast.add({
+            title: `Unenrolled from ${enrollment.sequence.name}`,
+            icon: 'i-lucide-check',
+            color: 'success',
+        });
     }
 }
 
@@ -322,7 +395,12 @@ function completeTask(task: Task) {
         :title="`${suppressionReasons[suppression.reason].label} from ${suppression.source} on ${formatDate(suppression.suppressed_at)}`"
         description="No campaign or sequence email is sent to this address until someone removes it from the suppression list."
         :actions="[
-            { label: 'View suppression', color: 'error', variant: 'outline', to: `/suppressions/${suppression.id}` },
+            {
+                label: 'View suppression',
+                color: 'error',
+                variant: 'outline',
+                to: `/suppressions/${suppression.id}`,
+            },
         ]"
     />
 
@@ -490,7 +568,8 @@ function completeTask(task: Task) {
                     <div class="flex flex-wrap justify-between gap-x-3 text-xs text-muted">
                         <span>Step {{ activeEnrollment.step }} of {{ activeEnrollment.steps }}</span>
                         <span v-if="activeEnrollment.next">
-                            Next: {{ activeEnrollment.next.label }}, {{ formatDateTime(activeEnrollment.next.at) }}
+                            Next: {{ activeEnrollment.next.label }},
+                            {{ formatDateTime(activeEnrollment.next.at) }}
                         </span>
                     </div>
                     <div>
@@ -560,7 +639,8 @@ function completeTask(task: Task) {
                             </div>
                             <div class="mt-0.5 text-xs" :class="task.overdue ? 'text-error' : 'text-muted'">
                                 <template v-if="task.due_at">
-                                    {{ task.overdue ? 'Overdue, due' : 'Due' }} {{ formatDateTime(task.due_at) }}
+                                    {{ task.overdue ? 'Overdue, due' : 'Due' }}
+                                    {{ formatDateTime(task.due_at) }}
                                 </template>
                                 <template v-else>No due date</template>
                                 <template v-if="task.sequence">
@@ -577,15 +657,21 @@ function completeTask(task: Task) {
                 <dl class="divide-y divide-default text-sm">
                     <div class="flex justify-between gap-4 px-4 py-2.5">
                         <dt class="text-muted">Last sent</dt>
-                        <dd class="tabular-nums">{{ engagementDate(contact.engagement.last_sent_at) }}</dd>
+                        <dd class="tabular-nums">
+                            {{ engagementDate(contact.engagement.last_sent_at) }}
+                        </dd>
                     </div>
                     <div class="flex justify-between gap-4 px-4 py-2.5">
                         <dt class="text-muted">Last opened</dt>
-                        <dd class="tabular-nums">{{ engagementDate(contact.engagement.last_opened_at) }}</dd>
+                        <dd class="tabular-nums">
+                            {{ engagementDate(contact.engagement.last_opened_at) }}
+                        </dd>
                     </div>
                     <div class="flex justify-between gap-4 px-4 py-2.5">
                         <dt class="text-muted">Last clicked</dt>
-                        <dd class="tabular-nums">{{ engagementDate(contact.engagement.last_clicked_at) }}</dd>
+                        <dd class="tabular-nums">
+                            {{ engagementDate(contact.engagement.last_clicked_at) }}
+                        </dd>
                     </div>
                 </dl>
             </UCard>
@@ -621,14 +707,14 @@ function completeTask(task: Task) {
                     >
                         <Link
                             :href="
-                                membership.type === 'list'
+                                membership.type === 'static'
                                     ? `/lists/${membership.id}`
                                     : `/segments/${membership.id}/edit`
                             "
                             class="flex items-center gap-2 hover:underline"
                         >
                             <UIcon
-                                :name="membership.type === 'list' ? 'i-lucide-list' : 'i-lucide-list-filter'"
+                                :name="membership.type === 'static' ? 'i-lucide-list' : 'i-lucide-list-filter'"
                                 class="size-4 text-muted"
                             />
                             {{ membership.name }}
@@ -682,7 +768,9 @@ function completeTask(task: Task) {
                     </span>
                     <div class="min-w-0 flex-1 pt-1">
                         <div class="flex flex-wrap items-baseline justify-between gap-x-4">
-                            <p class="text-sm font-medium text-highlighted">{{ item.title }}</p>
+                            <p class="text-sm font-medium text-highlighted">
+                                {{ item.title }}
+                            </p>
                             <time :datetime="item.at" class="text-xs text-muted tabular-nums">
                                 {{ formatDateTime(item.at) }}
                             </time>
@@ -707,6 +795,25 @@ function completeTask(task: Task) {
             </ol>
         </section>
     </div>
+
+    <UModal v-model:open="listOpen" title="Add to list" :ui="{ footer: 'justify-end' }">
+        <template #body>
+            <UFormField label="Static list">
+                <USelectMenu
+                    v-model="targetList"
+                    :items="lists"
+                    value-key="id"
+                    label-key="name"
+                    placeholder="Choose a list"
+                    class="w-full"
+                />
+            </UFormField>
+        </template>
+        <template #footer>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="listOpen = false" />
+            <UButton label="Add to list" :disabled="!targetList" :loading="addingToList" @click="addToList" />
+        </template>
+    </UModal>
 
     <UModal v-model:open="enrollOpen" :title="`Enroll ${contact.name}`" :ui="{ footer: 'justify-end' }">
         <template #body>

@@ -125,7 +125,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Delete(r, &contact); err != nil {
+	if err := actions.DeleteContact(r, &contact, models.CurrentUser(r)); err != nil {
 		return web.Fail(err)
 	}
 
