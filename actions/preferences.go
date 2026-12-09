@@ -1,0 +1,160 @@
+package actions
+
+import (
+	"context"
+	"html"
+	"regexp"
+	"strings"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/models"
+)
+
+const preferenceCenter = "Preference center"
+
+// RecipientByToken finds the campaign recipient a tracking, unsubscribe or preferences link belongs to.
+func RecipientByToken(ctx context.Context, token string) (models.CampaignRecipient, error) {
+	return model.Query[models.CampaignRecipient]().
+		With("campaign", "contact.company").
+		WhereEq("token", token).
+		First(ctx)
+}
+
+var machineAgents = regexp.MustCompile(`(?i)bot|crawler|spider|barracuda|mimecast|proofpoint|symantec|forcepoint|python|curl|wget`)
+
+// RecordOpen counts an open. Opens from mail scanners, or within seconds of sending, are marked as machine opens.
+func RecordOpen(ctx context.Context, recipient *models.CampaignRecipient, userAgent string) error {
+	now := date.Now(ctx)
+	machine := userAgent == "" || machineAgents.MatchString(userAgent) ||
+		(recipient.SentAt != nil && now.Sub(*recipient.SentAt) < 10*time.Second)
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := model.Create(ctx, &models.CampaignEvent{
+			CampaignID: recipient.CampaignID, CampaignRecipientID: recipient.ID, Type: "open", Machine: machine, At: now,
+		}); err != nil {
+			return err
+		}
+
+		values := db.Values{}
+		if recipient.OpenedAt == nil {
+			values["opened_at"] = now
+			values["machine_open"] = machine
+		} else if recipient.MachineOpen && !machine {
+			values["machine_open"] = false
+		}
+		if len(values) == 0 {
+			return nil
+		}
+
+		return model.Update(ctx, recipient, values)
+	})
+}
+
+// RecordClick counts a click on the campaign's link at position (from 1) and returns where it goes.
+// A click is also a human open. ok is false when there's no such link.
+func RecordClick(ctx context.Context, recipient *models.CampaignRecipient, position int) (target string, ok bool, err error) {
+	links := CampaignLinks(*recipient.Campaign.HTML)
+	if position < 1 || position > len(links) {
+		return "", false, nil
+	}
+	target = Merge(html.UnescapeString(links[position-1]), RecipientValues(ctx, recipient.Campaign, recipient), false)
+	if !strings.HasPrefix(target, "https://") && !strings.HasPrefix(target, "http://") {
+		return "", false, nil
+	}
+
+	now := date.Now(ctx)
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		if err := model.Create(ctx, &models.CampaignEvent{
+			CampaignID: recipient.CampaignID, CampaignRecipientID: recipient.ID, Type: "click", URL: &target, At: now,
+		}); err != nil {
+			return err
+		}
+
+		values := db.Values{"clicks": recipient.Clicks + 1, "machine_open": false}
+		if recipient.ClickedAt == nil {
+			values["clicked_at"] = now
+		}
+		if recipient.OpenedAt == nil {
+			values["opened_at"] = now
+		}
+
+		return model.Update(ctx, recipient, values)
+	})
+
+	return target, err == nil, err
+}
+
+// OptOutOfCampaignType opts the recipient out of the campaign's subscription type, as one-click List-Unsubscribe asks.
+func OptOutOfCampaignType(ctx context.Context, recipient *models.CampaignRecipient) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if recipient.ContactID != nil && recipient.Campaign.SubscriptionTypeID != nil {
+			if err := SetSubscription(ctx, *recipient.ContactID, *recipient.Campaign.SubscriptionTypeID, false, "Unsubscribe link"); err != nil {
+				return err
+			}
+		}
+		if recipient.UnsubscribedAt != nil {
+			return nil
+		}
+
+		return model.Update(ctx, recipient, db.Values{"unsubscribed_at": date.Now(ctx)})
+	})
+}
+
+// SetPreferences saves the contact's choice for each subscription type they can see.
+func SetPreferences(ctx context.Context, contactID int64, choices map[int64]bool) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		for typeID, subscribed := range choices {
+			if err := SetSubscription(ctx, contactID, typeID, subscribed, preferenceCenter); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+}
+
+// UnsubscribeFromAll suppresses the recipient's address, so no campaign or sequence email reaches it.
+func UnsubscribeFromAll(ctx context.Context, recipient *models.CampaignRecipient) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if _, err := Suppress(ctx, NewSuppression{
+			Email:      recipient.Email,
+			Reason:     models.Unsubscribed,
+			SourceType: models.UnsubscribeSource,
+			Detail:     new("Unsubscribed from all email"),
+		}); err != nil {
+			return err
+		}
+		if recipient.UnsubscribedAt != nil {
+			return nil
+		}
+
+		return model.Update(ctx, recipient, db.Values{"unsubscribed_at": date.Now(ctx)})
+	})
+}
+
+// Resubscribe lifts a suppression the contact made themselves. Bounces, complaints and manual suppressions stay.
+func Resubscribe(ctx context.Context, email string) error {
+	suppression, err := FindSuppression(ctx, email)
+	if err != nil || suppression == nil || suppression.Reason != models.Unsubscribed {
+		return err
+	}
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := model.Delete(ctx, suppression); err != nil {
+			return err
+		}
+
+		return model.Create(ctx, &models.SuppressionEvent{
+			Email:      suppression.Email,
+			Action:     models.SuppressionRemoved,
+			Reason:     suppression.Reason,
+			SourceName: preferenceCenter,
+			Note:       new("Subscribed again from the preference center."),
+			At:         date.Now(ctx),
+		})
+	})
+}

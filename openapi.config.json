@@ -19,6 +19,7 @@
         }
     },
     "include": ["/api/v1/*"],
+    "exclude": ["/api/v1/webhooks/*"],
     "docs": {
         "spec": "../openapi.json"
     },

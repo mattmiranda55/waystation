@@ -279,7 +279,7 @@ func CampaignMessage(ctx context.Context, campaign *models.Campaign, recipient *
 	}
 	html = Merge(html, values, true)
 	if campaign.TrackOpens {
-		pixel := `<img src="` + urls.To(ctx, "/o/"+recipient.Token+".gif") + `" width="1" height="1" alt="" style="display:block;border:0">`
+		pixel := `<img src="` + urls.To(ctx, "/o/"+recipient.Token) + `" width="1" height="1" alt="" style="display:block;border:0">`
 		if location := closingBody.FindStringIndex(html); location != nil {
 			html = html[:location[0]] + pixel + html[location[0]:]
 		} else {

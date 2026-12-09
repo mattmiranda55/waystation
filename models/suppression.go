@@ -46,9 +46,12 @@ type Suppression struct {
 	SourceName   string                   `json:"source_name"`
 	Detail       *string                  `json:"detail"`
 	Payload      *db.JSON[map[string]any] `json:"payload"`
+	CampaignID   *int64                   `json:"campaign_id"`
 	SuppressedAt time.Time                `json:"suppressed_at"`
 	CreatedAt    time.Time                `json:"created_at"`
 	UpdatedAt    time.Time                `json:"updated_at"`
+
+	Campaign *Campaign `json:"campaign,omitzero" model:"belongs_to"`
 }
 
 type SuppressionAction string
@@ -67,9 +70,11 @@ type SuppressionEvent struct {
 	UserID       *int64            `json:"user_id"`
 	Note         *string           `json:"note"`
 	WebhooksSent int               `json:"webhooks_sent" db:",default"`
+	CampaignID   *int64            `json:"campaign_id"`
 	At           time.Time         `json:"at"`
 
-	User *User `json:"user,omitzero" model:"belongs_to"`
+	User     *User     `json:"user,omitzero" model:"belongs_to"`
+	Campaign *Campaign `json:"campaign,omitzero" model:"belongs_to"`
 }
 
 func RemoveSuppressions(_ context.Context, user *User) error {

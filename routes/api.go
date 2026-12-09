@@ -12,6 +12,7 @@ import (
 	"app/handlers/api/mcpserver"
 	"app/handlers/api/me"
 	"app/handlers/api/notes"
+	"app/handlers/api/sesevents"
 	"app/handlers/api/tags"
 	"app/handlers/api/tasks"
 	"app/handlers/api/users"
@@ -20,6 +21,7 @@ import (
 )
 
 func API(route *routing.Router, cfg *config.Config) {
+	route.Post("/webhooks/ses", sesevents.Store)
 	route.Handle("GET /openapi.json", apidocs.Handler())
 	route.Handle("GET /docs/{file}", apidocs.Handler())
 	route.Middleware(middleware.Authenticate{}).Handle("/mcp", mcpserver.Handler()).Name("api.mcp")

@@ -21,6 +21,7 @@ type NewSuppression struct {
 	Payload    map[string]any
 	User       *models.User
 	Note       *string
+	CampaignID *int64
 }
 
 var sourceNames = map[models.SourceType]string{
@@ -52,6 +53,7 @@ func Suppress(ctx context.Context, input NewSuppression) (bool, error) {
 		"detail":        input.Detail,
 		"payload":       nil,
 		"suppressed_at": now,
+		"campaign_id":   input.CampaignID,
 		"created_at":    now,
 		"updated_at":    now,
 	}
@@ -73,6 +75,7 @@ func Suppress(ctx context.Context, input NewSuppression) (bool, error) {
 			Reason:     input.Reason,
 			SourceName: sourceName,
 			Note:       input.Note,
+			CampaignID: input.CampaignID,
 			At:         now,
 		}
 		if input.User != nil {

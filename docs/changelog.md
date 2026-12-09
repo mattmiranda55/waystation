@@ -53,6 +53,9 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Admins can add sending domains for campaigns. Waystation registers each domain with Amazon SES, shows the DKIM, MAIL FROM, SPF and DMARC records to add, and rechecks them every hour or on request.
 - Campaigns save as drafts with a sender, audience, subscription type and template, send tests, and send now or at a scheduled time in the install's timezone. Sending skips suppressed contacts and those who opted out of the subscription type, stays under the SES account's send rate across all workers, and adds open and click tracking and one-click unsubscribe headers.
 - A template that campaigns use can't be deleted.
+- Campaign emails count opens and clicks. Opens from mail scanners, or seconds after sending, count as machine opens.
+- The unsubscribe link and one-click List-Unsubscribe opt the contact out of the campaign's subscription type. The preference center lets contacts change each type, unsubscribe from all email, or subscribe again. Admins can preview it at /preferences/preview.
+- SES delivery, bounce and complaint events arrive through Amazon SNS at /api/v1/webhooks/ses. Set SES_SNS_TOPIC_ARN to the topic, with SignatureVersion 2. Hard bounces and complaints suppress the address and link the suppression to the campaign.
 
 ### Changed
 

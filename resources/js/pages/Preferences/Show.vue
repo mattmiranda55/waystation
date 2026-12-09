@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import AppLogo from '@/components/AppLogo.vue';
@@ -7,12 +7,13 @@ import AppLogo from '@/components/AppLogo.vue';
 interface PreferenceType {
     id: number;
     name: string;
-    description: string;
+    description: string | null;
     subscribed: boolean;
 }
 
 const props = defineProps<{
-    organization: { name: string; website: string; address: string };
+    token: string | null;
+    organization: { name: string };
     contact: { email: string };
     subscriptionTypes: PreferenceType[];
     unsubscribedFromAll: boolean;
@@ -29,19 +30,48 @@ const dirty = computed(() =>
     props.subscriptionTypes.some((type) => choices.value[type.id] !== savedChoices.value[type.id]),
 );
 
+// The preview has no token, so its changes stay on the page.
 function save() {
-    savedChoices.value = { ...choices.value };
-    saved.value = true;
+    const done = () => {
+        savedChoices.value = { ...choices.value };
+        saved.value = true;
+    };
+    if (!props.token) {
+        done();
+        return;
+    }
+
+    router.patch(
+        `/preferences/${props.token}`,
+        { subscriptions: choices.value },
+        { preserveScroll: true, onSuccess: done },
+    );
 }
 
 function unsubscribeAll() {
-    unsubscribedAll.value = true;
-    confirmOpen.value = false;
+    const done = () => {
+        unsubscribedAll.value = true;
+        confirmOpen.value = false;
+    };
+    if (!props.token) {
+        done();
+        return;
+    }
+
+    router.post(`/preferences/${props.token}/suppression`, undefined, { preserveScroll: true, onSuccess: done });
 }
 
 function resubscribe() {
-    unsubscribedAll.value = false;
-    saved.value = false;
+    const done = () => {
+        unsubscribedAll.value = false;
+        saved.value = false;
+    };
+    if (!props.token) {
+        done();
+        return;
+    }
+
+    router.delete(`/preferences/${props.token}/suppression`, { preserveScroll: true, onSuccess: done });
 }
 </script>
 
@@ -131,12 +161,7 @@ function resubscribe() {
             </template>
 
             <footer class="mt-10 flex flex-col items-center gap-3 text-center text-xs text-muted">
-                <p>
-                    {{ organization.name }}, {{ organization.address }}.
-                    <a :href="organization.website" class="underline hover:text-highlighted">{{
-                        organization.website
-                    }}</a>
-                </p>
+                <p>{{ organization.name }}</p>
                 <span class="inline-flex items-center gap-1.5 opacity-80">
                     Sent with
                     <AppLogo :size="14" :wordmark="false" />

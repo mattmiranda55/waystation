@@ -142,7 +142,12 @@ function validateAdd(): FormError[] {
 function addSuppressions() {
     router.post(
         '/suppressions',
-        { emails: addEmails.value, reason: addForm.value.reason, note: addForm.value.note || null },
+        {
+            emails: addEmails.value,
+            reason: addForm.value.reason,
+            note: addForm.value.note || null,
+            trigger: addForm.value.trigger || null,
+        },
         {
             preserveScroll: true,
             onStart: () => (adding.value = true),

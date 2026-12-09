@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	laravelmiddleware "go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
@@ -14,6 +15,7 @@ import (
 	"app/handlers/campaigns"
 	"app/handlers/campaignschedules"
 	"app/handlers/campaigntests"
+	"app/handlers/clicks"
 	"app/handlers/companies"
 	"app/handlers/contactnotes"
 	"app/handlers/contactowners"
@@ -26,7 +28,10 @@ import (
 	"app/handlers/listmembers"
 	"app/handlers/lists"
 	"app/handlers/mockups"
+	"app/handlers/opens"
 	"app/handlers/passwords"
+	"app/handlers/preferences"
+	"app/handlers/preferencesuppressions"
 	"app/handlers/segmentpreviews"
 	"app/handlers/segments"
 	"app/handlers/sendingdomains"
@@ -43,6 +48,7 @@ import (
 	"app/handlers/templates"
 	"app/handlers/templatetests"
 	"app/handlers/tokens"
+	"app/handlers/unsubscribes"
 	"app/handlers/userdeactivations"
 	"app/handlers/userpasswordresets"
 	"app/handlers/userroles"
@@ -51,6 +57,15 @@ import (
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
+	route.Get("/o/{token}", opens.Show)
+	route.Get("/c/{token}/{link}", clicks.Show)
+	route.Get("/u/{token}", unsubscribes.Show)
+	route.Post("/u/{token}", unsubscribes.Store).Without(laravelmiddleware.ValidateCSRFToken{})
+	route.Get("/preferences/{token}", preferences.Show)
+	route.Patch("/preferences/{token}", preferences.Update)
+	route.Post("/preferences/{token}/suppression", preferencesuppressions.Store)
+	route.Delete("/preferences/{token}/suppression", preferencesuppressions.Destroy)
+
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/setup", setup.Show).Name("setup")
 		route.Post("/setup", setup.Store)
@@ -128,6 +143,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Store: templateduplicates.Store,
 		})
 		route.Singleton("template-test", routing.Singleton{Store: templatetests.Store})
+		route.Get("/preferences/preview", preferences.Preview)
 
 		route.Resource("suppressions", routing.Resource{
 			Index:   suppressions.Index,
@@ -234,7 +250,6 @@ var MockupPages = map[string]string{
 	"/settings/webhooks/endpoints/{endpoint}": "WebhookEndpoints/Show",
 	"/settings/imports":                       "Settings/Imports",
 	"/settings/imports/{import}":              "ImportReports/Show",
-	"/preferences/{token}":                    "Preferences/Show",
 	"/leads":                                  "Leads/Index",
 	"/forms":                                  "Forms/Index",
 	"/forms/{form}":                           "Forms/Show",

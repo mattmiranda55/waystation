@@ -149,7 +149,10 @@ function remove() {
                                         }}</span>
                                     </template>
                                     <template v-else>
-                                        Removed by <span class="font-medium">{{ entry.user?.name }}</span>
+                                        Removed by
+                                        <span class="font-medium">{{
+                                            entry.user ? entry.user.name : entry.source
+                                        }}</span>
                                     </template>
                                 </p>
                                 <time :datetime="entry.at" class="text-xs text-muted tabular-nums">

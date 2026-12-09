@@ -3,6 +3,7 @@ package suppressions
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -62,7 +63,7 @@ type row struct {
 	SourceType   models.SourceType        `json:"source_type"`
 	SuppressedAt time.Time                `json:"suppressed_at"`
 	Contact      *contactRef              `json:"contact"`
-	Trigger      any                      `json:"trigger"`
+	Trigger      *triggerRef              `json:"trigger"`
 	Detail       *string                  `json:"detail"`
 }
 
@@ -80,7 +81,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	query := model.Query[models.Suppression]()
+	query := model.Query[models.Suppression]().With("campaign")
 	if search := strings.TrimSpace(filters.Search); search != "" {
 		query = query.WhereLike("email", "%"+search+"%", false)
 	}
@@ -118,6 +119,18 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	campaigns, err := model.Query[models.Campaign]().
+		WhereRaw("id in (select campaign_id from suppressions)").
+		OrderByDesc("started_at").
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	triggers := make([]*triggerRef, len(campaigns))
+	for i, campaign := range campaigns {
+		triggers[i] = trigger(&campaign)
+	}
+
 	sources := []map[string]string{}
 	for _, source := range []models.SourceType{models.DeliverySource, models.UnsubscribeSource, models.ImportSource, models.ManualSource} {
 		sources = append(sources, map[string]string{"value": string(source), "label": actions.SourceName(source)})
@@ -128,7 +141,7 @@ func Index(r *web.Request) *web.Response {
 		"filters":       filters,
 		"sources":       sources,
 		"summary":       summary,
-		"triggers":      []any{},
+		"triggers":      triggers,
 		"exportColumns": exportColumns,
 		"suppressions": tables.From(paginator, func(suppression models.Suppression) row {
 			return toRow(suppression, contacts[suppression.Email])
@@ -137,7 +150,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func Show(r *web.Request) *web.Response {
-	suppression, err := model.FromRoute[models.Suppression](r, "suppression")
+	suppression, err := model.Query[models.Suppression]().With("campaign").FromRoute(r, "suppression")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -148,7 +161,7 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	events, err := model.Query[models.SuppressionEvent]().
-		With("user").
+		With("user", "campaign").
 		WhereEq("email", suppression.Email).
 		OrderByDesc("at").
 		OrderByDesc("id").
@@ -166,7 +179,7 @@ func Show(r *web.Request) *web.Response {
 			"source":        event.SourceName,
 			"user":          props.UserRef(event.User),
 			"note":          event.Note,
-			"trigger":       nil,
+			"trigger":       trigger(event.Campaign),
 			"webhooks_sent": event.WebhooksSent,
 			"at":            event.At,
 		}
@@ -186,9 +199,10 @@ func Show(r *web.Request) *web.Response {
 }
 
 type SuppressionForm struct {
-	Emails []string                 `json:"emails"`
-	Reason models.SuppressionReason `json:"reason"`
-	Note   *string                  `json:"note"`
+	Emails  []string                 `json:"emails"`
+	Reason  models.SuppressionReason `json:"reason"`
+	Note    *string                  `json:"note"`
+	Trigger *string                  `json:"trigger"`
 }
 
 func (f *SuppressionForm) Rules() validation.Rules {
@@ -200,6 +214,7 @@ func (f *SuppressionForm) Rules() validation.Rules {
 		),
 		rule.Field(&f.Reason, rule.Required, rule.In(models.SuppressionReasons...)),
 		rule.Field(&f.Note, rule.Max(1000)),
+		rule.Field(&f.Trigger, rule.Regex(`^campaign:\d+$`)),
 	)
 }
 
@@ -207,6 +222,18 @@ func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[SuppressionForm]()
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	var campaignID *int64
+	if form.Trigger != nil {
+		id, err := strconv.ParseInt(strings.TrimPrefix(*form.Trigger, "campaign:"), 10, 64)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if _, err := model.Find[models.Campaign](r, id); err != nil {
+			return web.Fail(err)
+		}
+		campaignID = &id
 	}
 
 	user := models.CurrentUser(r)
@@ -220,6 +247,7 @@ func Store(r *web.Request) *web.Response {
 				Detail:     form.Note,
 				User:       user,
 				Note:       form.Note,
+				CampaignID: campaignID,
 			})
 			if err != nil {
 				return err
@@ -258,8 +286,23 @@ func toRow(suppression models.Suppression, contact *contactRef) row {
 		SourceType:   suppression.SourceType,
 		SuppressedAt: suppression.SuppressedAt,
 		Contact:      contact,
+		Trigger:      trigger(suppression.Campaign),
 		Detail:       suppression.Detail,
 	}
+}
+
+type triggerRef struct {
+	Type string `json:"type"`
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func trigger(campaign *models.Campaign) *triggerRef {
+	if campaign == nil {
+		return nil
+	}
+
+	return &triggerRef{Type: "campaign", ID: campaign.ID, Name: campaign.Name}
 }
 
 func contactsFor(r *web.Request, suppressions []models.Suppression) (map[string]*contactRef, error) {

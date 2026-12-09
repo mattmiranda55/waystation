@@ -137,7 +137,7 @@ func TestCampaignsSkipSuppressedAndOptedOutContacts(t *testing.T) {
 	if !strings.Contains(email.Headers["List-Unsubscribe"], "/u/") || email.Headers["List-Unsubscribe-Post"] != "List-Unsubscribe=One-Click" {
 		t.Errorf("the headers are %v", email.Headers)
 	}
-	if !strings.Contains(email.HTML, "/c/") || strings.Contains(email.HTML, "https://example.com/news") || !strings.Contains(email.HTML, ".gif") {
+	if !strings.Contains(email.HTML, "/c/") || strings.Contains(email.HTML, "https://example.com/news") || !strings.Contains(email.HTML, "/o/") {
 		t.Errorf("the HTML isn't tracked: %s", email.HTML)
 	}
 

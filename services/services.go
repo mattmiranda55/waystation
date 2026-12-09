@@ -24,6 +24,9 @@ type Services struct {
 	SES *sesv2.Client
 
 	LookupTXT func(ctx context.Context, name string) ([]string, error)
+
+	// SESTopicARN is the SNS topic SES publishes delivery, bounce and complaint events to. Messages from other topics are refused.
+	SESTopicARN string
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -32,6 +35,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		PasswordSignIn: env.Bool("PASSWORD_SIGN_IN", true),
 		SES:            sesv2.NewFromConfig(awsConfig(env)),
 		LookupTXT:      net.DefaultResolver.LookupTXT,
+		SESTopicARN:    env.String("SES_SNS_TOPIC_ARN", ""),
 	}
 }
 
