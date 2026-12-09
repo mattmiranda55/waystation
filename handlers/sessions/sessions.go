@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/services"
 )
 
 type Login struct {
@@ -39,7 +40,7 @@ func Create(r *web.Request) *web.Response {
 	return inertia.Render("Auth/Login", inertia.Props{
 		"organization":     settings.OrganizationName,
 		"microsoftEnabled": false,
-		"passwordEnabled":  settings.PasswordSignIn,
+		"passwordEnabled":  services.From(r).PasswordSignIn,
 	})
 }
 
@@ -49,11 +50,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	settings, err := models.CurrentSettings(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if settings == nil || !settings.PasswordSignIn {
+	if !services.From(r).PasswordSignIn {
 		return web.Invalid("email", "Password sign-in is turned off. Sign in with Microsoft.")
 	}
 

@@ -77,9 +77,13 @@ function toItem({ matches, ...link }: NavLink): NavigationMenuItem {
     return { ...link, active: isActive({ matches, ...link }) };
 }
 
+const user = computed(() => page.props.auth.user);
+
+const settingsItems = computed(() => (user.value && user.value.role === 'admin' ? [[toItem(settingsLink)]] : []));
+
 const expandedItems = computed<NavigationMenuItem[][]>(() => [
     ...sections.map((section) => [{ label: section.label, type: 'label' as const }, ...section.links.map(toItem)]),
-    [toItem(settingsLink)],
+    ...settingsItems.value,
 ]);
 
 const collapsedItems = computed<NavigationMenuItem[][]>(() => [
@@ -89,10 +93,8 @@ const collapsedItems = computed<NavigationMenuItem[][]>(() => [
         active: section.links.some(isActive),
         children: section.links.map(toItem),
     })),
-    [toItem(settingsLink)],
+    ...settingsItems.value,
 ]);
-
-const user = computed(() => page.props.auth.user);
 </script>
 
 <template>

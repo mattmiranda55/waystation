@@ -16,4 +16,5 @@ var All = []db.Migration{
 	{Name: "2026_12_06_000008_create_tasks_table", Run: createTasksTable},
 	{Name: "2026_12_09_000001_create_settings_table", Run: createSettingsTable},
 	{Name: "2026_12_09_000002_add_last_activity_to_contacts_table", Run: addLastActivityToContactsTable},
+	{Name: "2026_12_09_000003_move_sign_in_and_add_free_mail_domains_to_settings_table", Run: moveSignInAndAddFreeMailDomainsToSettingsTable},
 }

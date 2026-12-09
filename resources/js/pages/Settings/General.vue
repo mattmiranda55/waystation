@@ -11,35 +11,65 @@ const props = defineProps<{
         organization_name: string;
         timezone: string;
         auto_associate_companies: boolean;
+        free_mail_domains: string[];
         track_opens: boolean;
         track_clicks: boolean;
     };
-    timezones: string[];
-    freeMailDomains: string[];
     signIn: {
-        microsoft: { enabled: boolean; tenant: string };
+        microsoft: { enabled: boolean; tenant: string | null };
         password: { enabled: boolean };
     };
 }>();
 
-const toast = useToast();
+const timezones = Intl.supportedValuesOf('timeZone');
 
 const saved = ref({ ...props.settings });
 const form = ref({ ...props.settings });
+const errors = ref<Record<string, string>>({});
 const saving = ref(false);
 const dirty = computed(() => JSON.stringify(form.value) !== JSON.stringify(saved.value));
 
 function discard() {
     form.value = { ...saved.value };
+    errors.value = {};
 }
 
 function save() {
-    saving.value = true;
-    setTimeout(() => {
-        saved.value = { ...form.value };
-        saving.value = false;
-        toast.add({ title: 'Settings saved', color: 'success', icon: 'i-lucide-check' });
-    }, 400);
+    router.patch('/settings', form.value, {
+        preserveScroll: true,
+        preserveState: true,
+        onStart: () => (saving.value = true),
+        onFinish: () => (saving.value = false),
+        onSuccess: () => {
+            errors.value = {};
+            saved.value = { ...props.settings };
+            form.value = { ...props.settings };
+        },
+        onError: (problems) => (errors.value = problems),
+    });
+}
+
+const domainsError = computed(() =>
+    Object.entries(errors.value)
+        .filter(([key]) => key.startsWith('free_mail_domains'))
+        .map(([, message]) => message)
+        .at(0),
+);
+
+const domainsOpen = ref(false);
+const domainsText = ref('');
+
+function editDomains() {
+    domainsText.value = form.value.free_mail_domains.join('\n');
+    domainsOpen.value = true;
+}
+
+function applyDomains() {
+    form.value.free_mail_domains = domainsText.value
+        .split(/[\s,]+/)
+        .map((domain) => domain.trim().toLowerCase())
+        .filter(Boolean);
+    domainsOpen.value = false;
 }
 
 function warnBeforeUnload(event: BeforeUnloadEvent) {
@@ -68,10 +98,15 @@ onBeforeUnmount(() => {
         <UForm :state="form" @submit="save">
             <SettingsSection title="Organization">
                 <div class="grid gap-5 md:grid-cols-2">
-                    <UFormField label="Organization name" name="organization_name" required>
+                    <UFormField
+                        label="Organization name"
+                        name="organization_name"
+                        required
+                        :error="errors.organization_name"
+                    >
                         <UInput v-model="form.organization_name" class="w-full" autocomplete="organization" />
                     </UFormField>
-                    <UFormField label="Timezone" name="timezone">
+                    <UFormField label="Timezone" name="timezone" :error="errors.timezone">
                         <USelectMenu v-model="form.timezone" :items="timezones" class="w-full" />
                     </UFormField>
                 </div>
@@ -82,7 +117,7 @@ onBeforeUnmount(() => {
                     <template #description>
                         <span v-if="form.auto_associate_companies" class="mt-2 flex flex-wrap items-center gap-1">
                             <UBadge
-                                v-for="domain in freeMailDomains"
+                                v-for="domain in form.free_mail_domains"
                                 :key="domain"
                                 :label="domain"
                                 color="neutral"
@@ -91,10 +126,17 @@ onBeforeUnmount(() => {
                                 class="font-mono"
                                 translate="no"
                             />
-                            <UButton label="Edit skipped domains" color="neutral" variant="link" size="xs" />
+                            <UButton
+                                label="Edit skipped domains"
+                                color="neutral"
+                                variant="link"
+                                size="xs"
+                                @click="editDomains"
+                            />
                         </span>
                     </template>
                 </USwitch>
+                <p v-if="domainsError" class="mt-2 text-sm text-error">{{ domainsError }}</p>
             </SettingsSection>
 
             <SettingsSection title="Tracking defaults">
@@ -114,7 +156,11 @@ onBeforeUnmount(() => {
                             <UIcon name="i-lucide-building" class="size-5 shrink-0 text-muted" />
                             <div class="min-w-0">
                                 <div class="font-medium text-highlighted">Microsoft</div>
-                                <div class="truncate font-mono text-xs text-muted" translate="no">
+                                <div
+                                    v-if="signIn.microsoft.tenant"
+                                    class="truncate font-mono text-xs text-muted"
+                                    translate="no"
+                                >
                                     {{ signIn.microsoft.tenant }}
                                 </div>
                             </div>
@@ -151,4 +197,16 @@ onBeforeUnmount(() => {
             </div>
         </UForm>
     </SettingsLayout>
+
+    <UModal v-model:open="domainsOpen" title="Skipped domains" :ui="{ footer: 'justify-end' }">
+        <template #body>
+            <UFormField label="One domain per line" name="free_mail_domains">
+                <UTextarea v-model="domainsText" :rows="10" autoresize spellcheck="false" class="w-full font-mono" />
+            </UFormField>
+        </template>
+        <template #footer>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="domainsOpen = false" />
+            <UButton label="Use these domains" @click="applyDomains" />
+        </template>
+    </UModal>
 </template>

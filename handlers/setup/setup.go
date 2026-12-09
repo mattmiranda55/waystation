@@ -113,7 +113,6 @@ func Store(r *web.Request) *web.Response {
 		if err := model.Create(tx, &models.Settings{
 			OrganizationName:       form.Organization,
 			Timezone:               form.Timezone,
-			PasswordSignIn:         true,
 			AutoAssociateCompanies: true,
 			TrackOpens:             true,
 			TrackClicks:            true,

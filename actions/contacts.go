@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -84,7 +85,16 @@ func CreateContact(r *web.Request, form NewContact) (models.Contact, error) {
 		ownerID = form.OwnerID.Value
 	}
 
-	if err := checkReportsTo(r, form.ReportsToID, form.CompanyID, 0); err != nil {
+	companyID := form.CompanyID
+	if companyID == nil {
+		matched, err := companyForEmail(r, form.Email)
+		if err != nil {
+			return models.Contact{}, err
+		}
+		companyID = matched
+	}
+
+	if err := checkReportsTo(r, form.ReportsToID, companyID, 0); err != nil {
 		return models.Contact{}, err
 	}
 
@@ -99,7 +109,7 @@ func CreateContact(r *web.Request, form NewContact) (models.Contact, error) {
 		NormalizedEmail: models.NormalizeEmail(form.Email),
 		Name:            form.Name,
 		JobTitle:        form.JobTitle,
-		CompanyID:       form.CompanyID,
+		CompanyID:       companyID,
 		ReportsToID:     form.ReportsToID,
 		OwnerID:         ownerID,
 		LifecycleStage:  form.LifecycleStage,
@@ -290,6 +300,29 @@ func findOrCreateTag(ctx context.Context, name string) (models.Tag, error) {
 	tag = models.Tag{Name: name}
 
 	return tag, model.Create(ctx, &tag)
+}
+
+// companyForEmail finds the company whose domain matches the email's, when settings allow it.
+func companyForEmail(ctx context.Context, email string) (*int64, error) {
+	settings, err := models.CurrentSettings(ctx)
+	if err != nil || settings == nil || !settings.AutoAssociateCompanies {
+		return nil, err
+	}
+
+	_, domain, _ := strings.Cut(models.NormalizeEmail(email), "@")
+	if slices.Contains(settings.FreeMailDomains.V, domain) {
+		return nil, nil
+	}
+
+	company, err := model.Query[models.Company]().WhereEq("domain", domain).First(ctx)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return &company.ID, nil
 }
 
 // checkReportsTo rejects a manager who isn't at the contact's company, or is the contact.

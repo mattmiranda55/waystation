@@ -89,8 +89,8 @@ func TestDeactivatedUsersCannotSignIn(t *testing.T) {
 }
 
 func TestPasswordSignInCanBeTurnedOff(t *testing.T) {
-	client := tests.New(t)
-	client.Create(factories.Settings.State(factories.PasswordSignInOff))
+	client := tests.New(t, laraveltest.Env(map[string]string{"PASSWORD_SIGN_IN": "false"}))
+	setUp(client)
 	user := client.Create(factories.User)
 
 	client.Post("/login", url.Values{"email": {user.Email}, "password": {"password"}}).
