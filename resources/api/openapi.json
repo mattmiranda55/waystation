@@ -1842,6 +1842,7 @@
               "type": "string",
               "enum": [
                 "active",
+                "invited",
                 "deactivated"
               ]
             }
@@ -2477,11 +2478,32 @@
             "type": "string",
             "enum": [
               "active",
+              "invited",
               "deactivated"
             ]
           },
           "timezone": {
             "type": "string"
+          },
+          "manager_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "team": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_active_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           },
           "created_at": {
             "type": "string",
@@ -2503,6 +2525,9 @@
           "role",
           "status",
           "timezone",
+          "manager_id",
+          "team",
+          "last_active_at",
           "created_at",
           "updated_at",
           "token"
@@ -2856,11 +2881,32 @@
             "type": "string",
             "enum": [
               "active",
+              "invited",
               "deactivated"
             ]
           },
           "timezone": {
             "type": "string"
+          },
+          "manager_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "team": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_active_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           },
           "created_at": {
             "type": "string",
@@ -2879,6 +2925,9 @@
           "role",
           "status",
           "timezone",
+          "manager_id",
+          "team",
+          "last_active_at",
           "created_at",
           "updated_at"
         ]

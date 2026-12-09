@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, FormError, TableColumn } from '@nuxt/ui';
-import { Head, usePage } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import SettingsLayout from '@/components/SettingsLayout.vue';
@@ -23,6 +23,7 @@ interface Member {
     contacts_owned: number;
     manager_id: number | null;
     team: string | null;
+    invite_id: number | null;
 }
 
 const props = defineProps<{ microsoftEnabled: boolean; users: Member[] }>();
@@ -30,12 +31,8 @@ const props = defineProps<{ microsoftEnabled: boolean; users: Member[] }>();
 const page = usePage();
 const currentUserId = computed(() => page.props.auth.user?.id);
 const confirm = useConfirm();
-const toast = useToast();
 
-const roles = ref(Object.fromEntries(props.users.map((user) => [user.id, user.role])));
-const managers = ref(Object.fromEntries(props.users.map((user) => [user.id, user.manager_id])));
-const teams = ref(Object.fromEntries(props.users.map((user) => [user.id, user.team])));
-const usersById = Object.fromEntries(props.users.map((user) => [user.id, user]));
+const usersById = computed(() => Object.fromEntries(props.users.map((user) => [user.id, user])));
 
 const roleOptions: { value: Role; label: string; description: string }[] = [
     {
@@ -57,7 +54,7 @@ const roleCounts = computed(() =>
     Object.fromEntries(
         roleOptions.map((role) => [
             role.value,
-            props.users.filter((user) => roles.value[user.id] === role.value && user.status !== 'deactivated').length,
+            props.users.filter((user) => user.role === role.value && user.status !== 'deactivated').length,
         ]),
     ),
 );
@@ -83,13 +80,13 @@ const columns: TableColumn<Member>[] = [
 ];
 
 function managerOf(id: number) {
-    const managerId = managers.value[id];
+    const managerId = usersById.value[id].manager_id;
 
-    return managerId === null ? null : usersById[managerId];
+    return managerId === null ? null : usersById.value[managerId];
 }
 
 function reportsOf(id: number) {
-    return props.users.filter((user) => managers.value[user.id] === id);
+    return props.users.filter((user) => user.manager_id === id);
 }
 
 function below(id: number): number[] {
@@ -97,7 +94,7 @@ function below(id: number): number[] {
 }
 
 function teamOf(id: number): string | null {
-    const team = teams.value[id];
+    const team = usersById.value[id].team;
     if (team) {
         return team;
     }
@@ -114,7 +111,7 @@ function managerOptions(user: Member | null) {
         .map((option) => ({
             id: option.id,
             name: option.name,
-            description: [roleLabels[roles.value[option.id]], teamOf(option.id)].filter(Boolean).join(', '),
+            description: [roleLabels[option.role], teamOf(option.id)].filter(Boolean).join(', '),
         }));
 }
 
@@ -135,11 +132,8 @@ interface ChartRow {
 const chartRows = computed(() => {
     const users = props.users.filter((user) => user.status !== 'deactivated');
     const ids = users.map((user) => user.id);
-    const parentOf = (user: Member) => {
-        const manager = managers.value[user.id];
-
-        return manager !== null && ids.includes(manager) ? manager : null;
-    };
+    const parentOf = (user: Member) =>
+        user.manager_id !== null && ids.includes(user.manager_id) ? user.manager_id : null;
 
     const rows: ChartRow[] = [];
     const walk = (parent: number | null, guides: boolean[]) => {
@@ -156,6 +150,8 @@ const chartRows = computed(() => {
     return rows;
 });
 
+const visit = { preserveScroll: true };
+
 async function changeRole(user: Member, role: Role) {
     const approved = await confirm({
         title: `Make ${user.name} ${roleLabels[role].toLowerCase()}?`,
@@ -163,16 +159,9 @@ async function changeRole(user: Member, role: Role) {
         confirmLabel: `Change to ${roleLabels[role].toLowerCase()}`,
         color: 'primary',
     });
-    if (!approved) {
-        return;
+    if (approved) {
+        router.patch(`/settings/users/${user.id}/role`, { role }, visit);
     }
-
-    roles.value[user.id] = role;
-    toast.add({
-        title: `${user.name} is now ${roleLabels[role].toLowerCase()}`,
-        color: 'success',
-        icon: 'i-lucide-check',
-    });
 }
 
 async function deactivate(user: Member) {
@@ -182,23 +171,19 @@ async function deactivate(user: Member) {
         confirmLabel: 'Deactivate user',
     });
     if (approved) {
-        toast.add({ title: `${user.name} deactivated`, color: 'success', icon: 'i-lucide-check' });
+        router.post(`/settings/users/${user.id}/deactivation`, {}, visit);
     }
 }
 
-async function cancelInvite(user: Member) {
+async function cancelInvite(user: Member, inviteId: number) {
     const approved = await confirm({
         title: `Cancel the invite for ${user.email}?`,
         description: 'The link in their email stops working.',
         confirmLabel: 'Cancel invite',
     });
     if (approved) {
-        toast.add({ title: 'Invite canceled', color: 'success', icon: 'i-lucide-check' });
+        router.delete(`/settings/invites/${inviteId}`, visit);
     }
-}
-
-function sent(title: string) {
-    toast.add({ title, color: 'success', icon: 'i-lucide-check' });
 }
 
 function actions(user: Member): DropdownMenuItem[][] {
@@ -207,20 +192,31 @@ function actions(user: Member): DropdownMenuItem[][] {
     if (user.id === currentUserId.value) {
         return [[edit]];
     }
-    if (user.status === 'invited') {
-        const resend = { label: 'Resend invite', icon: 'i-lucide-mail', onSelect: () => sent('Invite sent again') };
+    if (user.status === 'invited' && user.invite_id !== null) {
+        const inviteId = user.invite_id;
+        const resend = {
+            label: 'Resend invite',
+            icon: 'i-lucide-mail',
+            onSelect: () => router.patch(`/settings/invites/${inviteId}`, {}, visit),
+        };
         const cancel = {
             label: 'Cancel invite',
             icon: 'i-lucide-x',
             color: 'error' as const,
-            onSelect: () => cancelInvite(user),
+            onSelect: () => cancelInvite(user, inviteId),
         };
 
         return [[edit, resend], [cancel]];
     }
     if (user.status === 'deactivated') {
         return [
-            [{ label: 'Reactivate', icon: 'i-lucide-user-check', onSelect: () => sent(`${user.name} reactivated`) }],
+            [
+                {
+                    label: 'Reactivate',
+                    icon: 'i-lucide-user-check',
+                    onSelect: () => router.delete(`/settings/users/${user.id}/deactivation`, visit),
+                },
+            ],
         ];
     }
 
@@ -229,7 +225,7 @@ function actions(user: Member): DropdownMenuItem[][] {
         items.push({
             label: 'Send password reset',
             icon: 'i-lucide-key-round',
-            onSelect: () => sent('Password reset email sent'),
+            onSelect: () => router.post(`/settings/users/${user.id}/password-reset`, {}, visit),
         });
     }
 
@@ -240,16 +236,15 @@ function actions(user: Member): DropdownMenuItem[][] {
 }
 
 const inviteOpen = ref(false);
-const inviting = ref(false);
-const invite = ref({ name: '', email: '', role: 'member' as Role, manager_id: null as number | null });
+const invite = useForm({ name: '', email: '', role: 'member' as Role, manager_id: null as number | null });
 const inviteManagers = computed(() => managerOptions(null));
 
-function validateInvite(state: typeof invite.value): FormError[] {
+function validateInvite(): FormError[] {
     const errors: FormError[] = [];
-    if (!state.name.trim()) {
+    if (!invite.name.trim()) {
         errors.push({ name: 'name', message: 'Enter their name.' });
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invite.email)) {
         errors.push({ name: 'email', message: 'Enter a valid email address.' });
     }
 
@@ -257,26 +252,26 @@ function validateInvite(state: typeof invite.value): FormError[] {
 }
 
 function sendInvite() {
-    inviting.value = true;
-    setTimeout(() => {
-        inviting.value = false;
-        inviteOpen.value = false;
-        toast.add({ title: `Invite sent to ${invite.value.email}`, color: 'success', icon: 'i-lucide-check' });
-        invite.value = { name: '', email: '', role: 'member', manager_id: null };
-    }, 400);
+    invite.post('/settings/invites', {
+        ...visit,
+        onSuccess: () => {
+            inviteOpen.value = false;
+            invite.reset();
+        },
+    });
 }
 
 const editOpen = ref(false);
-const saving = ref(false);
 const editing = ref<Member | null>(null);
-const edit = ref({ manager_id: null as number | null, team: '' });
+const edit = useForm({ manager_id: null as number | null, team: '' });
 const editManagers = computed(() => (editing.value ? managerOptions(editing.value) : []));
 const editLeadsTeam = computed(() => (editing.value ? reportsOf(editing.value.id).length > 0 : false));
 
 function openEdit(user: Member) {
-    const team = teams.value[user.id];
     editing.value = user;
-    edit.value = { manager_id: managers.value[user.id], team: team === null ? '' : team };
+    edit.clearErrors();
+    edit.manager_id = user.manager_id;
+    edit.team = user.team === null ? '' : user.team;
     editOpen.value = true;
 }
 
@@ -286,15 +281,7 @@ function saveEdit() {
         return;
     }
 
-    saving.value = true;
-    setTimeout(() => {
-        const team = edit.value.team.trim();
-        managers.value[user.id] = edit.value.manager_id;
-        teams.value[user.id] = team === '' ? null : team;
-        saving.value = false;
-        editOpen.value = false;
-        toast.add({ title: `${user.name} updated`, color: 'success', icon: 'i-lucide-check' });
-    }, 400);
+    edit.patch(`/settings/users/${user.id}`, { ...visit, onSuccess: () => (editOpen.value = false) });
 }
 </script>
 
@@ -330,7 +317,7 @@ function saveEdit() {
                         </template>
                         <template #role-cell="{ row }">
                             <USelect
-                                :model-value="roles[row.original.id]"
+                                :model-value="row.original.role"
                                 :items="roleOptions"
                                 size="sm"
                                 variant="ghost"
@@ -438,8 +425,8 @@ function saveEdit() {
                                     </span>
                                 </div>
                                 <div class="truncate text-xs text-muted">
-                                    {{ roleLabels[roles[row.user.id]] }}
-                                    <template v-if="teams[row.user.id]">, leads {{ teams[row.user.id] }}</template>
+                                    {{ roleLabels[row.user.role] }}
+                                    <template v-if="row.user.team">, leads {{ row.user.team }}</template>
                                     <template v-if="row.reports">, {{ plural(row.reports, 'direct report') }}</template>
                                 </div>
                             </div>
@@ -488,10 +475,10 @@ function saveEdit() {
                 class="flex flex-col gap-5"
                 @submit="sendInvite"
             >
-                <UFormField label="Name" name="name" required>
+                <UFormField label="Name" name="name" required :error="invite.errors.name">
                     <UInput v-model="invite.name" class="w-full" autocomplete="off" />
                 </UFormField>
-                <UFormField label="Email" name="email" required>
+                <UFormField label="Email" name="email" required :error="invite.errors.email">
                     <UInput
                         v-model="invite.email"
                         type="email"
@@ -504,7 +491,7 @@ function saveEdit() {
                 <UFormField label="Role" name="role">
                     <URadioGroup v-model="invite.role" :items="roleOptions" variant="card" />
                 </UFormField>
-                <UFormField label="Manager" name="manager_id">
+                <UFormField label="Manager" name="manager_id" :error="invite.errors.manager_id">
                     <USelectMenu
                         v-model="invite.manager_id"
                         :items="inviteManagers"
@@ -520,7 +507,7 @@ function saveEdit() {
         </template>
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="inviteOpen = false" />
-            <UButton type="submit" form="invite-form" label="Send invite" :loading="inviting" />
+            <UButton type="submit" form="invite-form" label="Send invite" :loading="invite.processing" />
         </template>
     </UModal>
 
@@ -534,6 +521,7 @@ function saveEdit() {
                 <UFormField
                     label="Manager"
                     name="manager_id"
+                    :error="edit.errors.manager_id"
                     :help="
                         editing && !editManagers.length
                             ? `Everyone else reports to ${editing.name}, so nobody can be their manager.`
@@ -552,7 +540,7 @@ function saveEdit() {
                         class="w-full"
                     />
                 </UFormField>
-                <UFormField v-if="editLeadsTeam" label="Team name" name="team">
+                <UFormField v-if="editLeadsTeam" label="Team name" name="team" :error="edit.errors.team">
                     <UInput
                         v-model="edit.team"
                         placeholder="For example, Sales EMEA"
@@ -564,7 +552,7 @@ function saveEdit() {
         </template>
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="editOpen = false" />
-            <UButton type="submit" form="edit-form" label="Save user" :loading="saving" />
+            <UButton type="submit" form="edit-form" label="Save user" :loading="edit.processing" />
         </template>
     </UModal>
 </template>

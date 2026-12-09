@@ -16,7 +16,7 @@ Requires authentication.
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
 | `role` | string, one of `admin`, `manager`, `member` | No |  |
-| `status` | string, one of `active`, `deactivated` | No |  |
+| `status` | string, one of `active`, `invited`, `deactivated` | No |  |
 | `limit` | integer (int64) | No |  |
 | `cursor` | string | No | The cursor of the page to read, from next_cursor or prev_cursor. |
 

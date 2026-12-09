@@ -21,6 +21,7 @@ type UserStatus string
 
 const (
 	Active      UserStatus = "active"
+	Invited     UserStatus = "invited"
 	Deactivated UserStatus = "deactivated"
 )
 
@@ -34,8 +35,15 @@ type User struct {
 	Status          UserStatus `json:"status" db:",default"`
 	Timezone        string     `json:"timezone" db:",default"`
 	RememberToken   *string    `json:"-"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	ManagerID       *int64     `json:"manager_id"`
+	Team            *string    `json:"team"`
+	LastActiveAt    *time.Time `json:"last_active_at"`
+
+	OwnedContacts      []Contact `json:"-" model:"has_many,foreign_key=owner_id"`
+	OwnedContactsCount *int      `json:"-" model:"count"`
+	Invite             *Invite   `json:"-" model:"has_one"`
+	CreatedAt          time.Time `json:"created_at"`
+	UpdatedAt          time.Time `json:"updated_at"`
 }
 
 func CurrentUser(ctx context.Context) *User {
@@ -69,4 +77,13 @@ func (u *User) IsAdmin() bool {
 
 func (u *User) CanEditAnyRecord() bool {
 	return u.Role == Admin || u.Role == Manager
+}
+
+var Roles = []Role{Admin, Manager, Member}
+
+var roleArticles = map[Role]string{Admin: "an admin", Manager: "a manager", Member: "a member"}
+
+// WithArticle is the role as a sentence reads it, like "a manager".
+func (r Role) WithArticle() string {
+	return roleArticles[r]
 }

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { FormError } from '@nuxt/ui';
-import { Head, Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 
 import AuthShell from '@/components/AuthShell.vue';
 import MicrosoftButton from '@/components/MicrosoftButton.vue';
@@ -17,30 +16,25 @@ const props = defineProps<{
 
 const roles = { admin: 'an admin', manager: 'a manager', member: 'a member' };
 
-const toast = useToast();
-const form = ref({ name: props.invite.name, password: '', confirm: '' });
-const saving = ref(false);
+const page = usePage();
+const form = useForm({ name: props.invite.name, password: '', password_confirmation: '' });
 
-function validate(state: typeof form.value): FormError[] {
+function validate(): FormError[] {
     const errors: FormError[] = [];
-    if (state.name.trim() === '') {
+    if (form.name.trim() === '') {
         errors.push({ name: 'name', message: 'Enter your name.' });
     }
-    if (state.password.length < 12) {
+    if (form.password.length < 12) {
         errors.push({ name: 'password', message: 'Use at least 12 characters.' });
     }
-    if (state.confirm !== state.password) {
-        errors.push({ name: 'confirm', message: "Passwords don't match." });
+    if (form.password_confirmation !== form.password) {
+        errors.push({ name: 'password_confirmation', message: "Passwords don't match." });
     }
     return errors;
 }
 
 function submit() {
-    saving.value = true;
-    setTimeout(() => {
-        toast.add({ title: `Welcome to ${props.organization}`, color: 'success' });
-        router.visit('/contacts');
-    }, 400);
+    form.post(page.url, { onFinish: () => form.reset('password', 'password_confirmation') });
 }
 </script>
 
@@ -78,16 +72,16 @@ function submit() {
             @submit="submit"
         >
             <input type="email" :value="invite.email" autocomplete="username" hidden />
-            <UFormField label="Your name" name="name">
+            <UFormField label="Your name" name="name" :error="form.errors.name">
                 <UInput v-model="form.name" autocomplete="name" size="lg" class="w-full" />
             </UFormField>
-            <UFormField label="Password" name="password" help="At least 12 characters.">
+            <UFormField label="Password" name="password" help="At least 12 characters." :error="form.errors.password">
                 <PasswordInput v-model="form.password" autocomplete="new-password" />
             </UFormField>
-            <UFormField label="Confirm password" name="confirm">
-                <PasswordInput v-model="form.confirm" autocomplete="new-password" />
+            <UFormField label="Confirm password" name="password_confirmation">
+                <PasswordInput v-model="form.password_confirmation" autocomplete="new-password" />
             </UFormField>
-            <UButton type="submit" label="Create account" size="lg" block :loading="saving" />
+            <UButton type="submit" label="Create account" size="lg" block :loading="form.processing" />
         </UForm>
 
         <template #footer>

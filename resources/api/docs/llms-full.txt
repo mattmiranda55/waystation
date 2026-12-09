@@ -644,7 +644,7 @@ Requires authentication.
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
 | `role` | string, one of `admin`, `manager`, `member` | No |  |
-| `status` | string, one of `active`, `deactivated` | No |  |
+| `status` | string, one of `active`, `invited`, `deactivated` | No |  |
 | `limit` | integer (int64) | No |  |
 | `cursor` | string | No | The cursor of the page to read, from next_cursor or prev_cursor. |
 
@@ -795,8 +795,11 @@ Requires authentication.
 | `email` | string | Yes |  |
 | `email_verified_at` | string (date-time) or null | Yes |  |
 | `role` | string, one of `admin`, `manager`, `member` | Yes |  |
-| `status` | string, one of `active`, `deactivated` | Yes |  |
+| `status` | string, one of `active`, `invited`, `deactivated` | Yes |  |
 | `timezone` | string | Yes |  |
+| `manager_id` | integer (int64) or null | Yes |  |
+| `team` | string or null | Yes |  |
+| `last_active_at` | string (date-time) or null | Yes |  |
 | `created_at` | string (date-time) | Yes |  |
 | `updated_at` | string (date-time) | Yes |  |
 | `token` | [APIToken](#apitoken) | Yes |  |
@@ -883,8 +886,11 @@ Requires authentication.
 | `email` | string | Yes |  |
 | `email_verified_at` | string (date-time) or null | Yes |  |
 | `role` | string, one of `admin`, `manager`, `member` | Yes |  |
-| `status` | string, one of `active`, `deactivated` | Yes |  |
+| `status` | string, one of `active`, `invited`, `deactivated` | Yes |  |
 | `timezone` | string | Yes |  |
+| `manager_id` | integer (int64) or null | Yes |  |
+| `team` | string or null | Yes |  |
+| `last_active_at` | string (date-time) or null | Yes |  |
 | `created_at` | string (date-time) | Yes |  |
 | `updated_at` | string (date-time) | Yes |  |
 

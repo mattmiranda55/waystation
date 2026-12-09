@@ -12,12 +12,18 @@ import (
 	"app/handlers/contactnotes"
 	"app/handlers/contactowners"
 	"app/handlers/contacts"
+	"app/handlers/inviteacceptances"
+	"app/handlers/invites"
 	"app/handlers/mockups"
 	"app/handlers/passwords"
 	"app/handlers/sessions"
 	"app/handlers/settings"
 	"app/handlers/setup"
 	"app/handlers/taskcompletions"
+	"app/handlers/userdeactivations"
+	"app/handlers/userpasswordresets"
+	"app/handlers/userroles"
+	"app/handlers/users"
 	"app/middleware"
 )
 
@@ -31,9 +37,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/forgot-password", passwords.SendResetLink)
 		route.Get("/reset-password/{token}", passwords.ShowResetPassword).Name("password.reset")
 		route.Post("/reset-password", passwords.ResetPassword)
+		route.Get("/invites/{token}", inviteacceptances.Show).Name("invites.accept")
+		route.Post("/invites/{token}", inviteacceptances.Store)
 	})
 
-	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+	route.Middleware(auth.Authenticate{}, middleware.TrackActivity{}).Group(func(route *routing.Router) {
 		route.Get("/", func(*web.Request) *web.Response {
 			return web.Redirect("/contacts")
 		}).Name("home")
@@ -63,6 +71,23 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Middleware(middleware.Admin{}).Group(func(route *routing.Router) {
 			route.Singleton("settings", routing.Singleton{Show: settings.Show, Update: settings.Update})
+
+			route.Prefix("/settings").Name("settings.").Group(func(route *routing.Router) {
+				route.Resource("users", routing.Resource{Index: users.Index, Update: users.Update})
+				route.Prefix("/users/{user}").Name("users.").Group(func(route *routing.Router) {
+					route.Singleton("role", routing.Singleton{Update: userroles.Update})
+					route.Singleton("deactivation", routing.Singleton{
+						Store:   userdeactivations.Store,
+						Destroy: userdeactivations.Destroy,
+					})
+					route.Singleton("password-reset", routing.Singleton{Store: userpasswordresets.Store})
+				})
+				route.Resource("invites", routing.Resource{
+					Store:   invites.Store,
+					Update:  invites.Update,
+					Destroy: invites.Destroy,
+				})
+			})
 		})
 	})
 
@@ -100,32 +125,29 @@ var MockupMails = map[string]string{
 }
 
 var MockupPages = map[string]string{
-	"/invites/{token}":                        "Auth/AcceptInvite",
-	"/invites/expired":                        "Auth/AcceptInvite:expired",
-	"/errors/403":                             "Error:403",
-	"/errors/404":                             "Error:404",
-	"/errors/500":                             "Error:500",
-	"/errors/503":                             "Error:503",
-	"/account":                                "Account/Show",
-	"/lists":                                  "Lists/Index",
-	"/lists/{list}":                           "Lists/Show",
-	"/segments/{segment}/edit":                "Segments/Edit",
-	"/sequences":                              "Sequences/Index",
-	"/sequences/{sequence}":                   "Sequences/Show",
-	"/sequences/{sequence}/edit":              "Sequences/Edit",
-	"/tasks":                                  "Tasks/Index",
-	"/campaigns":                              "Campaigns/Index",
-	"/campaigns/{campaign}":                   "Campaigns/Show",
-	"/campaigns/{campaign}/edit":              "Campaigns/Edit",
-	"/templates":                              "Templates/Index",
-	"/templates/{template}/edit":              "Templates/Edit",
-	"/suppressions":                           "Suppressions/Index",
-	"/suppressions/{suppression}":             "Suppressions/Show",
-	"/settings/users":                         "Settings/Users",
-	"/settings/fields":                        "Settings/Fields",
-	"/settings/email-sending":                 "Settings/EmailSending",
-	"/settings/subscription-types":            "Settings/SubscriptionTypes",
-	"/settings/webhooks":                      "Settings/Webhooks",
+	"/errors/403":                  "Error:403",
+	"/errors/404":                  "Error:404",
+	"/errors/500":                  "Error:500",
+	"/errors/503":                  "Error:503",
+	"/account":                     "Account/Show",
+	"/lists":                       "Lists/Index",
+	"/lists/{list}":                "Lists/Show",
+	"/segments/{segment}/edit":     "Segments/Edit",
+	"/sequences":                   "Sequences/Index",
+	"/sequences/{sequence}":        "Sequences/Show",
+	"/sequences/{sequence}/edit":   "Sequences/Edit",
+	"/tasks":                       "Tasks/Index",
+	"/campaigns":                   "Campaigns/Index",
+	"/campaigns/{campaign}":        "Campaigns/Show",
+	"/campaigns/{campaign}/edit":   "Campaigns/Edit",
+	"/templates":                   "Templates/Index",
+	"/templates/{template}/edit":   "Templates/Edit",
+	"/suppressions":                "Suppressions/Index",
+	"/suppressions/{suppression}":  "Suppressions/Show",
+	"/settings/fields":             "Settings/Fields",
+	"/settings/email-sending":      "Settings/EmailSending",
+	"/settings/subscription-types": "Settings/SubscriptionTypes",
+	"/settings/webhooks":           "Settings/Webhooks",
 	"/settings/webhooks/endpoints/{endpoint}": "WebhookEndpoints/Show",
 	"/settings/imports":                       "Settings/Imports",
 	"/settings/imports/{import}":              "ImportReports/Show",

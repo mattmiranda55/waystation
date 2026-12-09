@@ -38,6 +38,12 @@ func database(ctx context.Context) error {
 			user.Name = dev.name
 			user.Email = dev.email
 			user.Role = dev.role
+			if len(users) > 0 {
+				user.ManagerID = &users[len(users)-1].ID
+			}
+			if dev.role == models.Manager {
+				user.Team = new("Sales")
+			}
 		})
 		if err != nil {
 			return err

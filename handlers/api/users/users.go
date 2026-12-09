@@ -19,7 +19,7 @@ type Filters struct {
 func (f *Filters) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Role, rule.In(models.Admin, models.Manager, models.Member)),
-		rule.Field(&f.Status, rule.In(models.Active, models.Deactivated)),
+		rule.Field(&f.Status, rule.In(models.Active, models.Invited, models.Deactivated)),
 		rule.Field(&f.Limit, rule.Between(1, 100)),
 	)
 }

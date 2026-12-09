@@ -118,8 +118,11 @@
 | `email` | string | Yes |  |
 | `email_verified_at` | string (date-time) or null | Yes |  |
 | `role` | string, one of `admin`, `manager`, `member` | Yes |  |
-| `status` | string, one of `active`, `deactivated` | Yes |  |
+| `status` | string, one of `active`, `invited`, `deactivated` | Yes |  |
 | `timezone` | string | Yes |  |
+| `manager_id` | integer (int64) or null | Yes |  |
+| `team` | string or null | Yes |  |
+| `last_active_at` | string (date-time) or null | Yes |  |
 | `created_at` | string (date-time) | Yes |  |
 | `updated_at` | string (date-time) | Yes |  |
 | `token` | [APIToken](#apitoken) | Yes |  |
@@ -206,8 +209,11 @@
 | `email` | string | Yes |  |
 | `email_verified_at` | string (date-time) or null | Yes |  |
 | `role` | string, one of `admin`, `manager`, `member` | Yes |  |
-| `status` | string, one of `active`, `deactivated` | Yes |  |
+| `status` | string, one of `active`, `invited`, `deactivated` | Yes |  |
 | `timezone` | string | Yes |  |
+| `manager_id` | integer (int64) or null | Yes |  |
+| `team` | string or null | Yes |  |
+| `last_active_at` | string (date-time) or null | Yes |  |
 | `created_at` | string (date-time) | Yes |  |
 | `updated_at` | string (date-time) | Yes |  |
 

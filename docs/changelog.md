@@ -36,6 +36,9 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - The development seeder adds sample companies, contacts, notes and tasks
 - General settings save for real: organization name, timezone, tracking defaults, and linking new contacts to the company with their email domain. Free-mail domains such as gmail.com are skipped, and admins can edit that list.
 - Settings are for admins only. Other users don't see the Settings link.
+- Admins can invite people by email. The invite link lasts 7 days and can be resent or canceled. Invited people pick their own name and password.
+- Admins can change roles, set each user's manager and team, deactivate and reactivate users, and send a password reset from the Users tab
+- Users show when they were last active and how many contacts they own
 
 ### Changed
 
