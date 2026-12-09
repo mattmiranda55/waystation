@@ -57,6 +57,8 @@
 | `lifecycle_stage` | string, one of `subscriber`, `lead`, `mql`, `sql`, `opportunity`, `customer`, `evangelist`, `other` | Yes |  |
 | `source` | string or null | Yes |  |
 | `custom_fields` | Map of string to Any | Yes |  |
+| `last_activity` | string or null | Yes |  |
+| `last_activity_at` | string (date-time) or null | Yes |  |
 | `created_at` | string (date-time) | Yes |  |
 | `updated_at` | string (date-time) | Yes |  |
 | `company` | [Company](#company) or null | No |  |

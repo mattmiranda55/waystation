@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 	"app/support/api"
 )
@@ -63,12 +64,8 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	note := models.Note{
-		ContactID: contact.ID,
-		UserID:    &models.CurrentUser(r).ID,
-		Body:      form.Body,
-	}
-	if err := model.Create(r, &note); err != nil {
+	note, err := actions.AddNote(r, &contact, models.CurrentUser(r), form.Body)
+	if err != nil {
 		return web.Fail(err)
 	}
 

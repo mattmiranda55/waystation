@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
+	"go.laravel.com/web"
 
 	"app/models"
 )
@@ -54,4 +55,16 @@ func MergeCustomFields(ctx context.Context, entity models.CustomFieldEntity, cur
 	}
 
 	return merged, invalid, nil
+}
+
+func mergeCustomFields(ctx context.Context, entity models.CustomFieldEntity, current, input map[string]any) (map[string]any, error) {
+	merged, problems, err := MergeCustomFields(ctx, entity, current, input)
+	if err != nil {
+		return nil, err
+	}
+	if len(problems) > 0 {
+		return nil, &web.InputError{Fields: problems}
+	}
+
+	return merged, nil
 }

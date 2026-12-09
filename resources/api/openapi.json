@@ -2203,6 +2203,19 @@
             "type": "object",
             "additionalProperties": {}
           },
+          "last_activity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_activity_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -2255,6 +2268,8 @@
           "lifecycle_stage",
           "source",
           "custom_fields",
+          "last_activity",
+          "last_activity_at",
           "created_at",
           "updated_at",
           "tags"

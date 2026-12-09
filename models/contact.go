@@ -36,6 +36,8 @@ type Contact struct {
 	LifecycleStage  LifecycleStage          `json:"lifecycle_stage" db:",default"`
 	Source          *string                 `json:"source"`
 	CustomFields    db.JSON[map[string]any] `json:"custom_fields"`
+	LastActivity    *string                 `json:"last_activity"`
+	LastActivityAt  *time.Time              `json:"last_activity_at"`
 	CreatedAt       time.Time               `json:"created_at"`
 	UpdatedAt       time.Time               `json:"updated_at"`
 
@@ -66,4 +68,19 @@ func UpdateContact(contact *Contact) auth.Ability[User] {
 
 func DeleteContact(contact *Contact) auth.Ability[User] {
 	return UpdateContact(contact)
+}
+
+var lifecycleStageLabels = map[LifecycleStage]string{
+	Subscriber:  "Subscriber",
+	Lead:        "Lead",
+	MQL:         "MQL",
+	SQL:         "SQL",
+	Opportunity: "Opportunity",
+	Customer:    "Customer",
+	Evangelist:  "Evangelist",
+	OtherStage:  "Other",
+}
+
+func (s LifecycleStage) Label() string {
+	return lifecycleStageLabels[s]
 }
