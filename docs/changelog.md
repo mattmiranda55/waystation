@@ -56,6 +56,8 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Campaign emails count opens and clicks. Opens from mail scanners, or seconds after sending, count as machine opens.
 - The unsubscribe link and one-click List-Unsubscribe opt the contact out of the campaign's subscription type. The preference center lets contacts change each type, unsubscribe from all email, or subscribe again. Admins can preview it at /preferences/preview.
 - SES delivery, bounce and complaint events arrive through Amazon SNS at /api/v1/webhooks/ses. Set SES_SNS_TOPIC_ARN to the topic, with SignatureVersion 2. Hard bounces and complaints suppress the address and link the suppression to the campaign.
+- Each campaign has a report with opens, clicks, bounces, unsubscribes and complaints, a timeline in the install's timezone, top links and a filterable recipient list. Campaigns can be duplicated, and a scheduled send can be cancelled until it starts.
+- The dev seeder adds a verified sending domain, a newsletter template and a sent campaign with activity.
 
 ### Changed
 

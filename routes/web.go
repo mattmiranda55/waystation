@@ -12,6 +12,7 @@ import (
 	"app/handlers/account"
 	"app/handlers/accountpasswords"
 	"app/handlers/businesshours"
+	"app/handlers/campaignduplicates"
 	"app/handlers/campaigns"
 	"app/handlers/campaignschedules"
 	"app/handlers/campaigntests"
@@ -123,12 +124,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Resource("campaigns", routing.Resource{
 			Index:  campaigns.Index,
 			Store:  campaigns.Store,
+			Show:   campaigns.Show,
 			Edit:   campaigns.Edit,
 			Update: campaigns.Update,
 		})
 		route.Prefix("/campaigns/{campaign}").Name("campaigns.").Group(func(route *routing.Router) {
 			route.Singleton("test", routing.Singleton{Store: campaigntests.Store})
-			route.Singleton("schedule", routing.Singleton{Store: campaignschedules.Store})
+			route.Singleton("schedule", routing.Singleton{Store: campaignschedules.Store, Destroy: campaignschedules.Destroy})
+			route.Singleton("duplicate", routing.Singleton{Store: campaignduplicates.Store})
 		})
 
 		route.Resource("templates", routing.Resource{
@@ -245,7 +248,6 @@ var MockupPages = map[string]string{
 	"/sequences/{sequence}":      "Sequences/Show",
 	"/sequences/{sequence}/edit": "Sequences/Edit",
 	"/tasks":                     "Tasks/Index",
-	"/campaigns/{campaign}":      "Campaigns/Show",
 	"/settings/webhooks":         "Settings/Webhooks",
 	"/settings/webhooks/endpoints/{endpoint}": "WebhookEndpoints/Show",
 	"/settings/imports":                       "Settings/Imports",

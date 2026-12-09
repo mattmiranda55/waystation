@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import CampaignStatusBadge, { type CampaignStatus } from '@/components/CampaignStatusBadge.vue';
@@ -13,12 +13,20 @@ import { formatDateTime, formatNumber, formatPercent, plural, ratio } from '@/li
 import { useServerTable } from '@/lib/serverTable';
 import type { Paginated, Tone } from '@/types';
 
-type DeliveryStatus = 'delivered' | 'bounced' | 'unsubscribed' | 'complained';
+type DeliveryStatus =
+    | 'queued'
+    | 'sent'
+    | 'delivered'
+    | 'bounced'
+    | 'soft_bounced'
+    | 'failed'
+    | 'unsubscribed'
+    | 'complained';
 type ActivityFilter = 'all' | 'opened' | 'clicked' | 'not_opened' | 'bounced' | 'unsubscribed' | 'complained';
 
 interface Recipient {
     id: number;
-    contact: { id: number; name: string };
+    contact: { id: number; name: string } | null;
     email: string;
     status: DeliveryStatus;
     opened_at: string | null;
@@ -34,14 +42,15 @@ const props = defineProps<{
         status: CampaignStatus;
         subject: string;
         from: string;
-        audience: { type: 'list' | 'segment'; id: number; name: string };
-        subscription_type: { id: number; name: string };
+        audience: { type: 'list' | 'segment'; id: number; name: string } | null;
+        subscription_type: { id: number; name: string } | null;
         template: { id: number; name: string };
-        sent_at: string;
-        finished_at: string;
+        scheduled_at: string | null;
+        sent_at: string | null;
+        finished_at: string | null;
         track_opens: boolean;
         track_clicks: boolean;
-        sent_by: { id: number; name: string };
+        sent_by: { id: number; name: string } | null;
     };
     timezone: string;
     stats: {
@@ -64,8 +73,6 @@ const props = defineProps<{
     exportColumns: ExportColumn[];
 }>();
 
-const toast = useToast();
-
 const excludeMachine = ref(true);
 const activity = ref(props.filters.activity);
 const search = ref(props.filters.search);
@@ -80,9 +87,16 @@ const { page, perPage, getRowId } = useServerTable({
 });
 
 const opens = computed(() => (excludeMachine.value ? props.stats.unique_opens_human : props.stats.unique_opens));
-const duration = computed(() =>
-    Math.round((new Date(props.campaign.finished_at).getTime() - new Date(props.campaign.sent_at).getTime()) / 60000),
-);
+const duration = computed(() => {
+    if (!props.campaign.finished_at || !props.campaign.sent_at) {
+        return null;
+    }
+
+    return Math.round(
+        (new Date(props.campaign.finished_at).getTime() - new Date(props.campaign.sent_at).getTime()) / 60000,
+    );
+});
+const scheduled = computed(() => props.campaign.status === 'scheduled');
 
 function share(part: number, whole: number, suffix = '') {
     const value = ratio(part, whole);
@@ -129,8 +143,12 @@ const activityTabs = computed(() =>
 );
 
 const deliveryStatuses: Record<DeliveryStatus, { label: string; tone: Tone }> = {
+    queued: { label: 'Queued', tone: 'neutral' },
+    sent: { label: 'Sent', tone: 'neutral' },
     delivered: { label: 'Delivered', tone: 'ok' },
     bounced: { label: 'Bounced', tone: 'danger' },
+    soft_bounced: { label: 'Soft bounce', tone: 'warn' },
+    failed: { label: 'Failed', tone: 'danger' },
     unsubscribed: { label: 'Unsubscribed', tone: 'neutral' },
     complained: { label: 'Spam complaint', tone: 'warn' },
 };
@@ -168,7 +186,12 @@ function clearFilters() {
 }
 
 function duplicate() {
-    toast.add({ title: 'Campaign duplicated', description: `"${props.campaign.name} (copy)" is saved as a draft.` });
+    router.post(`/campaigns/${props.campaign.id}/duplicate`);
+}
+
+const cancelOpen = ref(false);
+function cancelSend() {
+    router.delete(`/campaigns/${props.campaign.id}/schedule`, { onFinish: () => (cancelOpen.value = false) });
 }
 
 const exportOpen = ref(false);
@@ -183,11 +206,21 @@ const exportOpen = ref(false);
         </template>
         <template #meta>
             <p class="mt-1 text-sm text-muted">
-                Sent {{ formatDateTime(campaign.sent_at) }} by {{ campaign.sent_by.name }} to
-                <Link :href="`/lists/${campaign.audience.id}`" class="text-primary hover:underline">{{
-                    campaign.audience.name
-                }}</Link
-                >. Finished in {{ plural(duration, 'minute') }}.
+                <template v-if="scheduled && campaign.scheduled_at">
+                    Scheduled for {{ formatDateTime(campaign.scheduled_at) }}
+                </template>
+                <template v-else-if="campaign.sent_at">
+                    {{ campaign.status === 'sending' ? 'Sending since' : 'Sent' }}
+                    {{ formatDateTime(campaign.sent_at) }}
+                </template>
+                <template v-if="campaign.sent_by"> by {{ campaign.sent_by.name }}</template>
+                <template v-if="campaign.audience">
+                    to
+                    <Link :href="`/lists/${campaign.audience.id}`" class="text-primary hover:underline">{{
+                        campaign.audience.name
+                    }}</Link></template
+                >.
+                <template v-if="duration !== null"> Finished in {{ plural(duration, 'minute') }}.</template>
             </p>
         </template>
         <template #actions>
@@ -198,8 +231,17 @@ const exportOpen = ref(false);
                 variant="outline"
                 :to="`/templates/${campaign.template.id}/edit`"
             />
+            <UButton
+                v-if="scheduled"
+                label="Cancel send"
+                icon="i-lucide-calendar-x"
+                color="neutral"
+                variant="outline"
+                @click="cancelOpen = true"
+            />
             <UButton label="Duplicate" icon="i-lucide-copy" color="neutral" variant="outline" @click="duplicate" />
             <UButton
+                v-if="!scheduled"
                 label="Export recipients"
                 icon="i-lucide-download"
                 color="neutral"
@@ -209,7 +251,7 @@ const exportOpen = ref(false);
         </template>
     </PageHeader>
 
-    <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <section v-if="!scheduled" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
             label="Unique opens"
             :value="formatNumber(opens)"
@@ -229,6 +271,7 @@ const exportOpen = ref(false);
     </section>
 
     <section
+        v-if="!scheduled"
         class="-mt-3 flex flex-wrap gap-x-8 gap-y-2 rounded-md border border-default bg-default px-4 py-2.5 text-sm"
         aria-label="Delivery problems"
     >
@@ -257,7 +300,7 @@ const exportOpen = ref(false);
     </section>
 
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <UCard>
+        <UCard v-if="!scheduled">
             <template #header>
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -298,7 +341,7 @@ const exportOpen = ref(false);
                 </div>
                 <div>
                     <dt class="text-xs text-muted">Sent under</dt>
-                    <dd class="text-highlighted">{{ campaign.subscription_type.name }}</dd>
+                    <dd class="text-highlighted">{{ campaign.subscription_type?.name }}</dd>
                 </div>
                 <div>
                     <dt class="text-xs text-muted">Template</dt>
@@ -319,7 +362,7 @@ const exportOpen = ref(false);
         </UCard>
     </div>
 
-    <section v-if="campaign.track_clicks" class="flex flex-col gap-3">
+    <section v-if="!scheduled && campaign.track_clicks" class="flex flex-col gap-3">
         <h2 class="font-semibold text-highlighted">Top links</h2>
         <div class="overflow-hidden rounded-md border border-default bg-default">
             <UTable :data="links" :columns="linkColumns" empty="No link clicks yet.">
@@ -350,9 +393,11 @@ const exportOpen = ref(false);
             </UTable>
         </div>
     </section>
-    <p v-else class="text-sm text-muted">Click tracking was off for this campaign, so there is no link report.</p>
+    <p v-else-if="!scheduled" class="text-sm text-muted">
+        Click tracking was off for this campaign, so there is no link report.
+    </p>
 
-    <section class="flex flex-col gap-3">
+    <section v-if="!scheduled" class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-highlighted">Recipient activity</h2>
             <UInput
@@ -367,12 +412,19 @@ const exportOpen = ref(false);
         <div class="overflow-hidden rounded-md border border-default bg-default">
             <UTable :data="recipients.data" :columns="recipientColumns" :get-row-id="getRowId">
                 <template #contact-cell="{ row }">
-                    <Link :href="`/contacts/${row.original.contact.id}`" class="group block">
+                    <Link
+                        v-if="row.original.contact"
+                        :href="`/contacts/${row.original.contact.id}`"
+                        class="group block"
+                    >
                         <span class="block text-highlighted group-hover:underline">{{
                             row.original.contact.name
                         }}</span>
                         <span class="block font-mono text-xs text-muted" translate="no">{{ row.original.email }}</span>
                     </Link>
+                    <span v-else class="block font-mono text-xs text-highlighted" translate="no">{{
+                        row.original.email
+                    }}</span>
                 </template>
                 <template #status-cell="{ row }">
                     <StatusBadge :tone="deliveryStatuses[row.original.status].tone">
@@ -424,6 +476,16 @@ const exportOpen = ref(false);
             <TablePagination v-model:page="page" v-model:per-page="perPage" :total="recipients.total" />
         </div>
     </section>
+
+    <UModal v-model:open="cancelOpen" title="Cancel this send" :ui="{ footer: 'justify-end' }">
+        <template #body>
+            <p class="text-sm text-muted">The campaign goes back to drafts. You can edit it and schedule it again.</p>
+        </template>
+        <template #footer>
+            <UButton label="Keep scheduled" color="neutral" variant="ghost" @click="cancelOpen = false" />
+            <UButton label="Cancel send" color="error" @click="cancelSend" />
+        </template>
+    </UModal>
 
     <ExportDialog
         v-model:open="exportOpen"

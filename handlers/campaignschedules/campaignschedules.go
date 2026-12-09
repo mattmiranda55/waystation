@@ -71,3 +71,27 @@ func Store(r *web.Request) *web.Response {
 
 	return web.Redirect(fmt.Sprintf("/campaigns/%d", campaign.ID))
 }
+
+// Destroy cancels a scheduled send and returns the campaign to drafts. A send that has started can't be cancelled.
+func Destroy(r *web.Request) *web.Response {
+	campaign, err := model.FromRoute[models.Campaign](r, "campaign")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	cancelled, err := db.Table("campaigns").
+		WhereEq("id", campaign.ID).
+		WhereEq("status", string(models.CampaignScheduled)).
+		Update(r, db.Values{"status": string(models.CampaignDraft), "scheduled_at": nil, "sent_by_id": nil, "updated_at": date.Now(r)})
+	if err != nil {
+		return web.Fail(err)
+	}
+	if cancelled == 0 {
+		inertia.Flash(r, "toast", map[string]string{"title": "This campaign has already started sending.", "color": "error"})
+		return web.Redirect(fmt.Sprintf("/campaigns/%d", campaign.ID))
+	}
+
+	inertia.Flash(r, "toast", map[string]string{"title": "Send cancelled", "description": "The campaign is a draft again.", "color": "success"})
+
+	return web.Redirect(fmt.Sprintf("/campaigns/%d/edit", campaign.ID))
+}

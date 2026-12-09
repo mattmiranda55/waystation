@@ -258,3 +258,47 @@ func TestSESEventsUpdateRecipientsAndSuppressAddresses(t *testing.T) {
 	sha1.SignatureVersion = "1"
 	postSNS(t, client, sha1).AssertForbidden()
 }
+
+func TestCampaignReportsDuplicatesAndCancelledSends(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	contacts := client.CreateMany(2, factories.Contact)
+	campaign, recipients := startedCampaign(t, client, contacts)
+	client.WithHeader("User-Agent", "Mozilla/5.0").Get("/o/" + recipients[0].Token).AssertOK()
+	client.WithoutRedirects().Get("/c/" + recipients[0].Token + "/1").AssertFound()
+
+	user := client.Create(factories.User)
+	as := client.ActingAs(&user)
+	path := "/campaigns/" + itoa(campaign.ID)
+
+	as.Get(path + "/edit").AssertRedirect(path)
+	as.Get(path).
+		AssertInertia("Campaigns/Show").
+		AssertProp("campaign.status", "sending").
+		AssertProp("stats.unique_opens", 1).
+		AssertProp("stats.unique_clicks", 1).
+		AssertProp("activityCounts.all", 2).
+		AssertProp("activityCounts.not_opened", 1).
+		AssertProp("links.0.url", "https://example.com/news").
+		AssertProp("recipients.total", 2)
+	as.Get(path+"?activity=clicked").AssertProp("recipients.total", 1).AssertProp("recipients.data.0.email", contacts[0].Email)
+
+	as.Post(path+"/duplicate", nil).AssertFlash("toast.title", "Campaign duplicated")
+	copied, err := model.Query[models.Campaign]().WhereEq("name", "December news (copy)").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if copied.Status != models.CampaignDraft || *copied.TemplateID != *campaign.TemplateID {
+		t.Errorf("the copy is %s with template %d", copied.Status, *copied.TemplateID)
+	}
+
+	as.Delete(path+"/schedule").AssertRedirect(path).AssertFlash("toast.title", "This campaign has already started sending.")
+
+	copyPath := "/campaigns/" + itoa(copied.ID)
+	if err := model.Update(client.Context(), &copied, db.Values{"status": string(models.CampaignScheduled), "scheduled_at": time.Now().Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	as.Get(copyPath).AssertInertia("Campaigns/Show").AssertProp("campaign.status", "scheduled")
+	as.Delete(copyPath+"/schedule").AssertRedirect(copyPath+"/edit").AssertFlash("toast.title", "Send cancelled")
+	client.AssertDatabaseHas("campaigns", db.Values{"id": copied.ID, "status": "draft", "scheduled_at": nil})
+}

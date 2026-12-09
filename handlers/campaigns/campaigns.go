@@ -185,6 +185,91 @@ func Store(r *web.Request) *web.Response {
 	return web.Redirect(fmt.Sprintf("/campaigns/%d/edit", campaign.ID))
 }
 
+var recipientExportColumns = []props.ExportColumn{
+	{Key: "email", Label: "Email"},
+	{Key: "name", Label: "Name"},
+	{Key: "status", Label: "Status"},
+	{Key: "opened_at", Label: "First opened"},
+	{Key: "clicks", Label: "Clicks"},
+	{Key: "detail", Label: "Bounce or complaint detail"},
+}
+
+func Show(r *web.Request) *web.Response {
+	campaign, err := model.Query[models.Campaign]().With("list", "subscription_type", "template", "sent_by").FromRoute(r, "campaign")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if campaign.Status == models.CampaignDraft {
+		return web.Redirect(fmt.Sprintf("/campaigns/%d/edit", campaign.ID))
+	}
+
+	filters := RecipientFilters{Activity: "all", PerPage: 25}
+	if err := r.QueryInto(&filters); err != nil {
+		return web.Fail(err)
+	}
+
+	settings, err := models.CurrentSettings(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	summary, err := campaignStats(r, &campaign)
+	if err != nil {
+		return web.Fail(err)
+	}
+	points, err := timeline(r, campaign.ID, settings.Timezone)
+	if err != nil {
+		return web.Fail(err)
+	}
+	links, err := topLinks(r, campaign.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	counts, err := activityCounts(r, campaign.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	recipients, err := recipientQuery(campaign.ID, filters).Paginate(r, r.Page(filters.PerPage))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	var audience map[string]any
+	if campaign.List != nil {
+		audience = map[string]any{"type": actions.AudienceType(campaign.List.Kind), "id": campaign.List.ID, "name": campaign.List.Name}
+	}
+	var subscriptionType *props.Ref
+	if campaign.SubscriptionType != nil {
+		subscriptionType = &props.Ref{ID: campaign.SubscriptionType.ID, Name: campaign.SubscriptionType.Name}
+	}
+
+	return inertia.Render("Campaigns/Show", inertia.Props{
+		"campaign": map[string]any{
+			"id":                campaign.ID,
+			"name":              campaign.Name,
+			"status":            campaign.Status,
+			"subject":           campaign.Subject,
+			"from":              campaign.FromName + " <" + campaign.FromAddress() + ">",
+			"audience":          audience,
+			"subscription_type": subscriptionType,
+			"template":          props.Ref{ID: campaign.Template.ID, Name: campaign.Template.Name},
+			"scheduled_at":      campaign.ScheduledAt,
+			"sent_at":           campaign.StartedAt,
+			"finished_at":       campaign.FinishedAt,
+			"track_opens":       campaign.TrackOpens,
+			"track_clicks":      campaign.TrackClicks,
+			"sent_by":           props.UserRef(campaign.SentBy),
+		},
+		"timezone":       settings.Timezone,
+		"stats":          summary,
+		"timeline":       points,
+		"links":          links,
+		"filters":        filters,
+		"activityCounts": counts,
+		"recipients":     tables.From(recipients, toRecipientRow),
+		"exportColumns":  recipientExportColumns,
+	})
+}
+
 func Edit(r *web.Request) *web.Response {
 	campaign, err := model.Query[models.Campaign]().With("list", "updated_by").FromRoute(r, "campaign")
 	if err != nil {
