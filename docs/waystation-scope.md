@@ -37,7 +37,7 @@ Waystation is an open-source, self-hosted CRM that combines contacts, sales sequ
 | Frontend | Inertia + Vue 3 + Nuxt UI | Laravel Go supports Inertia; its starter ships React, swapped for Vue 3. TypeScript, Tailwind v4, Nuxt UI (MIT, on Reka UI) for tables, forms, modals. PrimeVue was dropped: v5 moved to a commercial license. Brand and screens: `docs/design/`. |
 | Campaign sending | Amazon SES | Laravel Go's built-in `ses` mailer (`MAIL_MAILER=ses`). Messages support custom headers (List-Unsubscribe), raw `HTML`/`Text` bodies and provider tags; `SES_CONFIGURATION_SET` applies one configuration set to every send. |
 | Inbox sending | Microsoft Graph | Go SDK; Laravel Go social login covers Microsoft OAuth |
-| Distribution | Single Go binary (+ optional Docker image) | Everything compiles into one binary, including the built frontend assets. It serves the app, the tracking endpoint and the workers. Runs as a systemd service; no Docker required. |
+| Distribution | Release tarball: one Go binary plus `public/` (+ optional Docker image) | The binary holds the Go code, views and migrations, and serves the app, the tracking endpoint and the workers. Laravel Go reads the Vite build from `public/build` on disk, so the built frontend ships next to the binary in the same tarball. Runs as systemd services; no Docker required. |
 
 **Database portability rules**
 - Use Laravel Go models (Eloquent-style) for data access, plus migrations. Models build on the query builder, so they run unchanged on PostgreSQL, MySQL and SQLite. Drop to the query builder only where a model doesn't fit (bulk inserts, reporting aggregates).
@@ -54,16 +54,23 @@ Laravel Go docs ship with each app (AGENTS.md, CLAUDE.md, go.laravel.com module)
 Docker is optional. The primary install path is the binary itself, so it fits hosts like a load-balanced Apache setup.
 
 **Single server**
-1. Download the release binary for the platform (linux/amd64, linux/arm64, darwin/arm64).
-2. Set config in a `.env` file (DB, Redis and/or SQS, SES, timezone, and the Entra app if the install uses Microsoft sign-in or sequences).
-3. Run migrations with the binary's migrate command.
-4. Create the first admin with the binary's CLI command *(proposed)*.
-5. Run the web process and the queue worker as two systemd services.
-6. Put Nginx, Apache or Caddy in front as a reverse proxy for TLS. Sample configs are in `deploy/`: `nginx.conf`, `apache.conf` and `Caddyfile`. Each forwards to Waystation on port 8000 and Reverb on 8080, on the same server. Waystation trusts `X-Forwarded-*` headers only from `127.0.0.1` and `::1`.
-7. For Reverb behind the proxy, set `REVERB_SERVER_HOST=127.0.0.1`, `REVERB_SERVER_PORT=8080`, `REVERB_HOST` to the public hostname, `REVERB_PORT=443` and `REVERB_SCHEME=https`.
+
+`install.sh` at the repo root does these steps. It's attached to each release and served at `waystation.mattmiranda.dev/install.sh`, which redirects to the latest release's copy. `--dry-run` prints every step without changing the server.
+
+1. Download the release tarball for the platform (linux/amd64, linux/arm64) and check it against the release's `checksums.txt`. The tarball holds the `waystation` binary, `public/` and `deploy/`.
+2. Unpack it into `/opt/waystation`, owned by root, with a writable `storage/` owned by a `waystation` system user.
+3. Set config in `/opt/waystation/.env` (DB, Redis and/or SQS, SES, timezone, and the Entra app if the install uses Microsoft sign-in or sequences). Generate `APP_KEY` with `waystation key:generate --show`.
+4. Run migrations with `waystation migrate --force`.
+5. Run the web process and the queue worker (`queue:work`) as systemd services, and `schedule:run` every minute from a systemd timer.
+6. Put Nginx, Apache or Caddy in front as a reverse proxy for TLS. Sample configs are in `deploy/`: `nginx.conf`, `apache.conf` and `Caddyfile`. Each forwards to Waystation on port 8000 on the same server. Waystation trusts `X-Forwarded-*` headers only from `127.0.0.1` and `::1`.
+7. Open `/setup` and enter the one-time setup code from the server log to create the first admin.
+
+Upgrades replace the binary and `public/`, run migrations, and restart the services. Re-running `install.sh` does this.
+
+Nothing uses broadcasting yet, so installs don't run Reverb. The framework's `reverb:start` is a separate process its docs describe as a development server. Decide how self-hosted installs get realtime when a feature first needs it.
 
 **Behind existing Apache servers (e.g. 4 load-balanced PHP boxes)**
-- Run the binary on each server as a systemd service on a local port (e.g. 8080).
+- Run the binary on each server as a systemd service on a local port (8000 by default).
 - Add an Apache vhost based on `deploy/apache.conf`. Existing PHP vhosts are untouched.
 - The load balancer routes the CRM hostname to all four, as with any other site.
 - Requires MySQL or Postgres; SQLite is not supported for multi-server installs.
@@ -71,7 +78,7 @@ Docker is optional. The primary install path is the binary itself, so it fits ho
 - Run queue workers on all four or on a subset; jobs are claimed from the shared queue, so no double sends.
 - Scheduled tasks (subscription renewal, segment membership refresh) run on one server only, or use a scheduler lock.
 - Uploaded files go to S3-compatible storage, not local disk.
-- Deploys: copy the new binary, run migrations once, restart the services one server at a time.
+- Deploys: copy the new binary and `public/`, run migrations once, restart the services one server at a time.
 - Backups of the database and file storage are the operator's job *(proposed)*.
 
 ### Encryption
@@ -84,7 +91,7 @@ Waystation stays ahead on post-quantum encryption without breaking clients and t
   - Nginx with OpenSSL 3.5 or later: `ssl_protocols TLSv1.2 TLSv1.3;` and `ssl_ecdh_curve X25519MLKEM768:X25519;`
   - Apache with OpenSSL 3.5 or later: `SSLProtocol -all +TLSv1.2 +TLSv1.3` and `SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519`
   - Caddy offers X25519MLKEM768 first by default.
-- **Reverb** terminates TLS at the same proxy. Don't set Reverb's own certificate, because the framework's Reverb TLS doesn't offer ML-KEM.
+- **Reverb**, if installs ever run it, terminates TLS at the same proxy. Don't set Reverb's own certificate, because the framework's Reverb TLS doesn't offer ML-KEM.
 - **Database and Redis** connections that leave the server use TLS and offer ML-KEM first. ML-KEM needs OpenSSL 3.5 or later on the database side.
 - **Outbound calls** to AWS, webhook receivers and other outside services use the same order: ML-KEM first, classical fallback, TLS 1.2 or later. Third-party signatures are checked as the third party sends them: SNS uses RSA with SHA-256, and Mandrill uses HMAC-SHA1.
 - **Signatures**: Waystation signs nothing with public keys today. API tokens are opaque. Anything added later that needs a public-key signature (OAuth tokens, signed webhooks to third parties) uses ML-DSA.
@@ -458,7 +465,7 @@ erDiagram
 | v0.3 | Leads, embedding, Slack, Public API, MCP, analytics, dashboards, sales hierarchy |
 | History | Store data in the database, including list and segment membership history, for historical analytics |
 | Queues | Redis or SQS in production |
-| Deployment | Binary + systemd first; Docker optional. Everything, including tracking, ships in one binary. |
+| Deployment | Release tarball + systemd first, set up by `install.sh`; Docker optional. One binary serves everything, including tracking, and reads its frontend build from `public/`. |
 | Dev machine | Apple Silicon Mac (current Herd dropped Intel Mac support) |
 | Tenancy | Single-tenant per install for v1; one install = one organization. Workspaces later if demand appears. |
 | Sign-in | Microsoft OAuth and email/password, both in production from v0.1. Entra app needed only for Microsoft sign-in and sequences. |

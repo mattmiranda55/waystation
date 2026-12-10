@@ -51,23 +51,42 @@ See the [full feature list](docs/features.md) for everything planned, by milesto
 
 ## Self-hosting
 
-Waystation runs as one binary behind a reverse proxy that handles TLS. Sample configs for each supported proxy are in [`deploy/`](deploy):
+Each release is a tarball for Linux (amd64 or arm64) with the Waystation binary, its built frontend in `public/`, and the proxy samples in `deploy/`. The binary runs the web server, the queue worker and the scheduler, each as a systemd service. A reverse proxy in front handles TLS.
+
+### Install script
+
+The install script asks for your domain, database and proxy, then sets everything up under `/opt/waystation`. Run it on the server:
+
+```bash
+curl -fsSL https://waystation.mattmiranda.dev/install.sh | sudo bash
+```
+
+To see what it would do without changing anything, add `--dry-run`:
+
+```bash
+curl -fsSL https://waystation.mattmiranda.dev/install.sh | bash -s -- --dry-run
+```
+
+It also runs without prompts, for cloud-init or Ansible. Pass every answer as a flag, plus `--yes`. `install.sh --help` lists the flags. Running it again on a server that already has Waystation upgrades it in place.
+
+If you'd rather read the script before running it, download it with the release's checksums:
+
+```bash
+curl -fsSLO https://github.com/mattmiranda55/waystation/releases/latest/download/install.sh
+curl -fsSLO https://github.com/mattmiranda55/waystation/releases/latest/download/checksums.txt
+sha256sum --check --ignore-missing checksums.txt
+sudo bash install.sh
+```
+
+### Proxies
+
+Sample configs for each supported proxy are in [`deploy/`](deploy):
 
 - [`nginx.conf`](deploy/nginx.conf) for Nginx with OpenSSL 3.5 or later
 - [`apache.conf`](deploy/apache.conf) for Apache 2.4.47 or later with OpenSSL 3.5 or later
 - [`Caddyfile`](deploy/Caddyfile) for Caddy 2.10 or later
 
-Each one serves the app, webhooks and email links on one hostname. It forwards to Waystation on port 8000 and Reverb on port 8080, both on the same server. Waystation only trusts `X-Forwarded-*` headers from `127.0.0.1` and `::1`, so run the proxy on the same machine.
-
-For Reverb behind the proxy, set these in `.env`:
-
-```ini
-REVERB_SERVER_HOST=127.0.0.1
-REVERB_SERVER_PORT=8080
-REVERB_HOST=crm.example.com
-REVERB_PORT=443
-REVERB_SCHEME=https
-```
+Each one serves the app, webhooks and email links on one hostname, and forwards to Waystation on port 8000 on the same server. Waystation only trusts `X-Forwarded-*` headers from `127.0.0.1` and `::1`, so run the proxy on the same machine.
 
 ### Encryption
 
@@ -82,7 +101,7 @@ The [deployment and encryption notes](docs/waystation-scope.md#deployment) cover
 
 ## Built with
 
-[Laravel for Go](https://laravel.com/go), Inertia, Vue 3, Nuxt UI and Tailwind. It ships as a single binary that serves the app, the tracking endpoint and the queue workers. PostgreSQL, MySQL and SQLite are supported.
+[Laravel for Go](https://laravel.com/go), Inertia, Vue 3, Nuxt UI and Tailwind. One binary serves the app, the tracking endpoint and the queue workers. It reads its built frontend from `public/` next to it. PostgreSQL, MySQL and SQLite are supported.
 
 ## Documentation
 

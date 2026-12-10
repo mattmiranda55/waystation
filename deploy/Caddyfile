@@ -1,5 +1,5 @@
 # Waystation behind Caddy 2.10 or later, which gets and renews the certificate itself.
-# Replace crm.example.com. Waystation listens on 8000 and Reverb on 8080.
+# Replace crm.example.com. Waystation listens on 8000.
 
 crm.example.com {
 	tls {
@@ -7,15 +7,5 @@ crm.example.com {
 		curves x25519mlkem768 x25519
 	}
 
-	handle /app/* {
-		reverse_proxy 127.0.0.1:8080
-	}
-
-	handle /apps/* {
-		reverse_proxy 127.0.0.1:8080
-	}
-
-	handle {
-		reverse_proxy 127.0.0.1:8000
-	}
+	reverse_proxy 127.0.0.1:8000
 }
