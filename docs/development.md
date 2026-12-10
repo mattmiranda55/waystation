@@ -89,3 +89,29 @@ npm run check
 ```
 
 `npm run check:fix` fixes formatting and the lint issues it can. The Go tests need a running PostgreSQL server. They use a separate test database, so your development data is left alone.
+
+## Releases
+
+Pushing a tag that starts with `v` runs `.github/workflows/release.yml`. It builds the frontend, builds the binary for linux/amd64 and linux/arm64, and publishes a GitHub release with `waystation-linux-amd64.tar.gz`, `waystation-linux-arm64.tar.gz`, `install.sh` and `checksums.txt`. Pushes without a tag don't build anything.
+
+```bash
+git tag v0.1.0
+```
+
+```bash
+git push origin v0.1.0
+```
+
+A tag with a dash, like `v0.1.0-rc.1`, is published as a pre-release. The install script's default download skips pre-releases, so use one to test a build on a server first. Pass the tag with `--version`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mattmiranda55/waystation/master/install.sh | sudo bash -s -- --version v0.1.0-rc.1
+```
+
+To build the tarballs without a release, run the Release workflow from the Actions tab. It attaches them to the run as an artifact.
+
+Each tarball holds the `waystation` binary, `public/` and `deploy/`. To try the install script with a tarball built on your machine, copy it to the server and pass `--from-file`:
+
+```bash
+npm run build && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o waystation . && tar czf waystation-linux-amd64.tar.gz waystation public deploy
+```

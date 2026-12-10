@@ -70,6 +70,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Admins, managers and marketing users rename and delete static lists from the list page. A list a scheduled or sending campaign uses can't be deleted. The list page now names the campaigns that use it.
 - Upload a CSV instead works when adding suppressions or list members. It reads every email address in the file and adds them to the box.
 - `install.sh` sets up Waystation on a Linux server from a release tarball: database, `.env`, systemd services for the web server, queue worker and scheduler, and the proxy config. It runs interactively or from flags, upgrades an existing install when run again, and `--dry-run` prints every step without changing anything.
+- Pushing a `v*` tag builds linux/amd64 and linux/arm64 tarballs and publishes them as a GitHub release with `install.sh` and `checksums.txt`. Tags with a dash are published as pre-releases.
 
 ### Changed
 

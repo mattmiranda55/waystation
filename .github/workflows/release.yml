@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Build frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build tarballs
+        run: |
+          mkdir dist
+          for arch in amd64 arm64; do
+            stage="stage/$arch"
+            mkdir -p "$stage"
+            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags='-s -w' -o "$stage/waystation" .
+            cp -R public deploy "$stage/"
+            rm -f "$stage/public/hot"
+            tar -czf "dist/waystation-linux-$arch.tar.gz" -C "$stage" waystation public deploy
+          done
+          cp install.sh dist/
+          cd dist
+          sha256sum waystation-linux-*.tar.gz install.sh > checksums.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: waystation-${{ github.ref_name }}-${{ github.sha }}
+          path: dist/
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=(--repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$GITHUB_REF_NAME")
+          # A tag with a dash, like v0.1.0-rc.1, is a pre-release, which releases/latest/download skips.
+          if [[ $GITHUB_REF_NAME == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" dist/*
