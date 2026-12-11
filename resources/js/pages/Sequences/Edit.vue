@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, FormError, FormErrorEvent } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, ref, useTemplateRef } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
@@ -52,12 +52,13 @@ const props = defineProps<{
 }>();
 
 const confirm = useConfirm();
-const toast = useToast();
+const formRef = useTemplateRef('formRef');
 
-const form = ref({
-    name: props.sequence.name,
-    steps: props.steps.map((step) => ({ ...step })) as Step[],
-});
+function initialForm() {
+    return { name: props.sequence.name, steps: props.steps.map((step) => ({ ...step })) as Step[] };
+}
+
+const form = ref(initialForm());
 const settings = ref({ ...props.settings });
 const isDraft = computed(() => props.sequence.status === 'draft');
 
@@ -99,6 +100,7 @@ function ownsSubject(step: EmailStep, index: number) {
     return isFirstEmail(index) || !step.same_thread;
 }
 
+// New steps get IDs above the saved ones, so the server can tell them apart.
 let nextId = Math.max(0, ...props.steps.map((step) => step.id)) + 1;
 
 function addStep(type: Step['type']) {
@@ -187,13 +189,23 @@ function validate(state: typeof form.value): FormError[] {
 }
 
 const activating = ref(false);
+const saving = ref(false);
+
+function payload() {
+    return { name: form.value.name, steps: form.value.steps, ...settings.value };
+}
+
+function showErrors(response: Record<string, string>) {
+    formRef.value?.setErrors(Object.entries(response).map(([name, message]) => ({ name, message })));
+}
 
 function activate() {
-    activating.value = true;
-    setTimeout(() => {
-        activating.value = false;
-        toast.add({ title: 'Sequence activated', description: 'You can enroll contacts now.', color: 'success' });
-    }, 400);
+    router.post(`/sequences/${props.sequence.id}/activation`, payload(), {
+        preserveScroll: true,
+        onStart: () => (activating.value = true),
+        onFinish: () => (activating.value = false),
+        onError: showErrors,
+    });
 }
 
 function onError(event: FormErrorEvent) {
@@ -204,14 +216,32 @@ function onError(event: FormErrorEvent) {
 }
 
 function save() {
-    toast.add({ title: isDraft.value ? 'Draft saved' : 'Changes saved', color: 'success' });
+    router.patch(`/sequences/${props.sequence.id}`, payload(), {
+        preserveScroll: true,
+        onStart: () => (saving.value = true),
+        onFinish: () => (saving.value = false),
+        onError: showErrors,
+        onSuccess: () => {
+            formRef.value?.clear();
+            form.value = initialForm();
+            nextId = Math.max(0, ...props.steps.map((step) => step.id)) + 1;
+        },
+    });
 }
 </script>
 
 <template>
-    <Head :title="`Edit ${form.name}`" />
+    <Head :title="`Edit ${form.name === '' ? 'Untitled sequence' : form.name}`" />
 
-    <UForm id="sequence-form" :state="form" :validate="validate" :validate-on="[]" @submit="activate" @error="onError">
+    <UForm
+        id="sequence-form"
+        ref="formRef"
+        :state="form"
+        :validate="validate"
+        :validate-on="[]"
+        @submit="activate"
+        @error="onError"
+    >
         <div class="flex flex-col gap-6">
             <PageHeader
                 :title="form.name === '' ? 'Untitled sequence' : form.name"
@@ -228,10 +258,10 @@ function save() {
                 </template>
                 <template #actions>
                     <template v-if="isDraft">
-                        <UButton label="Save draft" color="neutral" variant="outline" @click="save" />
+                        <UButton label="Save draft" color="neutral" variant="outline" :loading="saving" @click="save" />
                         <UButton type="submit" label="Activate sequence" icon="i-lucide-play" :loading="activating" />
                     </template>
-                    <UButton v-else label="Save changes" @click="save" />
+                    <UButton v-else label="Save changes" :loading="saving" @click="save" />
                 </template>
             </PageHeader>
 

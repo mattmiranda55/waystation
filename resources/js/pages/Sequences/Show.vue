@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { CalendarDate } from '@internationalized/date';
 import { computed, ref, shallowRef } from 'vue';
 
@@ -134,12 +134,11 @@ const finishedHint = computed(() => {
     return value === undefined ? undefined : `${value} with no reply`;
 });
 
-const sequenceStatus = ref(props.sequence.status);
+const sequenceStatus = computed(() => props.sequence.status);
 
 async function togglePause() {
     if (sequenceStatus.value === 'paused') {
-        sequenceStatus.value = 'active';
-        toast.add({ title: 'Sequence resumed', color: 'success' });
+        router.delete(`/sequences/${props.sequence.id}/pause`, { preserveScroll: true });
         return;
     }
 
@@ -150,8 +149,7 @@ async function togglePause() {
         color: 'warning',
     });
     if (confirmed) {
-        sequenceStatus.value = 'paused';
-        toast.add({ title: 'Sequence paused', color: 'neutral' });
+        router.post(`/sequences/${props.sequence.id}/pause`, {}, { preserveScroll: true });
     }
 }
 

@@ -1,84 +1,84 @@
 name: Tests
 
 on:
-  push:
-    branches: [master]
-  pull_request:
+    push:
+        branches: [master]
+    pull_request:
 
 jobs:
-  go:
-    name: Go tests (${{ matrix.database }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - database: postgres
-            url: postgres://postgres@127.0.0.1:5432/waystation
-          - database: mysql
-            url: mysql://root@127.0.0.1:3306/waystation
-          - database: sqlite
-            url: sqlite:waystation.sqlite
+    go:
+        name: Go tests (${{ matrix.database }})
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - database: postgres
+                      url: postgres://postgres@127.0.0.1:5432/waystation
+                    - database: mysql
+                      url: mysql://root@127.0.0.1:3306/waystation
+                    - database: sqlite
+                      url: sqlite:waystation.sqlite
 
-    services:
-      postgres:
-        image: ${{ matrix.database == 'postgres' && 'postgres:14' || '' }}
+        services:
+            postgres:
+                image: ${{ matrix.database == 'postgres' && 'postgres:14' || '' }}
+                env:
+                    POSTGRES_DB: waystation
+                    POSTGRES_HOST_AUTH_METHOD: trust
+                ports: ['5432:5432']
+                options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+            mysql:
+                image: ${{ matrix.database == 'mysql' && 'mysql:8.0' || '' }}
+                env:
+                    MYSQL_DATABASE: waystation
+                    MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+                ports: ['3306:3306']
+                options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
+
         env:
-          POSTGRES_DB: waystation
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports: ['5432:5432']
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-      mysql:
-        image: ${{ matrix.database == 'mysql' && 'mysql:8.0' || '' }}
-        env:
-          MYSQL_DATABASE: waystation
-          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
-        ports: ['3306:3306']
-        options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
+            DATABASE_URL: ${{ matrix.url }}
 
-    env:
-      DATABASE_URL: ${{ matrix.url }}
+        steps:
+            - uses: actions/checkout@v5
 
-    steps:
-      - uses: actions/checkout@v5
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: npm
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
+            - uses: actions/setup-go@v6
+              with:
+                  go-version-file: go.mod
 
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
+            - name: Build frontend
+              run: |
+                  npm ci
+                  npm run build
 
-      - name: Build frontend
-        run: |
-          npm ci
-          npm run build
+            - name: Prepare environment
+              run: |
+                  cp .env.example .env
+                  go run . key:generate
 
-      - name: Prepare environment
-        run: |
-          cp .env.example .env
-          go run . key:generate
+            - name: Vet
+              if: matrix.database == 'postgres'
+              run: go vet ./...
 
-      - name: Vet
-        if: matrix.database == 'postgres'
-        run: go vet ./...
+            - name: Test
+              run: go test ./... -count=1
 
-      - name: Test
-        run: go test ./... -count=1
+    frontend:
+        name: Frontend checks
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v5
 
-  frontend:
-    name: Frontend checks
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: npm
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-      - run: npm run types:check
-      - run: npm run check
+            - run: npm ci
+            - run: npm run types:check
+            - run: npm run check

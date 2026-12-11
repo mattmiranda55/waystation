@@ -49,6 +49,9 @@ import (
 	"app/handlers/segmentpreviews"
 	"app/handlers/segments"
 	"app/handlers/sendingdomains"
+	"app/handlers/sequenceactivations"
+	"app/handlers/sequencepauses"
+	"app/handlers/sequences"
 	"app/handlers/sessions"
 	"app/handlers/settings"
 	"app/handlers/setup"
@@ -177,6 +180,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Singleton("suppression-removal", routing.Singleton{Store: suppressionremovals.Store})
 		})
 
+		route.Resource("sequences", routing.Resource{
+			Index:  sequences.Index,
+			Store:  sequences.Store,
+			Show:   sequences.Show,
+			Edit:   sequences.Edit,
+			Update: sequences.Update,
+		})
+		route.Prefix("/sequences/{sequence}").Name("sequences.").Group(func(route *routing.Router) {
+			route.Singleton("activation", routing.Singleton{Store: sequenceactivations.Store})
+			route.Singleton("pause", routing.Singleton{Store: sequencepauses.Store, Destroy: sequencepauses.Destroy})
+		})
+
 		route.Singleton("account", routing.Singleton{Show: account.Show, Update: account.Update})
 		route.Prefix("/account").Name("account.").Group(func(route *routing.Router) {
 			route.Singleton("password", routing.Singleton{Update: accountpasswords.Update})
@@ -295,9 +310,6 @@ var MockupPages = map[string]string{
 	"/errors/404":                   "Error:404",
 	"/errors/500":                   "Error:500",
 	"/errors/503":                   "Error:503",
-	"/sequences":                    "Sequences/Index",
-	"/sequences/{sequence}":         "Sequences/Show",
-	"/sequences/{sequence}/edit":    "Sequences/Edit",
 	"/tasks":                        "Tasks/Index",
 	"/leads":                        "Leads/Index",
 	"/forms":                        "Forms/Index",

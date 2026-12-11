@@ -1,0 +1,336 @@
+package sequences
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/actions"
+	"app/models"
+	"app/support/order"
+	"app/support/props"
+	"app/support/tables"
+)
+
+var sorts = map[string]string{
+	"name":               "name",
+	"active_enrollments": "active_count",
+	"reply_rate":         "reply_rate",
+	"updated_at":         "updated_at",
+}
+
+type Filters struct {
+	Status  string `json:"status"`
+	Search  string `json:"search"`
+	Sort    string `json:"sort"`
+	PerPage int    `json:"per_page"`
+}
+
+func (f *Filters) Rules() validation.Rules {
+	sortValues := []string{}
+	for key := range sorts {
+		sortValues = append(sortValues, key, "-"+key)
+	}
+
+	return validation.For(f,
+		rule.Field(&f.Status, rule.In("all", "active", "paused", "draft")),
+		rule.Field(&f.Sort, rule.In(sortValues...)),
+		rule.Field(&f.PerPage, rule.In(25, 50, 100, 250)),
+	)
+}
+
+func Index(r *web.Request) *web.Response {
+	filters := Filters{Status: "all", Sort: "-updated_at", PerPage: 25}
+	if err := r.QueryInto(&filters); err != nil {
+		return web.Fail(err)
+	}
+
+	query := model.Query[models.Sequence]()
+	if search := strings.TrimSpace(filters.Search); search != "" {
+		query = query.WhereLike("name", "%"+search+"%", false)
+	}
+
+	counts := map[string]int{"all": 0}
+	for _, status := range models.SequenceStatuses {
+		count, err := query.WhereEq("status", status).Count(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		counts[string(status)] = count
+		counts["all"] += count
+	}
+	if filters.Status != "all" {
+		query = query.WhereEq("status", filters.Status)
+	}
+
+	direction := map[bool]db.Direction{false: db.Asc, true: db.Desc}[strings.HasPrefix(filters.Sort, "-")]
+	paginator, err := order.NullsLast(query.With("owner").WithCount("steps"), sorts[strings.TrimPrefix(filters.Sort, "-")], direction).
+		OrderByDesc("id").
+		Paginate(r, r.Page(filters.PerPage))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Sequences/Index", inertia.Props{
+		"filters": filters,
+		"counts":  counts,
+		"sequences": tables.From(paginator, func(sequence models.Sequence) map[string]any {
+			return map[string]any{
+				"id":                 sequence.ID,
+				"name":               displayName(sequence.Name),
+				"status":             sequence.Status,
+				"owner":              props.UserRef(sequence.Owner),
+				"steps_count":        *sequence.StepsCount,
+				"active_enrollments": sequence.ActiveCount,
+				"total_enrollments":  sequence.EnrolledCount,
+				"reply_rate":         sequence.ReplyRate,
+				"updated_at":         sequence.UpdatedAt,
+			}
+		}),
+	})
+}
+
+// Store starts an empty draft and opens the builder.
+func Store(r *web.Request) *web.Response {
+	sequence := models.Sequence{Status: models.SequenceDraft, OwnerID: models.CurrentUser(r).ID, StopOnReply: true}
+	if err := model.Create(r, &sequence); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect(fmt.Sprintf("/sequences/%d/edit", sequence.ID))
+}
+
+type stepSummary struct {
+	Number      int             `json:"number"`
+	Type        models.StepType `json:"type"`
+	Label       string          `json:"label"`
+	BusinessDay int             `json:"business_day"`
+	Sent        int             `json:"sent"`
+	Opened      *int            `json:"opened"`
+	Replied     *int            `json:"replied"`
+	Completed   *int            `json:"completed"`
+}
+
+var ExportColumns = []props.ExportColumn{
+	{Key: "email", Label: "Email"},
+	{Key: "name", Label: "Name"},
+	{Key: "company", Label: "Company"},
+	{Key: "owner", Label: "Owner"},
+	{Key: "status", Label: "Status"},
+	{Key: "current_step", Label: "Step"},
+}
+
+func Show(r *web.Request) *web.Response {
+	sequence, err := model.Query[models.Sequence]().With("owner").FromRoute(r, "sequence")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if sequence.Status == models.SequenceDraft {
+		return web.Redirect(fmt.Sprintf("/sequences/%d/edit", sequence.ID))
+	}
+
+	filters := EnrollmentFilters{Status: "all", PerPage: 25}
+	if err := r.QueryInto(&filters); err != nil {
+		return web.Fail(err)
+	}
+
+	steps, err := actions.SequenceSteps(r, sequence.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	summaries := []stepSummary{}
+	number, day := 0, 1
+	for _, step := range steps {
+		if step.Type == models.WaitStep {
+			day += step.Days
+			continue
+		}
+		number++
+		summary := stepSummary{Number: number, Type: step.Type, Label: step.Title, BusinessDay: day}
+		zero := 0
+		if step.Type == models.EmailStep {
+			summary.Label = step.Subject
+			if summary.Label == "" {
+				summary.Label = "Reply in the same thread"
+			}
+			summary.Opened, summary.Replied = &zero, &zero
+		} else {
+			summary.Completed = &zero
+		}
+		summaries = append(summaries, summary)
+	}
+
+	enrollments, err := Enrollments(sequence.ID, filters).Paginate(r, r.Page(filters.PerPage))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Sequences/Show", inertia.Props{
+		"sequence": map[string]any{
+			"id":          sequence.ID,
+			"name":        displayName(sequence.Name),
+			"status":      sequence.Status,
+			"owner":       props.UserRef(sequence.Owner),
+			"steps_count": number,
+			"created_at":  sequence.CreatedAt,
+		},
+		"stats": map[string]int{
+			"enrolled": sequence.EnrolledCount,
+			"active":   sequence.ActiveCount,
+			"replied":  sequence.RepliedCount,
+			"bounced":  sequence.BouncedCount,
+			"finished": sequence.FinishedCount,
+		},
+		"steps":              summaries,
+		"pausedForDeparture": nil,
+		"filters":            filters,
+		"enrollments":        tables.From(enrollments, toEnrollmentRow),
+		"segments":           []any{},
+		"contactOptions":     []any{},
+		"reps":               []any{},
+		"exportColumns":      ExportColumns,
+	})
+}
+
+type EnrollmentFilters struct {
+	Status  string `json:"status"`
+	Search  string `json:"search"`
+	Sort    string `json:"sort"`
+	PerPage int    `json:"per_page"`
+}
+
+func (f *EnrollmentFilters) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Status, rule.In("all", "active", "replied", "finished", "paused", "bounced", "unsubscribed")),
+		rule.Field(&f.PerPage, rule.In(25, 50, 100, 250)),
+	)
+}
+
+// Enrollments is the sequence's enrollments that match the filters, newest first.
+func Enrollments(sequenceID int64, filters EnrollmentFilters) *model.Builder[models.Enrollment] {
+	query := model.Query[models.Enrollment]().
+		With("contact.company", "contact.owner").
+		WhereEq("sequence_id", sequenceID).
+		WhereNe("status", models.EnrollmentUnenrolled)
+	if filters.Status != "all" {
+		query = query.WhereEq("status", filters.Status)
+	}
+	if search := strings.TrimSpace(filters.Search); search != "" {
+		pattern := "%" + search + "%"
+		contacts := db.Table("contacts").Select("id").WhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false)
+		})
+		query = query.WhereIn("contact_id", contacts)
+	}
+
+	return query.OrderByDesc("id")
+}
+
+type enrollmentRow struct {
+	ID          int64                   `json:"id"`
+	Contact     map[string]any          `json:"contact"`
+	Company     *props.Ref              `json:"company"`
+	Owner       map[string]any          `json:"owner"`
+	CurrentStep int                     `json:"current_step"`
+	Status      models.EnrollmentStatus `json:"status"`
+	Note        *string                 `json:"note"`
+	NextStepAt  *time.Time              `json:"next_step_at"`
+}
+
+func toEnrollmentRow(enrollment models.Enrollment) enrollmentRow {
+	contact := enrollment.Contact
+	row := enrollmentRow{
+		ID:          enrollment.ID,
+		Contact:     map[string]any{"id": contact.ID, "name": contact.DisplayName(), "email": contact.Email},
+		CurrentStep: enrollment.StepsDone + 1,
+		Status:      enrollment.Status,
+		Note:        enrollment.Note,
+		NextStepAt:  enrollment.NextStepAt,
+	}
+	if contact.Company != nil {
+		row.Company = &props.Ref{ID: contact.Company.ID, Name: contact.Company.Name}
+	}
+	if contact.Owner != nil {
+		row.Owner = map[string]any{"id": contact.Owner.ID, "name": contact.Owner.Name, "active": contact.Owner.Status == models.Active}
+	}
+
+	return row
+}
+
+func Edit(r *web.Request) *web.Response {
+	sequence, err := model.Query[models.Sequence]().With("owner").FromRoute(r, "sequence")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Authorize(r, models.UpdateSequence(&sequence)); err != nil {
+		return web.Fail(err)
+	}
+
+	steps, err := actions.SequenceSteps(r, sequence.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	fields, err := actions.SequenceMergeFields(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Sequences/Edit", inertia.Props{
+		"sequence": map[string]any{
+			"id":                 sequence.ID,
+			"name":               sequence.Name,
+			"status":             sequence.Status,
+			"owner":              props.UserRef(sequence.Owner),
+			"active_enrollments": sequence.ActiveCount,
+		},
+		"steps": actions.StepInputs(steps),
+		"settings": map[string]bool{
+			"stop_on_reply":             sequence.StopOnReply,
+			"unenroll_company_on_reply": sequence.UnenrollCompanyOnReply,
+			"include_unsubscribe_link":  sequence.IncludeUnsubscribeLink,
+		},
+		"mergeFields": fields,
+	})
+}
+
+func Update(r *web.Request) *web.Response {
+	sequence, err := model.FromRoute[models.Sequence](r, "sequence")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Authorize(r, models.UpdateSequence(&sequence)); err != nil {
+		return web.Fail(err)
+	}
+
+	form, err := r.Validate[actions.SequenceChanges]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.SaveSequence(r, &sequence, form); err != nil {
+		return web.Fail(err)
+	}
+
+	title := "Changes saved"
+	if sequence.Status == models.SequenceDraft {
+		title = "Draft saved"
+	}
+	inertia.Flash(r, "toast", map[string]string{"title": title, "color": "success"})
+
+	return web.Back()
+}
+
+func displayName(name string) string {
+	if name == "" {
+		return "Untitled sequence"
+	}
+
+	return name
+}

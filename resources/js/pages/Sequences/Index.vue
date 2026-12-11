@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
@@ -87,7 +87,7 @@ function clearFilters() {
 
     <PageHeader title="Sequences" :description="plural(counts.all, 'sequence')">
         <template #actions>
-            <UButton label="New sequence" icon="i-lucide-plus" to="/sequences/9/edit" />
+            <UButton label="New sequence" icon="i-lucide-plus" @click="router.post('/sequences')" />
         </template>
     </PageHeader>
 
@@ -166,7 +166,12 @@ function clearFilters() {
                         <p class="text-sm text-muted">
                             No sequences yet. Create one to start following up with contacts.
                         </p>
-                        <UButton label="New sequence" icon="i-lucide-plus" size="sm" to="/sequences/9/edit" />
+                        <UButton
+                            label="New sequence"
+                            icon="i-lucide-plus"
+                            size="sm"
+                            @click="router.post('/sequences')"
+                        />
                     </div>
                 </template>
             </UTable>
