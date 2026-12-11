@@ -41,6 +41,10 @@ import (
 	"app/handlers/invites"
 	"app/handlers/listmembers"
 	"app/handlers/lists"
+	"app/handlers/mailboxes"
+	"app/handlers/mailboxreminders"
+	"app/handlers/microsoftconsents"
+	"app/handlers/microsoftinvites"
 	"app/handlers/mockups"
 	"app/handlers/opens"
 	"app/handlers/passwords"
@@ -56,6 +60,7 @@ import (
 	"app/handlers/settings"
 	"app/handlers/setup"
 	"app/handlers/signatures"
+	"app/handlers/sociallogin"
 	"app/handlers/subscriptiontypes"
 	"app/handlers/suppressionremovals"
 	"app/handlers/suppressions"
@@ -102,7 +107,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/reset-password", passwords.ResetPassword)
 		route.Get("/invites/{token}", inviteacceptances.Show).Name("invites.accept")
 		route.Post("/invites/{token}", inviteacceptances.Store)
+		route.Get("/invites/{token}/microsoft", microsoftinvites.Show)
+		route.Get("/auth/microsoft/redirect", sociallogin.Redirect)
 	})
+
+	// Microsoft returns here for sign-in and for signed-in people connecting a mailbox or granting consent.
+	route.Get("/auth/microsoft/callback", sociallogin.Callback)
 
 	route.Middleware(auth.Authenticate{}, middleware.TrackActivity{}).Group(func(route *routing.Router) {
 		route.Get("/", func(*web.Request) *web.Response {
@@ -197,6 +207,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Singleton("password", routing.Singleton{Update: accountpasswords.Update})
 			route.Singleton("signature", routing.Singleton{Update: signatures.Update})
 			route.Singleton("business-hours", routing.Singleton{Update: businesshours.Update})
+			route.Singleton("mailbox", routing.Singleton{Store: mailboxes.Store, Destroy: mailboxes.Destroy})
 			route.Resource("tokens", routing.Resource{Store: tokens.Store, Destroy: tokens.Destroy})
 		})
 
@@ -204,6 +215,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Singleton("settings", routing.Singleton{Show: settings.Show, Update: settings.Update})
 
 			route.Prefix("/settings").Name("settings.").Group(func(route *routing.Router) {
+				route.Singleton("microsoft-consent", routing.Singleton{Store: microsoftconsents.Store})
 				route.Resource("users", routing.Resource{Index: users.Index, Update: users.Update})
 				route.Prefix("/users/{user}").Name("users.").Group(func(route *routing.Router) {
 					route.Singleton("role", routing.Singleton{Update: userroles.Update})
@@ -212,6 +224,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 						Destroy: userdeactivations.Destroy,
 					})
 					route.Singleton("password-reset", routing.Singleton{Store: userpasswordresets.Store})
+					route.Singleton("mailbox-reminder", routing.Singleton{Store: mailboxreminders.Store})
 				})
 				route.Resource("invites", routing.Resource{
 					Store:   invites.Store,

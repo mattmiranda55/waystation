@@ -65,7 +65,7 @@ function submit() {
             <span class="font-medium break-all text-highlighted">{{ invite.email }}</span>
         </div>
 
-        <MicrosoftButton v-if="microsoftEnabled" label="Continue with Microsoft" />
+        <MicrosoftButton v-if="microsoftEnabled" label="Continue with Microsoft" :to="`${page.url}/microsoft`" />
 
         <USeparator v-if="microsoftEnabled && passwordEnabled" label="or set a password" />
 

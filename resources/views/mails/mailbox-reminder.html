@@ -1,0 +1,9 @@
+{{template "mails.base" .}}
+
+{{define "content"}}
+<h1>Connect your mailbox</h1>
+<p>{{.sent_by}} asked you to connect your Microsoft 365 mailbox to the {{.organization}} CRM. Sequence emails to your contacts send from it, and contacts you own can't be enrolled until it's connected.</p>
+{{template "mail::button" (dict "Label" "Connect mailbox" "URL" .url)}}
+{{end}}
+
+{{define "subcopy"}}{{template "auth::link-subcopy" .url}}{{end}}

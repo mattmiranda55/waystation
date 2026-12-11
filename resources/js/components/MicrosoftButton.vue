@@ -1,9 +1,9 @@
 <script setup lang="ts">
-defineProps<{ label: string }>();
+defineProps<{ label: string; to: string }>();
 </script>
 
 <template>
-    <UButton :label="label" color="neutral" variant="outline" size="lg" block>
+    <UButton :label="label" :to="to" color="neutral" variant="outline" size="lg" block>
         <template #leading>
             <svg viewBox="0 0 21 21" class="size-4" aria-hidden="true">
                 <rect x="1" y="1" width="9" height="9" fill="#F25022" />

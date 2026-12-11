@@ -26,7 +26,7 @@ func TestPeopleBuildAndActivateSequences(t *testing.T) {
 	if sequence.OwnerID != rep.ID || sequence.Status != models.SequenceDraft || !sequence.StopOnReply {
 		t.Errorf("the new sequence is %+v", sequence)
 	}
-	as.Get(page + "/edit").AssertInertia("Sequences/Edit").AssertProp("steps", []any{})
+	as.Get(page+"/edit").AssertInertia("Sequences/Edit").AssertProp("steps", []any{})
 	as.Get(page).AssertRedirect(page + "/edit")
 
 	as.From(page+"/edit").PatchJSON(page, map[string]any{

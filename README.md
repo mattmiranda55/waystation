@@ -88,6 +88,24 @@ Sample configs for each supported proxy are in [`deploy/`](deploy):
 
 Each one serves the app, webhooks and email links on one hostname, and forwards to Waystation on port 8000 on the same server. Waystation only trusts `X-Forwarded-*` headers from `127.0.0.1` and `::1`, so run the proxy on the same machine.
 
+### Microsoft 365
+
+Sign-in with Microsoft and sequence sending both use one Entra app that you register in your own tenant.
+
+1. In the Microsoft Entra admin center, open **App registrations** and register an app for accounts in your organization only.
+2. Add `https://your-domain/auth/microsoft/callback` as a **Web** redirect URI.
+3. Under **API permissions**, add the Microsoft Graph delegated permissions `User.Read`, `Mail.Read`, `Mail.ReadWrite`, `Mail.Send` and `offline_access`.
+4. Under **Token configuration**, add the `xms_edov` optional claim to the ID token. Without it, Waystation can't match a Microsoft account to an existing user by email.
+5. Create a client secret under **Certificates & secrets**, then set these in `.env` and restart:
+
+```ini
+MICROSOFT_CLIENT_ID=
+MICROSOFT_CLIENT_SECRET=
+MICROSOFT_TENANT=your-tenant-id
+```
+
+An admin then grants consent for the tenant from Settings > Email sending, and each rep connects their mailbox from their Account page.
+
 ### Encryption
 
 Waystation prefers post-quantum encryption and falls back to classical only when the other side can't use it.

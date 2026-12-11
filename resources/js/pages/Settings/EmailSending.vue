@@ -48,7 +48,7 @@ const props = defineProps<{
     microsoft: null | {
         tenant_name: string;
         tenant_id: string;
-        consent: { granted: boolean; granted_at: string; granted_by: string };
+        consent: { granted: boolean; granted_at: string | null; granted_by: string | null };
         domains: { domain: string; default: boolean }[];
         mailboxes: Mailbox[];
     };
@@ -56,7 +56,6 @@ const props = defineProps<{
 
 const page = usePage();
 const confirm = useConfirm();
-const toast = useToast();
 
 const requestedId = Number(new URL(page.url, 'http://localhost').searchParams.get('domain'));
 const selectedId = ref(
@@ -153,7 +152,11 @@ async function remove(domain: Domain) {
 }
 
 function remind(mailbox: Mailbox) {
-    toast.add({ title: `Reminder sent to ${mailbox.name}`, color: 'success', icon: 'i-lucide-check' });
+    router.post(`/settings/users/${mailbox.id}/mailbox-reminder`, {}, { preserveScroll: true });
+}
+
+function grantConsent() {
+    router.post('/settings/microsoft-consent');
 }
 
 const addOpen = ref(false);
@@ -355,6 +358,7 @@ function addDomain() {
                         icon="i-lucide-shield-check"
                         color="neutral"
                         variant="outline"
+                        @click="grantConsent"
                     />
                 </template>
 
@@ -366,7 +370,9 @@ function addDomain() {
                         icon="i-lucide-shield-alert"
                         title="Sequences can't send until an admin grants consent"
                         description="A Microsoft 365 admin needs to approve Waystation's mail permissions for this tenant."
-                        :actions="[{ label: 'Grant consent', color: 'warning', variant: 'solid' }]"
+                        :actions="[
+                            { label: 'Grant consent', color: 'warning', variant: 'solid', onClick: grantConsent },
+                        ]"
                     />
 
                     <dl
@@ -379,13 +385,15 @@ function addDomain() {
                                     {{ microsoft.consent.granted ? 'Granted' : 'Not granted' }}
                                 </StatusBadge>
                             </dd>
-                            <dd v-if="microsoft.consent.granted" class="text-xs text-muted">
+                            <dd v-if="microsoft.consent.granted_at" class="text-xs text-muted">
                                 By {{ microsoft.consent.granted_by }} on {{ formatDate(microsoft.consent.granted_at) }}
                             </dd>
                         </div>
                         <div class="flex min-w-0 flex-col gap-1.5 px-4 py-3">
                             <dt class="text-xs text-muted">Microsoft 365 tenant</dt>
-                            <dd class="text-sm font-medium text-highlighted">{{ microsoft.tenant_name }}</dd>
+                            <dd v-if="microsoft.tenant_name" class="text-sm font-medium text-highlighted">
+                                {{ microsoft.tenant_name }}
+                            </dd>
                             <dd class="flex min-w-0 items-center gap-1">
                                 <span class="truncate font-mono text-xs text-muted" translate="no">
                                     {{ microsoft.tenant_id }}
@@ -396,7 +404,10 @@ function addDomain() {
                         <div class="flex flex-col gap-1.5 px-4 py-3">
                             <dt class="text-xs text-muted">Domains in this tenant</dt>
                             <dd>
-                                <ul class="flex flex-wrap gap-1.5">
+                                <span v-if="!microsoft.domains.length" class="text-sm text-muted">
+                                    Shown after consent
+                                </span>
+                                <ul v-else class="flex flex-wrap gap-1.5">
                                     <li v-for="domain in microsoft.domains" :key="domain.domain">
                                         <UBadge color="neutral" variant="outline" class="font-mono font-normal">
                                             <span translate="no">{{ domain.domain }}</span>

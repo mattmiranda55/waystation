@@ -31,7 +31,7 @@ function submit() {
     <Head title="Sign in" />
 
     <AuthShell title="Sign in" :description="organization">
-        <MicrosoftButton v-if="microsoftEnabled" label="Sign in with Microsoft" />
+        <MicrosoftButton v-if="microsoftEnabled" label="Sign in with Microsoft" to="/auth/microsoft/redirect" />
 
         <USeparator v-if="microsoftEnabled && passwordEnabled" label="or" />
 

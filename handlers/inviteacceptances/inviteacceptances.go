@@ -17,6 +17,7 @@ import (
 
 	"app/models"
 	"app/services"
+	"app/support/microsoft"
 )
 
 type Acceptance struct {
@@ -44,7 +45,7 @@ func Show(r *web.Request) *web.Response {
 
 	return inertia.Render("Auth/AcceptInvite", inertia.Props{
 		"organization":     settings.OrganizationName,
-		"microsoftEnabled": false,
+		"microsoftEnabled": microsoft.Enabled(r),
 		"passwordEnabled":  services.From(r).PasswordSignIn,
 		"expired":          invite.IsExpired(date.Now(r)),
 		"invite": map[string]any{

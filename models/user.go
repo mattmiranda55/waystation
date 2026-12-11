@@ -46,10 +46,12 @@ type User struct {
 	BusinessStart   string             `json:"-" db:",default"`
 	BusinessEnd     string             `json:"-" db:",default"`
 	TestRecipients  *db.JSON[[]string] `json:"-"`
+	MicrosoftID     *string            `json:"-"`
 
 	OwnedContacts      []Contact `json:"-" model:"has_many,foreign_key=owner_id"`
 	OwnedContactsCount *int      `json:"-" model:"count"`
 	Invite             *Invite   `json:"-" model:"has_one"`
+	Mailbox            *Mailbox  `json:"-" model:"has_one"`
 	CreatedAt          time.Time `json:"created_at"`
 	UpdatedAt          time.Time `json:"updated_at"`
 }

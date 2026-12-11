@@ -42,11 +42,11 @@ const props = defineProps<{
     tokenScopes: { value: string; label: string }[];
     tokens: ApiToken[];
     connectedApps: ConnectedApp[];
+    microsoftEnabled: boolean;
 }>();
 
 const page = usePage();
 const confirm = useConfirm();
-const toast = useToast();
 const visit = { preserveScroll: true };
 
 const timezones = Intl.supportedValuesOf('timeZone');
@@ -66,7 +66,11 @@ function validateProfile() {
 
 const saveProfile = () => profile.patch('/account', visit);
 
-const mailbox = ref(props.mailbox);
+const mailbox = computed(() => props.mailbox);
+
+function connectMailbox() {
+    router.post('/account/mailbox');
+}
 
 async function disconnect() {
     const confirmed = await confirm({
@@ -76,8 +80,7 @@ async function disconnect() {
         confirmLabel: 'Disconnect',
     });
     if (confirmed) {
-        mailbox.value = null;
-        toast.add({ title: 'Mailbox disconnected', color: 'neutral' });
+        router.delete('/account/mailbox', visit);
     }
 }
 
@@ -267,7 +270,7 @@ async function signOutEverywhere() {
         </UForm>
     </SettingsSection>
 
-    <SettingsSection title="Mailbox">
+    <SettingsSection v-if="microsoftEnabled" title="Mailbox">
         <div v-if="mailbox" class="flex flex-col gap-3">
             <UAlert
                 v-if="mailbox.status === 'disconnected'"
@@ -295,8 +298,20 @@ async function signOutEverywhere() {
                     </div>
                 </div>
                 <div class="flex gap-2">
-                    <UButton v-if="mailbox.status === 'disconnected'" label="Reconnect" icon="i-lucide-refresh-cw" />
-                    <UButton v-else label="Reconnect" icon="i-lucide-refresh-cw" color="neutral" variant="outline" />
+                    <UButton
+                        v-if="mailbox.status === 'disconnected'"
+                        label="Reconnect"
+                        icon="i-lucide-refresh-cw"
+                        @click="connectMailbox"
+                    />
+                    <UButton
+                        v-else
+                        label="Reconnect"
+                        icon="i-lucide-refresh-cw"
+                        color="neutral"
+                        variant="outline"
+                        @click="connectMailbox"
+                    />
                     <UButton label="Disconnect" color="error" variant="ghost" @click="disconnect" />
                 </div>
             </div>
@@ -306,7 +321,7 @@ async function signOutEverywhere() {
             class="flex flex-wrap items-center justify-between gap-4 rounded-md border border-dashed border-default p-4"
         >
             <p class="text-sm text-muted">No mailbox connected. Connect one to enroll your contacts in sequences.</p>
-            <UButton label="Connect mailbox" icon="i-lucide-plug" />
+            <UButton label="Connect mailbox" icon="i-lucide-plug" @click="connectMailbox" />
         </div>
     </SettingsSection>
 

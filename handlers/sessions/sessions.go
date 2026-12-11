@@ -14,6 +14,7 @@ import (
 
 	"app/models"
 	"app/services"
+	"app/support/microsoft"
 )
 
 type Login struct {
@@ -40,7 +41,7 @@ func Create(r *web.Request) *web.Response {
 
 	return inertia.Render("Auth/Login", inertia.Props{
 		"organization":     settings.OrganizationName,
-		"microsoftEnabled": false,
+		"microsoftEnabled": microsoft.Enabled(r),
 		"passwordEnabled":  services.From(r).PasswordSignIn,
 	})
 }

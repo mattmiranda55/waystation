@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/support/microsoft"
 )
 
 var scopeLabels = map[string]string{
@@ -79,6 +80,20 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	var mailbox any
+	connected, err := model.Query[models.Mailbox]().WhereEq("user_id", user.ID).First(r)
+	if err == nil {
+		mailbox = map[string]any{
+			"address":      connected.Address,
+			"status":       connected.Status,
+			"connected_at": connected.ConnectedAt,
+			"daily_limit":  connected.DailyLimit,
+			"sent_today":   0,
+		}
+	} else if !db.IsNotFound(err) {
+		return web.Fail(err)
+	}
+
 	signIn := "password"
 	if user.Password == "" {
 		signIn = "microsoft"
@@ -91,17 +106,18 @@ func Show(r *web.Request) *web.Response {
 			"timezone":       user.Timezone,
 			"sign_in_method": signIn,
 		},
-		"mailbox":   nil,
+		"mailbox":   mailbox,
 		"signature": user.Signature,
 		"sending": map[string]any{
 			"business_days":  user.BusinessDays.V,
 			"business_start": user.BusinessStart,
 			"business_end":   user.BusinessEnd,
 		},
-		"mcpUrl":        mcpURL,
-		"tokenScopes":   scopes,
-		"tokens":        personal,
-		"connectedApps": apps,
+		"mcpUrl":           mcpURL,
+		"tokenScopes":      scopes,
+		"tokens":           personal,
+		"connectedApps":    apps,
+		"microsoftEnabled": microsoft.Enabled(r),
 	})
 }
 
