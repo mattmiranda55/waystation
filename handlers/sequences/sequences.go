@@ -126,6 +126,9 @@ var ExportColumns = []props.ExportColumn{
 	{Key: "owner", Label: "Owner"},
 	{Key: "status", Label: "Status"},
 	{Key: "current_step", Label: "Step"},
+	{Key: "enrolled_at", Label: "Enrolled"},
+	{Key: "replied_at", Label: "Replied"},
+	{Key: "note", Label: "Note"},
 }
 
 func Show(r *web.Request) *web.Response {

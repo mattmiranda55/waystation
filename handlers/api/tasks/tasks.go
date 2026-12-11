@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 	"app/support/api"
 )
@@ -163,6 +164,11 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if task.CompletedAt != nil {
+		if err := actions.ContinueAfterTask(r, &task); err != nil {
+			return web.Fail(err)
+		}
+	}
 
 	return api.Item(task)
 }
@@ -177,6 +183,9 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if err := actions.ContinueAfterTask(r, &task); err != nil {
+		return web.Fail(err)
+	}
 	if err := model.Delete(r, &task); err != nil {
 		return web.Fail(err)
 	}

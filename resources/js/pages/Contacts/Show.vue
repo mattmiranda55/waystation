@@ -105,6 +105,7 @@ const props = defineProps<{
     lists: { id: number; name: string }[];
     enrollments: Enrollment[];
     sequences: { id: number; name: string }[];
+    today: string;
     tasks: Task[];
     activity: Activity[];
 }>();
@@ -308,17 +309,16 @@ const enrolling = ref(false);
 const enrollSequence = ref<number | undefined>(undefined);
 
 function enroll() {
-    const sequence = props.sequences.find((item) => item.id === enrollSequence.value);
-    enrolling.value = true;
-    setTimeout(() => {
-        enrolling.value = false;
-        enrollOpen.value = false;
-        toast.add({
-            title: `Enrolled in ${sequence?.name}`,
-            icon: 'i-lucide-check',
-            color: 'success',
-        });
-    }, 400);
+    router.post(
+        `/sequences/${enrollSequence.value}/enrollments`,
+        { source: 'contacts', contacts: [props.contact.id], start: props.today },
+        {
+            preserveScroll: true,
+            onStart: () => (enrolling.value = true),
+            onFinish: () => (enrolling.value = false),
+            onSuccess: () => (enrollOpen.value = false),
+        },
+    );
 }
 
 async function unenroll(enrollment: Enrollment) {
@@ -328,11 +328,7 @@ async function unenroll(enrollment: Enrollment) {
         confirmLabel: 'Unenroll',
     });
     if (confirmed) {
-        toast.add({
-            title: `Unenrolled from ${enrollment.sequence.name}`,
-            icon: 'i-lucide-check',
-            color: 'success',
-        });
+        router.delete(`/sequences/${enrollment.sequence.id}/enrollments/${enrollment.id}`, { preserveScroll: true });
     }
 }
 

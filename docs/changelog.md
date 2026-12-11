@@ -71,6 +71,15 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Upload a CSV instead works when adding suppressions or list members. It reads every email address in the file and adds them to the box.
 - `install.sh` sets up Waystation on a Linux server from a release tarball: database, `.env`, systemd services for the web server, queue worker and scheduler, and the proxy config. It runs interactively or from flags, upgrades an existing install when run again, and `--dry-run` prints every step without changing anything.
 - Pushing a `v*` tag builds linux/amd64 and linux/arm64 tarballs and publishes them as a GitHub release with `install.sh` and `checksums.txt`. Tags with a dash are published as pre-releases.
+- Sequences run on real data. The builder saves drafts and activates a sequence once every step is complete, and sequences can be paused and resumed.
+- Sign in with Microsoft, and accept an invite with it. Admins grant consent for the Microsoft 365 tenant from Email sending, and each rep connects their mailbox on the Account page. Mailbox tokens are encrypted.
+- Enroll contacts in a sequence by hand or from a segment, from the sequence page or the contact page. Deactivating a rep pauses their contacts' enrollments until an admin or manager reassigns them.
+- Sequence emails send from the contact owner's mailbox through Microsoft Graph, within the owner's business hours and daily limit, and same-thread steps go out as replies. A mailbox that loses its connection pauses its enrollments and emails the rep a link to reconnect.
+- Replies stop the sequence and can also unenroll others at the same company. Out-of-office replies are logged and don't. Mailboxes are checked every five minutes, and within seconds when the server has an https address.
+- Sequence emails and replies show on the contact's timeline, and the contact page lists the sequences the contact is or was in
+- The task list runs on real data: overdue, today, upcoming and completed tabs in your timezone, a team view for managers and admins, and adding, editing, rescheduling, completing and deleting tasks. New tasks go to the contact's owner.
+- Task steps create a task for the contact's owner, and the sequence waits until it's done or deleted
+- Export to CSV works on tasks and sequence enrollments
 
 ### Changed
 

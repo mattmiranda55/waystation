@@ -230,6 +230,18 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	enrollments, err := contactEnrollments(r, &contact)
+	if err != nil {
+		return web.Fail(err)
+	}
+	sequences, err := enrollableSequences(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	startDay, err := today(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	now := date.Now(r)
 	open := make([]openTask, len(tasks))
 	for i, task := range tasks {
@@ -239,6 +251,11 @@ func Show(r *web.Request) *web.Response {
 			Title:   task.Title,
 			DueAt:   task.DueAt,
 			Overdue: task.DueAt != nil && task.DueAt.Before(now),
+		}
+		for _, enrollment := range enrollments {
+			if task.EnrollmentID != nil && *task.EnrollmentID == enrollment.ID {
+				open[i].Sequence = &enrollment.Sequence
+			}
 		}
 	}
 
@@ -266,7 +283,7 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	var suppressed map[string]any
+	var suppressed any
 	if suppression != nil {
 		suppressed = map[string]any{
 			"id":            suppression.ID,
@@ -316,8 +333,9 @@ func Show(r *web.Request) *web.Response {
 		"subscriptions": subscriptions,
 		"memberships":   memberships,
 		"lists":         lists,
-		"enrollments":   []any{},
-		"sequences":     []any{},
+		"enrollments":   enrollments,
+		"sequences":     sequences,
+		"today":         startDay,
 		"tasks":         open,
 		"activity":      timeline,
 	})

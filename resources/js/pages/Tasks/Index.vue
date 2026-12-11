@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, FormError, TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { getLocalTimeZone, parseAbsoluteToLocal, Time, toCalendarDate, toTime, today } from '@internationalized/date';
-import { computed, ref, shallowRef } from 'vue';
+import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 
 import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -17,12 +17,19 @@ interface Task {
     type: TaskType;
     title: string;
     note: string | null;
-    contact: { id: number; name: string; email: string; phone: string | null };
+    contact: { id: number; name: string; email: string; phone: string | null } | null;
     company: { id: number; name: string } | null;
     sequence: { id: number; name: string; step: number; steps: number } | null;
-    owner: { id: number; name: string };
-    due_at: string;
+    owner: { id: number; name: string } | null;
+    due_at: string | null;
     completed_at: string | null;
+}
+
+interface ContactOption {
+    id: number;
+    name: string;
+    company: string | null;
+    owner: string;
 }
 
 type View = 'overdue' | 'today' | 'upcoming' | 'completed';
@@ -32,7 +39,8 @@ const props = defineProps<{
     counts: Record<View, number>;
     canViewTeam: boolean;
     tasks: Paginated & { data: Task[] };
-    contactOptions: { id: number; name: string; company: string | null; owner: string }[];
+    contactOptions: ContactOption[];
+    newFor: number | null;
     exportColumns: ExportColumn[];
 }>();
 
@@ -52,9 +60,15 @@ const { page, perPage } = useServerTable({
 });
 
 const exportOpen = ref(false);
-const completed = ref(props.tasks.data.filter((task) => task.completed_at).map((task) => task.id));
-const deleted = ref<number[]>([]);
-const rows = computed(() => props.tasks.data.filter((task) => !deleted.value.includes(task.id)));
+const completed = ref<number[]>([]);
+watch(
+    () => props.tasks.data,
+    (tasks) => {
+        completed.value = tasks.filter((task) => task.completed_at).map((task) => task.id);
+    },
+    { immediate: true },
+);
+const rows = computed(() => props.tasks.data);
 
 const viewLabels: Record<View, string> = {
     overdue: 'Overdue',
@@ -88,39 +102,49 @@ const columns = computed<TableColumn<Task>[]>(() => [
     { id: 'actions', header: '' },
 ]);
 
+const visitOptions = { preserveScroll: true, preserveState: true };
+
 function toggle(task: Task, value: boolean | 'indeterminate') {
     if (value !== true) {
         completed.value = completed.value.filter((id) => id !== task.id);
+        router.delete(`/tasks/${task.id}/completion`, visitOptions);
         return;
     }
 
     completed.value.push(task.id);
-    toast.add({
-        title: 'Task completed',
-        description: task.title,
-        color: 'success',
-        actions: [
-            {
-                label: 'Undo',
-                color: 'neutral',
-                variant: 'outline',
-                onClick: () => {
-                    completed.value = completed.value.filter((id) => id !== task.id);
-                },
-            },
-        ],
-    });
+    router.post(
+        `/tasks/${task.id}/completion`,
+        {},
+        {
+            ...visitOptions,
+            onSuccess: () =>
+                toast.add({
+                    title: 'Task completed',
+                    description: task.title,
+                    color: 'success',
+                    actions: [
+                        {
+                            label: 'Undo',
+                            color: 'neutral',
+                            variant: 'outline',
+                            onClick: () => router.delete(`/tasks/${task.id}/completion`, visitOptions),
+                        },
+                    ],
+                }),
+        },
+    );
 }
 
 async function remove(task: Task) {
     const confirmed = await confirm({
         title: 'Delete this task?',
-        description: `"${task.title}" for ${task.contact.name} is deleted. This can't be undone.`,
+        description: task.contact
+            ? `"${task.title}" for ${task.contact.name} is deleted. This can't be undone.`
+            : `"${task.title}" is deleted. This can't be undone.`,
         confirmLabel: 'Delete task',
     });
     if (confirmed) {
-        deleted.value.push(task.id);
-        toast.add({ title: 'Task deleted', color: 'neutral' });
+        router.delete(`/tasks/${task.id}`, visitOptions);
     }
 }
 
@@ -143,56 +167,106 @@ const emptyText: Record<View, string> = {
 
 type TaskMode = 'new' | 'edit' | 'reschedule';
 
-const modeText: Record<TaskMode, { title: string; submit: string; toast: string }> = {
-    new: { title: 'New task', submit: 'Add task', toast: 'Task added' },
-    edit: { title: 'Edit task', submit: 'Save task', toast: 'Task saved' },
-    reschedule: { title: 'Reschedule task', submit: 'Reschedule', toast: 'Task rescheduled' },
+const modeText: Record<TaskMode, { title: string; submit: string }> = {
+    new: { title: 'New task', submit: 'Add task' },
+    edit: { title: 'Edit task', submit: 'Save task' },
+    reschedule: { title: 'Reschedule task', submit: 'Reschedule' },
 };
 
+const formRef = useTemplateRef('formRef');
 const taskOpen = ref(false);
 const taskMode = ref<TaskMode>('new');
+const editingId = ref<number | null>(null);
 const saving = ref(false);
-const taskForm = ref({ type: 'call' as TaskType, contact: undefined as number | undefined, title: '', note: '' });
+const taskForm = ref({ type: 'call' as TaskType, contact_id: undefined as number | undefined, title: '', note: '' });
 const dueDate = shallowRef(today(getLocalTimeZone()));
 const dueTime = shallowRef(new Time(9, 0));
 
-const contactItems = computed(() =>
-    props.contactOptions.map((contact) => ({
+const contactSearch = ref('');
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+watch(contactSearch, (value) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(
+        () => router.reload({ only: ['contactOptions'], data: { contact_search: value }, preserveUrl: true }),
+        250,
+    );
+});
+
+// The chosen contact stays listed when a new search replaces the options.
+const picked = ref<ContactOption | null>(null);
+watch(
+    () => taskForm.value.contact_id,
+    (id) => {
+        const option = props.contactOptions.find((contact) => contact.id === id);
+        if (option) {
+            picked.value = option;
+        }
+    },
+);
+
+const contactItems = computed(() => {
+    const options =
+        picked.value && !props.contactOptions.some((option) => option.id === picked.value?.id)
+            ? [picked.value, ...props.contactOptions]
+            : props.contactOptions;
+    return options.map((contact) => ({
         value: contact.id,
         label: contact.name,
         description: contact.company ? contact.company : undefined,
-    })),
-);
-
-const assignedTo = computed(() => {
-    const contact = props.contactOptions.find((option) => option.id === taskForm.value.contact);
-    return contact ? `Assigned to ${contact.owner}, who owns this contact.` : "Tasks go to the contact's owner.";
+    }));
 });
 
-function openTask(mode: TaskMode, task: Task | null = null) {
+const assignedTo = computed(() => {
+    if (taskMode.value !== 'new') {
+        return undefined;
+    }
+    const contact = picked.value && picked.value.id === taskForm.value.contact_id ? picked.value : null;
+    return contact ? `Assigned to ${contact.owner}` : undefined;
+});
+
+function openTask(mode: TaskMode, task: Task | null = null, contactId: number | undefined = undefined) {
     taskMode.value = mode;
+    editingId.value = task ? task.id : null;
+    formRef.value?.clear();
     if (task) {
-        const due = parseAbsoluteToLocal(task.due_at);
         taskForm.value = {
             type: task.type,
-            contact: task.contact.id,
+            contact_id: task.contact ? task.contact.id : undefined,
             title: task.title,
             note: task.note ? task.note : '',
         };
-        dueDate.value = toCalendarDate(due);
-        dueTime.value = toTime(due);
+        picked.value = task.contact
+            ? {
+                  id: task.contact.id,
+                  name: task.contact.name,
+                  company: task.company ? task.company.name : null,
+                  owner: '',
+              }
+            : null;
+        if (task.due_at) {
+            const due = parseAbsoluteToLocal(task.due_at);
+            dueDate.value = toCalendarDate(due);
+            dueTime.value = toTime(due);
+        }
     } else {
-        taskForm.value = { type: 'call', contact: undefined, title: '', note: '' };
+        taskForm.value = { type: 'call', contact_id: contactId, title: '', note: '' };
+        picked.value = props.contactOptions.find((contact) => contact.id === contactId) || null;
         dueDate.value = today(getLocalTimeZone());
         dueTime.value = new Time(9, 0);
     }
     taskOpen.value = true;
 }
 
+onMounted(() => {
+    if (props.newFor) {
+        openTask('new', null, props.newFor);
+    }
+});
+
 function validateTask(state: typeof taskForm.value) {
     const errors: FormError[] = [];
-    if (state.contact === undefined) {
-        errors.push({ name: 'contact', message: 'Choose a contact.' });
+    if (state.contact_id === undefined) {
+        errors.push({ name: 'contact_id', message: 'Choose a contact.' });
     }
     if (state.title.trim() === '') {
         errors.push({ name: 'title', message: 'Add a title.' });
@@ -201,12 +275,25 @@ function validateTask(state: typeof taskForm.value) {
 }
 
 function saveTask() {
-    saving.value = true;
-    setTimeout(() => {
-        saving.value = false;
-        taskOpen.value = false;
-        toast.add({ title: modeText[taskMode.value].toast, color: 'success' });
-    }, 400);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    const payload = {
+        ...taskForm.value,
+        due_date: dueDate.value.toString(),
+        due_time: `${pad(dueTime.value.hour)}:${pad(dueTime.value.minute)}`,
+    };
+    const options = {
+        ...visitOptions,
+        onStart: () => (saving.value = true),
+        onFinish: () => (saving.value = false),
+        onSuccess: () => (taskOpen.value = false),
+        onError: (errors: Record<string, string>) =>
+            formRef.value?.setErrors(Object.entries(errors).map(([name, message]) => ({ name, message }))),
+    };
+    if (editingId.value === null) {
+        router.post('/tasks', payload, options);
+    } else {
+        router.patch(`/tasks/${editingId.value}`, payload, options);
+    }
 }
 </script>
 
@@ -294,10 +381,15 @@ function saveTask() {
                     </div>
                 </template>
                 <template #contact-cell="{ row }">
-                    <Link :href="`/contacts/${row.original.contact.id}`" class="text-highlighted hover:underline">
+                    <span v-if="!row.original.contact" class="text-muted">No contact</span>
+                    <Link
+                        v-else
+                        :href="`/contacts/${row.original.contact.id}`"
+                        class="text-highlighted hover:underline"
+                    >
                         {{ row.original.contact.name }}
                     </Link>
-                    <div class="text-xs text-muted">
+                    <div v-if="row.original.contact" class="text-xs text-muted">
                         <a
                             v-if="row.original.type === 'call' && row.original.contact.phone"
                             :href="`tel:${row.original.contact.phone}`"
@@ -332,7 +424,7 @@ function saveTask() {
                     </template>
                     <span v-else class="text-muted">Added by hand</span>
                 </template>
-                <template #owner-cell="{ row }">{{ row.original.owner.name }}</template>
+                <template #owner-cell="{ row }">{{ row.original.owner ? row.original.owner.name : '' }}</template>
                 <template #due_at-cell="{ row }">
                     <time
                         v-if="view === 'completed' && row.original.completed_at"
@@ -341,6 +433,7 @@ function saveTask() {
                     >
                         {{ formatDateTime(row.original.completed_at) }}
                     </time>
+                    <span v-else-if="!row.original.due_at" class="text-muted">No due date</span>
                     <time
                         v-else
                         :datetime="row.original.due_at"
@@ -410,6 +503,7 @@ function saveTask() {
         <template #body>
             <UForm
                 id="task-form"
+                ref="formRef"
                 :state="taskForm"
                 :validate="validateTask"
                 :validate-on="[]"
@@ -418,9 +512,11 @@ function saveTask() {
             >
                 <template v-if="taskMode !== 'reschedule'">
                     <URadioGroup v-model="taskForm.type" legend="Type" :items="typeOptions" orientation="horizontal" />
-                    <UFormField label="Contact" name="contact" :help="assignedTo" required>
+                    <UFormField label="Contact" name="contact_id" :help="assignedTo" required>
                         <USelectMenu
-                            v-model="taskForm.contact"
+                            v-model="taskForm.contact_id"
+                            v-model:search-term="contactSearch"
+                            ignore-filter
                             :items="contactItems"
                             value-key="value"
                             placeholder="Choose a contact…"

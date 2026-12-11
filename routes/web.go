@@ -56,6 +56,7 @@ import (
 	"app/handlers/segments"
 	"app/handlers/sendingdomains"
 	"app/handlers/sequenceactivations"
+	"app/handlers/sequenceexports"
 	"app/handlers/sequencepauses"
 	"app/handlers/sequences"
 	"app/handlers/sessions"
@@ -68,6 +69,8 @@ import (
 	"app/handlers/suppressions"
 	"app/handlers/tags"
 	"app/handlers/taskcompletions"
+	"app/handlers/taskexports"
+	"app/handlers/tasks"
 	"app/handlers/templateduplicates"
 	"app/handlers/templates"
 	"app/handlers/templatetests"
@@ -134,6 +137,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Prefix("/contacts/{contact}").Name("contacts.").Resource("notes", routing.Resource{
 			Store: contactnotes.Store,
 		})
+		route.Get("/tasks/export", taskexports.Show).Name("tasks.export")
+		route.Resource("tasks", routing.Resource{Index: tasks.Index, Store: tasks.Store, Update: tasks.Update, Destroy: tasks.Destroy})
 		route.Prefix("/tasks/{task}").Name("tasks.").Singleton("completion", routing.Singleton{
 			Store:   taskcompletions.Store,
 			Destroy: taskcompletions.Destroy,
@@ -199,6 +204,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Edit:   sequences.Edit,
 			Update: sequences.Update,
 		})
+		route.Get("/sequences/{sequence}/export", sequenceexports.Show).Name("sequences.export")
 		route.Prefix("/sequences/{sequence}").Name("sequences.").Group(func(route *routing.Router) {
 			route.Singleton("activation", routing.Singleton{Store: sequenceactivations.Store})
 			route.Singleton("pause", routing.Singleton{Store: sequencepauses.Store, Destroy: sequencepauses.Destroy})
@@ -327,7 +333,6 @@ var MockupPages = map[string]string{
 	"/errors/404":                   "Error:404",
 	"/errors/500":                   "Error:500",
 	"/errors/503":                   "Error:503",
-	"/tasks":                        "Tasks/Index",
 	"/leads":                        "Leads/Index",
 	"/forms":                        "Forms/Index",
 	"/forms/{form}":                 "Forms/Show",
