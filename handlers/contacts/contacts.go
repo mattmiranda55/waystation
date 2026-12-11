@@ -447,9 +447,59 @@ func contactActivity(r *web.Request, contact *models.Contact) ([]activity, error
 		items = append(items, item)
 	}
 
+	mail, err := contactMail(r, contact)
+	if err != nil {
+		return nil, err
+	}
+	items = append(items, mail...)
+
 	slices.SortStableFunc(items, func(a, b activity) int {
 		return b.At.Compare(a.At)
 	})
+
+	return items, nil
+}
+
+// contactMail is the sequence email sent to the contact and the mail they sent back.
+func contactMail(r *web.Request, contact *models.Contact) ([]activity, error) {
+	sent, err := model.Query[models.SequenceMessage]().With("enrollment.sequence", "user").WhereEq("contact_id", contact.ID).Get(r)
+	if err != nil {
+		return nil, err
+	}
+	received, err := model.Query[models.InboundMessage]().WhereEq("contact_id", contact.ID).Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	items := []activity{}
+	for _, message := range sent {
+		item := activity{
+			ID:    fmt.Sprintf("sent-%d", message.ID),
+			Type:  "sent",
+			Title: "Sequence email sent: " + message.Subject,
+			At:    message.SentAt,
+		}
+		if sequence := message.Enrollment.Sequence; sequence != nil {
+			item.Link = &link{Label: sequence.Name, Href: fmt.Sprintf("/sequences/%d", sequence.ID)}
+		}
+		if message.User != nil {
+			item.Actor = &message.User.Name
+		}
+		items = append(items, item)
+	}
+	for _, message := range received {
+		title := "Email received: "
+		if message.AutoReply {
+			title = "Automatic reply received: "
+		}
+		items = append(items, activity{
+			ID:     fmt.Sprintf("received-%d", message.ID),
+			Type:   "received",
+			Title:  title + message.Subject,
+			Detail: &message.Preview,
+			At:     message.ReceivedAt,
+		})
+	}
 
 	return items, nil
 }

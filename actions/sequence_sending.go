@@ -185,17 +185,12 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, step *mod
 		return model.Update(ctx, enrollment, db.Values{"next_step_at": open.NextDay(now)})
 	}
 
-	token, refreshed, err := microsoft.Fresh(ctx, mailbox.Token.Value)
+	token, err := MailboxToken(ctx, &mailbox)
 	if errors.Is(err, microsoft.ErrReconnect) {
-		return disconnectMailbox(ctx, &mailbox, enrollment)
+		return pauseEnrollment(ctx, enrollment, MailboxMissing)
 	}
 	if err != nil {
 		return err
-	}
-	if refreshed {
-		if err := model.Update(ctx, &mailbox, db.Values{"token": token}); err != nil {
-			return err
-		}
 	}
 
 	messageToken := recipientToken()
@@ -305,12 +300,17 @@ func endEnrollment(ctx context.Context, enrollment *models.Enrollment, status mo
 	})
 }
 
-// disconnectMailbox records that Microsoft stopped accepting the mailbox's token, pauses the enrollment and asks the rep to reconnect.
 func disconnectMailbox(ctx context.Context, mailbox *models.Mailbox, enrollment *models.Enrollment) error {
-	if err := model.Update(ctx, mailbox, db.Values{"status": models.MailboxDisconnected}); err != nil {
+	if err := MarkDisconnected(ctx, mailbox); err != nil {
 		return err
 	}
-	if err := pauseEnrollment(ctx, enrollment, MailboxMissing); err != nil {
+
+	return pauseEnrollment(ctx, enrollment, MailboxMissing)
+}
+
+// MarkDisconnected records that Microsoft stopped accepting the mailbox's token and asks the rep to reconnect.
+func MarkDisconnected(ctx context.Context, mailbox *models.Mailbox) error {
+	if err := model.Update(ctx, mailbox, db.Values{"status": models.MailboxDisconnected}); err != nil {
 		return err
 	}
 

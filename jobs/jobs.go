@@ -8,4 +8,5 @@ var All = []any{
 	actions.RecordIncomingEvents{},
 	actions.ImportStep{},
 	actions.AdvanceEnrollment{},
+	actions.CheckInbox{},
 }

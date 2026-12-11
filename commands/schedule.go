@@ -14,4 +14,6 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Call("check-sending-domains", actions.CheckSendingDomains).Hourly().WithoutOverlapping()
 	s.Call("start-due-campaigns", actions.StartDueCampaigns).EveryMinute().WithoutOverlapping()
 	s.Call("advance-due-enrollments", actions.AdvanceDueEnrollments).EveryMinute().WithoutOverlapping()
+	s.Call("check-inboxes", actions.CheckInboxes).EveryFiveMinutes().WithoutOverlapping()
+	s.Call("renew-mail-subscriptions", actions.RenewMailSubscriptions).Hourly().WithoutOverlapping()
 }

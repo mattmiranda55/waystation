@@ -106,6 +106,8 @@ MICROSOFT_TENANT=your-tenant-id
 
 An admin then grants consent for the tenant from Settings > Email sending, and each rep connects their mailbox from their Account page.
 
+Waystation checks each connected mailbox for replies every five minutes. When `APP_URL` starts with `https://`, it also subscribes to Graph change notifications at `/api/v1/webhooks/microsoft`, so replies are picked up within seconds. That path must be reachable from the internet.
+
 ### Encryption
 
 Waystation prefers post-quantum encryption and falls back to classical only when the other side can't use it.

@@ -23,11 +23,34 @@ type Mailbox struct {
 	Status      MailboxStatus                 `json:"status" db:",default"`
 	DailyLimit  int                           `json:"daily_limit" db:",default"`
 	ConnectedAt time.Time                     `json:"connected_at"`
-	User        *User                         `json:"-" model:"belongs_to"`
-	CreatedAt   time.Time                     `json:"-"`
-	UpdatedAt   time.Time                     `json:"-"`
+	// InboxCheckedAt is when the inbox was last read for replies.
+	InboxCheckedAt        *time.Time               `json:"-"`
+	SubscriptionID        *string                  `json:"-"`
+	SubscriptionSecret    *crypt.Encrypted[string] `json:"-"`
+	SubscriptionExpiresAt *time.Time               `json:"-"`
+	User                  *User                    `json:"-" model:"belongs_to"`
+	CreatedAt             time.Time                `json:"-"`
+	UpdatedAt             time.Time                `json:"-"`
 }
 
 func (Mailbox) TableName() string {
 	return "mailboxes"
+}
+
+// InboundMessage is mail a contact sent to a rep's mailbox. Mail from addresses that aren't contacts isn't kept.
+type InboundMessage struct {
+	ID             int64     `json:"id"`
+	MailboxID      int64     `json:"mailbox_id"`
+	ContactID      int64     `json:"contact_id"`
+	EnrollmentID   *int64    `json:"enrollment_id"`
+	GraphMessageID string    `json:"-"`
+	ConversationID string    `json:"-"`
+	Subject        string    `json:"subject"`
+	Preview        string    `json:"preview"`
+	AutoReply      bool      `json:"auto_reply" db:",default"`
+	ReceivedAt     time.Time `json:"received_at"`
+	CreatedAt      time.Time `json:"-"`
+	UpdatedAt      time.Time `json:"-"`
+
+	Mailbox *Mailbox `json:"-" model:"belongs_to"`
 }

@@ -246,16 +246,21 @@ func RecountSequence(ctx context.Context, sequenceID int64) error {
 		by[status] = int(total)
 		enrolled += int(total)
 	}
+	// Sequences that keep going after a reply still count it, so replies come from replied_at.
+	replied, err := db.Table("enrollments").WhereEq("sequence_id", sequenceID).WhereNotNull("replied_at").Count(ctx)
+	if err != nil {
+		return err
+	}
 	var replyRate *float64
 	if enrolled > 0 {
-		rate := float64(by[models.EnrollmentReplied]) / float64(enrolled)
+		rate := float64(replied) / float64(enrolled)
 		replyRate = &rate
 	}
 
-	_, err := db.Table("sequences").WhereEq("id", sequenceID).Update(ctx, db.Values{
+	_, err = db.Table("sequences").WhereEq("id", sequenceID).Update(ctx, db.Values{
 		"enrolled_count": enrolled,
 		"active_count":   by[models.EnrollmentActive],
-		"replied_count":  by[models.EnrollmentReplied],
+		"replied_count":  replied,
 		"bounced_count":  by[models.EnrollmentBounced],
 		"finished_count": by[models.EnrollmentFinished],
 		"reply_rate":     replyRate,

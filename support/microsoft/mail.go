@@ -19,6 +19,9 @@ import (
 	"app/services"
 )
 
+// ErrNotFound means Graph has no such object, such as a subscription that already expired.
+var ErrNotFound = errors.New("microsoft: not found")
+
 // ErrReconnect means Microsoft no longer accepts the mailbox's refresh token, so the rep has to connect again.
 var ErrReconnect = errors.New("microsoft: the mailbox needs to be connected again")
 
@@ -160,6 +163,9 @@ func call(ctx context.Context, token social.Token, method, path string, body any
 
 	if res.StatusCode == http.StatusUnauthorized {
 		return ErrReconnect
+	}
+	if res.StatusCode == http.StatusNotFound {
+		return ErrNotFound
 	}
 	if res.StatusCode >= 300 {
 		detail, _ := io.ReadAll(io.LimitReader(res.Body, 2048))

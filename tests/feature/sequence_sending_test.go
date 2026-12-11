@@ -36,10 +36,13 @@ type fakeGraph struct {
 	calls    []graphCall
 	sent     int
 	refusing bool
+	inbox    []map[string]any
+	expired  bool
 }
 
 func (g *fakeGraph) record(r *http.Request) graphCall {
-	call := graphCall{Method: r.Method, Path: r.URL.Path}
+	call := graphCall{Method: r.Method, Path: r.URL.Path + "?" + r.URL.RawQuery}
+	call.Path = strings.TrimSuffix(call.Path, "?")
 	_ = json.NewDecoder(r.Body).Decode(&call.Body)
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -65,12 +68,18 @@ func (g *fakeGraph) find(t *testing.T, method, suffix string) []graphCall {
 // monday is 10:00 UTC on a Monday, inside the default business hours.
 var monday = time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
 
-func sendingClient(t *testing.T) (*laraveltest.Client, *fakeGraph) {
-	client := tests.New(t, laraveltest.Env(map[string]string{
+func sendingClient(t *testing.T, env ...map[string]string) (*laraveltest.Client, *fakeGraph) {
+	vars := map[string]string{
 		"MICROSOFT_CLIENT_ID":     "client-id",
 		"MICROSOFT_CLIENT_SECRET": "client-secret",
 		"MICROSOFT_TENANT":        "contoso-tenant",
-	}))
+	}
+	for _, extra := range env {
+		for key, value := range extra {
+			vars[key] = value
+		}
+	}
+	client := tests.New(t, laraveltest.Env(vars))
 	setUp(client)
 	client.TravelTo(monday)
 
@@ -87,6 +96,16 @@ func sendingClient(t *testing.T) (*laraveltest.Client, *fakeGraph) {
 			return
 		}
 		switch {
+		case call.Method == http.MethodGet && strings.HasPrefix(call.Path, "/me/messages?"):
+			_ = json.NewEncoder(w).Encode(map[string]any{"value": graph.inbox})
+		case call.Method == http.MethodPost && call.Path == "/subscriptions":
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "sub-1", "expirationDateTime": call.Body["expirationDateTime"]})
+		case call.Method == http.MethodPatch && strings.HasPrefix(call.Path, "/subscriptions/"):
+			if graph.expired {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "sub-1", "expirationDateTime": call.Body["expirationDateTime"]})
 		case strings.HasSuffix(call.Path, "/send"):
 			w.WriteHeader(http.StatusAccepted)
 		case call.Path == "/me/messages" || strings.HasSuffix(call.Path, "/createReply"):
@@ -345,4 +364,123 @@ func TestTaskStepsWaitForTheTaskToBeDone(t *testing.T) {
 		t.Error("the email didn't go out after the task was done")
 	}
 	client.ActingAs(&rep).Get("/sequences/"+itoa(sequence.ID)).AssertProp("steps.0.sent", 1).AssertProp("steps.0.completed", 1)
+}
+
+func inboundMail(id, from, subject string, at time.Time, headers ...map[string]string) map[string]any {
+	return map[string]any{
+		"id": id, "conversationId": "conv-1", "subject": subject, "bodyPreview": "Sounds good, call me Thursday.",
+		"receivedDateTime":       at.Format(time.RFC3339),
+		"from":                   map[string]any{"emailAddress": map[string]string{"address": from}},
+		"internetMessageHeaders": headers,
+	}
+}
+
+func TestRepliesStopTheSequenceAndShowOnTheTimeline(t *testing.T) {
+	client, graph := sendingClient(t)
+	rep, mailbox := repWithMailbox(t, client, monday.Add(24*time.Hour))
+	company := client.Create(factories.Company)
+	atCompany := func(name, email string) func(*models.Contact) {
+		return func(contact *models.Contact) {
+			contact.Name = new(name)
+			contact.Email, contact.NormalizedEmail = email, email
+			contact.CompanyID = &company.ID
+		}
+	}
+	dana := client.Create(factories.Contact.State(factories.ContactOwnedBy(rep)), atCompany("Dana Kim", "dana@northwind.io"))
+	colleague := client.Create(factories.Contact.State(factories.ContactOwnedBy(rep)), atCompany("Sam Ortiz", "sam@northwind.io"))
+	body := "Hi {{contact.first_name}}"
+	sequence := sendingSequence(t, client, rep,
+		models.SequenceStep{Type: models.EmailStep, Subject: "Hi {{contact.first_name}}", Body: &body},
+		models.SequenceStep{Type: models.WaitStep, Days: 2},
+	)
+	if _, err := db.Table("sequences").WhereEq("id", sequence.ID).Update(client.Context(), db.Values{"unenroll_company_on_reply": true}); err != nil {
+		t.Fatal(err)
+	}
+	danaEnrollment := enroll(t, client, sequence, dana)
+	colleagueEnrollment := enroll(t, client, sequence, colleague)
+	advance(t, client, danaEnrollment)
+
+	graph.inbox = []map[string]any{
+		inboundMail("in-1", "Dana@Northwind.io", "Automatic reply: Hi Dana", monday.Add(time.Hour), map[string]string{"name": "Auto-Submitted", "value": "auto-replied"}),
+	}
+	client.TravelTo(monday.Add(2 * time.Hour))
+	if err := actions.CheckInboxes(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("enrollments", db.Values{"id": danaEnrollment.ID, "status": "active"})
+	client.AssertDatabaseHas("inbound_messages", db.Values{"graph_message_id": "in-1", "contact_id": dana.ID, "auto_reply": true})
+
+	graph.inbox = append(graph.inbox,
+		inboundMail("in-2", "dana@northwind.io", "RE: Hi Dana", monday.Add(90*time.Minute)),
+		inboundMail("in-3", "ria@contoso.com", "RE: Hi Dana", monday.Add(100*time.Minute)),
+		inboundMail("in-4", "someone@elsewhere.com", "Unrelated", monday.Add(110*time.Minute)),
+	)
+	graph.inbox[3]["conversationId"] = "conv-other"
+	for range 2 {
+		if err := actions.CheckInboxes(client.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	client.AssertDatabaseCount("inbound_messages", 2)
+	client.AssertDatabaseHas("enrollments", db.Values{"id": danaEnrollment.ID, "status": "replied"})
+	client.AssertDatabaseHas("enrollments", db.Values{"id": colleagueEnrollment.ID, "status": "unenrolled", "note": "Dana Kim replied"})
+	client.AssertDatabaseHas("sequences", db.Values{"id": sequence.ID, "replied_count": 1, "active_count": 0})
+	client.AssertDatabaseHas("mailboxes", db.Values{"id": mailbox.ID, "inbox_checked_at": monday.Add(2 * time.Hour)})
+	client.ActingAs(&rep).Get("/sequences/"+itoa(sequence.ID)).AssertProp("steps.0.replied", 1)
+	client.ActingAs(&rep).Get("/contacts/"+itoa(dana.ID)).
+		AssertProp("activity.0.title", "Email received: RE: Hi Dana").
+		AssertProp("activity.1.title", "Automatic reply received: Automatic reply: Hi Dana").
+		AssertProp("activity.3.title", "Sequence email sent: Hi Dana").
+		AssertProp("activity.3.link.label", "Trial follow-up")
+}
+
+func TestGraphNotificationsCheckTheInbox(t *testing.T) {
+	client, graph := sendingClient(t, map[string]string{"APP_URL": "https://crm.example.com"})
+	rep, mailbox := repWithMailbox(t, client, monday.Add(24*time.Hour))
+	contact := client.Create(factories.Contact.State(factories.ContactOwnedBy(rep)))
+
+	if err := actions.RenewMailSubscriptions(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	created := graph.find(t, http.MethodPost, "/subscriptions")
+	if len(created) != 1 || created[0].Body["notificationUrl"] != "https://crm.example.com/api/v1/webhooks/microsoft" {
+		t.Fatalf("graph got %+v", created)
+	}
+	saved, err := model.Find[models.Mailbox](client.Context(), mailbox.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *saved.SubscriptionID != "sub-1" || saved.SubscriptionSecret.Value != created[0].Body["clientState"] {
+		t.Fatalf("the mailbox subscription is %v", saved.SubscriptionID)
+	}
+
+	client.Post("/api/v1/webhooks/microsoft?validationToken=check-123", nil).AssertOK().AssertSee("check-123")
+
+	graph.inbox = []map[string]any{inboundMail("in-1", contact.NormalizedEmail, "Question", monday.Add(time.Minute))}
+	notify := func(secret string) {
+		client.PostJSON("/api/v1/webhooks/microsoft", map[string]any{
+			"value": []map[string]string{{"subscriptionId": "sub-1", "clientState": secret}},
+		}).AssertAccepted()
+	}
+	notify("wrong")
+	client.AssertDatabaseCount("inbound_messages", 0)
+	notify(saved.SubscriptionSecret.Value)
+	client.AssertDatabaseHas("inbound_messages", db.Values{"graph_message_id": "in-1", "contact_id": contact.ID})
+
+	client.Travel(50 * time.Hour)
+	if err := actions.RenewMailSubscriptions(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(graph.find(t, http.MethodPatch, "/subscriptions/sub-1")); got != 1 {
+		t.Errorf("the subscription was renewed %d times", got)
+	}
+
+	graph.expired = true
+	client.Travel(50 * time.Hour)
+	if err := actions.RenewMailSubscriptions(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(graph.find(t, http.MethodPost, "/subscriptions")); got != 2 {
+		t.Errorf("an expired subscription led to %d subscriptions, want a new one", got)
+	}
 }

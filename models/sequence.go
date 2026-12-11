@@ -127,4 +127,5 @@ type SequenceMessage struct {
 
 	Enrollment *Enrollment `json:"-" model:"belongs_to"`
 	Contact    *Contact    `json:"-" model:"belongs_to"`
+	User       *User       `json:"-" model:"belongs_to"`
 }
