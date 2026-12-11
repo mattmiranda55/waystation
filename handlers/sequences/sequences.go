@@ -173,6 +173,32 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	user := models.CurrentUser(r)
+	segments, err := enrollSegments(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	options, err := contactOptions(r, user, filters.ContactSearch)
+	if err != nil {
+		return web.Fail(err)
+	}
+	reps, err := model.Query[models.User]().
+		WhereEq("status", models.Active).
+		WhereIn("id", db.Table("mailboxes").Select("user_id").WhereEq("status", models.MailboxConnected)).
+		OrderBy("name").
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	repRefs := make([]props.Ref, len(reps))
+	for i, rep := range reps {
+		repRefs[i] = props.Ref{ID: rep.ID, Name: rep.Name}
+	}
+	departure, err := pausedForDeparture(r, sequence.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Sequences/Show", inertia.Props{
 		"sequence": map[string]any{
 			"id":          sequence.ID,
@@ -190,21 +216,23 @@ func Show(r *web.Request) *web.Response {
 			"finished": sequence.FinishedCount,
 		},
 		"steps":              summaries,
-		"pausedForDeparture": nil,
+		"pausedForDeparture": departure,
 		"filters":            filters,
 		"enrollments":        tables.From(enrollments, toEnrollmentRow),
-		"segments":           []any{},
-		"contactOptions":     []any{},
-		"reps":               []any{},
+		"segments":           segments,
+		"contactOptions":     options,
+		"reps":               repRefs,
 		"exportColumns":      ExportColumns,
+		"timezone":           user.Timezone,
 	})
 }
 
 type EnrollmentFilters struct {
-	Status  string `json:"status"`
-	Search  string `json:"search"`
-	Sort    string `json:"sort"`
-	PerPage int    `json:"per_page"`
+	Status        string `json:"status"`
+	Search        string `json:"search"`
+	Sort          string `json:"sort"`
+	PerPage       int    `json:"per_page"`
+	ContactSearch string `json:"contact_search"`
 }
 
 func (f *EnrollmentFilters) Rules() validation.Rules {
@@ -263,6 +291,94 @@ func toEnrollmentRow(enrollment models.Enrollment) enrollmentRow {
 	}
 
 	return row
+}
+
+func enrollSegments(r *web.Request, user *models.User) ([]map[string]any, error) {
+	segments, err := model.Query[models.List]().WhereEq("kind", models.SegmentList).OrderBy("name").Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	rows := make([]map[string]any, len(segments))
+	for i, segment := range segments {
+		members := db.Table("contacts").WhereIn("contacts.id", db.Table("list_members").Select("contact_id").WhereEq("list_id", segment.ID))
+		total, err := members.Count(r)
+		if err != nil {
+			return nil, err
+		}
+		enrollable, err := actions.Enrollable(members, user).Count(r)
+		if err != nil {
+			return nil, err
+		}
+		rows[i] = map[string]any{"id": segment.ID, "name": segment.Name, "contacts": total, "skipped": total - enrollable}
+	}
+
+	return rows, nil
+}
+
+func contactOptions(r *web.Request, user *models.User, search string) ([]map[string]any, error) {
+	query := model.Query[models.Contact]().With("owner").OrderBy("sort_name").Limit(50)
+	if !user.CanEditAnyRecord() {
+		query = query.WhereEq("owner_id", user.ID)
+	}
+	if search = strings.TrimSpace(search); search != "" {
+		pattern := "%" + search + "%"
+		query = query.WhereGroup(func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
+			return q.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false)
+		})
+	}
+	contacts, err := query.Get(r)
+	if err != nil {
+		return nil, err
+	}
+	skips, err := actions.EnrollmentSkips(r, contacts, user)
+	if err != nil {
+		return nil, err
+	}
+
+	options := make([]map[string]any, len(contacts))
+	for i, contact := range contacts {
+		owner := "no one"
+		if contact.Owner != nil {
+			owner = contact.Owner.Name
+		}
+		option := map[string]any{"id": contact.ID, "name": contact.DisplayName(), "email": contact.Email, "owner": owner, "skip": nil, "skip_detail": nil}
+		if skip, ok := skips[contact.ID]; ok {
+			option["skip"] = skip.Reason
+			if skip.Detail != "" {
+				option["skip_detail"] = skip.Detail
+			}
+		}
+		options[i] = option
+	}
+
+	return options, nil
+}
+
+// pausedForDeparture is the first rep who left with contacts paused in this sequence, so the page can offer to reassign them.
+func pausedForDeparture(r *web.Request, sequenceID int64) (any, error) {
+	paused := func() *db.Query {
+		return db.Table("enrollments").
+			WhereEq("sequence_id", sequenceID).
+			WhereEq("status", models.EnrollmentPaused).
+			WhereEq("note", actions.OwnerLeft)
+	}
+	owner, err := model.Query[models.User]().
+		WhereIn("id", db.Table("contacts").Select("owner_id").WhereIn("id", paused().Select("contact_id"))).
+		OrderBy("name").
+		First(r)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	count, err := paused().WhereIn("contact_id", db.Table("contacts").Select("id").WhereEq("owner_id", owner.ID)).Count(r)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"user": props.Ref{ID: owner.ID, Name: owner.Name}, "count": count}, nil
 }
 
 func Edit(r *web.Request) *web.Response {

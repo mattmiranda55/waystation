@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -25,6 +26,9 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	if err := model.Update(r, &user, db.Values{"status": models.Deactivated, "remember_token": nil}); err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.PauseForDeparture(r, &user); err != nil {
 		return web.Fail(err)
 	}
 

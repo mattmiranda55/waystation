@@ -32,6 +32,8 @@ import (
 	"app/handlers/csvimports"
 	"app/handlers/domainchecks"
 	"app/handlers/emailsending"
+	"app/handlers/enrollmentreassignments"
+	"app/handlers/enrollments"
 	"app/handlers/fields"
 	"app/handlers/importcancellations"
 	"app/handlers/imports"
@@ -200,6 +202,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Prefix("/sequences/{sequence}").Name("sequences.").Group(func(route *routing.Router) {
 			route.Singleton("activation", routing.Singleton{Store: sequenceactivations.Store})
 			route.Singleton("pause", routing.Singleton{Store: sequencepauses.Store, Destroy: sequencepauses.Destroy})
+			route.Resource("enrollments", routing.Resource{Store: enrollments.Store, Destroy: enrollments.Destroy})
+			route.Singleton("reassignment", routing.Singleton{Store: enrollmentreassignments.Store})
 		})
 
 		route.Singleton("account", routing.Singleton{Show: account.Show, Update: account.Update})

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { CalendarDate } from '@internationalized/date';
-import { computed, ref, shallowRef } from 'vue';
+import { today } from '@internationalized/date';
+import { computed, ref, shallowRef, watch } from 'vue';
 
 import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -45,7 +45,7 @@ interface Enrollment {
     next_step_at: string | null;
 }
 
-type SkipReason = 'no_mailbox' | 'in_sequence' | 'suppressed';
+type SkipReason = 'no_mailbox' | 'in_sequence' | 'suppressed' | 'not_owner';
 
 interface ContactOption {
     id: number;
@@ -76,10 +76,10 @@ const props = defineProps<{
     contactOptions: ContactOption[];
     reps: { id: number; name: string }[];
     exportColumns: ExportColumn[];
+    timezone: string;
 }>();
 
 const confirm = useConfirm();
-const toast = useToast();
 
 const status = ref(props.filters.status);
 const search = ref(props.filters.search);
@@ -160,7 +160,7 @@ async function unenroll(enrollment: Enrollment) {
         confirmLabel: 'Unenroll',
     });
     if (confirmed) {
-        toast.add({ title: `${enrollment.contact.name} unenrolled`, color: 'neutral' });
+        router.delete(`/sequences/${props.sequence.id}/enrollments/${enrollment.id}`, { preserveScroll: true });
     }
 }
 
@@ -168,6 +168,7 @@ const skipLabels: Record<SkipReason, string> = {
     no_mailbox: "Owner hasn't connected a mailbox",
     in_sequence: 'Already in an active sequence',
     suppressed: 'On the suppression list',
+    not_owner: "You don't own this contact",
 };
 
 const enrollOpen = ref(false);
@@ -177,7 +178,34 @@ const enrollForm = ref({
     contacts: [] as number[],
     segment: props.segments.length > 0 ? props.segments[0].id : undefined,
 });
-const enrollStart = shallowRef(new CalendarDate(2026, 12, 7));
+const enrollStart = shallowRef(today(props.timezone));
+const enrollErrors = ref<Record<string, string>>({});
+
+const contactSearch = ref('');
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+watch(contactSearch, (value) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(
+        () => router.reload({ only: ['contactOptions'], data: { contact_search: value }, preserveUrl: true }),
+        250,
+    );
+});
+
+// Picked contacts stay listed when a new search replaces the options.
+const picked = ref(new Map<number, ContactOption>());
+watch(
+    () => enrollForm.value.contacts,
+    (ids) => {
+        const next = new Map<number, ContactOption>();
+        for (const id of ids) {
+            const option = props.contactOptions.find((contact) => contact.id === id) || picked.value.get(id);
+            if (option) {
+                next.set(id, option);
+            }
+        }
+        picked.value = next;
+    },
+);
 
 const sourceItems = [
     { value: 'contacts', label: 'Pick contacts' },
@@ -185,7 +213,12 @@ const sourceItems = [
 ];
 
 const contactItems = computed(() =>
-    props.contactOptions.map((contact) => ({
+    [
+        ...[...picked.value.values()].filter(
+            (contact) => !props.contactOptions.some((option) => option.id === contact.id),
+        ),
+        ...props.contactOptions,
+    ].map((contact) => ({
         value: contact.id,
         label: contact.name,
         description: contact.skip
@@ -215,13 +248,26 @@ const enrollCount = computed(() => {
 });
 
 function enroll() {
-    enrolling.value = true;
-    setTimeout(() => {
-        enrolling.value = false;
-        enrollOpen.value = false;
-        toast.add({ title: `${plural(enrollCount.value, 'contact')} enrolled`, color: 'success' });
-        enrollForm.value.contacts = [];
-    }, 400);
+    router.post(
+        `/sequences/${props.sequence.id}/enrollments`,
+        {
+            source: enrollForm.value.source,
+            contacts: enrollForm.value.contacts,
+            segment_id: enrollForm.value.segment,
+            start: enrollStart.value.toString(),
+        },
+        {
+            preserveScroll: true,
+            onStart: () => (enrolling.value = true),
+            onFinish: () => (enrolling.value = false),
+            onError: (errors) => (enrollErrors.value = errors),
+            onSuccess: () => {
+                enrollErrors.value = {};
+                enrollOpen.value = false;
+                enrollForm.value.contacts = [];
+            },
+        },
+    );
 }
 
 const reassignOpen = ref(false);
@@ -236,12 +282,15 @@ function openReassign(enrollment: Enrollment | null) {
 }
 
 function reassign() {
-    reassignOpen.value = false;
-    toast.add({
-        title: reassignTarget.value ? `${reassignTarget.value.contact.name} reassigned` : 'Contacts reassigned',
-        description: 'Their enrollments resume at the step where they paused.',
-        color: 'success',
-    });
+    router.post(
+        `/sequences/${props.sequence.id}/reassignment`,
+        {
+            enrollment_id: reassignTarget.value?.id,
+            from_user_id: reassignTarget.value ? undefined : props.pausedForDeparture?.user.id,
+            to_user_id: reassignTo.value,
+        },
+        { preserveScroll: true, onSuccess: () => (reassignOpen.value = false) },
+    );
 }
 
 function clearFilters() {
@@ -506,6 +555,7 @@ function clearFilters() {
                     v-if="enrollForm.source === 'contacts'"
                     label="Contacts"
                     name="contacts"
+                    :error="enrollErrors.contacts"
                     :help="
                         skippedContacts > 0
                             ? `${plural(skippedContacts, 'contact')} can't be enrolled and ${skippedContacts === 1 ? 'is' : 'are'} shown disabled.`
@@ -514,6 +564,8 @@ function clearFilters() {
                 >
                     <USelectMenu
                         v-model="enrollForm.contacts"
+                        v-model:search-term="contactSearch"
+                        ignore-filter
                         :items="contactItems"
                         value-key="value"
                         multiple
@@ -526,6 +578,7 @@ function clearFilters() {
                         v-if="segments.length > 0"
                         label="Segment"
                         name="segment"
+                        :error="enrollErrors.segment_id || enrollErrors.segment"
                         :help="
                             selectedSegment && selectedSegment.skipped > 0
                                 ? `${plural(selectedSegment.skipped, 'contact')} will be skipped: already in an active sequence, suppressed, or owned by someone without a connected mailbox.`
@@ -540,7 +593,7 @@ function clearFilters() {
                         first.
                     </p>
                 </template>
-                <UFormField label="Start on" name="start">
+                <UFormField label="Start on" name="start" :error="enrollErrors.start">
                     <UInputDate v-model="enrollStart" />
                 </UFormField>
             </UForm>
