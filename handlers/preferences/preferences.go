@@ -12,25 +12,25 @@ import (
 )
 
 func Show(r *web.Request) *web.Response {
-	recipient, err := actions.RecipientByToken(r, r.PathValue("token"))
+	reader, err := actions.ReaderByToken(r, r.PathValue("token"))
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	types := []actions.Subscription{}
-	if recipient.Contact != nil {
-		types, err = actions.Subscriptions(r, recipient.Contact)
+	if reader.Contact != nil {
+		types, err = actions.Subscriptions(r, reader.Contact)
 		if err != nil {
 			return web.Fail(err)
 		}
 	}
 
-	suppression, err := actions.FindSuppression(r, recipient.Email)
+	suppression, err := actions.FindSuppression(r, reader.Email)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return render(r, &recipient.Token, recipient.Email, types, suppression != nil && suppression.Reason == models.Unsubscribed)
+	return render(r, &reader.Token, reader.Email, types, suppression != nil && suppression.Reason == models.Unsubscribed)
 }
 
 type Choices struct {
@@ -38,7 +38,7 @@ type Choices struct {
 }
 
 func Update(r *web.Request) *web.Response {
-	recipient, err := actions.RecipientByToken(r, r.PathValue("token"))
+	reader, err := actions.ReaderByToken(r, r.PathValue("token"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -48,7 +48,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if recipient.Contact != nil {
+	if reader.Contact != nil {
 		choices := map[int64]bool{}
 		for id, subscribed := range form.Subscriptions {
 			typeID, err := strconv.ParseInt(id, 10, 64)
@@ -57,7 +57,7 @@ func Update(r *web.Request) *web.Response {
 			}
 			choices[typeID] = subscribed
 		}
-		if err := actions.SetPreferences(r, recipient.Contact.ID, choices); err != nil {
+		if err := actions.SetPreferences(r, reader.Contact.ID, choices); err != nil {
 			return web.Fail(err)
 		}
 	}

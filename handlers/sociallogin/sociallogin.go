@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 	"app/support/microsoft"
 )
@@ -203,6 +204,10 @@ func connectMailbox(r *web.Request, profile *social.Profile) *web.Response {
 		})
 	}
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := actions.ResumeForMailbox(r, user); err != nil {
 		return web.Fail(err)
 	}
 

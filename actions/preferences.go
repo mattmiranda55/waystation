@@ -24,6 +24,31 @@ func RecipientByToken(ctx context.Context, token string) (models.CampaignRecipie
 		First(ctx)
 }
 
+// Reader is whoever a preferences or unsubscribe link was sent to: a campaign recipient, or the contact a sequence emailed.
+type Reader struct {
+	Token     string
+	Email     string
+	Contact   *models.Contact
+	Recipient *models.CampaignRecipient
+}
+
+func ReaderByToken(ctx context.Context, token string) (Reader, error) {
+	recipient, err := RecipientByToken(ctx, token)
+	if err == nil {
+		return Reader{Token: token, Email: recipient.Email, Contact: recipient.Contact, Recipient: &recipient}, nil
+	}
+	if !db.IsNotFound(err) {
+		return Reader{}, err
+	}
+
+	message, err := model.Query[models.SequenceMessage]().With("contact").WhereEq("token", token).First(ctx)
+	if err != nil {
+		return Reader{}, err
+	}
+
+	return Reader{Token: token, Email: message.Contact.Email, Contact: message.Contact}, nil
+}
+
 var machineAgents = regexp.MustCompile(`(?i)bot|crawler|spider|barracuda|mimecast|proofpoint|symantec|forcepoint|python|curl|wget`)
 
 // RecordOpen counts an open. Opens from mail scanners, or within seconds of sending, are marked as machine opens.
@@ -126,22 +151,22 @@ func SetPreferences(ctx context.Context, contactID int64, choices map[int64]bool
 	})
 }
 
-// UnsubscribeFromAll suppresses the recipient's address, so no campaign or sequence email reaches it.
-func UnsubscribeFromAll(ctx context.Context, recipient *models.CampaignRecipient) error {
+// UnsubscribeFromAll suppresses the reader's address, so no campaign or sequence email reaches it.
+func UnsubscribeFromAll(ctx context.Context, reader Reader) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if _, err := Suppress(ctx, NewSuppression{
-			Email:      recipient.Email,
+			Email:      reader.Email,
 			Reason:     models.Unsubscribed,
 			SourceType: models.UnsubscribeSource,
 			Detail:     new("Unsubscribed from all email"),
 		}); err != nil {
 			return err
 		}
-		if recipient.UnsubscribedAt != nil {
+		if reader.Recipient == nil || reader.Recipient.UnsubscribedAt != nil {
 			return nil
 		}
 
-		return model.Update(ctx, recipient, db.Values{"unsubscribed_at": date.Now(ctx)})
+		return model.Update(ctx, reader.Recipient, db.Values{"unsubscribed_at": date.Now(ctx)})
 	})
 }
 

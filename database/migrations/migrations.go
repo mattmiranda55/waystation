@@ -32,4 +32,5 @@ var All = []db.Migration{
 	{Name: "2026_12_09_000016_add_totals_to_campaigns_table", Run: addTotalsToCampaignsTable},
 	{Name: "2026_12_11_000001_create_sequences_tables", Run: createSequencesTables},
 	{Name: "2026_12_11_000002_create_mailboxes_table", Run: createMailboxesTable},
+	{Name: "2026_12_11_000003_create_sequence_messages_table", Run: createSequenceMessagesTable},
 }

@@ -183,6 +183,7 @@
 | `note` | string or null | Yes |  |
 | `due_at` | string (date-time) or null | Yes |  |
 | `completed_at` | string (date-time) or null | Yes |  |
+| `enrollment_id` | integer (int64) or null | Yes |  |
 | `created_at` | string (date-time) | Yes |  |
 | `updated_at` | string (date-time) | Yes |  |
 | `assignee` | [User](#user) or null | No |  |

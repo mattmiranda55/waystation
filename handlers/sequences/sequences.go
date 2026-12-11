@@ -155,15 +155,30 @@ func Show(r *web.Request) *web.Response {
 		}
 		number++
 		summary := stepSummary{Number: number, Type: step.Type, Label: step.Title, BusinessDay: day}
-		zero := 0
 		if step.Type == models.EmailStep {
 			summary.Label = step.Subject
 			if summary.Label == "" {
 				summary.Label = "Reply in the same thread"
 			}
-			summary.Opened, summary.Replied = &zero, &zero
+			sent := db.Table("sequence_messages").WhereEq("sequence_step_id", step.ID)
+			if summary.Sent, err = sent.Count(r); err != nil {
+				return web.Fail(err)
+			}
+			replied, err := sent.WhereNotNull("replied_at").Count(r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			summary.Replied = &replied
 		} else {
-			summary.Completed = &zero
+			created := db.Table("tasks").WhereEq("sequence_step_id", step.ID)
+			if summary.Sent, err = created.Count(r); err != nil {
+				return web.Fail(err)
+			}
+			completed, err := created.WhereNotNull("completed_at").Count(r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			summary.Completed = &completed
 		}
 		summaries = append(summaries, summary)
 	}

@@ -8,12 +8,12 @@ import (
 )
 
 func Store(r *web.Request) *web.Response {
-	recipient, err := actions.RecipientByToken(r, r.PathValue("token"))
+	reader, err := actions.ReaderByToken(r, r.PathValue("token"))
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	if err := actions.UnsubscribeFromAll(r, &recipient); err != nil {
+	if err := actions.UnsubscribeFromAll(r, reader); err != nil {
 		return web.Fail(err)
 	}
 
@@ -21,12 +21,12 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Destroy(r *web.Request) *web.Response {
-	recipient, err := actions.RecipientByToken(r, r.PathValue("token"))
+	reader, err := actions.ReaderByToken(r, r.PathValue("token"))
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	if err := actions.Resubscribe(r, recipient.Email); err != nil {
+	if err := actions.Resubscribe(r, reader.Email); err != nil {
 		return web.Fail(err)
 	}
 

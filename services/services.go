@@ -37,8 +37,9 @@ type Services struct {
 	// HubSpotURL is where HubSpot imports call the HubSpot API. Tests point it at a local server.
 	HubSpotURL string
 
-	// GraphURL is the Microsoft Graph API base. Tests point it at a local server.
-	GraphURL string
+	// GraphURL is the Microsoft Graph API base, and MicrosoftLoginURL is where mailbox tokens are refreshed. Tests point both at a local server.
+	GraphURL          string
+	MicrosoftLoginURL string
 
 	// OpenSendy opens a Sendy install's MySQL database for a Sendy import.
 	OpenSendy func(url string) (*db.DB, error)
@@ -46,14 +47,15 @@ type Services struct {
 
 func New(env *config.Env, app *laravel.App) Services {
 	return Services{
-		App:            app,
-		PasswordSignIn: env.Bool("PASSWORD_SIGN_IN", true),
-		SES:            sesv2.NewFromConfig(awsConfig(env)),
-		LookupTXT:      net.DefaultResolver.LookupTXT,
-		SESTopicARN:    env.String("SES_SNS_TOPIC_ARN", ""),
-		HTTP:           outbound.Client(),
-		HubSpotURL:     "https://api.hubapi.com",
-		GraphURL:       "https://graph.microsoft.com/v1.0",
+		App:               app,
+		PasswordSignIn:    env.Bool("PASSWORD_SIGN_IN", true),
+		SES:               sesv2.NewFromConfig(awsConfig(env)),
+		LookupTXT:         net.DefaultResolver.LookupTXT,
+		SESTopicARN:       env.String("SES_SNS_TOPIC_ARN", ""),
+		HTTP:              outbound.Client(),
+		HubSpotURL:        "https://api.hubapi.com",
+		GraphURL:          "https://graph.microsoft.com/v1.0",
+		MicrosoftLoginURL: "https://login.microsoftonline.com",
 		OpenSendy: func(url string) (*db.DB, error) {
 			return db.Open(db.Config{URL: url, MaxConnections: 2}, mysql.Driver)
 		},

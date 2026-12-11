@@ -2758,6 +2758,13 @@
             ],
             "format": "date-time"
           },
+          "enrollment_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -2796,6 +2803,7 @@
           "note",
           "due_at",
           "completed_at",
+          "enrollment_id",
           "created_at",
           "updated_at"
         ]

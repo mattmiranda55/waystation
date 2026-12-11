@@ -89,8 +89,13 @@ type Enrollment struct {
 	Note         *string          `json:"note"`
 	RepliedAt    *time.Time       `json:"replied_at"`
 	FinishedAt   *time.Time       `json:"finished_at"`
-	CreatedAt    time.Time        `json:"created_at"`
-	UpdatedAt    time.Time        `json:"updated_at"`
+	// ThreadMessageID is the last message sent in the enrollment's thread, which same-thread steps reply to.
+	ThreadMessageID *string `json:"-"`
+	ThreadUserID    *int64  `json:"-"`
+	// TaskID is the open task a task step waits on.
+	TaskID    *int64    `json:"-"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	Sequence *Sequence `json:"sequence,omitzero" model:"belongs_to"`
 	Contact  *Contact  `json:"contact,omitzero" model:"belongs_to"`
@@ -101,4 +106,25 @@ func UpdateSequence(sequence *Sequence) auth.Ability[User] {
 	return func(_ context.Context, user *User) error {
 		return auth.Allow(user.CanEditAnyRecord() || sequence.OwnerID == user.ID)
 	}
+}
+
+// SequenceMessage is one email a sequence sent from a rep's mailbox.
+type SequenceMessage struct {
+	ID                int64      `json:"id"`
+	EnrollmentID      int64      `json:"enrollment_id"`
+	SequenceStepID    *int64     `json:"sequence_step_id"`
+	ContactID         int64      `json:"contact_id"`
+	UserID            *int64     `json:"user_id"`
+	Token             string     `json:"-"`
+	GraphMessageID    string     `json:"-"`
+	ConversationID    string     `json:"-"`
+	InternetMessageID string     `json:"-"`
+	Subject           string     `json:"subject"`
+	SentAt            time.Time  `json:"sent_at"`
+	RepliedAt         *time.Time `json:"replied_at"`
+	CreatedAt         time.Time  `json:"-"`
+	UpdatedAt         time.Time  `json:"-"`
+
+	Enrollment *Enrollment `json:"-" model:"belongs_to"`
+	Contact    *Contact    `json:"-" model:"belongs_to"`
 }

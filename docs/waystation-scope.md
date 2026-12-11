@@ -33,7 +33,7 @@ Waystation is an open-source, self-hosted CRM that combines contacts, sales sequ
 | Dev tooling | New Laravel CLI + Herd | Current Herd no longer supports Intel Macs, so local dev happens on the Apple Silicon Mac. This is a dev-machine constraint, not a project constraint. |
 | Database | PostgreSQL (primary dev), MySQL, SQLite | All three supported; CI runs the test suite against each. SQLite is for dev and single-server installs only. |
 | Queues | Redis (dev); Redis or SQS (prod) | Both are supported production queue drivers. Retries, backoff, failed-job inspection built in. |
-| Long-running flows | Laravel Go durable workflows | Backbone for sequences |
+| Long-running flows | Scheduled sweep plus queued jobs | Each enrollment keeps its next step and when it's due. A sweep every minute queues the due ones. Pausing, editing a live sequence and changing owners only change rows. |
 | Frontend | Inertia + Vue 3 + Nuxt UI | Laravel Go supports Inertia; its starter ships React, swapped for Vue 3. TypeScript, Tailwind v4, Nuxt UI (MIT, on Reka UI) for tables, forms, modals. PrimeVue was dropped: v5 moved to a commercial license. Brand and screens: `docs/design/`. |
 | Campaign sending | Amazon SES | Laravel Go's built-in `ses` mailer (`MAIL_MAILER=ses`). Messages support custom headers (List-Unsubscribe), raw `HTML`/`Text` bodies and provider tags; `SES_CONFIGURATION_SET` applies one configuration set to every send. |
 | Inbox sending | Microsoft Graph | Go SDK; Laravel Go social login covers Microsoft OAuth |
@@ -308,7 +308,7 @@ flowchart LR
       SES -- bounce / complaint --> SNS[SNS webhook] --> S[Suppression list]
     end
     subgraph Sequences
-      SQ[Sequence step] --> WF[Durable workflow] --> G[Microsoft Graph<br/>rep's own mailbox]
+      SQ[Due enrollment] --> WF[Queued step job] --> G[Microsoft Graph<br/>rep's own mailbox]
       G -- change notification --> RD[Reply detection] --> WF
     end
     subgraph Suppression sync
@@ -411,7 +411,7 @@ erDiagram
 | Event | message_id, type (open, click, bounce, complaint, reply), machine-open flag, payload, at |
 | Mailbox | user_id, provider, encrypted refresh token, daily limit, status (connected, disconnected) |
 | Sequence / Step | steps ordered: email, wait, task |
-| Enrollment | contact_id, sequence_id, mailbox_id, current step, workflow id, state (active, paused, finished, unenrolled) |
+| Enrollment | contact_id, sequence_id, next step position, next step at, thread message and owner, open task, state (active, paused, replied, finished, bounced, unsubscribed, unenrolled) |
 | Task | assignee_id, contact_id, enrollment_id (optional), type (call, email, to-do), due_at, completed_at |
 | Suppression | email (unique), domain (indexed), reason (unsubscribe, hard bounce, complaint, manual), source (ses, webhook, unsubscribe, import, manual), webhook_source_id (set when source is webhook), message_id (triggering message, optional), detail, at. One row per currently suppressed email. |
 | Suppression event | email, action (added, removed), reason, source, user_id (for manual actions), note, raw payload, at. Full history; never deleted. |

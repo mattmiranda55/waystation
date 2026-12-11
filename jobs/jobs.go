@@ -7,4 +7,5 @@ var All = []any{
 	actions.DeliverWebhook{},
 	actions.RecordIncomingEvents{},
 	actions.ImportStep{},
+	actions.AdvanceEnrollment{},
 }

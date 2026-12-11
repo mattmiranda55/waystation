@@ -3,16 +3,12 @@ package microsoft
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 
 	"go.laravel.com/auth/social"
 	"go.laravel.com/config"
 	"go.laravel.com/web"
-
-	"app/services"
 )
 
 // MailScopes are the delegated Graph permissions sequences need, on top of sign-in's openid, profile and email.
@@ -83,23 +79,5 @@ func GetOrganization(ctx context.Context, token social.Token) (Organization, err
 }
 
 func get(ctx context.Context, token social.Token, path string, out any) error {
-	svc := services.From(ctx)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, svc.GraphURL+path, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+token.Access)
-
-	res, err := svc.HTTP.Do(req)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-
-	if res.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(io.LimitReader(res.Body, 2048))
-		return fmt.Errorf("microsoft: graph %s returned %d: %s", path, res.StatusCode, body)
-	}
-
-	return json.NewDecoder(res.Body).Decode(out)
+	return call(ctx, token, http.MethodGet, path, nil, out)
 }

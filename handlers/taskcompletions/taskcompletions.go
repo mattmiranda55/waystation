@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -33,6 +34,11 @@ func setCompletedAt(r *web.Request, at *time.Time) *web.Response {
 
 	if err := model.Update(r, &task, db.Values{"completed_at": at}); err != nil {
 		return web.Fail(err)
+	}
+	if at != nil {
+		if err := actions.ContinueAfterTask(r, &task); err != nil {
+			return web.Fail(err)
+		}
 	}
 
 	return web.Back()
