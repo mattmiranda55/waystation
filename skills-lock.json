@@ -1,5 +1,12 @@
 {
   "skills": {
+    "floci": {
+      "commit": "9b40801db7b307c337a252d09a97e134c7601bff",
+      "computedHash": "5886957674c93d33d6c8203820e50fcf9a85b87a49a697da347e4233e66105c4",
+      "skillPath": "skills/floci/SKILL.md",
+      "source": "floci-io/floci-cli",
+      "sourceType": "github"
+    },
     "interface-design": {
       "commit": "2f9be3206855bcb2d1d0af262c8bae25cba6658d",
       "computedHash": "1491bb966a2c289550e0d6eb25c19b0570ead479240f6b2ba5766d94599ea744",
