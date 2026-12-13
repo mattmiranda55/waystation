@@ -131,7 +131,7 @@ func TestDeletingASequenceTaskMovesTheEnrollmentOn(t *testing.T) {
 	client.AssertDatabaseHas("tasks", db.Values{"title": "Send the deck"})
 
 	res := client.ActingAs(&rep).Get("/sequences/" + itoa(sequence.ID) + "/export" + exportQuery(nil, "email", "status", "current_step")).AssertOK()
-	if want := "Email,Status,Step\n" + contact.Email + ",Active,3\n"; !strings.EqualFold(res.Body, want) {
+	if want := "Email,Status,Step\n" + contact.Email + ",Active,2\n"; !strings.EqualFold(res.Body, want) {
 		t.Errorf("the export is:\n%s\nwant:\n%s", res.Body, want)
 	}
 }

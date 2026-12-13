@@ -1,6 +1,8 @@
 package feature_test
 
 import (
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -137,6 +139,32 @@ func TestRepsEnrollContactsTheyCanSendTo(t *testing.T) {
 	as.From(page).Delete(page+"/enrollments/"+itoa(enrollment.ID)).AssertFlash("toast.title", ready.DisplayName()+" unenrolled")
 	client.AssertDatabaseHas("enrollments", db.Values{"id": enrollment.ID, "status": "unenrolled"})
 	client.AssertDatabaseHas("sequences", db.Values{"id": sequence.ID, "enrolled_count": 0, "active_count": 0})
+}
+
+func TestEndedEnrollmentsStayOnTheLastStepTheyRan(t *testing.T) {
+	client := sequenceClient(t)
+	rep := client.Create(factories.User)
+	sequence := activeSequence(t, client, rep)
+	page := "/sequences/" + itoa(sequence.ID)
+	as := client.ActingAs(&rep)
+
+	for _, done := range []int{2, 1} {
+		contact := client.Create(factories.Contact.State(factories.ContactOwnedBy(rep)))
+		err := db.Table("enrollments").Insert(client.Context(), db.Values{
+			"sequence_id": sequence.ID, "contact_id": contact.ID, "status": models.EnrollmentReplied,
+			"next_position": done*2 + 1, "steps_done": done, "created_at": time.Now(), "updated_at": time.Now(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		as.Get(page).AssertProp("enrollments.data.0.current_step", done)
+		as.Get("/contacts/"+itoa(contact.ID)).AssertProp("enrollments.0.step", done)
+		body := as.Get(page + "/export" + exportQuery(url.Values{"search": {contact.Email}}, "email", "current_step")).AssertOK().Body
+		if !strings.HasSuffix(body, contact.Email+","+itoa(int64(done))+"\n") {
+			t.Errorf("the enrollment export is:\n%s", body)
+		}
+	}
 }
 
 func TestRepsEnrollASegment(t *testing.T) {

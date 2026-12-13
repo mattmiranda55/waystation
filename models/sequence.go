@@ -101,6 +101,15 @@ type Enrollment struct {
 	Contact  *Contact  `json:"contact,omitzero" model:"belongs_to"`
 }
 
+// CurrentStep numbers the email or task step the enrollment is on, out of steps. Wait steps aren't counted, and an ended enrollment stays on the last step it ran.
+func (e *Enrollment) CurrentStep(steps int) int {
+	if e.Status == EnrollmentActive || e.Status == EnrollmentPaused {
+		return min(e.StepsDone+1, steps)
+	}
+
+	return e.StepsDone
+}
+
 // UpdateSequence lets the person who created a sequence, or an admin or manager, change it.
 func UpdateSequence(sequence *Sequence) auth.Ability[User] {
 	return func(ctx context.Context, user *User) error {

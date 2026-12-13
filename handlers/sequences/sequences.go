@@ -190,6 +190,9 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	rows := tables.From(enrollments, func(enrollment models.Enrollment) enrollmentRow {
+		return toEnrollmentRow(enrollment, number)
+	})
 
 	user := models.CurrentUser(r)
 	segments, err := enrollSegments(r, user)
@@ -236,7 +239,7 @@ func Show(r *web.Request) *web.Response {
 		"steps":              summaries,
 		"pausedForDeparture": departure,
 		"filters":            filters,
-		"enrollments":        tables.From(enrollments, toEnrollmentRow),
+		"enrollments":        rows,
 		"segments":           segments,
 		"contactOptions":     options,
 		"reps":               repRefs,
@@ -291,12 +294,12 @@ type enrollmentRow struct {
 	NextStepAt  *time.Time              `json:"next_step_at"`
 }
 
-func toEnrollmentRow(enrollment models.Enrollment) enrollmentRow {
+func toEnrollmentRow(enrollment models.Enrollment, steps int) enrollmentRow {
 	contact := enrollment.Contact
 	row := enrollmentRow{
 		ID:          enrollment.ID,
 		Contact:     map[string]any{"id": contact.ID, "name": contact.DisplayName(), "email": contact.Email},
-		CurrentStep: enrollment.StepsDone + 1,
+		CurrentStep: enrollment.CurrentStep(steps),
 		Status:      enrollment.Status,
 		Note:        enrollment.Note,
 		NextStepAt:  enrollment.NextStepAt,

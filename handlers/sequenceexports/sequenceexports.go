@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -36,6 +37,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	steps, err := db.Table("sequence_steps").WhereEq("sequence_id", sequence.ID).WhereNe("type", models.WaitStep).Count(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	query := sequences.Enrollments(sequence.ID, filters)
 	if len(selection.IDs) > 0 {
 		query = query.WhereIn("id", selection.IDs)
@@ -46,19 +52,19 @@ func Show(r *web.Request) *web.Response {
 		lines := make([][]string, len(chunk))
 		for i, enrollment := range chunk {
 			for _, column := range columns {
-				lines[i] = append(lines[i], cell(&enrollment, column.Key, loc))
+				lines[i] = append(lines[i], cell(&enrollment, column.Key, steps, loc))
 			}
 		}
 		return lines, nil
 	})
 }
 
-func cell(enrollment *models.Enrollment, key string, loc *time.Location) string {
+func cell(enrollment *models.Enrollment, key string, steps int, loc *time.Location) string {
 	switch key {
 	case "status":
 		return exports.Label(string(enrollment.Status))
 	case "current_step":
-		return strconv.Itoa(enrollment.StepsDone + 1)
+		return strconv.Itoa(enrollment.CurrentStep(steps))
 	case "enrolled_at":
 		return exports.Time(&enrollment.CreatedAt, loc)
 	case "replied_at":

@@ -54,7 +54,6 @@ func contactEnrollments(r *web.Request, contact *models.Contact) ([]contactEnrol
 			Status:     enrollment.Status,
 			EnrolledAt: enrollment.CreatedAt,
 			EndedAt:    enrollment.FinishedAt,
-			Step:       enrollment.StepsDone,
 		}
 		for _, step := range steps[enrollment.SequenceID] {
 			if step.Type == models.WaitStep {
@@ -65,9 +64,7 @@ func contactEnrollments(r *web.Request, contact *models.Contact) ([]contactEnrol
 				row.Next = &nextStep{Label: stepLabel(step), At: *enrollment.NextStepAt}
 			}
 		}
-		if enrollment.Status == models.EnrollmentActive || enrollment.Status == models.EnrollmentPaused {
-			row.Step = min(enrollment.StepsDone+1, row.Steps)
-		}
+		row.Step = enrollment.CurrentStep(row.Steps)
 		rows[i] = row
 	}
 
