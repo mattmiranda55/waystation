@@ -8,6 +8,18 @@
             "port": 5173
         },
         {
+            "name": "dev",
+            "runtimeExecutable": "npm",
+            "runtimeArgs": ["run", "dev"],
+            "port": 8000
+        },
+        {
+            "name": "backlot",
+            "runtimeExecutable": "npm",
+            "runtimeArgs": ["run", "backlot"],
+            "port": 4100
+        },
+        {
             "name": "mockups",
             "runtimeExecutable": "env",
             "runtimeArgs": ["SESSION_DRIVER=memory", "CACHE_STORE=memory", "QUEUE_CONNECTION=sync", "go", "run", "."],
