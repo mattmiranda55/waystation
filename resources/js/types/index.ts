@@ -43,6 +43,7 @@ declare module '@inertiajs/core' {
         flashDataType: {
             toast?: Toast;
             token?: string;
+            leadKey?: { source: string; key: string };
         };
     }
 }

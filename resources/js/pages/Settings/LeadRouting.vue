@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, FormError } from '@nuxt/ui';
-import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 
 import CopyTextButton from '@/components/CopyTextButton.vue';
 import SecretField from '@/components/SecretField.vue';
@@ -64,7 +64,7 @@ interface ApiSource {
     name: string;
     key_hint: string;
     created_at: string;
-    created_by: string;
+    created_by: string | null;
     last_received_at: string | null;
     leads_30d: number;
 }
@@ -74,14 +74,15 @@ const props = defineProps<{
     teams: Team[];
     fields: Field[];
     rules: Rule[];
-    fallbackOwner: number;
+    fallbackOwner: number | null;
     fallback30d: number;
     intakeUrl: string;
     apiSources: ApiSource[];
-    newKey: string;
 }>();
 
-const toast = useToast();
+const page = usePage();
+const visit = { preserveScroll: true };
+
 const confirm = useConfirm();
 
 const operators: Record<FieldType, { value: string; label: string }[]> = {
@@ -111,17 +112,19 @@ const methodOptions = [
     { value: 'fixed', label: 'A fixed user' },
 ];
 
-const fieldsByValue = new Map(props.fields.map((field) => [field.value, field]));
-const fieldItems = props.fields.map((field) => ({ value: field.value, label: field.label }));
-const userItems = props.users.map((user) => ({
-    value: user.id,
-    label: user.name,
-    description: user.team ? user.team : undefined,
-}));
-const teamItems = props.teams.map((team) => ({ value: team.id, label: team.name }));
+const fieldsByValue = computed(() => new Map(props.fields.map((field) => [field.value, field])));
+const fieldItems = computed(() => props.fields.map((field) => ({ value: field.value, label: field.label })));
+const userItems = computed(() =>
+    props.users.map((user) => ({
+        value: user.id,
+        label: user.name,
+        description: user.team ? user.team : undefined,
+    })),
+);
+const teamItems = computed(() => props.teams.map((team) => ({ value: team.id, label: team.name })));
 
 function fieldFor(name: string) {
-    const field = fieldsByValue.get(name);
+    const field = fieldsByValue.value.get(name);
     if (!field) {
         throw new Error(`Unknown routing field ${name}`);
     }
@@ -195,10 +198,32 @@ function assignee(rule: Rule) {
 }
 
 const rules = ref<Rule[]>(JSON.parse(JSON.stringify(props.rules)));
-const fallbackOwner = ref(props.fallbackOwner);
+const fallbackOwner = ref(ownerOrUndefined(props.fallbackOwner));
 const savedOrder = ref(props.rules.map((rule) => rule.id));
-const savedFallback = ref(props.fallbackOwner);
+const savedFallback = ref(fallbackOwner.value);
+
+function ownerOrUndefined(owner: number | null) {
+    return owner === null ? undefined : owner;
+}
 const saving = ref(false);
+
+watch(
+    () => props.rules,
+    (fresh) => {
+        const order = rules.value.map((rule) => rule.id);
+        const position = (rule: Rule) => (order.includes(rule.id) ? order.indexOf(rule.id) : order.length);
+        rules.value = JSON.parse(JSON.stringify(fresh)).sort((a: Rule, b: Rule) => position(a) - position(b));
+        savedOrder.value = fresh.map((rule) => rule.id);
+    },
+);
+
+watch(
+    () => props.fallbackOwner,
+    (owner) => {
+        fallbackOwner.value = ownerOrUndefined(owner);
+        savedFallback.value = ownerOrUndefined(owner);
+    },
+);
 
 const dirty = computed(
     () =>
@@ -217,22 +242,24 @@ function discard() {
 }
 
 function save() {
-    saving.value = true;
-    setTimeout(() => {
-        savedOrder.value = rules.value.map((rule) => rule.id);
-        savedFallback.value = fallbackOwner.value;
-        saving.value = false;
-        toast.add({ title: 'Lead routing saved', color: 'success', icon: 'i-lucide-check' });
-    }, 400);
+    router.put(
+        '/settings/lead-routing',
+        { order: rules.value.map((rule) => rule.id), fallback_owner_id: fallbackOwner.value },
+        {
+            ...visit,
+            onStart: () => (saving.value = true),
+            onFinish: () => (saving.value = false),
+        },
+    );
 }
 
 function toggleActive(rule: Rule) {
-    rule.active = !rule.active;
-    toast.add({
-        title: rule.active ? `${rule.name} resumed` : `${rule.name} paused`,
-        color: 'success',
-        icon: 'i-lucide-check',
-    });
+    const url = `/settings/lead-routing/rules/${rule.id}/pause`;
+    if (rule.active) {
+        router.post(url, {}, visit);
+    } else {
+        router.delete(url, visit);
+    }
 }
 
 async function removeRule(rule: Rule) {
@@ -242,9 +269,7 @@ async function removeRule(rule: Rule) {
         confirmLabel: 'Delete rule',
     });
     if (confirmed) {
-        rules.value = rules.value.filter((item) => item.id !== rule.id);
-        savedOrder.value = savedOrder.value.filter((id) => id !== rule.id);
-        toast.add({ title: `${rule.name} deleted`, color: 'neutral' });
+        router.delete(`/settings/lead-routing/rules/${rule.id}`, visit);
     }
 }
 
@@ -334,6 +359,8 @@ function validateRule(state: typeof ruleForm.value): FormError[] {
     return errors;
 }
 
+const ruleFormRef = useTemplateRef('ruleFormRef');
+
 function saveRule() {
     const form = ruleForm.value;
     const fields = {
@@ -345,25 +372,22 @@ function saveRule() {
         include_manager: form.method === 'round_robin' && form.include_manager,
         user_id: form.method === 'fixed' && form.user_id !== undefined ? form.user_id : null,
     };
-
-    savingRule.value = true;
-    setTimeout(() => {
-        const existing = rules.value.find((rule) => rule.id === editingId.value);
-        if (existing) {
-            Object.assign(existing, fields);
-            toast.add({ title: `Saved ${fields.name}`, color: 'success', icon: 'i-lucide-check' });
-        } else {
-            const id = Math.max(0, ...rules.value.map((rule) => rule.id), ...savedOrder.value) + 1;
-            rules.value.push({ id, active: true, leads_30d: 0, last_matched_at: null, ...fields });
-            savedOrder.value.push(id);
-            toast.add({ title: `Added ${fields.name}`, color: 'success', icon: 'i-lucide-check' });
-        }
-        savingRule.value = false;
-        ruleOpen.value = false;
-    }, 400);
+    const options = {
+        ...visit,
+        onStart: () => (savingRule.value = true),
+        onFinish: () => (savingRule.value = false),
+        onSuccess: () => (ruleOpen.value = false),
+        onError: (errors: Record<string, string>) =>
+            ruleFormRef.value?.setErrors(Object.entries(errors).map(([name, message]) => ({ name, message }))),
+    };
+    if (editingId.value === null) {
+        router.post('/settings/lead-routing/rules', fields, options);
+    } else {
+        router.put(`/settings/lead-routing/rules/${editingId.value}`, fields, options);
+    }
 }
 
-const sources = ref<ApiSource[]>([...props.apiSources]);
+const sources = computed(() => props.apiSources);
 
 const curlExample = computed(() =>
     [
@@ -377,8 +401,10 @@ const curlExample = computed(() =>
 const sourceOpen = ref(false);
 const sourceStep = ref<'name' | 'key'>('name');
 const keyFor = ref('');
+const newKey = ref('');
 const creatingSource = ref(false);
 const sourceForm = ref({ name: '' });
+const sourceFormRef = useTemplateRef('sourceFormRef');
 
 function openSource() {
     sourceForm.value = { name: '' };
@@ -390,23 +416,26 @@ function validateSource(state: { name: string }): FormError[] {
     return state.name.trim() ? [] : [{ name: 'name', message: 'Name the system that posts leads.' }];
 }
 
+function showKey() {
+    const flashed = page.flash.leadKey;
+    if (!flashed) {
+        throw new Error('The new API key was not flashed');
+    }
+    keyFor.value = flashed.source;
+    newKey.value = flashed.key;
+    sourceStep.value = 'key';
+    sourceOpen.value = true;
+}
+
 function createSource() {
-    creatingSource.value = true;
-    setTimeout(() => {
-        const name = sourceForm.value.name.trim();
-        sources.value.push({
-            id: Math.max(0, ...sources.value.map((source) => source.id)) + 1,
-            name,
-            key_hint: props.newKey.slice(0, 8),
-            created_at: new Date().toISOString(),
-            created_by: 'Matt Miranda',
-            last_received_at: null,
-            leads_30d: 0,
-        });
-        keyFor.value = name;
-        creatingSource.value = false;
-        sourceStep.value = 'key';
-    }, 400);
+    router.post('/settings/lead-routing/sources', sourceForm.value, {
+        ...visit,
+        onStart: () => (creatingSource.value = true),
+        onFinish: () => (creatingSource.value = false),
+        onSuccess: showKey,
+        onError: (errors: Record<string, string>) =>
+            sourceFormRef.value?.setErrors(Object.entries(errors).map(([name, message]) => ({ name, message }))),
+    });
 }
 
 async function rotateKey(source: ApiSource) {
@@ -417,10 +446,7 @@ async function rotateKey(source: ApiSource) {
         color: 'warning',
     });
     if (confirmed) {
-        source.key_hint = props.newKey.slice(0, 8);
-        keyFor.value = source.name;
-        sourceStep.value = 'key';
-        sourceOpen.value = true;
+        router.put(`/settings/lead-routing/sources/${source.id}/key`, {}, { ...visit, onSuccess: showKey });
     }
 }
 
@@ -431,8 +457,7 @@ async function removeSource(source: ApiSource) {
         confirmLabel: 'Delete source',
     });
     if (confirmed) {
-        sources.value = sources.value.filter((item) => item.id !== source.id);
-        toast.add({ title: `${source.name} deleted`, color: 'neutral' });
+        router.delete(`/settings/lead-routing/sources/${source.id}`, visit);
     }
 }
 
@@ -592,6 +617,7 @@ onBeforeUnmount(() => {
                                 :items="userItems"
                                 value-key="value"
                                 :search-input="false"
+                                placeholder="Leave unowned"
                                 class="w-52"
                             />
                         </div>
@@ -679,7 +705,9 @@ onBeforeUnmount(() => {
                                 <dt class="text-xs text-muted">Created</dt>
                                 <dd class="mt-0.5">
                                     <span class="tabular-nums">{{ formatDate(source.created_at) }}</span>
-                                    <span class="block text-xs text-muted">by {{ source.created_by }}</span>
+                                    <span v-if="source.created_by" class="block text-xs text-muted">
+                                        by {{ source.created_by }}
+                                    </span>
                                 </dd>
                             </div>
                         </dl>
@@ -721,6 +749,7 @@ onBeforeUnmount(() => {
         <template #body>
             <UForm
                 id="rule-form"
+                ref="ruleFormRef"
                 :state="ruleForm"
                 :validate="validateRule"
                 :validate-on="[]"
@@ -882,6 +911,7 @@ onBeforeUnmount(() => {
             <UForm
                 v-if="sourceStep === 'name'"
                 id="source-form"
+                ref="sourceFormRef"
                 :state="sourceForm"
                 :validate="validateSource"
                 @submit="createSource"

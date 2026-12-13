@@ -41,6 +41,9 @@ import (
 	"app/handlers/incomingwebhooks"
 	"app/handlers/inviteacceptances"
 	"app/handlers/invites"
+	"app/handlers/leadrouting"
+	"app/handlers/leadsourcekeys"
+	"app/handlers/leadsources"
 	"app/handlers/listmembers"
 	"app/handlers/lists"
 	"app/handlers/mailboxes"
@@ -52,6 +55,8 @@ import (
 	"app/handlers/passwords"
 	"app/handlers/preferences"
 	"app/handlers/preferencesuppressions"
+	"app/handlers/routingrulepauses"
+	"app/handlers/routingrules"
 	"app/handlers/segmentpreviews"
 	"app/handlers/segments"
 	"app/handlers/sendingdomains"
@@ -275,6 +280,22 @@ func Web(route *routing.Router, cfg *config.Config) {
 						route.Get("/skipped.csv", importskips.Index).Name("skipped")
 					})
 				})
+				route.Singleton("lead-routing", routing.Singleton{Show: leadrouting.Show, Update: leadrouting.Update})
+				route.Prefix("/lead-routing").Name("lead-routing.").Group(func(route *routing.Router) {
+					route.Resource("rules", routing.Resource{
+						Store:   routingrules.Store,
+						Update:  routingrules.Update,
+						Destroy: routingrules.Destroy,
+					})
+					route.Prefix("/rules/{rule}").Name("rules.").Singleton("pause", routing.Singleton{
+						Store:   routingrulepauses.Store,
+						Destroy: routingrulepauses.Destroy,
+					})
+					route.Resource("sources", routing.Resource{Store: leadsources.Store, Destroy: leadsources.Destroy})
+					route.Prefix("/sources/{source}").Name("sources.").Singleton("key", routing.Singleton{
+						Update: leadsourcekeys.Update,
+					})
+				})
 				route.Singleton("webhooks", routing.Singleton{Show: webhooks.Show})
 				route.Prefix("/webhooks").Name("webhooks.").Group(func(route *routing.Router) {
 					route.Resource("sources", routing.Resource{Store: webhooksources.Store, Update: webhooksources.Update})
@@ -342,7 +363,6 @@ var MockupPages = map[string]string{
 	"/dashboards":                   "Dashboards/Index",
 	"/dashboards/{dashboard}":       "Dashboards/Show",
 	"/settings/branding":            "Settings/Branding",
-	"/settings/lead-routing":        "Settings/LeadRouting",
 	"/settings/slack":               "Settings/Slack",
 	"/settings/embedding":           "Settings/Embedding",
 	"/oauth/authorize":              "Auth/Authorize",
