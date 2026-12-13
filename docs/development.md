@@ -89,13 +89,22 @@ MICROSOFT_GRAPH_URL=http://localhost:4003/v1.0
 MICROSOFT_LOGIN_URL=http://localhost:4003
 ```
 
-`AWS_ENDPOINT_URL_SESV2` moves both the SES mailer and sending domains to Floci. emulate seeds the three development users from `emulate.config.yaml`. Backlot accepts `admin-service-token` as a HubSpot private app token.
+`AWS_ENDPOINT_URL_SESV2` moves both the SES mailer and sending domains to Floci. emulate seeds the development users, a contact mailbox for `pat.reyes@contoso.example` and the organization from `emulate.config.yaml`. Backlot accepts `admin-service-token` as a HubSpot private app token.
+
+The Microsoft connect flow can't reach emulate, so connect a rep's mailbox from the command line. The token lasts an hour:
+
+```bash
+go run . mailbox:emulate admin@example.com
+```
+
+Sequence steps sent from that mailbox land in the inbox of any user seeded in `emulate.config.yaml`. To test reply detection, sign in to emulate as that user, answer with `createReply`, then let `check-inboxes` run.
 
 Coverage has gaps:
 
-- Microsoft sign-in always goes to `login.microsoftonline.com`, because the framework doesn't let the URL change. Only Graph calls and mailbox token refreshes reach emulate.
-- emulate 0.15.0 serves `/v1.0/me` and sign-in. Graph mail (`/me/messages`, `/send`) is on its main branch and not yet released. `createReply`, `/subscriptions`, `/organization` and the `/{tenant}/oauth2/v2.0/token` refresh path aren't emulated.
-- Backlot's HubSpot serves CRM objects, search, batch read and associations. The import also calls `/account-info/v3/details`, `/crm/v3/owners`, `/crm/v3/properties` and `/crm/v3/lists`, which it doesn't serve, so a HubSpot import against Backlot fails on its first call.
+- Microsoft sign-in always goes to `login.microsoftonline.com`, because the framework doesn't let the URL change.
+- emulate 0.15.0 serves only `/v1.0/me` and sign-in. Sending, `createReply`, reading the inbox and `/organization` need [vercel-labs/emulate#549](https://github.com/vercel-labs/emulate/pull/549), so until a release ships them, install a local build of that branch with `npm install -D ../emulate/packages/emulate`.
+- Mail `/subscriptions` and the `/{tenant}/oauth2/v2.0/token` refresh path aren't emulated yet, so new mail is only found by `check-inboxes` and a mailbox stops working when its token expires. Run `mailbox:emulate` again.
+- Backlot's owners, properties and lists endpoints come from [brekkylab/backlot#1875](https://github.com/brekkylab/backlot/pull/1875). Until it ships, install that branch with `uv tool install --force --editable ../backlot`, then run `npm run backlot:import`.
 - Nothing in the app calls Google or Slack yet.
 
 ## Design mockups

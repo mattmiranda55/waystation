@@ -20,6 +20,12 @@
             "port": 4100
         },
         {
+            "name": "emulate",
+            "runtimeExecutable": "npm",
+            "runtimeArgs": ["run", "emulate"],
+            "port": 4003
+        },
+        {
             "name": "mockups",
             "runtimeExecutable": "env",
             "runtimeArgs": ["SESSION_DRIVER=memory", "CACHE_STORE=memory", "QUEUE_CONNECTION=sync", "go", "run", "."],

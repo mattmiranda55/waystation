@@ -15,3 +15,9 @@ microsoft:
           name: Manager User
         - email: member@example.com
           name: Member User
+        - email: pat.reyes@contoso.example
+          name: Pat Reyes
+    organizations:
+        - display_name: Northwind Traders
+          verified_domains:
+              - example.com
