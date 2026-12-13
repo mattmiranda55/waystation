@@ -63,8 +63,8 @@ func NormalizeEmail(email string) string {
 }
 
 func UpdateContact(contact *Contact) auth.Ability[User] {
-	return func(_ context.Context, user *User) error {
-		return auth.Allow(user.CanEditAnyRecord() || owns(user, contact.OwnerID))
+	return func(ctx context.Context, user *User) error {
+		return canEdit(ctx, user, contact.OwnerID)
 	}
 }
 

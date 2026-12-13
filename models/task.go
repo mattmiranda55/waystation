@@ -36,8 +36,8 @@ type Task struct {
 }
 
 func UpdateTask(task *Task) auth.Ability[User] {
-	return func(_ context.Context, user *User) error {
-		return auth.Allow(user.CanEditAnyRecord() || task.AssigneeID == user.ID)
+	return func(ctx context.Context, user *User) error {
+		return canEdit(ctx, user, &task.AssigneeID)
 	}
 }
 

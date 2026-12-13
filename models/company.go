@@ -28,17 +28,13 @@ type Company struct {
 }
 
 func UpdateCompany(company *Company) auth.Ability[User] {
-	return func(_ context.Context, user *User) error {
-		return auth.Allow(user.CanEditAnyRecord() || owns(user, company.OwnerID))
+	return func(ctx context.Context, user *User) error {
+		return canEdit(ctx, user, company.OwnerID)
 	}
 }
 
 func DeleteCompany(company *Company) auth.Ability[User] {
 	return UpdateCompany(company)
-}
-
-func owns(user *User, ownerID *int64) bool {
-	return ownerID != nil && *ownerID == user.ID
 }
 
 func (c *Company) Creating(_ context.Context) error {

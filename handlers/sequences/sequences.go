@@ -316,6 +316,10 @@ func enrollSegments(r *web.Request, user *models.User) ([]map[string]any, error)
 	if err != nil {
 		return nil, err
 	}
+	editable, err := models.EditableBy(r, user)
+	if err != nil {
+		return nil, err
+	}
 
 	rows := make([]map[string]any, len(segments))
 	for i, segment := range segments {
@@ -324,7 +328,7 @@ func enrollSegments(r *web.Request, user *models.User) ([]map[string]any, error)
 		if err != nil {
 			return nil, err
 		}
-		enrollable, err := actions.Enrollable(members, user).Count(r)
+		enrollable, err := actions.Enrollable(members, editable).Count(r)
 		if err != nil {
 			return nil, err
 		}
@@ -335,9 +339,13 @@ func enrollSegments(r *web.Request, user *models.User) ([]map[string]any, error)
 }
 
 func contactOptions(r *web.Request, user *models.User, search string) ([]map[string]any, error) {
+	editable, err := models.EditableBy(r, user)
+	if err != nil {
+		return nil, err
+	}
 	query := model.Query[models.Contact]().With("owner").OrderBy("sort_name").Limit(50)
-	if !user.CanEditAnyRecord() {
-		query = query.WhereEq("owner_id", user.ID)
+	if !editable.All {
+		query = query.WhereIn("owner_id", editable.Owners)
 	}
 	if search = strings.TrimSpace(search); search != "" {
 		pattern := "%" + search + "%"

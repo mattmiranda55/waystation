@@ -3,8 +3,8 @@ package contactowners
 
 import (
 	"fmt"
+	"net/http"
 
-	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -38,9 +38,13 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	editable, err := models.EditableBy(r, models.CurrentUser(r))
+	if err != nil {
+		return web.Fail(err)
+	}
 	for _, contact := range contacts {
-		if err := auth.Authorize(r, models.UpdateContact(&contact)); err != nil {
-			return web.Fail(err)
+		if !editable.Allows(contact.OwnerID) {
+			return web.Abortf(http.StatusForbidden, "You can only change the owner of contacts you can edit.")
 		}
 	}
 

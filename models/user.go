@@ -85,7 +85,8 @@ func (u *User) IsAdmin() bool {
 	return u.Role == Admin
 }
 
-func (u *User) CanEditAnyRecord() bool {
+// LeadsTeam reports whether the user sees their team's work as well as their own: admins see everyone's, managers their team tree's.
+func (u *User) LeadsTeam() bool {
 	return u.Role == Admin || u.Role == Manager
 }
 

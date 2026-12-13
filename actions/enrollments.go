@@ -39,14 +39,14 @@ func ownersWithMailbox() *db.Query {
 	return db.Table("mailboxes").Select("user_id").WhereEq("status", models.MailboxConnected)
 }
 
-// Enrollable narrows a contacts query to the contacts user may enroll right now.
-func Enrollable(contacts *db.Query, user *models.User) *db.Query {
+// Enrollable narrows a contacts query to the contacts someone who can edit what editable allows may enroll right now.
+func Enrollable(contacts *db.Query, editable models.Editable) *db.Query {
 	contacts = contacts.
 		WhereNotIn("contacts.id", inOpenEnrollment()).
 		WhereNotIn("contacts.normalized_email", suppressedEmails()).
 		WhereIn("contacts.owner_id", ownersWithMailbox())
-	if !user.CanEditAnyRecord() {
-		contacts = contacts.WhereEq("contacts.owner_id", user.ID)
+	if !editable.All {
+		contacts = contacts.WhereIn("contacts.owner_id", editable.Owners)
 	}
 
 	return contacts
@@ -82,6 +82,10 @@ func EnrollmentSkips(ctx context.Context, contacts []models.Contact, user *model
 	for _, email := range suppressed {
 		isSuppressed[email] = true
 	}
+	editable, err := models.EditableBy(ctx, user)
+	if err != nil {
+		return nil, err
+	}
 	withMailbox, err := ownersWithMailbox().Pluck[int64](ctx, "user_id")
 	if err != nil {
 		return nil, err
@@ -94,7 +98,7 @@ func EnrollmentSkips(ctx context.Context, contacts []models.Contact, user *model
 	skips := map[int64]Skip{}
 	for _, contact := range contacts {
 		switch {
-		case !user.CanEditAnyRecord() && (contact.OwnerID == nil || *contact.OwnerID != user.ID):
+		case contact.OwnerID != nil && !editable.Allows(contact.OwnerID):
 			skips[contact.ID] = Skip{Reason: SkipNotOwner}
 		case sequenceOf[contact.ID] != "":
 			skips[contact.ID] = Skip{Reason: SkipInSequence, Detail: sequenceOf[contact.ID]}
@@ -122,9 +126,14 @@ func Enroll(ctx context.Context, sequence *models.Sequence, contacts *db.Query, 
 		return 0, fmt.Errorf("actions: sequence %d has no steps", sequence.ID)
 	}
 
+	editable, err := models.EditableBy(ctx, user)
+	if err != nil {
+		return 0, err
+	}
+
 	enrolled := 0
 	err = db.Transaction(ctx, func(tx context.Context) error {
-		ids, err := Enrollable(contacts, user).Distinct().Pluck[int64](tx, "contacts.id")
+		ids, err := Enrollable(contacts, editable).Distinct().Pluck[int64](tx, "contacts.id")
 		if err != nil {
 			return err
 		}

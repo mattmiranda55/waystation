@@ -18,8 +18,11 @@ func TestTheTaskListSplitsTasksByDay(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
 	client.TravelTo(monday)
-	rep := client.Create(factories.User, func(user *models.User) { user.Timezone = "America/New_York" })
 	manager := client.Create(factories.User.State(factories.Manager))
+	rep := client.Create(factories.User, func(user *models.User) {
+		user.Timezone = "America/New_York"
+		user.ManagerID = &manager.ID
+	})
 	contact := client.Create(factories.Contact.State(factories.ContactOwnedBy(rep)), func(contact *models.Contact) {
 		contact.Name = new("Dana Kim")
 	})
@@ -49,7 +52,7 @@ func TestTheTaskListSplitsTasksByDay(t *testing.T) {
 	client.ActingAs(&manager).Get("/tasks?team=true").
 		AssertProp("canViewTeam", true).
 		AssertProp("counts.overdue", 0).
-		AssertProp("counts.today", 3)
+		AssertProp("counts.today", 2)
 
 	res := client.ActingAs(&rep).Get("/tasks/export" + exportQuery(url.Values{"view": {"overdue"}}, "title", "contact", "due_at")).AssertOK()
 	if want := "Task,Contact,Due\nSunday call,Dana Kim,2026-12-13 22:00\n"; res.Body != want {

@@ -33,7 +33,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	query := tasks.InView(tasks.Scoped(models.CurrentUser(r), filters), filters.View, day).With("contact.company", "assignee")
+	scoped, err := tasks.Scoped(r, models.CurrentUser(r), filters)
+	if err != nil {
+		return web.Fail(err)
+	}
+	query := tasks.InView(scoped, filters.View, day).With("contact.company", "assignee")
 	if len(selection.IDs) > 0 {
 		query = query.WhereIn("id", selection.IDs)
 	}

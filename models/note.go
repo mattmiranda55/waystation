@@ -20,8 +20,8 @@ type Note struct {
 }
 
 func UpdateNote(note *Note) auth.Ability[User] {
-	return func(_ context.Context, user *User) error {
-		return auth.Allow(user.CanEditAnyRecord() || owns(user, note.UserID))
+	return func(ctx context.Context, user *User) error {
+		return canEdit(ctx, user, note.UserID)
 	}
 }
 

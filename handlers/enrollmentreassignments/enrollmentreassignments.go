@@ -27,7 +27,8 @@ func (f *Reassignment) Rules() validation.Rules {
 }
 
 func Store(r *web.Request) *web.Response {
-	if !models.CurrentUser(r).CanEditAnyRecord() {
+	user := models.CurrentUser(r)
+	if !user.LeadsTeam() {
 		return web.Abortf(http.StatusForbidden, "Only admins and managers can reassign contacts.")
 	}
 	sequence, err := model.FromRoute[models.Sequence](r, "sequence")
@@ -58,6 +59,13 @@ func Store(r *web.Request) *web.Response {
 		paused = paused.WhereIn("contact_id", db.Table("contacts").Select("id").WhereEq("owner_id", *form.FromUserID))
 	default:
 		return web.Invalid("enrollment_id", "Pick the enrollments to reassign.")
+	}
+	editable, err := models.EditableBy(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !editable.All {
+		paused = paused.WhereIn("contact_id", db.Table("contacts").Select("id").WhereIn("owner_id", editable.Owners))
 	}
 	contactIDs, err := paused.Pluck[int64](r, "contact_id")
 	if err != nil {

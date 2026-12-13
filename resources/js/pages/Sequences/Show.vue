@@ -168,7 +168,7 @@ const skipLabels: Record<SkipReason, string> = {
     no_mailbox: "Owner hasn't connected a mailbox",
     in_sequence: 'Already in an active sequence',
     suppressed: 'On the suppression list',
-    not_owner: "You don't own this contact",
+    not_owner: "You can't edit this contact",
 };
 
 const enrollOpen = ref(false);

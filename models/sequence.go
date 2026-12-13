@@ -103,8 +103,8 @@ type Enrollment struct {
 
 // UpdateSequence lets the person who created a sequence, or an admin or manager, change it.
 func UpdateSequence(sequence *Sequence) auth.Ability[User] {
-	return func(_ context.Context, user *User) error {
-		return auth.Allow(user.CanEditAnyRecord() || sequence.OwnerID == user.ID)
+	return func(ctx context.Context, user *User) error {
+		return canEdit(ctx, user, &sequence.OwnerID)
 	}
 }
 

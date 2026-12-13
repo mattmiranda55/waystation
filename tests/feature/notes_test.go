@@ -47,11 +47,12 @@ func TestANoteCanBeAddedToAContact(t *testing.T) {
 		AssertNotFound()
 }
 
-func TestOnlyTheAuthorOrAManagerCanChangeANote(t *testing.T) {
+func TestOnlyTheAuthorOrTheirManagerCanChangeANote(t *testing.T) {
 	client := tests.New(t)
-	author := client.Create(factories.User)
-	other := client.Create(factories.User)
 	manager := client.Create(factories.User.State(factories.Manager))
+	author := client.Create(factories.User, func(user *models.User) { user.ManagerID = &manager.ID })
+	other := client.Create(factories.User)
+	otherManager := client.Create(factories.User.State(factories.Manager))
 	note := client.Create(factories.Note, func(note *models.Note) { note.UserID = &author.ID })
 	url := fmt.Sprintf("/api/v1/notes/%d", note.ID)
 
@@ -61,6 +62,7 @@ func TestOnlyTheAuthorOrAManagerCanChangeANote(t *testing.T) {
 		AssertOK().
 		AssertJSONPath("data.body", "Edited")
 
+	client.WithToken(tests.Token(client, otherManager)).DeleteJSON(url).AssertForbidden()
 	client.WithToken(tests.Token(client, manager)).DeleteJSON(url).AssertNoContent()
 	client.AssertDatabaseMissing("notes", db.Values{"id": note.ID})
 }

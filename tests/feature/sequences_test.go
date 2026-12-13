@@ -93,12 +93,13 @@ func TestPeopleBuildAndActivateSequences(t *testing.T) {
 	client.AssertDatabaseHas("sequences", db.Values{"id": sequence.ID, "status": "active"})
 }
 
-func TestOnlyTheCreatorOrAManagerEditsASequence(t *testing.T) {
+func TestOnlyTheCreatorOrTheirManagerEditsASequence(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
-	creator := client.Create(factories.User)
-	other := client.Create(factories.User)
 	manager := client.Create(factories.User.State(factories.Manager))
+	creator := client.Create(factories.User, func(user *models.User) { user.ManagerID = &manager.ID })
+	other := client.Create(factories.User)
+	otherManager := client.Create(factories.User.State(factories.Manager))
 	sequence := models.Sequence{Name: "Renewals", Status: models.SequenceActive, OwnerID: creator.ID}
 	if err := model.Create(client.Context(), &sequence); err != nil {
 		t.Fatal(err)
@@ -108,5 +109,6 @@ func TestOnlyTheCreatorOrAManagerEditsASequence(t *testing.T) {
 	client.ActingAs(&other).Get(page).AssertInertia("Sequences/Show")
 	client.ActingAs(&other).Get(page + "/edit").AssertForbidden()
 	client.ActingAs(&other).Post(page+"/pause", nil).AssertForbidden()
+	client.ActingAs(&otherManager).Get(page + "/edit").AssertForbidden()
 	client.ActingAs(&manager).Get(page + "/edit").AssertInertia("Sequences/Edit")
 }

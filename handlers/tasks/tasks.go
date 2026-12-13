@@ -69,17 +69,23 @@ func Today(r *web.Request) (Day, error) {
 	return Day{Start: start, End: start.AddDate(0, 0, 1)}, nil
 }
 
-// Scoped is the tasks the filters cover in every view: the user's own, or everyone's for a manager showing the team.
-func Scoped(user *models.User, filters Filters) *model.Builder[models.Task] {
+// Scoped is the tasks the filters cover in every view: the user's own, or their team tree's when a manager shows the team.
+func Scoped(ctx context.Context, user *models.User, filters Filters) (*model.Builder[models.Task], error) {
 	query := model.Query[models.Task]()
-	if !filters.Team || !user.CanEditAnyRecord() {
+	if !filters.Team || !user.LeadsTeam() {
 		query = query.WhereEq("assignee_id", user.ID)
+	} else if user.Role != models.Admin {
+		team, err := models.TeamOf(ctx, user.ID)
+		if err != nil {
+			return nil, err
+		}
+		query = query.WhereIn("assignee_id", team)
 	}
 	if filters.Type != "all" {
 		query = query.WhereEq("type", filters.Type)
 	}
 
-	return query
+	return query, nil
 }
 
 // InView narrows tasks to one tab and sorts them the way that tab reads.
@@ -112,16 +118,20 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	scoped, err := Scoped(r, user, filters)
+	if err != nil {
+		return web.Fail(err)
+	}
 	counts := map[string]int{}
 	for _, view := range []string{"overdue", "today", "upcoming", "completed"} {
-		total, err := InView(Scoped(user, filters), view, day).Count(r)
+		total, err := InView(scoped, view, day).Count(r)
 		if err != nil {
 			return web.Fail(err)
 		}
 		counts[view] = total
 	}
 
-	page, err := InView(Scoped(user, filters), filters.View, day).
+	page, err := InView(scoped, filters.View, day).
 		With("contact.company", "assignee").
 		Paginate(r, r.Page(filters.PerPage))
 	if err != nil {
@@ -137,9 +147,9 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Tasks/Index", inertia.Props{
-		"filters":        map[string]any{"view": filters.View, "type": filters.Type, "team": filters.Team && user.CanEditAnyRecord(), "sort": ""},
+		"filters":        map[string]any{"view": filters.View, "type": filters.Type, "team": filters.Team && user.LeadsTeam(), "sort": ""},
 		"counts":         counts,
-		"canViewTeam":    user.CanEditAnyRecord(),
+		"canViewTeam":    user.LeadsTeam(),
 		"tasks":          tables.From(page, func(task models.Task) row { return toRow(task, sequences) }),
 		"contactOptions": options,
 		"newFor":         filters.Contact,
