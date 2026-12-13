@@ -80,6 +80,9 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - The task list runs on real data: overdue, today, upcoming and completed tabs in your timezone, a team view for managers and admins, and adding, editing, rescheduling, completing and deleting tasks. New tasks go to the contact's owner.
 - Task steps create a task for the contact's owner, and the sequence waits until it's done or deleted
 - Export to CSV works on tasks and sequence enrollments
+- Inbound leads from API sources. Each source posts to `/api/v1/leads` with its own key, which shows once when it's added or rotated. A lead creates or updates the contact by normalized email and keeps every field it sent.
+- Lead routing: rules tried in order, each matching on the source, contact fields, job title or email domain, and assigning a fixed user or round robin through a manager's team. Leads no rule matches go to the fallback owner. Contacts with an active owner keep them.
+- The lead inbox runs on real data: new, qualified and rejected tabs, search, source and owner filters, qualify, reject with a reason, move back to new, reassign, and CSV export. People change only leads whose contact they can edit.
 
 ### Changed
 

@@ -61,7 +61,7 @@ func TestAdminsManageRoutingRules(t *testing.T) {
 	as.Post("/settings/lead-routing/rules/"+itoa(rules[0].ID)+"/pause", nil).
 		AssertFlash("toast.title", "EMEA demo requests paused")
 	client.AssertDatabaseHas("routing_rules", db.Values{"id": rules[0].ID, "active": false})
-	as.Delete("/settings/lead-routing/rules/" + itoa(rules[0].ID)).AssertFlash("toast.title", "EMEA demo requests deleted")
+	as.Delete("/settings/lead-routing/rules/"+itoa(rules[0].ID)).AssertFlash("toast.title", "EMEA demo requests deleted")
 
 	client.ActingAs(&admin).Get("/settings/lead-routing").
 		AssertProp("rules.0.name", "Directors").
@@ -95,7 +95,7 @@ func TestAPISourceKeysAreShownOnceAndCanBeRotated(t *testing.T) {
 		AssertProp("apiSources.0.leads_30d", 2).
 		AssertProp("apiSources.0.key_hint", second[:8])
 
-	as.Delete("/settings/lead-routing/sources/" + itoa(source.ID)).AssertFlash("toast.title", "Website chat deleted")
+	as.Delete("/settings/lead-routing/sources/"+itoa(source.ID)).AssertFlash("toast.title", "Website chat deleted")
 	client.WithToken(second).PostJSON("/api/v1/leads", map[string]any{"email": "c@example.com"}).AssertUnauthorized()
 	client.AssertDatabaseCount("leads", 2)
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, FormError, SelectMenuItem, TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -20,7 +20,7 @@ interface Option {
 }
 
 type Routing =
-    | { kind: 'rule'; rule: Option }
+    | { kind: 'rule'; rule: { id: number | null; name: string } }
     | { kind: 'fallback' }
     | { kind: 'existing_owner' }
     | { kind: 'reassigned'; by: string };
@@ -29,10 +29,11 @@ interface Lead {
     id: number;
     contact: { id: number; name: string; email: string; company: Option | null; existing: boolean };
     source: { value: string; id: number; name: string; kind: SourceKind };
-    owner: Option;
+    owner: Option | null;
     routing: Routing;
     fields: { label: string; value: string }[];
     received_at: string;
+    editable: boolean;
 }
 
 const props = defineProps<{
@@ -92,18 +93,6 @@ const ownerItems = props.owners.map((owner) => ({
     description: owner.team ? owner.team : undefined,
 }));
 
-const handled = ref<number[]>([]);
-const reassigned = ref<Record<number, Option>>({});
-const rows = computed(() => props.leads.data.filter((lead) => !handled.value.includes(lead.id)));
-
-watch(status, () => {
-    handled.value = [];
-});
-
-function ownerOf(lead: Lead) {
-    return reassigned.value[lead.id] ? reassigned.value[lead.id] : lead.owner;
-}
-
 const columns: TableColumn<Lead>[] = [
     { id: 'select' },
     { id: 'contact', header: 'Contact' },
@@ -127,28 +116,42 @@ function describe(ids: number[]) {
     return lead.contact.name;
 }
 
-function moveOut(ids: number[], title: string, description?: string) {
-    handled.value.push(...ids);
-    rowSelection.value = {};
+const visit = { preserveScroll: true };
 
-    const undo = () => {
-        handled.value = handled.value.filter((id) => !ids.includes(id));
-    };
-    toast.add({
-        title,
-        description,
-        color: 'success',
-        icon: 'i-lucide-check',
-        actions: [{ label: 'Undo', color: 'neutral', variant: 'outline', onClick: undo }],
-    });
+function setStatus(ids: number[], next: Status, title: string, extra: { reason?: string; note?: string } = {}) {
+    const previous = status.value;
+    router.patch(
+        '/lead-status',
+        { leads: ids, status: next, ...extra },
+        {
+            ...visit,
+            onSuccess: () => {
+                rowSelection.value = {};
+                toast.add({
+                    title,
+                    description: extra.reason,
+                    color: 'success',
+                    icon: 'i-lucide-check',
+                    actions: [
+                        {
+                            label: 'Undo',
+                            color: 'neutral',
+                            variant: 'outline',
+                            onClick: () => router.patch('/lead-status', { leads: ids, status: previous }, visit),
+                        },
+                    ],
+                });
+            },
+        },
+    );
 }
 
 function qualify(ids: number[]) {
-    moveOut(ids, `Qualified ${describe(ids)}`);
+    setStatus(ids, 'qualified', `Qualified ${describe(ids)}`);
 }
 
 function moveToNew(ids: number[]) {
-    moveOut(ids, `Moved ${describe(ids)} back to New`);
+    setStatus(ids, 'new', `Moved ${describe(ids)} back to New`);
 }
 
 const rejectOpen = ref(false);
@@ -176,7 +179,10 @@ function validateReject(state: typeof rejectForm.value): FormError[] {
 
 function reject() {
     rejectOpen.value = false;
-    moveOut(rejectIds.value, `Rejected ${rejectLabel.value}`, rejectForm.value.reason);
+    setStatus(rejectIds.value, 'rejected', `Rejected ${rejectLabel.value}`, {
+        reason: rejectForm.value.reason,
+        note: rejectForm.value.note,
+    });
 }
 
 const reassignOpen = ref(false);
@@ -192,21 +198,17 @@ function openReassign(ids: number[]) {
 }
 
 function reassign() {
-    const owner = props.owners.find((item) => item.id === targetOwner.value);
-    if (!owner) {
-        throw new Error(`Unknown owner ${targetOwner.value}`);
-    }
-
-    for (const id of reassignIds.value) {
-        reassigned.value[id] = { id: owner.id, name: owner.name };
-    }
-    toast.add({
-        title: `Reassigned ${reassignLabel.value} to ${owner.name}`,
-        color: 'success',
-        icon: 'i-lucide-check',
-    });
-    reassignOpen.value = false;
-    rowSelection.value = {};
+    router.patch(
+        '/lead-owner',
+        { leads: reassignIds.value, owner_id: targetOwner.value },
+        {
+            ...visit,
+            onSuccess: () => {
+                reassignOpen.value = false;
+                rowSelection.value = {};
+            },
+        },
+    );
 }
 
 function rowActions(lead: Lead): DropdownMenuItem[][] {
@@ -359,7 +361,7 @@ const emptyText: Record<Status, string> = {
             <UTable
                 v-model:row-selection="rowSelection"
                 v-model:sorting="sorting"
-                :data="rows"
+                :data="leads.data"
                 :columns="columns"
                 :get-row-id="getRowId"
                 :sorting-options="{ manualSorting: true }"
@@ -378,6 +380,7 @@ const emptyText: Record<Status, string> = {
                     <UCheckbox
                         :model-value="row.getIsSelected()"
                         :aria-label="`Select ${row.original.contact.name}`"
+                        :disabled="!row.original.editable"
                         class="mt-1.5"
                         @update:model-value="(value) => row.toggleSelected(!!value)"
                     />
@@ -440,14 +443,14 @@ const emptyText: Record<Status, string> = {
                     </span>
                 </template>
                 <template #owner-cell="{ row }">
-                    <span class="flex items-center gap-2 whitespace-nowrap">
-                        <UAvatar :alt="ownerOf(row.original).name" size="2xs" />
-                        {{ ownerOf(row.original).name }}
+                    <span v-if="row.original.owner" class="flex items-center gap-2 whitespace-nowrap">
+                        <UAvatar :alt="row.original.owner.name" size="2xs" />
+                        {{ row.original.owner.name }}
                     </span>
+                    <span v-else class="whitespace-nowrap text-muted">Unowned</span>
                     <span class="mt-0.5 block pl-6 text-xs whitespace-nowrap text-muted">
-                        <template v-if="reassigned[row.original.id]">Reassigned by you</template>
                         <Link
-                            v-else-if="row.original.routing.kind === 'rule'"
+                            v-if="row.original.routing.kind === 'rule'"
                             href="/settings/lead-routing"
                             class="hover:text-highlighted hover:underline"
                         >
@@ -489,7 +492,7 @@ const emptyText: Record<Status, string> = {
                     </time>
                 </template>
                 <template #actions-cell="{ row }">
-                    <div class="flex items-center justify-end gap-1">
+                    <div v-if="row.original.editable" class="flex items-center justify-end gap-1">
                         <UButton
                             v-if="status !== 'qualified'"
                             label="Qualify"

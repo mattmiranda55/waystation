@@ -41,9 +41,13 @@ import (
 	"app/handlers/incomingwebhooks"
 	"app/handlers/inviteacceptances"
 	"app/handlers/invites"
+	"app/handlers/leadexports"
+	"app/handlers/leadowners"
 	"app/handlers/leadrouting"
+	"app/handlers/leads"
 	"app/handlers/leadsourcekeys"
 	"app/handlers/leadsources"
+	"app/handlers/leadstatuses"
 	"app/handlers/listmembers"
 	"app/handlers/lists"
 	"app/handlers/mailboxes"
@@ -142,6 +146,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Prefix("/contacts/{contact}").Name("contacts.").Resource("notes", routing.Resource{
 			Store: contactnotes.Store,
 		})
+		route.Get("/leads/export", leadexports.Show).Name("leads.export")
+		route.Resource("leads", routing.Resource{Index: leads.Index})
+		route.Singleton("lead-status", routing.Singleton{Update: leadstatuses.Update})
+		route.Singleton("lead-owner", routing.Singleton{Update: leadowners.Update})
 		route.Get("/tasks/export", taskexports.Show).Name("tasks.export")
 		route.Resource("tasks", routing.Resource{Index: tasks.Index, Store: tasks.Store, Update: tasks.Update, Destroy: tasks.Destroy})
 		route.Prefix("/tasks/{task}").Name("tasks.").Singleton("completion", routing.Singleton{
@@ -354,7 +362,6 @@ var MockupPages = map[string]string{
 	"/errors/404":                   "Error:404",
 	"/errors/500":                   "Error:500",
 	"/errors/503":                   "Error:503",
-	"/leads":                        "Leads/Index",
 	"/forms":                        "Forms/Index",
 	"/forms/{form}":                 "Forms/Show",
 	"/forms/{form}/edit":            "Forms/Edit",

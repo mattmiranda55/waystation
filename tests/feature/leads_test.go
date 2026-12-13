@@ -1,6 +1,8 @@
 package feature_test
 
 import (
+	"net/url"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -147,4 +149,59 @@ func TestRoutingRulesPickTheOwner(t *testing.T) {
 	}
 	client.AssertDatabaseHas("contacts", db.Values{"normalized_email": "f@example.com", "owner_id": nil})
 	client.AssertDatabaseMissing("contacts", db.Values{"owner_id": gone.ID})
+}
+
+func TestTheLeadInboxQualifiesRejectsAndReassigns(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	org := buildOrg(client)
+	chat := client.Create(factories.LeadSource, func(source *models.LeadSource) { source.Name = "Website chat" })
+	lead := func(owner models.User, name string) models.InboundLead {
+		contact := client.Create(factories.Contact.State(factories.ContactOwnedBy(owner)), func(contact *models.Contact) {
+			contact.Name = &name
+		})
+		return client.Create(factories.Lead.For("contact", contact).For("lead_source", chat))
+	}
+	dana := lead(org.rep, "Dana Kim")
+	omar := lead(org.peer, "Omar Haddad")
+	other := lead(org.otherRep, "Lena Vogel")
+	client.Create(factories.Lead, func(lead *models.InboundLead) { lead.Status = models.QualifiedLead })
+
+	as := client.ActingAs(&org.manager)
+	as.Get("/leads").
+		AssertProp("counts.new", 3).
+		AssertProp("counts.qualified", 1).
+		AssertProp("leads.total", 3)
+	as.Get("/leads?search=dana").AssertProp("leads.total", 1).AssertProp("leads.data.0.contact.name", "Dana Kim")
+	as.Get("/leads?owners[]="+itoa(org.otherRep.ID)).
+		AssertProp("leads.data.0.contact.name", "Lena Vogel").
+		AssertProp("leads.data.0.editable", false)
+	as.Get("/leads?sources[]="+chat.Value()).AssertProp("leads.total", 3)
+
+	as.From("/leads").PatchJSON("/lead-status", map[string]any{"leads": []int64{dana.ID, omar.ID}, "status": "qualified"}).
+		AssertRedirect("/leads")
+	client.AssertDatabaseHas("leads", db.Values{"id": omar.ID, "status": "qualified"})
+	as.PatchJSON("/lead-status", map[string]any{"leads": []int64{other.ID}, "status": "qualified"}).AssertForbidden()
+
+	as.PatchJSON("/lead-status", map[string]any{"leads": []int64{dana.ID}, "status": "rejected", "reason": "Other"}).
+		AssertInvalid("note")
+	as.From("/leads").PatchJSON("/lead-status", map[string]any{"leads": []int64{dana.ID}, "status": "rejected", "reason": "Not a fit"}).
+		AssertRedirect("/leads")
+	client.AssertDatabaseHas("leads", db.Values{"id": dana.ID, "status": "rejected", "rejection_reason": "Not a fit"})
+	as.PatchJSON("/lead-status", map[string]any{"leads": []int64{dana.ID}, "status": "new"})
+	client.AssertDatabaseHas("leads", db.Values{"id": dana.ID, "status": "new", "rejection_reason": nil})
+
+	as.From("/leads").PatchJSON("/lead-owner", map[string]any{"leads": []int64{dana.ID}, "owner_id": org.peer.ID}).
+		AssertFlash("toast.title", "Reassigned Dana Kim to "+org.peer.Name)
+	client.AssertDatabaseHas("contacts", db.Values{"id": dana.ContactID, "owner_id": org.peer.ID})
+	as.Get("/leads?search=dana").
+		AssertProp("leads.data.0.routing.kind", "reassigned").
+		AssertProp("leads.data.0.routing.by", org.manager.Name)
+	client.ActingAs(&org.rep).PatchJSON("/lead-owner", map[string]any{"leads": []int64{omar.ID}, "owner_id": org.rep.ID}).
+		AssertForbidden()
+
+	res := as.Get("/leads/export" + exportQuery(url.Values{"status": {"qualified"}}, "name", "source", "status")).AssertOK()
+	if want := "Name,Source,Status\nOmar Haddad,Website chat,Qualified\n"; !strings.HasPrefix(res.Body, want) || strings.Count(res.Body, "\n") != 3 {
+		t.Errorf("the export is:\n%s\nwant it to start:\n%s", res.Body, want)
+	}
 }
