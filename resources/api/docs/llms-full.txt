@@ -4,6 +4,7 @@
 
 Base URL: `http://localhost:8000` (Local development).
 Authenticate with an `Authorization: Bearer <token>` header. Token format: wst_ token.
+Authenticate with an `Authorization: Bearer <token>` header. Token format: wsk_ lead source key.
 
 ## Companies
 
@@ -309,6 +310,27 @@ Requires authentication.
 | Status | Body | Description |
 | --- | --- | --- |
 | 200 | [CustomFieldCursorPage](#customfieldcursorpage) | OK |
+| 401 | [Error](#error) | The request has no valid bearer token. |
+| 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+## Leads
+
+### Creates a lead
+
+`POST /api/v1/leads`
+
+Sign the request with an API lead source's key. Send a JSON object with the lead's email and any other fields:
+name or first_name and last_name, company, job_title and contact custom field keys fill in the contact, and every
+field shows on the lead. A missing or invalid email returns 422.
+
+Requires authentication.
+
+#### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 201 | Object with `data` ([InboundLead](#inboundlead)) | Created |
+| 400 | [Error](#error) | Bad Request |
 | 401 | [Error](#error) | The request has no valid bearer token. |
 | 429 | [Error](#error) | Too many requests. Wait for the time in the Retry-After header. |
 
@@ -785,6 +807,53 @@ Requires authentication.
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `message` | string | Yes |  |
+
+### InboundLead
+
+InboundLead is one submission from a lead source, waiting in the lead inbox until someone qualifies or rejects it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer (int64) | Yes |  |
+| `contact_id` | integer (int64) | Yes |  |
+| `lead_source_id` | integer (int64) | Yes |  |
+| `status` | string, one of `new`, `qualified`, `rejected` | Yes |  |
+| `existing` | boolean | Yes |  |
+| `routing` | string, one of `rule`, `fallback`, `existing_owner`, `reassigned` | Yes | LeadRouting says how the lead's owner was chosen. |
+| `routing_rule_id` | integer (int64) or null | Yes |  |
+| `routing_label` | string or null | Yes | RoutingLabel keeps the rule's name, or who reassigned the lead, after the rule or user is gone. |
+| `fields` | Array of [LeadField](#leadfield) | Yes |  |
+| `rejection_reason` | string or null | Yes |  |
+| `rejection_note` | string or null | Yes |  |
+| `received_at` | string (date-time) | Yes |  |
+| `created_at` | string (date-time) | Yes |  |
+| `updated_at` | string (date-time) | Yes |  |
+| `contact` | [Contact](#contact) or null | No |  |
+| `lead_source` | [LeadSource](#leadsource) or null | No |  |
+
+### LeadField
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `label` | string | Yes |  |
+| `value` | string | Yes |  |
+
+### LeadSource
+
+LeadSource is a form or another system that sends inbound leads. API sources sign in with their own key.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer (int64) | Yes |  |
+| `name` | string | Yes |  |
+| `kind` | string, one of `form`, `api` | Yes |  |
+| `key_hint` | string or null | Yes |  |
+| `created_by_id` | integer (int64) or null | Yes |  |
+| `last_received_at` | string (date-time) or null | Yes |  |
+| `deleted_at` | string (date-time) or null | Yes |  |
+| `created_at` | string (date-time) | Yes |  |
+| `updated_at` | string (date-time) | Yes |  |
+| `created_by` | [User](#user) or null | No |  |
 
 ### Me
 

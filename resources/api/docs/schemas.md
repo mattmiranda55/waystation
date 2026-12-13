@@ -109,6 +109,53 @@
 | --- | --- | --- | --- |
 | `message` | string | Yes |  |
 
+## InboundLead
+
+InboundLead is one submission from a lead source, waiting in the lead inbox until someone qualifies or rejects it.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer (int64) | Yes |  |
+| `contact_id` | integer (int64) | Yes |  |
+| `lead_source_id` | integer (int64) | Yes |  |
+| `status` | string, one of `new`, `qualified`, `rejected` | Yes |  |
+| `existing` | boolean | Yes |  |
+| `routing` | string, one of `rule`, `fallback`, `existing_owner`, `reassigned` | Yes | LeadRouting says how the lead's owner was chosen. |
+| `routing_rule_id` | integer (int64) or null | Yes |  |
+| `routing_label` | string or null | Yes | RoutingLabel keeps the rule's name, or who reassigned the lead, after the rule or user is gone. |
+| `fields` | Array of [LeadField](#leadfield) | Yes |  |
+| `rejection_reason` | string or null | Yes |  |
+| `rejection_note` | string or null | Yes |  |
+| `received_at` | string (date-time) | Yes |  |
+| `created_at` | string (date-time) | Yes |  |
+| `updated_at` | string (date-time) | Yes |  |
+| `contact` | [Contact](#contact) or null | No |  |
+| `lead_source` | [LeadSource](#leadsource) or null | No |  |
+
+## LeadField
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `label` | string | Yes |  |
+| `value` | string | Yes |  |
+
+## LeadSource
+
+LeadSource is a form or another system that sends inbound leads. API sources sign in with their own key.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | integer (int64) | Yes |  |
+| `name` | string | Yes |  |
+| `kind` | string, one of `form`, `api` | Yes |  |
+| `key_hint` | string or null | Yes |  |
+| `created_by_id` | integer (int64) or null | Yes |  |
+| `last_received_at` | string (date-time) or null | Yes |  |
+| `deleted_at` | string (date-time) or null | Yes |  |
+| `created_at` | string (date-time) | Yes |  |
+| `updated_at` | string (date-time) | Yes |  |
+| `created_by` | [User](#user) or null | No |  |
+
 ## Me
 
 | Field | Type | Required | Description |

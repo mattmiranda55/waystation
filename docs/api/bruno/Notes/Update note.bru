@@ -10,12 +10,16 @@ meta {
 patch {
   url: {{baseUrl}}/api/v1/notes/:note
   body: json
-  auth: inherit
+  auth: bearer
 }
 
 params:path {
   @description("The note's ID.")
   note: 
+}
+
+auth:bearer {
+  token: {{token}}
 }
 
 body:json {

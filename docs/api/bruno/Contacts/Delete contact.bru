@@ -10,12 +10,16 @@ meta {
 delete {
   url: {{baseUrl}}/api/v1/contacts/:contact
   body: none
-  auth: inherit
+  auth: bearer
 }
 
 params:path {
   @description("The contact's ID.")
   contact: 
+}
+
+auth:bearer {
+  token: {{token}}
 }
 
 settings {

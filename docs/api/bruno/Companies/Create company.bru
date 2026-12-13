@@ -10,7 +10,11 @@ meta {
 post {
   url: {{baseUrl}}/api/v1/companies
   body: json
-  auth: inherit
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
 }
 
 body:json {

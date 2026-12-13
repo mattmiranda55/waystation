@@ -1,0 +1,281 @@
+meta {
+  name: Creates a lead
+  type: http
+  seq: 1
+  tags: [
+    Leads
+  ]
+}
+
+post {
+  url: {{baseUrl}}/api/v1/leads
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+docs {
+  Sign the request with an API lead source's key. Send a JSON object with the lead's email and any other fields:
+  name or first_name and last_name, company, job_title and contact custom field keys fill in the contact, and every
+  field shows on the lead. A missing or invalid email returns 422.
+}
+
+example {
+  name: 201 Response
+  description: Created
+  
+  request: {
+    url: {{baseUrl}}/api/v1/leads
+    method: POST
+    mode: none
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 201
+      text: Created
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "data": {
+            "id": 0,
+            "contact_id": 0,
+            "lead_source_id": 0,
+            "status": "new",
+            "existing": false,
+            "routing": "rule",
+            "routing_rule_id": "",
+            "routing_label": "",
+            "fields": [
+              {
+                "label": "",
+                "value": ""
+              }
+            ],
+            "rejection_reason": "",
+            "rejection_note": "",
+            "received_at": "",
+            "created_at": "",
+            "updated_at": "",
+            "contact": {
+              "id": 0,
+              "email": "",
+              "name": "",
+              "job_title": "",
+              "company_id": "",
+              "reports_to_id": "",
+              "owner_id": "",
+              "lifecycle_stage": "subscriber",
+              "source": "",
+              "custom_fields": {},
+              "last_activity": "",
+              "last_activity_at": "",
+              "created_at": "",
+              "updated_at": "",
+              "company": {
+                "id": 0,
+                "name": "",
+                "domain": "",
+                "owner_id": "",
+                "custom_fields": {},
+                "created_at": "",
+                "updated_at": "",
+                "owner": {
+                  "id": 0,
+                  "name": "",
+                  "email": "",
+                  "email_verified_at": "",
+                  "role": "admin",
+                  "status": "active",
+                  "timezone": "",
+                  "manager_id": "",
+                  "team": "",
+                  "last_active_at": "",
+                  "created_at": "",
+                  "updated_at": ""
+                }
+              },
+              "owner": {
+                "id": 0,
+                "name": "",
+                "email": "",
+                "email_verified_at": "",
+                "role": "admin",
+                "status": "active",
+                "timezone": "",
+                "manager_id": "",
+                "team": "",
+                "last_active_at": "",
+                "created_at": "",
+                "updated_at": ""
+              },
+              "tags": [
+                {
+                  "id": 0,
+                  "name": ""
+                }
+              ],
+              "notes": [
+                {
+                  "id": 0,
+                  "contact_id": 0,
+                  "user_id": "",
+                  "body": "",
+                  "created_at": "",
+                  "updated_at": "",
+                  "contact": {},
+                  "user": {
+                    "id": 0,
+                    "name": "",
+                    "email": "",
+                    "email_verified_at": "",
+                    "role": "admin",
+                    "status": "active",
+                    "timezone": "",
+                    "manager_id": "",
+                    "team": "",
+                    "last_active_at": "",
+                    "created_at": "",
+                    "updated_at": ""
+                  }
+                }
+              ]
+            },
+            "lead_source": {
+              "id": 0,
+              "name": "",
+              "kind": "form",
+              "key_hint": "",
+              "created_by_id": "",
+              "last_received_at": "",
+              "deleted_at": "",
+              "created_at": "",
+              "updated_at": "",
+              "created_by": {
+                "id": 0,
+                "name": "",
+                "email": "",
+                "email_verified_at": "",
+                "role": "admin",
+                "status": "active",
+                "timezone": "",
+                "manager_id": "",
+                "team": "",
+                "last_active_at": "",
+                "created_at": "",
+                "updated_at": ""
+              }
+            }
+          }
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 400 Response
+  description: Bad Request
+  
+  request: {
+    url: {{baseUrl}}/api/v1/leads
+    method: POST
+    mode: none
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 400
+      text: Bad Request
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: The request has no valid bearer token.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/leads
+    method: POST
+    mode: none
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 429 Response
+  description: Too many requests. Wait for the time in the Retry-After header.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/leads
+    method: POST
+    mode: none
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 429
+      text: Too Many Requests
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}

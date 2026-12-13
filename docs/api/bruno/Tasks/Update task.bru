@@ -10,12 +10,16 @@ meta {
 patch {
   url: {{baseUrl}}/api/v1/tasks/:task
   body: json
-  auth: inherit
+  auth: bearer
 }
 
 params:path {
   @description("The task's ID.")
   task: 
+}
+
+auth:bearer {
+  token: {{token}}
 }
 
 body:json {

@@ -10,12 +10,16 @@ meta {
 get {
   url: {{baseUrl}}/api/v1/tasks/:task
   body: none
-  auth: inherit
+  auth: bearer
 }
 
 params:path {
   @description("The task's ID.")
   task: 
+}
+
+auth:bearer {
+  token: {{token}}
 }
 
 settings {

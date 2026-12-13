@@ -4,12 +4,14 @@
 
 Base URL: `http://localhost:8000` (Local development).
 Authenticate with an `Authorization: Bearer <token>` header. Token format: wst_ token.
+Authenticate with an `Authorization: Bearer <token>` header. Token format: wsk_ lead source key.
 
 ## Endpoints
 
 - [Companies](companies.md): List companies, Create company, Show company, Update company, Delete company
 - [Contacts](contacts.md): List contacts, Create contact, Show contact, Update contact, Delete contact
 - [Custom Fields](custom-fields.md): List custom fields
+- [Leads](leads.md): Creates a lead
 - [Me](me.md): Show me
 - [Notes](notes.md): List contact notes, Create contact note, Show note, Update note, Delete note
 - [Tags](tags.md): List tags

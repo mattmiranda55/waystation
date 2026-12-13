@@ -10,12 +10,16 @@ meta {
 get {
   url: {{baseUrl}}/api/v1/users/:user
   body: none
-  auth: inherit
+  auth: bearer
 }
 
 params:path {
   @description("The user's ID.")
   user: 
+}
+
+auth:bearer {
+  token: {{token}}
 }
 
 settings {

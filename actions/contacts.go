@@ -253,8 +253,10 @@ func RecordLifecycleChange(ctx context.Context, contact *models.Contact, from *m
 		ContactID: contact.ID,
 		FromStage: from,
 		ToStage:   contact.LifecycleStage,
-		UserID:    &user.ID,
 		ChangedAt: date.Now(ctx),
+	}
+	if user != nil {
+		change.UserID = &user.ID
 	}
 	if err := model.Create(ctx, &change); err != nil {
 		return err

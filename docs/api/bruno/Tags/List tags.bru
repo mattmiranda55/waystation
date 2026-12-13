@@ -10,13 +10,17 @@ meta {
 get {
   url: {{baseUrl}}/api/v1/tags
   body: none
-  auth: inherit
+  auth: bearer
 }
 
 params:query {
   ~limit: 1
   @description('The cursor of the page to read, from next_cursor or prev_cursor.')
   ~cursor: 
+}
+
+auth:bearer {
+  token: {{token}}
 }
 
 settings {

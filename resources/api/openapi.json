@@ -21,6 +21,9 @@
       "name": "Custom Fields"
     },
     {
+      "name": "Leads"
+    },
+    {
       "name": "Me"
     },
     {
@@ -1116,6 +1119,50 @@
         "security": [
           {
             "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/leads": {
+      "post": {
+        "operationId": "api.leads.store",
+        "summary": "Creates a lead",
+        "description": "Sign the request with an API lead source's key. Send a JSON object with the lead's email and any other fields:\nname or first_name and last_name, company, job_title and contact custom field keys fill in the contact, and every\nfield shows on the lead. A missing or invalid email returns 422.",
+        "tags": [
+          "Leads"
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/InboundLead"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "leadKey": []
           }
         ]
       }
@@ -2446,6 +2493,216 @@
           "message"
         ]
       },
+      "InboundLead": {
+        "type": "object",
+        "description": "InboundLead is one submission from a lead source, waiting in the lead inbox until someone qualifies or rejects it.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contact_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lead_source_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "qualified",
+              "rejected"
+            ]
+          },
+          "existing": {
+            "type": "boolean"
+          },
+          "routing": {
+            "type": "string",
+            "description": "LeadRouting says how the lead's owner was chosen.",
+            "enum": [
+              "rule",
+              "fallback",
+              "existing_owner",
+              "reassigned"
+            ]
+          },
+          "routing_rule_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "routing_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "RoutingLabel keeps the rule's name, or who reassigned the lead, after the rule or user is gone."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadField"
+            }
+          },
+          "rejection_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rejection_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lead_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "contact_id",
+          "lead_source_id",
+          "status",
+          "existing",
+          "routing",
+          "routing_rule_id",
+          "routing_label",
+          "fields",
+          "rejection_reason",
+          "rejection_note",
+          "received_at",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "LeadField": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ]
+      },
+      "LeadSource": {
+        "type": "object",
+        "description": "LeadSource is a form or another system that sends inbound leads. API sources sign in with their own key.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "form",
+              "api"
+            ]
+          },
+          "key_hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_by_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "last_received_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "deleted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/User"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "key_hint",
+          "created_by_id",
+          "last_received_at",
+          "deleted_at",
+          "created_at",
+          "updated_at"
+        ]
+      },
       "Me": {
         "type": "object",
         "properties": {
@@ -3016,6 +3273,16 @@
       }
     },
     "responses": {
+      "BadRequest": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
       "Forbidden": {
         "description": "The request isn't allowed to do this.",
         "content": {
@@ -3080,6 +3347,11 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "wst_ token"
+      },
+      "leadKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "wsk_ lead source key"
       }
     }
   }

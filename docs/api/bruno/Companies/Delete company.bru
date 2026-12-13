@@ -10,12 +10,16 @@ meta {
 delete {
   url: {{baseUrl}}/api/v1/companies/:company
   body: none
-  auth: inherit
+  auth: bearer
 }
 
 params:path {
   @description("The company's ID.")
   company: 
+}
+
+auth:bearer {
+  token: {{token}}
 }
 
 settings {

@@ -4,6 +4,7 @@
 
 Base URL: `http://localhost:8000` (Local development).
 Authenticate with an `Authorization: Bearer <token>` header. Token format: wst_ token.
+Authenticate with an `Authorization: Bearer <token>` header. Token format: wsk_ lead source key.
 
 ## List users
 

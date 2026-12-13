@@ -10,7 +10,7 @@ meta {
 get {
   url: {{baseUrl}}/api/v1/contacts/:contact/notes
   body: none
-  auth: inherit
+  auth: bearer
 }
 
 params:query {
@@ -22,6 +22,10 @@ params:query {
 params:path {
   @description("The contact's ID.")
   contact: 
+}
+
+auth:bearer {
+  token: {{token}}
 }
 
 settings {

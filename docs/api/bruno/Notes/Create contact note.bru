@@ -10,12 +10,16 @@ meta {
 post {
   url: {{baseUrl}}/api/v1/contacts/:contact/notes
   body: json
-  auth: inherit
+  auth: bearer
 }
 
 params:path {
   @description("The contact's ID.")
   contact: 
+}
+
+auth:bearer {
+  token: {{token}}
 }
 
 body:json {

@@ -11,6 +11,7 @@ import (
 	"app/handlers/api/customfields"
 	"app/handlers/api/mcpserver"
 	"app/handlers/api/me"
+	"app/handlers/api/leads"
 	"app/handlers/api/microsoftnotifications"
 	"app/handlers/api/notes"
 	"app/handlers/api/sesevents"
@@ -24,6 +25,7 @@ import (
 func API(route *routing.Router, cfg *config.Config) {
 	route.Post("/webhooks/ses", sesevents.Store)
 	route.Post("/webhooks/microsoft", microsoftnotifications.Store)
+	route.Middleware(laravelmiddleware.ThrottlePerMinute(120), middleware.LeadSourceKey{}).Post("/leads", leads.Store).Name("api.leads.store")
 	route.Handle("GET /openapi.json", apidocs.Handler())
 	route.Handle("GET /docs/{file}", apidocs.Handler())
 	route.Middleware(middleware.Authenticate{}).Handle("/mcp", mcpserver.Handler()).Name("api.mcp")

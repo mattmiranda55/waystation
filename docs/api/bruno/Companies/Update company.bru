@@ -10,12 +10,16 @@ meta {
 patch {
   url: {{baseUrl}}/api/v1/companies/:company
   body: json
-  auth: inherit
+  auth: bearer
 }
 
 params:path {
   @description("The company's ID.")
   company: 
+}
+
+auth:bearer {
+  token: {{token}}
 }
 
 body:json {

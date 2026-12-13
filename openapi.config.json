@@ -16,6 +16,11 @@
             "type": "http",
             "scheme": "bearer",
             "bearerFormat": "wst_ token"
+        },
+        "leadKey": {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "wsk_ lead source key"
         }
     },
     "include": ["/api/v1/*"],
@@ -28,6 +33,10 @@
             "app/middleware.Authenticate": {
                 "responses": [401],
                 "security": "bearer"
+            },
+            "app/middleware.LeadSourceKey": {
+                "responses": [401],
+                "security": "leadKey"
             },
             "app/middleware.RequireScope": {
                 "responses": [403],

@@ -37,6 +37,32 @@ func (Authenticate) Handle(r *web.Request, next web.Next) *web.Response {
 	}).Handle(r, next)
 }
 
+// LeadSourceKey lets in the API lead source whose key the request carries as its bearer token.
+type LeadSourceKey struct{}
+
+type leadSourceKey struct{}
+
+func (LeadSourceKey) Handle(r *web.Request, next web.Next) *web.Response {
+	source, err := model.Query[models.LeadSource]().
+		WhereEq("kind", models.APISource).
+		WhereEq("key_hash", models.HashToken(r.BearerToken())).
+		WhereNull("deleted_at").
+		First(r)
+	if db.IsNotFound(err) {
+		return web.Fail(auth.ErrUnauthenticated)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return next(r.WithContext(context.WithValue(r.Context(), leadSourceKey{}, &source)))
+}
+
+// LeadSource is the API lead source LeadSourceKey let in.
+func LeadSource(r *web.Request) *models.LeadSource {
+	return r.Context().Value(leadSourceKey{}).(*models.LeadSource)
+}
+
 // RequireScope rejects tokens that lack any of its scopes.
 type RequireScope struct {
 	Scopes []string

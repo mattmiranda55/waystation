@@ -23,6 +23,7 @@ type Settings struct {
 	MicrosoftConsentAt     *time.Time                  `json:"-"`
 	MicrosoftConsentByID   *int64                      `json:"-"`
 	MicrosoftConsentBy     *User                       `json:"-" model:"belongs_to,foreign_key=microsoft_consent_by_id"`
+	LeadFallbackOwnerID    *int64                      `json:"-"`
 	CreatedAt              time.Time                   `json:"-"`
 	UpdatedAt              time.Time                   `json:"-"`
 }
