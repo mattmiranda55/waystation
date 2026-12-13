@@ -18,6 +18,7 @@ export default defineConfig({
             'resources/views/**',
             'resources/js/types/*.d.ts',
             '.claude/**',
+            '.agents/skills/**',
             'skills-lock.json',
             'resources/api/**',
             'docs/api/**',
