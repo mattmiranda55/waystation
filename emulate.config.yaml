@@ -1,0 +1,17 @@
+google:
+    users:
+        - email: admin@example.com
+          name: Admin User
+        - email: manager@example.com
+          name: Manager User
+        - email: member@example.com
+          name: Member User
+
+microsoft:
+    users:
+        - email: admin@example.com
+          name: Admin User
+        - email: manager@example.com
+          name: Manager User
+        - email: member@example.com
+          name: Member User

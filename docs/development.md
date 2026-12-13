@@ -46,6 +46,58 @@ How to run Waystation on your machine and check your changes. For code conventio
 
 If you have the Laravel CLI installed, `laravel <command>` works in place of `go run . <command>`.
 
+## Local emulators
+
+Three emulators stand in for the outside services, so integrations can run without real accounts:
+
+| Tool | Emulates | URL |
+|---|---|---|
+| [Floci](https://floci.io) | AWS (SES, SNS, SQS) | `http://localhost:4566` |
+| [emulate](https://emulate.dev) | Google and Microsoft 365 | `http://localhost:4002` (Google), `http://localhost:4003` (Microsoft) |
+| [Backlot](https://github.com/brekkylab/backlot) | HubSpot and Slack | `http://localhost:4100` |
+
+Install them once. Floci runs in Docker, emulate is an npm dev dependency, and Backlot is a Python tool:
+
+```bash
+brew install floci-io/floci/floci
+```
+
+```bash
+uv tool install backlot
+```
+
+```bash
+npm run backlot:import
+```
+
+`backlot:import` loads Backlot's bundled test data into `storage/backlot`. Then start all three:
+
+```bash
+npm run emulators
+```
+
+Floci keeps running in Docker after you stop the others, with its state in `~/.floci/data/waystation`. Stop it with `floci aws stop`.
+
+Point the app at them in `.env`. `.env.example` lists the values:
+
+```
+AWS_ACCESS_KEY_ID=test
+AWS_SECRET_ACCESS_KEY=test
+AWS_ENDPOINT_URL_SESV2=http://localhost:4566
+HUBSPOT_URL=http://localhost:4100/hubspot
+MICROSOFT_GRAPH_URL=http://localhost:4003/v1.0
+MICROSOFT_LOGIN_URL=http://localhost:4003
+```
+
+`AWS_ENDPOINT_URL_SESV2` moves both the SES mailer and sending domains to Floci. emulate seeds the three development users from `emulate.config.yaml`. Backlot accepts `admin-service-token` as a HubSpot private app token.
+
+Coverage has gaps:
+
+- Microsoft sign-in always goes to `login.microsoftonline.com`, because the framework doesn't let the URL change. Only Graph calls and mailbox token refreshes reach emulate.
+- emulate 0.15.0 serves `/v1.0/me` and sign-in. Graph mail (`/me/messages`, `/send`) is on its main branch and not yet released. `createReply`, `/subscriptions`, `/organization` and the `/{tenant}/oauth2/v2.0/token` refresh path aren't emulated.
+- Backlot's HubSpot serves CRM objects, search, batch read and associations. The import also calls `/account-info/v3/details`, `/crm/v3/owners`, `/crm/v3/properties` and `/crm/v3/lists`, which it doesn't serve, so a HubSpot import against Backlot fails on its first call.
+- Nothing in the app calls Google or Slack yet.
+
 ## Design mockups
 
 While the backend is being built, every v0.1, v0.2 and v0.3 screen renders with fake data. Mockup routes are registered only when `APP_ENV` is `local` or `testing`, and are listed in `routes/web.go`. Start at `/contacts`, `/contacts/42` for a contact in a sequence, `/settings/imports/6` for an import report, `/login` for the sign-in page, `/setup` for first-run setup, `/leads` for the lead inbox, `/forms/1/edit` for the form builder, `/f/1` for a hosted form, `/dashboards/1` for a dashboard, `/settings/branding` for branding, `/settings/slack` for Slack, `/oauth/authorize` for the consent screen, `/embed/contacts/1` for an embedded contact, or `/errors/404` and `/errors/419` for the error pages.

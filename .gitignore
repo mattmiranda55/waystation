@@ -7,5 +7,6 @@
 .env
 /storage/framework/air
 /storage/framework/air-queue
+/storage/backlot
 /waystation
 /waystation-linux-*.tar.gz

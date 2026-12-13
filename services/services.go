@@ -34,10 +34,10 @@ type Services struct {
 	// HTTP makes outbound requests, such as webhook deliveries and SNS certificate fetches.
 	HTTP *http.Client
 
-	// HubSpotURL is where HubSpot imports call the HubSpot API. Tests point it at a local server.
+	// HubSpotURL is where HubSpot imports call the HubSpot API. Tests and local emulators point it elsewhere.
 	HubSpotURL string
 
-	// GraphURL is the Microsoft Graph API base, and MicrosoftLoginURL is where mailbox tokens are refreshed. Tests point both at a local server.
+	// GraphURL is the Microsoft Graph API base, and MicrosoftLoginURL is where mailbox tokens are refreshed. Tests and local emulators point both elsewhere.
 	GraphURL          string
 	MicrosoftLoginURL string
 
@@ -53,9 +53,9 @@ func New(env *config.Env, app *laravel.App) Services {
 		LookupTXT:         net.DefaultResolver.LookupTXT,
 		SESTopicARN:       env.String("SES_SNS_TOPIC_ARN", ""),
 		HTTP:              outbound.Client(),
-		HubSpotURL:        "https://api.hubapi.com",
-		GraphURL:          "https://graph.microsoft.com/v1.0",
-		MicrosoftLoginURL: "https://login.microsoftonline.com",
+		HubSpotURL:        env.String("HUBSPOT_URL", "https://api.hubapi.com"),
+		GraphURL:          env.String("MICROSOFT_GRAPH_URL", "https://graph.microsoft.com/v1.0"),
+		MicrosoftLoginURL: env.String("MICROSOFT_LOGIN_URL", "https://login.microsoftonline.com"),
 		OpenSendy: func(url string) (*db.DB, error) {
 			return db.Open(db.Config{URL: url, MaxConnections: 2}, mysql.Driver)
 		},
@@ -71,6 +71,10 @@ func awsConfig(env *config.Env) aws.Config {
 		options = append(options, awsconfig.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(
 			key, env.String("AWS_SECRET_ACCESS_KEY", ""), env.String("AWS_SESSION_TOKEN", ""),
 		)))
+	}
+	// The ses mailer reads the same variable, so one setting moves both to a local emulator.
+	if endpoint := env.String("AWS_ENDPOINT_URL_SESV2", ""); endpoint != "" {
+		options = append(options, awsconfig.WithBaseEndpoint(endpoint))
 	}
 	if profile := env.String("AWS_PROFILE", ""); profile != "" {
 		options = append(options, awsconfig.WithSharedConfigProfile(profile))
