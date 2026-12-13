@@ -2566,6 +2566,24 @@
             "type": "string",
             "format": "date-time"
           },
+          "page_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "referrer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ip_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -2608,6 +2626,9 @@
           "rejection_reason",
           "rejection_note",
           "received_at",
+          "page_url",
+          "referrer",
+          "ip_address",
           "created_at",
           "updated_at"
         ]
@@ -2615,6 +2636,9 @@
       "LeadField": {
         "type": "object",
         "properties": {
+          "key": {
+            "type": "string"
+          },
           "label": {
             "type": "string"
           },
@@ -2623,6 +2647,7 @@
           }
         },
         "required": [
+          "key",
           "label",
           "value"
         ]

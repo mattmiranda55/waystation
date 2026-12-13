@@ -27,7 +27,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Abortf(http.StatusBadRequest, "Send the lead as a JSON object.")
 	}
 
-	lead, err := actions.ReceiveLead(r, middleware.LeadSource(r), submission)
+	lead, err := actions.ReceiveLead(r, middleware.LeadSource(r), submission, actions.LeadOptions{})
 	if err != nil {
 		return web.Fail(err)
 	}

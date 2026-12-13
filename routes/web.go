@@ -35,6 +35,10 @@ import (
 	"app/handlers/enrollmentreassignments"
 	"app/handlers/enrollments"
 	"app/handlers/fields"
+	"app/handlers/formembeds"
+	"app/handlers/formexports"
+	"app/handlers/formpauses"
+	"app/handlers/forms"
 	"app/handlers/importcancellations"
 	"app/handlers/imports"
 	"app/handlers/importskips"
@@ -59,6 +63,7 @@ import (
 	"app/handlers/passwords"
 	"app/handlers/preferences"
 	"app/handlers/preferencesuppressions"
+	"app/handlers/publicforms"
 	"app/handlers/routingrulepauses"
 	"app/handlers/routingrules"
 	"app/handlers/segmentpreviews"
@@ -105,6 +110,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Post("/u/{token}", unsubscribes.Store).Without(laravelmiddleware.ValidateCSRFToken{})
 	route.Get("/webhooks/incoming/{source}", incomingwebhooks.Show)
 	route.Post("/webhooks/incoming/{source}", incomingwebhooks.Store).Without(laravelmiddleware.ValidateCSRFToken{})
+	route.Get("/f/embed.js", formembeds.Show)
+	route.Get("/f/{form}", publicforms.Show)
+	route.Middleware(laravelmiddleware.ThrottlePerMinute(30)).Post("/f/{form}", publicforms.Store).Without(laravelmiddleware.ValidateCSRFToken{})
 	route.Get("/preferences/{token}", preferences.Show)
 	route.Patch("/preferences/{token}", preferences.Update)
 	route.Post("/preferences/{token}/suppression", preferencesuppressions.Store)
@@ -150,6 +158,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Resource("leads", routing.Resource{Index: leads.Index})
 		route.Singleton("lead-status", routing.Singleton{Update: leadstatuses.Update})
 		route.Singleton("lead-owner", routing.Singleton{Update: leadowners.Update})
+		route.Get("/forms/{form}/export", formexports.Show).Name("forms.export")
+		route.Resource("forms", routing.Resource{Index: forms.Index, Show: forms.Show})
 		route.Get("/tasks/export", taskexports.Show).Name("tasks.export")
 		route.Resource("tasks", routing.Resource{Index: tasks.Index, Store: tasks.Store, Update: tasks.Update, Destroy: tasks.Destroy})
 		route.Prefix("/tasks/{task}").Name("tasks.").Singleton("completion", routing.Singleton{
@@ -175,6 +185,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Middleware(middleware.Marketing{}).Group(func(route *routing.Router) {
 			route.Resource("lists", routing.Resource{Store: lists.Store, Update: lists.Update, Destroy: lists.Destroy})
+			route.Resource("forms", routing.Resource{Store: forms.Store, Edit: forms.Edit, Update: forms.Update})
+			route.Prefix("/forms/{form}").Name("forms.").Singleton("pause", routing.Singleton{
+				Store:   formpauses.Store,
+				Destroy: formpauses.Destroy,
+			})
 			route.Prefix("/lists/{list}").Name("lists.").Singleton("members", routing.Singleton{
 				Store:   listmembers.Store,
 				Destroy: listmembers.Destroy,
@@ -362,10 +377,6 @@ var MockupPages = map[string]string{
 	"/errors/404":                   "Error:404",
 	"/errors/500":                   "Error:500",
 	"/errors/503":                   "Error:503",
-	"/forms":                        "Forms/Index",
-	"/forms/{form}":                 "Forms/Show",
-	"/forms/{form}/edit":            "Forms/Edit",
-	"/f/{form}":                     "Forms/Public",
 	"/analytics":                    "Analytics/Index",
 	"/dashboards":                   "Dashboards/Index",
 	"/dashboards/{dashboard}":       "Dashboards/Show",

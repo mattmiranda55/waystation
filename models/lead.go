@@ -91,6 +91,7 @@ const (
 var RejectReasons = []string{"Spam or fake details", "Not a fit", "Duplicate", "Job seeker or student", "Competitor", "Other"}
 
 type LeadField struct {
+	Key   string `json:"key"`
 	Label string `json:"label"`
 	Value string `json:"value"`
 }
@@ -110,6 +111,9 @@ type InboundLead struct {
 	RejectionReason *string              `json:"rejection_reason"`
 	RejectionNote   *string              `json:"rejection_note"`
 	ReceivedAt      time.Time            `json:"received_at"`
+	PageURL         *string              `json:"page_url" db:"page_url"`
+	Referrer        *string              `json:"referrer"`
+	IPAddress       *string              `json:"ip_address" db:"ip_address"`
 	CreatedAt       time.Time            `json:"created_at"`
 	UpdatedAt       time.Time            `json:"updated_at"`
 

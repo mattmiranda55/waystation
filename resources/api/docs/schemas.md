@@ -127,6 +127,9 @@ InboundLead is one submission from a lead source, waiting in the lead inbox unti
 | `rejection_reason` | string or null | Yes |  |
 | `rejection_note` | string or null | Yes |  |
 | `received_at` | string (date-time) | Yes |  |
+| `page_url` | string or null | Yes |  |
+| `referrer` | string or null | Yes |  |
+| `ip_address` | string or null | Yes |  |
 | `created_at` | string (date-time) | Yes |  |
 | `updated_at` | string (date-time) | Yes |  |
 | `contact` | [Contact](#contact) or null | No |  |
@@ -136,6 +139,7 @@ InboundLead is one submission from a lead source, waiting in the lead inbox unti
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
+| `key` | string | Yes |  |
 | `label` | string | Yes |  |
 | `value` | string | Yes |  |
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
@@ -11,6 +11,7 @@ import StatusBadge from '@/components/StatusBadge.vue';
 import TablePagination from '@/components/TablePagination.vue';
 import { useConfirm } from '@/lib/confirm';
 import { formatDate, formatDateTime, formatNumber, formatPercent, plural, ratio } from '@/lib/format';
+import { useCanManageMarketing } from '@/lib/roles';
 import { useServerTable } from '@/lib/serverTable';
 import type { Paginated } from '@/types';
 
@@ -22,7 +23,7 @@ interface Submission {
     contact: { id: number; name: string; email: string };
     outcome: Outcome;
     fields: { label: string; value: string }[];
-    page_url: string;
+    page_url: string | null;
     submitted_at: string;
 }
 
@@ -48,8 +49,8 @@ const props = defineProps<{
     submissions: Paginated & { data: Submission[] };
 }>();
 
-const toast = useToast();
 const confirm = useConfirm();
+const canManage = useCanManageMarketing();
 
 const outcome = ref(props.filters.outcome);
 const search = ref(props.filters.search);
@@ -97,12 +98,10 @@ function shortUrl(url: string) {
     return url.replace(/^https?:\/\//, '').replace(/\/$/, '');
 }
 
-const status = ref(props.form.status);
-
 async function togglePause() {
-    if (status.value === 'paused') {
-        status.value = 'active';
-        toast.add({ title: 'Form resumed', color: 'success' });
+    const url = `/forms/${props.form.id}/pause`;
+    if (props.form.status === 'paused') {
+        router.delete(url, { preserveScroll: true });
         return;
     }
 
@@ -114,8 +113,7 @@ async function togglePause() {
         color: 'warning',
     });
     if (confirmed) {
-        status.value = 'paused';
-        toast.add({ title: 'Form paused', color: 'neutral' });
+        router.post(url, {}, { preserveScroll: true });
     }
 }
 
@@ -127,8 +125,8 @@ const exportOpen = ref(false);
 
     <PageHeader :title="form.name" :back="{ href: '/forms', label: 'Forms' }">
         <template #badges>
-            <StatusBadge :tone="status === 'active' ? 'ok' : 'warn'">
-                {{ status === 'active' ? 'Active' : 'Paused' }}
+            <StatusBadge :tone="form.status === 'active' ? 'ok' : 'warn'">
+                {{ form.status === 'active' ? 'Active' : 'Paused' }}
             </StatusBadge>
         </template>
         <template #meta>
@@ -153,13 +151,14 @@ const exportOpen = ref(false);
                 target="_blank"
             />
             <UButton
-                :label="status === 'paused' ? 'Resume form' : 'Pause form'"
-                :icon="status === 'paused' ? 'i-lucide-play' : 'i-lucide-pause'"
+                v-if="canManage"
+                :label="form.status === 'paused' ? 'Resume form' : 'Pause form'"
+                :icon="form.status === 'paused' ? 'i-lucide-play' : 'i-lucide-pause'"
                 color="neutral"
                 variant="outline"
                 @click="togglePause"
             />
-            <UButton label="Edit form" icon="i-lucide-pencil" :to="`/forms/${form.id}/edit`" />
+            <UButton v-if="canManage" label="Edit form" icon="i-lucide-pencil" :to="`/forms/${form.id}/edit`" />
         </template>
     </PageHeader>
 
@@ -247,7 +246,8 @@ const exportOpen = ref(false);
                     </StatusBadge>
                 </template>
                 <template #fields-cell="{ row }">
-                    <UPopover>
+                    <span v-if="row.original.fields.length === 0" class="text-muted">None</span>
+                    <UPopover v-else>
                         <UButton
                             :label="plural(row.original.fields.length, 'field')"
                             trailing-icon="i-lucide-chevron-down"
@@ -268,6 +268,7 @@ const exportOpen = ref(false);
                 </template>
                 <template #page_url-cell="{ row }">
                     <span
+                        v-if="row.original.page_url"
                         class="block max-w-56 truncate font-mono text-xs text-muted"
                         :title="row.original.page_url"
                         translate="no"
@@ -294,7 +295,13 @@ const exportOpen = ref(false);
                     </div>
                     <div v-else class="flex flex-col items-center gap-3">
                         <p class="text-sm text-muted">No submissions yet. Embed the form on your site to start.</p>
-                        <UButton label="Get embed code" icon="i-lucide-code" size="sm" :to="`/forms/${form.id}/edit`" />
+                        <UButton
+                            v-if="canManage"
+                            label="Get embed code"
+                            icon="i-lucide-code"
+                            size="sm"
+                            :to="`/forms/${form.id}/edit`"
+                        />
                     </div>
                 </template>
             </UTable>

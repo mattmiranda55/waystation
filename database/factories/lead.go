@@ -27,3 +27,21 @@ var Lead = factory.New(func(fake *factory.Faker) models.InboundLead {
 		ReceivedAt: fake.Past(24 * time.Hour),
 	}
 }).For("contact", Contact).For("lead_source", LeadSource)
+
+var Form = factory.New(func(fake *factory.Faker) models.Form {
+	return models.Form{
+		Name:   fake.Sentence(),
+		Kind:   models.FormSource,
+		Status: models.ActiveForm,
+		Fields: db.NewJSON([]models.FormField{
+			{Key: "email", Label: "Work email", Required: true},
+			{Key: "first_name", Label: "First name"},
+		}),
+		Subscriptions:  db.NewJSON([]models.FormSubscription{}),
+		LifecycleStage: models.Lead,
+		AfterSubmit:    "message",
+		SuccessMessage: "Thanks.",
+		SubmitLabel:    "Send",
+		AllowedDomains: db.NewJSON([]string{}),
+	}
+}).For("created_by", User)

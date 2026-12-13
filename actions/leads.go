@@ -21,7 +21,23 @@ import (
 type Submission struct {
 	Keys   []string
 	Values map[string]any
+	// Labels names fields the way the form showed them, over the custom field labels.
+	Labels map[string]string
 }
+
+// LeadOptions is what a form adds to a submission: where it was sent from and what joining means.
+type LeadOptions struct {
+	// Stage is the lifecycle stage for new contacts. Leave it empty for Lead.
+	Stage     models.LifecycleStage
+	PageURL   *string
+	Referrer  *string
+	IPAddress *string
+	ListID    *int64
+	OptIns    []int64
+}
+
+// ViaForm is how list history and subscription changes name signup forms.
+const ViaForm = "Signup form"
 
 // ParseSubmission reads a JSON object and keeps its key order, so the lead inbox lists fields as they were sent.
 func ParseSubmission(body []byte) (Submission, error) {
@@ -81,7 +97,7 @@ func (s Submission) name() string {
 var leadFieldLabels = map[string]string{"job_title": "Job title", "company": "Company", "phone": "Phone"}
 
 // ReceiveLead creates or updates the contact by normalized email, routes it to an owner and adds it to the lead inbox.
-func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Submission) (models.InboundLead, error) {
+func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Submission, options LeadOptions) (models.InboundLead, error) {
 	email := models.NormalizeEmail(submission.text("email"))
 	if email == "" {
 		return models.InboundLead{}, invalid("email", "Send the lead's email address.")
@@ -103,7 +119,7 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 	customValues := map[string]any{}
 	for _, key := range submission.Keys {
 		text := submission.text(key)
-		if text == "" || slices.Contains([]string{"email", "name", "first_name", "last_name"}, key) {
+		if text == "" || key == "email" || key == "name" || (submission.Labels[key] == "" && (key == "first_name" || key == "last_name")) {
 			continue
 		}
 		label := leadFieldLabels[key]
@@ -113,10 +129,13 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 				customValues[key] = value
 			}
 		}
+		if submission.Labels[key] != "" {
+			label = submission.Labels[key]
+		}
 		if label == "" {
 			label = humanize(key)
 		}
-		submitted = append(submitted, models.LeadField{Label: label, Value: text})
+		submitted = append(submitted, models.LeadField{Key: key, Label: label, Value: text})
 	}
 
 	var lead models.InboundLead
@@ -128,10 +147,14 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 			return err
 		}
 		if !existing {
+			stage := options.Stage
+			if stage == "" {
+				stage = models.Lead
+			}
 			contact = models.Contact{
 				Email:           submission.text("email"),
 				NormalizedEmail: email,
-				LifecycleStage:  models.Lead,
+				LifecycleStage:  stage,
 				Source:          &source.Name,
 				CustomFields:    db.NewJSON(map[string]any{}),
 			}
@@ -161,6 +184,9 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 			Existing:     existing,
 			Fields:       db.NewJSON(submitted),
 			ReceivedAt:   now,
+			PageURL:      options.PageURL,
+			Referrer:     options.Referrer,
+			IPAddress:    options.IPAddress,
 		}
 		if existing && contact.OwnerID != nil {
 			active, err := model.Query[models.User]().WhereEq("id", *contact.OwnerID).WhereEq("status", models.Active).Exists(ctx)
@@ -219,8 +245,24 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 		if err := model.Create(ctx, &lead); err != nil {
 			return err
 		}
+		if options.ListID != nil {
+			members := db.Table("list_members").Select("contact_id").WhereEq("list_id", *options.ListID)
+			joining := db.Table("contacts").WhereEq("id", contact.ID).WhereNotIn("id", members)
+			if err := addMembers(ctx, *options.ListID, joining, ViaForm, nil, now); err != nil {
+				return err
+			}
+		}
+		for _, typeID := range options.OptIns {
+			if err := SetSubscription(ctx, contact.ID, typeID, true, ViaForm); err != nil {
+				return err
+			}
+		}
 
-		return model.Update(ctx, source, db.Values{"last_received_at": now})
+		// A query update leaves updated_at alone, so a form keeps showing when it was last edited.
+		source.LastReceivedAt = &now
+		_, err = db.Table("lead_sources").WhereEq("id", source.ID).Update(ctx, db.Values{"last_received_at": now})
+
+		return err
 	})
 
 	return lead, err

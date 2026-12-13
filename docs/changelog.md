@@ -83,6 +83,9 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Inbound leads from API sources. Each source posts to `/api/v1/leads` with its own key, which shows once when it's added or rotated. A lead creates or updates the contact by normalized email and keeps every field it sent.
 - Lead routing: rules tried in order, each matching on the source, contact fields, job title or email domain, and assigning a fixed user or round robin through a manager's team. Leads no rule matches go to the fallback owner. Contacts with an active owner keep them.
 - The lead inbox runs on real data: new, qualified and rejected tabs, search, source and owner filters, qualify, reject with a reason, move back to new, reassign, and CSV export. People change only leads whose contact they can edit.
+- Signup forms run on real data. Admins, managers and marketing users build a form from contact and custom fields, choose the lifecycle stage for new contacts, a static list to add them to, and which subscription types to opt them in to. Forms can be paused.
+- Each form has a hosted page at `/f/{id}` and embeds on other sites with a script tag, which sizes the iframe to the form, or a plain iframe. Allowed domains are enforced with CSP `frame-ancestors`.
+- Form submissions go to the lead inbox and are routed like API leads. Each form's page lists its submissions with the page they came from, and exports them as CSV with a column for each field.
 
 ### Changed
 

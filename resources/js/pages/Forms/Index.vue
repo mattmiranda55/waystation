@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDateTime, formatNumber, plural } from '@/lib/format';
+import { useCanManageMarketing } from '@/lib/roles';
 
 interface SignupForm {
     id: number;
@@ -20,6 +21,13 @@ interface SignupForm {
 }
 
 const props = defineProps<{ forms: SignupForm[] }>();
+
+const canManage = useCanManageMarketing();
+const creating = ref(false);
+
+function createForm() {
+    router.post('/forms', {}, { onStart: () => (creating.value = true), onFinish: () => (creating.value = false) });
+}
 
 const tab = ref('all');
 const sorting = ref([{ id: 'submissions_30d', desc: true }]);
@@ -49,7 +57,7 @@ const columns: TableColumn<SignupForm>[] = [
 
     <PageHeader title="Forms" :description="plural(forms.length, 'form')">
         <template #actions>
-            <UButton label="New form" icon="i-lucide-plus" to="/forms/new/edit" />
+            <UButton v-if="canManage" label="New form" icon="i-lucide-plus" :loading="creating" @click="createForm" />
         </template>
     </PageHeader>
 
@@ -120,7 +128,14 @@ const columns: TableColumn<SignupForm>[] = [
                     </div>
                     <div v-else class="flex flex-col items-center gap-3">
                         <p class="text-sm text-muted">No forms yet. Create one to collect leads from your website.</p>
-                        <UButton label="New form" icon="i-lucide-plus" size="sm" to="/forms/new/edit" />
+                        <UButton
+                            v-if="canManage"
+                            label="New form"
+                            icon="i-lucide-plus"
+                            size="sm"
+                            :loading="creating"
+                            @click="createForm"
+                        />
                     </div>
                 </template>
             </UTable>

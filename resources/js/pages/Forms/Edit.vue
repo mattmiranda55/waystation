@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, FormError, FormErrorEvent } from '@nuxt/ui';
 import { Head, router } from '@inertiajs/vue3';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 
 import CopyTextButton from '@/components/CopyTextButton.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -50,8 +50,6 @@ const props = defineProps<{
     lists: { id: number; name: string }[];
     subscriptionTypes: { id: number; name: string }[];
 }>();
-
-const toast = useToast();
 
 function initial(): typeof props.form {
     return JSON.parse(JSON.stringify(props.form));
@@ -218,9 +216,38 @@ async function onError(event: FormErrorEvent) {
     }
 }
 
+const builder = useTemplateRef('builder');
+const saving = ref(false);
+
 function save() {
-    saved.value = JSON.stringify(form.value);
-    toast.add({ title: 'Form saved', color: 'success' });
+    const state = form.value;
+    const data = {
+        name: state.name,
+        heading: state.heading,
+        fields: state.fields,
+        list_id: state.list_id,
+        subscriptions: state.subscriptions,
+        lifecycle_stage: state.lifecycle_stage,
+        after_submit: state.after_submit,
+        success_message: state.success_message,
+        redirect_url: state.redirect_url,
+        submit_label: state.submit_label,
+        allowed_domains: state.allowed_domains,
+    };
+    router.patch(`/forms/${props.form.id}`, data, {
+        preserveScroll: true,
+        onStart: () => (saving.value = true),
+        onFinish: () => (saving.value = false),
+        onError: (response: Record<string, string>) => {
+            const errors = Object.entries(response).map(([name, message]) => ({ name, message }));
+            builder.value?.setErrors(errors);
+            tab.value = tabFor(errors[0].name);
+        },
+        onSuccess: () => {
+            form.value = initial();
+            saved.value = JSON.stringify(form.value);
+        },
+    });
 }
 
 function discardChanges() {
@@ -240,8 +267,8 @@ let removeRouterGuard: () => void;
 
 onMounted(() => {
     window.addEventListener('beforeunload', warnBeforeUnload);
-    removeRouterGuard = router.on('before', () => {
-        if (dirty.value) {
+    removeRouterGuard = router.on('before', (event) => {
+        if (event.detail.visit.method === 'get' && dirty.value) {
             return window.confirm(unsavedMessage);
         }
     });
@@ -279,13 +306,14 @@ onBeforeUnmount(() => {
                 :disabled="!dirty"
                 @click="discardChanges"
             />
-            <UButton type="submit" form="form-builder" label="Save form" :disabled="!dirty" />
+            <UButton type="submit" form="form-builder" label="Save form" :disabled="!dirty" :loading="saving" />
         </template>
     </PageHeader>
 
     <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
         <UForm
             id="form-builder"
+            ref="builder"
             :state="form"
             :validate="validate"
             :validate-on="[]"
