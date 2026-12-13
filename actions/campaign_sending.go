@@ -337,13 +337,16 @@ func RecipientValues(ctx context.Context, campaign *models.Campaign, recipient *
 // finishCampaign marks the campaign sent once no recipient is waiting.
 func finishCampaign(ctx context.Context, campaignID int64) error {
 	waiting := db.Table("campaign_recipients").WhereEq("campaign_id", campaignID).WhereEq("status", models.RecipientQueued)
-	_, err := db.Table("campaigns").
+	finished, err := db.Table("campaigns").
 		WhereEq("id", campaignID).
 		WhereEq("status", models.CampaignSending).
 		WhereNotExists(waiting).
 		Update(ctx, db.Values{"status": string(models.CampaignSent), "finished_at": date.Now(ctx)})
+	if err != nil || finished == 0 {
+		return err
+	}
 
-	return err
+	return NotifySlack(ctx, models.SlackCampaignSent, campaignID, "")
 }
 
 // CampaignTotals is the stored recipient, open and click totals with the rates the campaign list sorts by.

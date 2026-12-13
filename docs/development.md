@@ -105,11 +105,12 @@ Coverage has gaps:
 - emulate 0.15.0 serves only `/v1.0/me` and sign-in. Sending, `createReply`, reading the inbox and `/organization` need [vercel-labs/emulate#549](https://github.com/vercel-labs/emulate/pull/549), so until a release ships them, install a local build of that branch with `npm install -D ../emulate/packages/emulate`.
 - Mail `/subscriptions` and the `/{tenant}/oauth2/v2.0/token` refresh path aren't emulated yet, so new mail is only found by `check-inboxes` and a mailbox stops working when its token expires. Run `mailbox:emulate` again.
 - Backlot's owners, properties and lists endpoints come from [brekkylab/backlot#1875](https://github.com/brekkylab/backlot/pull/1875). Until it ships, install that branch with `uv tool install --force --editable ../backlot`, then run `npm run backlot:import`.
-- Nothing in the app calls Google or Slack yet.
+- Nothing in the app calls Google yet.
+- Slack calls always go to `slack.com`, because the framework's Slack client has a fixed URL, so Backlot's Slack emulator isn't used. Tests fake Slack with `httpclienttest` and `slacktest`.
 
 ## Design mockups
 
-While the backend is being built, every v0.1, v0.2 and v0.3 screen renders with fake data. Mockup routes are registered only when `APP_ENV` is `local` or `testing`, and are listed in `routes/web.go`. Start at `/contacts`, `/contacts/42` for a contact in a sequence, `/settings/imports/6` for an import report, `/login` for the sign-in page, `/setup` for first-run setup, `/leads` for the lead inbox, `/forms/1/edit` for the form builder, `/f/1` for a hosted form, `/dashboards/1` for a dashboard, `/settings/branding` for branding, `/settings/slack` for Slack, `/oauth/authorize` for the consent screen, `/embed/contacts/1` for an embedded contact, or `/errors/404` and `/errors/419` for the error pages.
+While the backend is being built, every v0.1, v0.2 and v0.3 screen renders with fake data. Mockup routes are registered only when `APP_ENV` is `local` or `testing`, and are listed in `routes/web.go`. Start at `/contacts`, `/contacts/42` for a contact in a sequence, `/settings/imports/6` for an import report, `/login` for the sign-in page, `/setup` for first-run setup, `/leads` for the lead inbox, `/forms/1/edit` for the form builder, `/f/1` for a hosted form, `/dashboards/1` for a dashboard, `/settings/branding` for branding, `/oauth/authorize` for the consent screen, `/embed/contacts/1` for an embedded contact, or `/errors/404` and `/errors/419` for the error pages.
 
 Emails preview in the browser at `/mail/invite`, `/mail/reset-password`, `/mail/mailbox-disconnected` and `/mail/import-finished`. Their views live in `resources/views/mails/`, except the password reset email, which overrides the framework's view in `resources/views/vendor/auth/`. Set `APP_NAME=Waystation` so the email header shows the product name.
 

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { FormError, TableColumn } from '@nuxt/ui';
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { createReusableTemplate } from '@vueuse/core';
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 
 import AppLogo from '@/components/AppLogo.vue';
 import CopyTextButton from '@/components/CopyTextButton.vue';
@@ -10,7 +10,7 @@ import SettingsLayout from '@/components/SettingsLayout.vue';
 import SettingsSection from '@/components/SettingsSection.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { useConfirm } from '@/lib/confirm';
-import { formatDate, formatDateTime, plural } from '@/lib/format';
+import { formatDateTime, plural } from '@/lib/format';
 import type { Role } from '@/types';
 
 interface Message {
@@ -19,7 +19,6 @@ interface Message {
     fields: { label: string; value: string }[];
     actions: { label: string; primary: boolean }[];
     context: string | null;
-    timeline?: { title: string; at: string }[];
 }
 
 interface Channel {
@@ -32,6 +31,7 @@ interface Rule {
     id: number;
     event: string;
     channel: string;
+    channel_name: string;
     active: boolean;
     last_posted_at: string | null;
 }
@@ -40,115 +40,192 @@ interface Person {
     slack_id: string;
     name: string;
     handle: string;
-    email: string;
+    email: string | null;
     user: { id: number; name: string; role: Role } | null;
 }
 
 const props = defineProps<{
     connected: boolean;
-    workspace: { name: string; domain: string; app_id: string; connected_by: string; connected_at: string };
+    problem: string | null;
+    workspace: { name: string; domain: string; app_id: string } | null;
     setup: { manifest: string; slack_url: string };
     channels: Channel[];
     events: { value: string; label: string }[];
     rules: Rule[];
-    previews: Record<string, Message>;
     people: Person[];
-    command: { name: string; examples: { input: string; label: string }[] };
-    lookupPreview: Message;
-    claimedPreview: Message;
+    command: string;
     actions: { key: string; label: string; icon: string; appears_on: string[]; enabled: boolean }[];
 }>();
 
 const [DefineMessage, MessageCard] = createReusableTemplate<{ message: Message }>();
 
-const toast = useToast();
 const confirm = useConfirm();
+const visit = { preserveScroll: true };
 
-const connected = ref(props.connected);
+const envLines = 'SLACK_BOT_TOKEN=\nSLACK_SIGNING_SECRET=';
 
-async function disconnect() {
-    const approved = await confirm({
-        title: `Disconnect ${props.workspace.name}?`,
-        description:
-            'Notifications stop posting and /waystation stops working. Notification rules are kept if you connect again.',
-        confirmLabel: 'Disconnect',
-    });
-    if (approved) {
-        connected.value = false;
-        toast.add({ title: 'Slack disconnected', icon: 'i-lucide-unplug' });
-    }
-}
+const previews: Record<string, Message> = {
+    'lead.created': {
+        title: 'New lead: Hannah Fischer at Contoso',
+        text: null,
+        fields: [
+            { label: 'Email', value: 'h.fischer@contoso.com' },
+            { label: 'Source', value: 'Demo request form' },
+            { label: 'Job title', value: 'Head of Supply Chain' },
+            { label: 'Owner', value: 'Unassigned' },
+        ],
+        actions: [
+            { label: 'Claim', primary: true },
+            { label: 'Assign to…', primary: false },
+            { label: 'Open in Waystation', primary: false },
+        ],
+        context: 'Routed by Inbound demo requests',
+    },
+    'lead.assigned': {
+        title: 'Hannah Fischer was assigned to Ana Costa',
+        text: null,
+        fields: [
+            { label: 'Company', value: 'Contoso' },
+            { label: 'Source', value: 'Demo request form' },
+            { label: 'Assigned by', value: 'Inbound demo requests' },
+        ],
+        actions: [
+            { label: 'Reassign to…', primary: false },
+            { label: 'Open in Waystation', primary: false },
+        ],
+        context: null,
+    },
+    'reply.received': {
+        title: 'Javier Alvarez replied to Renewal check-in, 60 days out',
+        text: 'Hi Priya, before we renew we need written confirmation that our data stays in the EU. Can you send the hosting details?',
+        fields: [
+            { label: 'Company', value: 'Northwind' },
+            { label: 'Owner', value: 'Priya Shah' },
+        ],
+        actions: [
+            { label: 'Enroll in sequence…', primary: false },
+            { label: 'Open in Waystation', primary: false },
+        ],
+        context: 'Unenrolled from the sequence after the reply',
+    },
+    'campaign.sent': {
+        title: 'Q4 product update was sent',
+        text: null,
+        fields: [
+            { label: 'Sent to', value: 'Product updates subscribers' },
+            { label: 'Recipients', value: '18,402' },
+            { label: 'Skipped', value: '611 suppressed or opted out' },
+            { label: 'Sent by', value: 'Daniel Weber' },
+        ],
+        actions: [{ label: 'View report', primary: false }],
+        context: null,
+    },
+    'suppression.added': {
+        title: 'j.alvarez@northwind.io was suppressed',
+        text: '550 5.1.1 The email account that you tried to reach does not exist',
+        fields: [
+            { label: 'Reason', value: 'Hard bounce' },
+            { label: 'Source', value: 'Delivery report' },
+            { label: 'Contact', value: 'Javier Alvarez, Northwind' },
+        ],
+        actions: [{ label: 'View suppression', primary: false }],
+        context: null,
+    },
+    'task.overdue': {
+        title: 'Overdue: Call about EU data residency',
+        text: null,
+        fields: [
+            { label: 'Contact', value: 'Javier Alvarez, Northwind' },
+            { label: 'Assignee', value: 'Priya Shah' },
+            { label: 'Due', value: 'Dec 4, 15:00' },
+        ],
+        actions: [
+            { label: 'Complete task', primary: true },
+            { label: 'Open in Waystation', primary: false },
+        ],
+        context: null,
+    },
+};
 
-const credentials = ref({ client_id: '', client_secret: '', signing_secret: '' });
-const connecting = ref(false);
+const lookupPreview: Message = {
+    title: 'Javier Alvarez',
+    text: 'VP Operations at Northwind. j.alvarez@northwind.io',
+    fields: [
+        { label: 'Lifecycle stage', value: 'Opportunity' },
+        { label: 'Owner', value: 'Priya Shah' },
+        { label: 'Sequence', value: 'None active' },
+        { label: 'Email', value: 'Suppressed, hard bounce' },
+    ],
+    actions: [
+        { label: 'Assign to…', primary: false },
+        { label: 'Enroll in sequence…', primary: false },
+        { label: 'Open in Waystation', primary: false },
+    ],
+    context: 'Last activity: Clicked a link in Q4 product update, Dec 4 14:02',
+};
 
-function validateCredentials(state: typeof credentials.value): FormError[] {
-    const errors: FormError[] = [];
-    if (!state.client_id.trim()) {
-        errors.push({ name: 'client_id', message: 'Paste the client ID.' });
-    }
-    if (!state.client_secret.trim()) {
-        errors.push({ name: 'client_secret', message: 'Paste the client secret.' });
-    }
-    if (!state.signing_secret.trim()) {
-        errors.push({ name: 'signing_secret', message: 'Paste the signing secret.' });
-    }
+const claimedPreview: Message = {
+    title: 'New lead: Hannah Fischer at Contoso',
+    text: null,
+    fields: [
+        { label: 'Email', value: 'h.fischer@contoso.com' },
+        { label: 'Source', value: 'Demo request form' },
+        { label: 'Job title', value: 'Head of Supply Chain' },
+        { label: 'Owner', value: 'Ana Costa' },
+    ],
+    actions: [{ label: 'Open in Waystation', primary: false }],
+    context: 'Claimed by Ana Costa at 16:43',
+};
 
-    return errors;
-}
+const examples = computed(() => [
+    { input: `${props.command} j.alvarez@northwind.io`, label: 'Contact by email' },
+    { input: `${props.command} Javier Alvarez`, label: 'Contact by name' },
+    { input: `${props.command} northwind.io`, label: 'Company by domain or name' },
+]);
 
-function connect() {
-    connecting.value = true;
-    setTimeout(() => {
-        connecting.value = false;
-        connected.value = true;
-        credentials.value = { client_id: '', client_secret: '', signing_secret: '' };
-        toast.add({ title: `Connected to ${props.workspace.name}`, color: 'success', icon: 'i-lucide-check' });
-    }, 600);
-}
+const channelItems = computed(() =>
+    props.channels.map((channel) => ({
+        value: channel.id,
+        label: channel.name,
+        icon: channel.private ? 'i-lucide-lock' : 'i-lucide-hash',
+    })),
+);
 
-const rules = ref(props.rules.map((rule) => ({ ...rule })));
-
-const channelItems = props.channels.map((channel) => ({
-    value: channel.id,
-    label: channel.name,
-    icon: channel.private ? 'i-lucide-lock' : 'i-lucide-hash',
-}));
-
-function channelOf(id: string) {
-    return props.channels.find((channel) => channel.id === id) as Channel;
+function isPrivate(rule: Rule) {
+    return props.channels.some((channel) => channel.id === rule.channel && channel.private);
 }
 
 function eventLabel(value: string) {
     return (props.events.find((event) => event.value === value) as { label: string }).label;
 }
 
-function toggleRule(rule: Rule, active: boolean) {
-    rule.active = active;
-    toast.add({
-        title: `${eventLabel(rule.event)} posts to #${channelOf(rule.channel).name} ${active ? 'resumed' : 'paused'}`,
-        icon: active ? 'i-lucide-play' : 'i-lucide-pause',
-    });
+function toggleRule(rule: Rule) {
+    const url = `/settings/slack/rules/${rule.id}/pause`;
+    if (rule.active) {
+        router.post(url, {}, visit);
+    } else {
+        router.delete(url, visit);
+    }
 }
 
+const testing = ref(false);
+
 function sendTest(event: string, channel: string) {
-    toast.add({
-        title: `Test post sent to #${channelOf(channel).name}`,
-        description: `A sample ${eventLabel(event).toLowerCase()} message.`,
-        color: 'success',
-        icon: 'i-lucide-send',
-    });
+    router.post(
+        '/settings/slack/test',
+        { event, channel },
+        { ...visit, onStart: () => (testing.value = true), onFinish: () => (testing.value = false) },
+    );
 }
 
 async function removeRule(rule: Rule) {
     const approved = await confirm({
         title: 'Remove this rule?',
-        description: `${eventLabel(rule.event)} stops posting to #${channelOf(rule.channel).name}.`,
+        description: `${eventLabel(rule.event)} stops posting to #${rule.channel_name}.`,
         confirmLabel: 'Remove rule',
     });
     if (approved) {
-        rules.value = rules.value.filter((item) => item.id !== rule.id);
-        toast.add({ title: 'Rule removed', icon: 'i-lucide-trash-2' });
+        router.delete(`/settings/slack/rules/${rule.id}`, visit);
     }
 }
 
@@ -159,6 +236,7 @@ const ruleForm = ref<{ event: string | undefined; channel: string | undefined }>
     event: undefined,
     channel: undefined,
 });
+const ruleFormRef = useTemplateRef('ruleFormRef');
 
 function openRule(rule?: Rule) {
     editingId.value = rule ? rule.id : null;
@@ -174,39 +252,24 @@ function validateRule(state: typeof ruleForm.value): FormError[] {
     if (!state.channel) {
         errors.push({ name: 'channel', message: 'Pick a channel.' });
     }
-    const duplicate = rules.value.some(
-        (rule) => rule.id !== editingId.value && rule.event === state.event && rule.channel === state.channel,
-    );
-    if (state.event && state.channel && duplicate) {
-        errors.push({
-            name: 'channel',
-            message: `${eventLabel(state.event)} already posts to #${channelOf(state.channel).name}.`,
-        });
-    }
 
     return errors;
 }
 
 function saveRule() {
-    const event = ruleForm.value.event as string;
-    const channel = ruleForm.value.channel as string;
-    savingRule.value = true;
-    setTimeout(() => {
-        savingRule.value = false;
-        ruleOpen.value = false;
-        const existing = rules.value.find((rule) => rule.id === editingId.value);
-        if (existing) {
-            existing.event = event;
-            existing.channel = channel;
-        } else {
-            rules.value.push({ id: Date.now(), event, channel, active: true, last_posted_at: null });
-        }
-        toast.add({
-            title: existing ? 'Rule saved' : `${eventLabel(event)} now posts to #${channelOf(channel).name}`,
-            color: 'success',
-            icon: 'i-lucide-check',
-        });
-    }, 400);
+    const options = {
+        ...visit,
+        onStart: () => (savingRule.value = true),
+        onFinish: () => (savingRule.value = false),
+        onSuccess: () => (ruleOpen.value = false),
+        onError: (errors: Record<string, string>) =>
+            ruleFormRef.value?.setErrors(Object.entries(errors).map(([name, message]) => ({ name, message }))),
+    };
+    if (editingId.value === null) {
+        router.post('/settings/slack/rules', ruleForm.value, options);
+    } else {
+        router.patch(`/settings/slack/rules/${editingId.value}`, ruleForm.value, options);
+    }
 }
 
 const peopleFilter = ref('all');
@@ -215,7 +278,7 @@ const peopleTabs = [
     { label: 'Matched', value: 'matched' },
     { label: 'Not matched', value: 'unmatched' },
 ];
-const unmatchedCount = props.people.filter((person) => !person.user).length;
+const unmatchedCount = computed(() => props.people.filter((person) => !person.user).length);
 const visiblePeople = computed(() => {
     if (peopleFilter.value === 'matched') {
         return props.people.filter((person) => person.user);
@@ -238,18 +301,15 @@ const roles: Record<Role, string> = { admin: 'Admin', manager: 'Manager', market
 const refreshing = ref(false);
 
 function refreshPeople() {
-    refreshing.value = true;
-    setTimeout(() => {
-        refreshing.value = false;
-        toast.add({ title: 'People refreshed from Slack', color: 'success', icon: 'i-lucide-check' });
-    }, 500);
+    router.post(
+        '/settings/slack/people',
+        {},
+        { ...visit, onStart: () => (refreshing.value = true), onFinish: () => (refreshing.value = false) },
+    );
 }
 
-const actionStates = ref(Object.fromEntries(props.actions.map((action) => [action.key, action.enabled])));
-
-function toggleAction(action: { key: string; label: string }, enabled: boolean) {
-    actionStates.value[action.key] = enabled;
-    toast.add({ title: `${action.label} buttons turned ${enabled ? 'on' : 'off'}`, icon: 'i-lucide-check' });
+function toggleAction(key: string, enabled: boolean) {
+    router.patch('/settings/slack/buttons', { key, enabled }, visit);
 }
 </script>
 
@@ -276,12 +336,6 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
                             <dd class="break-words">{{ field.value }}</dd>
                         </div>
                     </dl>
-                    <ul v-if="message.timeline" class="mt-3 flex flex-col gap-1 text-sm">
-                        <li v-for="item in message.timeline" :key="item.title" class="flex flex-wrap gap-x-2">
-                            <span class="text-muted tabular-nums">{{ formatDateTime(item.at) }}</span>
-                            <span>{{ item.title }}</span>
-                        </li>
-                    </ul>
                     <div v-if="message.actions.length" class="mt-3 flex flex-wrap gap-2" aria-hidden="true">
                         <span
                             v-for="action in message.actions"
@@ -305,17 +359,7 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
     <SettingsLayout>
         <div>
             <SettingsSection title="Workspace" stacked>
-                <template v-if="connected" #actions>
-                    <UButton
-                        label="Disconnect"
-                        icon="i-lucide-unplug"
-                        color="error"
-                        variant="ghost"
-                        @click="disconnect"
-                    />
-                </template>
-
-                <div v-if="connected" class="rounded-md border border-default bg-default">
+                <div v-if="workspace" class="rounded-md border border-default bg-default">
                     <div class="flex flex-wrap items-center gap-3 p-4">
                         <span class="grid size-10 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
                             <UIcon name="i-lucide-slack" class="size-5" />
@@ -327,14 +371,6 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
                         <StatusBadge tone="ok">Connected</StatusBadge>
                     </div>
                     <dl class="grid grid-cols-1 gap-3 border-t border-default px-4 py-3 text-sm sm:grid-cols-3">
-                        <div>
-                            <dt class="text-xs text-muted">Connected by</dt>
-                            <dd class="mt-0.5">{{ workspace.connected_by }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs text-muted">Connected on</dt>
-                            <dd class="mt-0.5">{{ formatDate(workspace.connected_at) }}</dd>
-                        </div>
                         <div class="min-w-0">
                             <dt class="text-xs text-muted">Slack app ID</dt>
                             <dd class="mt-0.5 flex items-center gap-1">
@@ -344,6 +380,15 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
                         </div>
                     </dl>
                 </div>
+
+                <UAlert
+                    v-else-if="problem"
+                    color="error"
+                    variant="subtle"
+                    icon="i-lucide-circle-alert"
+                    :title="`Slack refused the bot token: ${problem}`"
+                    description="Check SLACK_BOT_TOKEN in .env, then restart Waystation."
+                />
 
                 <ol v-else class="divide-y divide-default rounded-md border border-default bg-default">
                     <li class="flex gap-3 p-4">
@@ -384,48 +429,9 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
                         >
                             2
                         </span>
-                        <div class="flex min-w-0 flex-1 flex-col gap-3">
-                            <h3 class="text-sm font-medium text-highlighted">Paste the app credentials</h3>
-                            <UForm
-                                id="slack-form"
-                                :state="credentials"
-                                :validate="validateCredentials"
-                                class="grid grid-cols-1 gap-4 md:grid-cols-3"
-                                @submit="connect"
-                            >
-                                <UFormField label="Client ID" name="client_id" required>
-                                    <UInput
-                                        v-model="credentials.client_id"
-                                        class="w-full"
-                                        autocomplete="off"
-                                        spellcheck="false"
-                                        :ui="{ base: 'font-mono' }"
-                                    />
-                                </UFormField>
-                                <UFormField label="Client secret" name="client_secret" required>
-                                    <UInput
-                                        v-model="credentials.client_secret"
-                                        type="password"
-                                        class="w-full"
-                                        autocomplete="new-password"
-                                        spellcheck="false"
-                                        :ui="{ base: 'font-mono' }"
-                                    />
-                                </UFormField>
-                                <UFormField label="Signing secret" name="signing_secret" required>
-                                    <UInput
-                                        v-model="credentials.signing_secret"
-                                        type="password"
-                                        class="w-full"
-                                        autocomplete="new-password"
-                                        spellcheck="false"
-                                        :ui="{ base: 'font-mono' }"
-                                    />
-                                </UFormField>
-                            </UForm>
-                            <p class="text-xs text-muted">
-                                All three are under Basic Information, App Credentials, in your Slack app.
-                            </p>
+                        <div class="flex min-w-0 flex-1 flex-col gap-1">
+                            <h3 class="text-sm font-medium text-highlighted">Install the app in your workspace</h3>
+                            <p class="text-xs text-muted">Under Install App in your Slack app.</p>
                         </div>
                     </li>
                     <li class="flex gap-3 p-4">
@@ -435,22 +441,28 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
                             3
                         </span>
                         <div class="flex min-w-0 flex-1 flex-col gap-3">
-                            <h3 class="text-sm font-medium text-highlighted">Install the app in your workspace</h3>
-                            <div>
-                                <UButton
-                                    type="submit"
-                                    form="slack-form"
-                                    label="Connect Slack"
-                                    icon="i-lucide-slack"
-                                    :loading="connecting"
+                            <h3 class="text-sm font-medium text-highlighted">
+                                Add the bot token and signing secret to .env, then restart Waystation
+                            </h3>
+                            <div class="relative">
+                                <pre class="rounded-md bg-elevated/60 p-3 pr-10 font-mono text-xs" translate="no">{{
+                                    envLines
+                                }}</pre>
+                                <CopyTextButton
+                                    :value="envLines"
+                                    label="Copy keys"
+                                    class="absolute top-1.5 right-1.5"
                                 />
                             </div>
+                            <p class="text-xs text-muted">
+                                The bot token is under Install App. The signing secret is under Basic Information.
+                            </p>
                         </div>
                     </li>
                 </ol>
             </SettingsSection>
 
-            <template v-if="connected">
+            <template v-if="workspace">
                 <SettingsSection title="Channel notifications" stacked>
                     <template #actions>
                         <UButton label="Add rule" icon="i-lucide-plus" @click="openRule()" />
@@ -471,9 +483,9 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
                         <li v-for="rule in rules" :key="rule.id" class="flex items-start gap-3 px-4 py-3">
                             <USwitch
                                 :model-value="rule.active"
-                                :aria-label="`Post ${eventLabel(rule.event)} to #${channelOf(rule.channel).name}`"
+                                :aria-label="`Post ${eventLabel(rule.event)} to #${rule.channel_name}`"
                                 class="mt-0.5"
-                                @update:model-value="toggleRule(rule, $event)"
+                                @update:model-value="toggleRule(rule)"
                             />
                             <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
                                 <div class="min-w-0 flex-1">
@@ -482,12 +494,10 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
                                         <UIcon name="i-lucide-arrow-right" class="size-3.5 text-muted" />
                                         <span class="inline-flex items-center gap-1 font-mono text-xs" translate="no">
                                             <UIcon
-                                                :name="
-                                                    channelOf(rule.channel).private ? 'i-lucide-lock' : 'i-lucide-hash'
-                                                "
+                                                :name="isPrivate(rule) ? 'i-lucide-lock' : 'i-lucide-hash'"
                                                 class="size-3.5 text-muted"
                                             />
-                                            {{ channelOf(rule.channel).name }}
+                                            {{ rule.channel_name }}
                                         </span>
                                         <StatusBadge v-if="!rule.active" tone="neutral">Paused</StatusBadge>
                                     </div>
@@ -506,6 +516,7 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
                                         color="neutral"
                                         variant="ghost"
                                         size="sm"
+                                        :disabled="testing"
                                         @click="sendTest(rule.event, rule.channel)"
                                     />
                                     <UButton
@@ -578,7 +589,10 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
                                     </div>
                                 </template>
                                 <template #email-cell="{ row }">
-                                    <span class="font-mono text-xs" translate="no">{{ row.original.email }}</span>
+                                    <span v-if="row.original.email" class="font-mono text-xs" translate="no">
+                                        {{ row.original.email }}
+                                    </span>
+                                    <span v-else class="text-muted">None</span>
                                 </template>
                                 <template #user-cell="{ row }">
                                     <div v-if="row.original.user" class="flex items-center gap-2">
@@ -591,9 +605,11 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
                                 <template #empty>
                                     <p class="text-sm text-muted">
                                         {{
-                                            peopleFilter === 'unmatched'
-                                                ? 'Everyone in Slack is matched to a Waystation user.'
-                                                : 'No Slack users match this filter.'
+                                            !people.length
+                                                ? 'No people yet. Refresh from Slack to list the workspace.'
+                                                : peopleFilter === 'unmatched'
+                                                  ? 'Everyone in Slack is matched to a Waystation user.'
+                                                  : 'No Slack users match this filter.'
                                         }}
                                     </p>
                                 </template>
@@ -610,11 +626,11 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
                                     class="border-b border-default px-4 py-2.5 font-mono text-sm font-medium text-highlighted"
                                     translate="no"
                                 >
-                                    {{ command.name }}
+                                    {{ command }}
                                 </h3>
                                 <ul class="divide-y divide-default text-sm">
                                     <li
-                                        v-for="example in command.examples"
+                                        v-for="example in examples"
                                         :key="example.input"
                                         class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5"
                                     >
@@ -657,8 +673,8 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
                                         </div>
                                         <USwitch
                                             :id="`action-${action.key}`"
-                                            :model-value="actionStates[action.key]"
-                                            @update:model-value="toggleAction(action, $event)"
+                                            :model-value="action.enabled"
+                                            @update:model-value="toggleAction(action.key, $event)"
                                         />
                                     </li>
                                 </ul>
@@ -689,6 +705,7 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
         <template #body>
             <UForm
                 id="rule-form"
+                ref="ruleFormRef"
                 :state="ruleForm"
                 :validate="validateRule"
                 class="flex flex-col gap-5"
@@ -729,6 +746,7 @@ function toggleAction(action: { key: string; label: string }, enabled: boolean) 
                 color="neutral"
                 variant="outline"
                 class="me-auto"
+                :loading="testing"
                 :disabled="!ruleForm.event || !ruleForm.channel"
                 @click="sendTest(ruleForm.event as string, ruleForm.channel as string)"
             />

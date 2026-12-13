@@ -50,10 +50,11 @@ func Options() laravel.Options {
 		Schema:     schema.Dumps,
 		Seeders:    seeders.All,
 
-		Commands:  commands.All,
-		Schedule:  commands.Schedule,
-		Listeners: listeners.All,
-		Jobs:      jobs.All,
+		Commands:     commands.All,
+		Schedule:     commands.Schedule,
+		Listeners:    listeners.All,
+		Jobs:         jobs.All,
+		SlackActions: jobs.SlackActions,
 
 		Services: laravel.BuildServices(services.New),
 		Users:    []laravel.UserProvider{laravel.Users[models.User](models.Users{})},

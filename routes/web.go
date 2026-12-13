@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/config"
 	laravelmiddleware "go.laravel.com/middleware"
 	"go.laravel.com/routing"
+	"go.laravel.com/slack"
 	"go.laravel.com/web"
 
 	"app/handlers/account"
@@ -77,6 +78,13 @@ import (
 	"app/handlers/settings"
 	"app/handlers/setup"
 	"app/handlers/signatures"
+	"app/handlers/slackbuttons"
+	"app/handlers/slackcommands"
+	"app/handlers/slackpeople"
+	"app/handlers/slackrulepauses"
+	"app/handlers/slackrules"
+	"app/handlers/slacksettings"
+	"app/handlers/slacktests"
 	"app/handlers/sociallogin"
 	"app/handlers/subscriptiontypes"
 	"app/handlers/suppressionremovals"
@@ -112,6 +120,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Post("/webhooks/incoming/{source}", incomingwebhooks.Store).Without(laravelmiddleware.ValidateCSRFToken{})
 	route.Get("/f/embed.js", formembeds.Show)
 	route.Get("/f/{form}", publicforms.Show)
+	route.Post("/slack/commands", slackcommands.Store).Without(laravelmiddleware.ValidateCSRFToken{})
+	route.Handle("POST /slack/interactions", slack.Interactions{}).Without(laravelmiddleware.ValidateCSRFToken{})
 	route.Middleware(laravelmiddleware.ThrottlePerMinute(30)).Post("/f/{form}", publicforms.Store).Without(laravelmiddleware.ValidateCSRFToken{})
 	route.Get("/preferences/{token}", preferences.Show)
 	route.Patch("/preferences/{token}", preferences.Update)
@@ -319,6 +329,21 @@ func Web(route *routing.Router, cfg *config.Config) {
 						Update: leadsourcekeys.Update,
 					})
 				})
+				route.Singleton("slack", routing.Singleton{Show: slacksettings.Show})
+				route.Prefix("/slack").Name("slack.").Group(func(route *routing.Router) {
+					route.Resource("rules", routing.Resource{
+						Store:   slackrules.Store,
+						Update:  slackrules.Update,
+						Destroy: slackrules.Destroy,
+					})
+					route.Prefix("/rules/{rule}").Name("rules.").Singleton("pause", routing.Singleton{
+						Store:   slackrulepauses.Store,
+						Destroy: slackrulepauses.Destroy,
+					})
+					route.Singleton("test", routing.Singleton{Store: slacktests.Store})
+					route.Singleton("people", routing.Singleton{Store: slackpeople.Store})
+					route.Singleton("buttons", routing.Singleton{Update: slackbuttons.Update})
+				})
 				route.Singleton("webhooks", routing.Singleton{Show: webhooks.Show})
 				route.Prefix("/webhooks").Name("webhooks.").Group(func(route *routing.Router) {
 					route.Resource("sources", routing.Resource{Store: webhooksources.Store, Update: webhooksources.Update})
@@ -381,7 +406,6 @@ var MockupPages = map[string]string{
 	"/dashboards":                   "Dashboards/Index",
 	"/dashboards/{dashboard}":       "Dashboards/Show",
 	"/settings/branding":            "Settings/Branding",
-	"/settings/slack":               "Settings/Slack",
 	"/settings/embedding":           "Settings/Embedding",
 	"/oauth/authorize":              "Auth/Authorize",
 	"/embed/contacts/{contact}":     "Embed/Contact",

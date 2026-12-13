@@ -261,8 +261,18 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 		// A query update leaves updated_at alone, so a form keeps showing when it was last edited.
 		source.LastReceivedAt = &now
 		_, err = db.Table("lead_sources").WhereEq("id", source.ID).Update(ctx, db.Values{"last_received_at": now})
+		if err != nil {
+			return err
+		}
 
-		return err
+		if err := NotifySlack(ctx, models.SlackLeadCreated, lead.ID, ""); err != nil {
+			return err
+		}
+		if lead.Routing != models.ExistingOwner && contact.OwnerID != nil {
+			return NotifySlack(ctx, models.SlackLeadAssigned, lead.ID, "")
+		}
+
+		return nil
 	})
 
 	return lead, err

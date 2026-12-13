@@ -1,6 +1,10 @@
 package jobs
 
-import "app/actions"
+import (
+	"go.laravel.com/slack"
+
+	"app/actions"
+)
 
 var All = []any{
 	actions.SendCampaignBatch{},
@@ -9,4 +13,13 @@ var All = []any{
 	actions.ImportStep{},
 	actions.AdvanceEnrollment{},
 	actions.CheckInbox{},
+	actions.PostSlackEvent{},
+}
+
+var SlackActions = []slack.Action{
+	actions.ClaimLead{},
+	actions.AssignLead{},
+	actions.AssignContact{},
+	actions.CompleteTask{},
+	actions.EnrollContact{},
 }

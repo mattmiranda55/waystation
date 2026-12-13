@@ -86,6 +86,10 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Signup forms run on real data. Admins, managers and marketing users build a form from contact and custom fields, choose the lifecycle stage for new contacts, a static list to add them to, and which subscription types to opt them in to. Forms can be paused.
 - Each form has a hosted page at `/f/{id}` and embeds on other sites with a script tag, which sizes the iframe to the form, or a plain iframe. Allowed domains are enforced with CSP `frame-ancestors`.
 - Form submissions go to the lead inbox and are routed like API leads. Each form's page lists its submissions with the page they came from, and exports them as CSV with a column for each field.
+- Slack connects through a Slack app the admin creates from a manifest on the Slack settings tab. The bot token and signing secret go in `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET`.
+- Slack channel rules post new leads, lead assignments, sequence replies, sent campaigns, new suppressions and overdue tasks. Rules can be paused, and each can send a test post built from the latest matching record.
+- Slack people are matched to Waystation users by email. `/waystation` looks up a contact by email or name, or a company by domain or name, and replies only to the person who ran it.
+- Slack message buttons claim and assign leads, complete tasks and enroll contacts in sequences, with the same permissions as in the app. Admins turn each kind of button on or off.
 
 ### Changed
 

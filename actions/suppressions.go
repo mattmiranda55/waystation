@@ -95,6 +95,13 @@ func Suppress(ctx context.Context, input NewSuppression) (bool, error) {
 		if event.WebhooksSent, err = queueSuppressionWebhooks(ctx, models.SuppressionAddedEvent, data); err != nil {
 			return err
 		}
+		id, err := db.Table("suppressions").WhereEq("email", email).Value[int64](ctx, "id")
+		if err != nil {
+			return err
+		}
+		if err := NotifySlack(ctx, models.SlackSuppressionAdded, id, ""); err != nil {
+			return err
+		}
 
 		return model.Create(ctx, &event)
 	})

@@ -152,7 +152,11 @@ func RecordInbound(ctx context.Context, mailbox *models.Mailbox, message microso
 			return nil
 		}
 
-		return markReplied(tx, enrollment, &contact, message.ReceivedAt)
+		if err := markReplied(tx, enrollment, &contact, message.ReceivedAt); err != nil || inbound.AutoReply {
+			return err
+		}
+
+		return NotifySlack(tx, models.SlackReplyReceived, enrollment.ID, inbound.Preview)
 	})
 	if db.IsUniqueViolation(err) {
 		return nil

@@ -2,7 +2,6 @@
 package leadowners
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 
@@ -13,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -51,24 +51,13 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	contactIDs := make([]int64, len(leads))
-	for i, lead := range leads {
+	for _, lead := range leads {
 		if !editable.Allows(lead.Contact.OwnerID) {
 			return web.Abortf(http.StatusForbidden, "You can only reassign leads whose contact you can edit.")
 		}
-		contactIDs[i] = lead.ContactID
 	}
 
-	err = db.Transaction(r, func(tx context.Context) error {
-		if _, err := model.Query[models.Contact]().WhereIn("id", contactIDs).Update(tx, db.Values{"owner_id": owner.ID}); err != nil {
-			return err
-		}
-		_, err := model.Query[models.InboundLead]().WhereIn("id", model.Keys(leads)).Update(tx, db.Values{
-			"routing": models.Reassigned, "routing_rule_id": nil, "routing_label": user.Name,
-		})
-		return err
-	})
-	if err != nil {
+	if err := actions.AssignLeads(r, leads, &owner, user); err != nil {
 		return web.Fail(err)
 	}
 

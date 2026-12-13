@@ -16,4 +16,5 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Call("advance-due-enrollments", actions.AdvanceDueEnrollments).EveryMinute().WithoutOverlapping()
 	s.Call("check-inboxes", actions.CheckInboxes).EveryFiveMinutes().WithoutOverlapping()
 	s.Call("renew-mail-subscriptions", actions.RenewMailSubscriptions).Hourly().WithoutOverlapping()
+	s.Call("post-overdue-tasks", actions.PostOverdueTasks).EveryFiveMinutes().WithoutOverlapping()
 }

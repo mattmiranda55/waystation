@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"go.laravel.com/db"
@@ -24,6 +25,7 @@ type Settings struct {
 	MicrosoftConsentByID   *int64                      `json:"-"`
 	MicrosoftConsentBy     *User                       `json:"-" model:"belongs_to,foreign_key=microsoft_consent_by_id"`
 	LeadFallbackOwnerID    *int64                      `json:"-"`
+	SlackActions           db.JSON[[]string]           `json:"-" db:",default"`
 	CreatedAt              time.Time                   `json:"-"`
 	UpdatedAt              time.Time                   `json:"-"`
 }
@@ -48,4 +50,9 @@ func CurrentSettings(ctx context.Context) (*Settings, error) {
 	}
 
 	return &settings, nil
+}
+
+// AllowsSlack reports whether admins left the Slack button for the action turned on.
+func (s *Settings) AllowsSlack(action string) bool {
+	return slices.Contains(s.SlackActions.V, action)
 }
