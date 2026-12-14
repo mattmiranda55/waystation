@@ -58,27 +58,29 @@ func RecordOpen(ctx context.Context, recipient *models.CampaignRecipient, userAg
 		(recipient.SentAt != nil && now.Sub(*recipient.SentAt) < 10*time.Second)
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		if err := model.Create(ctx, &models.CampaignEvent{
-			CampaignID: recipient.CampaignID, CampaignRecipientID: recipient.ID, Type: "open", Machine: machine, At: now,
-		}); err != nil {
+		current, err := model.Query[models.CampaignRecipient]().LockForUpdate().Find(ctx, recipient.ID)
+		if err != nil {
 			return err
 		}
-
 		values := db.Values{}
-		if recipient.OpenedAt == nil {
+		if current.OpenedAt == nil {
 			values["opened_at"] = now
 			values["machine_open"] = machine
 			if err := adjustCampaignTotals(ctx, recipient.CampaignID, 1, 0, 0); err != nil {
 				return err
 			}
-		} else if recipient.MachineOpen && !machine {
+		} else if current.MachineOpen && !machine {
 			values["machine_open"] = false
 		}
-		if len(values) == 0 {
-			return nil
+		if len(values) > 0 {
+			if err := model.Update(ctx, &current, values); err != nil {
+				return err
+			}
 		}
 
-		return model.Update(ctx, recipient, values)
+		return model.Create(ctx, &models.CampaignEvent{
+			CampaignID: recipient.CampaignID, CampaignRecipientID: recipient.ID, Type: "open", Machine: machine, At: now,
+		})
 	})
 }
 
@@ -96,19 +98,17 @@ func RecordClick(ctx context.Context, recipient *models.CampaignRecipient, posit
 
 	now := date.Now(ctx)
 	err = db.Transaction(ctx, func(ctx context.Context) error {
-		if err := model.Create(ctx, &models.CampaignEvent{
-			CampaignID: recipient.CampaignID, CampaignRecipientID: recipient.ID, Type: "click", URL: &target, At: now,
-		}); err != nil {
+		current, err := model.Query[models.CampaignRecipient]().LockForUpdate().Find(ctx, recipient.ID)
+		if err != nil {
 			return err
 		}
-
-		values := db.Values{"clicks": recipient.Clicks + 1, "machine_open": false}
+		values := db.Values{"clicks": current.Clicks + 1, "machine_open": false}
 		opened, clicked := 0, 0
-		if recipient.ClickedAt == nil {
+		if current.ClickedAt == nil {
 			values["clicked_at"] = now
 			clicked = 1
 		}
-		if recipient.OpenedAt == nil {
+		if current.OpenedAt == nil {
 			values["opened_at"] = now
 			opened = 1
 		}
@@ -116,7 +116,13 @@ func RecordClick(ctx context.Context, recipient *models.CampaignRecipient, posit
 			return err
 		}
 
-		return model.Update(ctx, recipient, values)
+		if err := model.Update(ctx, &current, values); err != nil {
+			return err
+		}
+
+		return model.Create(ctx, &models.CampaignEvent{
+			CampaignID: recipient.CampaignID, CampaignRecipientID: recipient.ID, Type: "click", URL: &target, At: now,
+		})
 	})
 
 	return target, err == nil, err
