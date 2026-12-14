@@ -47,6 +47,8 @@ type Import struct {
 	FilePath    *string                  `json:"-"`
 	FileSize    int64                    `json:"-" db:",default"`
 	Cursor      *db.JSON[ImportCursor]   `json:"-"`
+	Revision    int                      `json:"-"`
+	RecoveryAt  *time.Time               `json:"-"`
 	Progress    float64                  `json:"progress" db:",default"`
 	Created     int                      `json:"created" db:",default"`
 	Updated     int                      `json:"updated" db:",default"`

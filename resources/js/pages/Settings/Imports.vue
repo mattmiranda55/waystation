@@ -13,7 +13,7 @@ import { formatDateTime, formatNumber, formatPercent } from '@/lib/format';
 import type { Tone } from '@/types';
 
 type Source = 'hubspot' | 'sendy' | 'csv';
-type Status = 'running' | 'completed' | 'completed_with_skips' | 'failed' | 'canceled';
+type Status = 'running' | 'stalled' | 'completed' | 'completed_with_skips' | 'failed' | 'canceled';
 
 interface Import {
     id: number;
@@ -46,13 +46,14 @@ const sourceItems = (Object.keys(sources) as Source[]).map((value) => ({ value, 
 
 const statuses: Record<Status, { label: string; tone: Tone }> = {
     running: { label: 'Running', tone: 'info' },
+    stalled: { label: 'Waiting for recovery', tone: 'warn' },
     completed: { label: 'Completed', tone: 'ok' },
     completed_with_skips: { label: 'Completed with skips', tone: 'warn' },
     failed: { label: 'Failed', tone: 'danger' },
     canceled: { label: 'Canceled', tone: 'neutral' },
 };
 
-const running = computed(() => props.imports.some((item) => item.status === 'running'));
+const running = computed(() => props.imports.some((item) => ['running', 'stalled'].includes(item.status)));
 let poll: ReturnType<typeof setInterval> | undefined;
 
 watch(
@@ -297,7 +298,7 @@ function startCsv() {
                                     {{ statuses[row.original.status].label }}
                                 </StatusBadge>
                                 <UProgress
-                                    v-if="row.original.status === 'running'"
+                                    v-if="['running', 'stalled'].includes(row.original.status)"
                                     :model-value="row.original.progress * 100"
                                     size="xs"
                                     class="w-32"
@@ -340,7 +341,7 @@ function startCsv() {
                         <template #actions-cell="{ row }">
                             <div class="flex justify-end">
                                 <UButton
-                                    v-if="row.original.status === 'running'"
+                                    v-if="['running', 'stalled'].includes(row.original.status)"
                                     label="Cancel import"
                                     color="error"
                                     variant="soft"

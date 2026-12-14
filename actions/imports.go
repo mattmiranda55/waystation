@@ -37,6 +37,44 @@ func (e *ImportProblem) Error() string { return e.Message }
 // ImportStep runs the next chunk of an import, then queues the step after it. Each step commits with its cursor, so a retried step starts where the last one left off.
 type ImportStep struct {
 	ImportID int64
+	Revision int
+}
+
+const ImportStallInterval = 15 * time.Minute
+
+func RecoverImports(ctx context.Context) error {
+	now := date.Now(ctx)
+	cutoff := now.Add(-ImportStallInterval)
+	stalled := func() *db.Query {
+		return db.Table("imports").WhereEq("status", models.ImportRunning).
+			Where("updated_at", "<=", cutoff).
+			WhereGroup(func(q *db.Query) *db.Query {
+				return q.WhereNull("recovery_at").OrWhere("recovery_at", "<=", cutoff)
+			})
+	}
+	type checkpoint struct {
+		ID       int64 `db:"id"`
+		Revision int   `db:"revision"`
+	}
+	steps, err := stalled().Select("id", "revision").OrderBy("updated_at").OrderBy("id").Limit(100).Get[checkpoint](ctx)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, step := range steps {
+		claimed, err := stalled().WhereEq("id", step.ID).WhereEq("revision", step.Revision).
+			Update(ctx, db.Values{"recovery_at": now})
+		if err != nil {
+			return err
+		}
+		if claimed != 0 {
+			if _, err := queue.Dispatch(ctx, ImportStep{ImportID: step.ID, Revision: step.Revision}); err != nil {
+				errs = append(errs, fmt.Errorf("recover import %d: %w", step.ID, err))
+			}
+		}
+	}
+
+	return errors.Join(errs...)
 }
 
 func (ImportStep) JobOptions() queue.Options {
@@ -48,7 +86,7 @@ func (j ImportStep) Handle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if imp.Status != models.ImportRunning {
+	if imp.Status != models.ImportRunning || imp.Revision != j.Revision {
 		return nil
 	}
 
@@ -74,28 +112,27 @@ func (j ImportStep) Handle(ctx context.Context) error {
 			return err
 		}
 
-		return run.save(ctx)
+		if err := run.save(ctx); err != nil {
+			return err
+		}
+		if done {
+			return finishImport(ctx, imp.ID)
+		}
+		_, err = queue.Dispatch(ctx, ImportStep{ImportID: imp.ID, Revision: j.Revision + 1})
+		return err
 	})
 	if errors.Is(err, errImportStopped) {
 		return nil
 	}
 	if problem, ok := errors.AsType[*ImportProblem](err); ok {
-		return failImport(ctx, imp.ID, problem.Message)
+		return j.fail(ctx, problem.Message)
 	}
-	if err != nil {
-		return err
-	}
-
-	if done {
-		return finishImport(ctx, imp.ID)
-	}
-	_, err = queue.Dispatch(ctx, ImportStep{ImportID: imp.ID})
 
 	return err
 }
 
 func (j ImportStep) Failed(ctx context.Context, err error) error {
-	return failImport(ctx, j.ImportID, "The import stopped on an error: "+err.Error())
+	return j.fail(ctx, "The import stopped on an error: "+err.Error())
 }
 
 // CancelImport stops a running import. Records from steps that already ran stay.
@@ -111,17 +148,18 @@ func CancelImport(ctx context.Context, imp *models.Import) (bool, error) {
 	return true, removeImportFile(ctx, imp)
 }
 
-func failImport(ctx context.Context, id int64, message string) error {
-	imp, err := model.Find[models.Import](ctx, id)
+func (j ImportStep) fail(ctx context.Context, message string) error {
+	imp, err := model.Find[models.Import](ctx, j.ImportID)
 	if err != nil {
 		return err
 	}
 
-	_, err = model.Query[models.Import]().
-		WhereEq("id", id).
+	changed, err := model.Query[models.Import]().
+		WhereEq("id", j.ImportID).
+		WhereEq("revision", j.Revision).
 		WhereEq("status", models.ImportRunning).
 		Update(ctx, db.Values{"status": models.ImportFailed, "error": message, "finished_at": date.Now(ctx), "credentials": nil})
-	if err != nil {
+	if err != nil || changed == 0 {
 		return err
 	}
 
@@ -142,7 +180,9 @@ func finishImport(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	if err := removeImportFile(ctx, &imp); err != nil {
+	if err := db.AfterCommit(ctx, func(ctx context.Context) error {
+		return removeImportFile(ctx, &imp)
+	}); err != nil {
 		return err
 	}
 	if imp.User == nil {
@@ -212,8 +252,12 @@ func (run *importRun) save(ctx context.Context) error {
 	imp := run.imp
 	saved, err := model.Query[models.Import]().
 		WhereEq("id", imp.ID).
+		WhereEq("revision", imp.Revision).
 		WhereEq("status", models.ImportRunning).
 		Update(ctx, db.Values{
+			"revision":   imp.Revision + 1,
+			"recovery_at": nil,
+			"updated_at": date.Now(ctx),
 			"cursor":     db.NewJSON(run.cursor),
 			"options":    imp.Options,
 			"progress":   imp.Progress,

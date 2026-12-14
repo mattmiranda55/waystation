@@ -2,6 +2,7 @@
 package imports
 
 import (
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -37,7 +38,7 @@ func Index(r *web.Request) *web.Response {
 
 	rows := []map[string]any{}
 	for _, imp := range imports {
-		rows = append(rows, importRow(imp))
+		rows = append(rows, importRow(r, imp))
 	}
 
 	return inertia.Render("Settings/Imports", inertia.Props{
@@ -104,7 +105,7 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("ImportReports/Show", inertia.Props{
-		"report":    importRow(imp),
+		"report":    importRow(r, imp),
 		"breakdown": breakdown,
 		"owners":    owners,
 		"reasons":   reasons,
@@ -154,17 +155,22 @@ func ownerRows(r *web.Request, imp models.Import) ([]map[string]any, error) {
 	return rows, nil
 }
 
-func importRow(imp models.Import) map[string]any {
+func importRow(r *web.Request, imp models.Import) map[string]any {
 	var startedBy any
 	if imp.User != nil {
 		startedBy = map[string]any{"id": imp.User.ID, "name": imp.User.Name}
+	}
+
+	status := string(imp.Status)
+	if imp.Status == models.ImportRunning && date.Now(r).Sub(imp.UpdatedAt) >= actions.ImportStallInterval {
+		status = "stalled"
 	}
 
 	return map[string]any{
 		"id":          imp.ID,
 		"source":      imp.Source,
 		"name":        imp.Name,
-		"status":      imp.Status,
+		"status":      status,
 		"progress":    imp.Progress,
 		"started_by":  startedBy,
 		"started_at":  imp.StartedAt,

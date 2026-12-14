@@ -11,7 +11,7 @@ import { formatDateTime, formatNumber, plural } from '@/lib/format';
 import { useServerTable } from '@/lib/serverTable';
 import type { Paginated, Tone } from '@/types';
 
-type Status = 'running' | 'completed' | 'completed_with_skips' | 'failed' | 'canceled';
+type Status = 'running' | 'stalled' | 'completed' | 'completed_with_skips' | 'failed' | 'canceled';
 
 interface Breakdown {
     type: string;
@@ -57,6 +57,7 @@ const props = defineProps<{
 const sources = { hubspot: 'HubSpot', sendy: 'Sendy', csv: 'CSV file' };
 const statuses: Record<Status, { label: string; tone: Tone }> = {
     running: { label: 'Running', tone: 'info' },
+    stalled: { label: 'Waiting for recovery', tone: 'warn' },
     completed: { label: 'Completed', tone: 'ok' },
     completed_with_skips: { label: 'Completed with skips', tone: 'warn' },
     failed: { label: 'Failed', tone: 'danger' },
@@ -133,6 +134,14 @@ const unmatched = props.owners.filter((owner) => owner.user === null);
             />
         </template>
     </PageHeader>
+
+    <UAlert
+        v-if="report.status === 'stalled'"
+        color="warning"
+        variant="subtle"
+        title="No progress for 15 minutes"
+        description="The scheduler retries from the last saved step. If this persists, check the scheduler and queue worker."
+    />
 
     <UAlert
         v-if="report.error"
