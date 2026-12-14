@@ -68,7 +68,7 @@ func RecordOpen(ctx context.Context, recipient *models.CampaignRecipient, userAg
 		if recipient.OpenedAt == nil {
 			values["opened_at"] = now
 			values["machine_open"] = machine
-			if err := countEngagement(ctx, recipient.CampaignID, 1, 0); err != nil {
+			if err := adjustCampaignTotals(ctx, recipient.CampaignID, 1, 0, 0); err != nil {
 				return err
 			}
 		} else if recipient.MachineOpen && !machine {
@@ -112,7 +112,7 @@ func RecordClick(ctx context.Context, recipient *models.CampaignRecipient, posit
 			values["opened_at"] = now
 			opened = 1
 		}
-		if err := countEngagement(ctx, recipient.CampaignID, opened, clicked); err != nil {
+		if err := adjustCampaignTotals(ctx, recipient.CampaignID, opened, clicked, 0); err != nil {
 			return err
 		}
 

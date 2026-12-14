@@ -16,6 +16,7 @@ import { useCanManageMarketing } from '@/lib/roles';
 
 type DeliveryStatus =
     | 'queued'
+    | 'skipped'
     | 'sent'
     | 'delivered'
     | 'bounced'
@@ -146,6 +147,7 @@ const activityTabs = computed(() =>
 
 const deliveryStatuses: Record<DeliveryStatus, { label: string; tone: Tone }> = {
     queued: { label: 'Queued', tone: 'neutral' },
+    skipped: { label: 'Skipped', tone: 'neutral' },
     sent: { label: 'Sent', tone: 'neutral' },
     delivered: { label: 'Delivered', tone: 'ok' },
     bounced: { label: 'Bounced', tone: 'danger' },

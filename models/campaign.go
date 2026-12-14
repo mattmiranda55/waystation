@@ -113,6 +113,7 @@ type RecipientStatus string
 
 const (
 	RecipientQueued     RecipientStatus = "queued"
+	RecipientSkipped    RecipientStatus = "skipped"
 	RecipientSent       RecipientStatus = "sent"
 	RecipientDelivered  RecipientStatus = "delivered"
 	RecipientBounced    RecipientStatus = "bounced"

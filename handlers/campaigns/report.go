@@ -43,7 +43,7 @@ func campaignStats(ctx context.Context, campaign *models.Campaign) (stats, error
 			query *db.Query
 		}{into, query})
 	}
-	add(&result.Sent, recipients().WhereNotIn("status", []models.RecipientStatus{models.RecipientQueued, models.RecipientFailed}))
+	add(&result.Sent, recipients().WhereNotIn("status", []models.RecipientStatus{models.RecipientQueued, models.RecipientFailed, models.RecipientSkipped}))
 	add(&result.Delivered, recipients().WhereEq("status", models.RecipientDelivered))
 	add(&result.UniqueOpens, recipients().WhereNotNull("opened_at"))
 	add(&result.UniqueOpensHuman, opened(recipients()))
@@ -204,7 +204,7 @@ var activityFilters = map[string]func(*db.Query) *db.Query{
 	"not_opened": func(q *db.Query) *db.Query {
 		return q.
 			WhereGroup(func(q *db.Query) *db.Query { return q.WhereNull("opened_at").OrWhereEq("machine_open", true) }).
-			WhereNotIn("status", []models.RecipientStatus{models.RecipientBounced, models.RecipientSoftBounce, models.RecipientFailed})
+			WhereNotIn("status", []models.RecipientStatus{models.RecipientBounced, models.RecipientSoftBounce, models.RecipientFailed, models.RecipientSkipped, models.RecipientQueued})
 	},
 	"bounced": func(q *db.Query) *db.Query {
 		return q.WhereIn("status", []models.RecipientStatus{models.RecipientBounced, models.RecipientSoftBounce})

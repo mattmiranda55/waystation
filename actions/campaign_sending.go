@@ -125,14 +125,9 @@ func StartCampaign(ctx context.Context, campaign *models.Campaign) error {
 			return err
 		}
 
-		optedOut := db.Table("contact_subscriptions").
-			Select("contact_id").
-			WhereEq("subscription_type_id", *campaign.SubscriptionTypeID).
-			WhereEq("subscribed", false)
 		recipients := db.Table("contacts").
 			WhereIn("id", db.Table("list_members").Select("contact_id").WhereEq("list_id", list.ID)).
-			WhereNotIn("normalized_email", db.Table("suppressions").Select("email")).
-			WhereNotIn("id", optedOut).
+			Scope(marketingAudience(*campaign.SubscriptionTypeID)).
 			Select("id", "email")
 		type recipient struct {
 			ID    int64  `db:"id"`
@@ -236,18 +231,58 @@ func throttle(ctx context.Context) error {
 	return err
 }
 
+func marketingAudience(typeID int64) func(*db.Query) *db.Query {
+	return func(q *db.Query) *db.Query {
+		optedOut := db.Table("contact_subscriptions").
+			Select("contact_id").
+			WhereEq("subscription_type_id", typeID).
+			WhereEq("subscribed", false)
+
+		return q.WhereNotIn("normalized_email", db.Table("suppressions").Select("email")).
+			WhereNotIn("id", optedOut)
+	}
+}
+
 func sendToRecipient(ctx context.Context, campaign *models.Campaign, recipient *models.CampaignRecipient) error {
+	if recipient.ContactID == nil || campaign.SubscriptionTypeID == nil {
+		return skipRecipient(ctx, recipient, "The contact or subscription type was removed.")
+	}
+	eligible, err := db.Table("contacts").
+		WhereEq("id", *recipient.ContactID).
+		WhereEq("normalized_email", models.NormalizeEmail(recipient.Email)).
+		Scope(marketingAudience(*campaign.SubscriptionTypeID)).
+		Exists(ctx)
+	if err != nil {
+		return err
+	}
+	if !eligible {
+		return skipRecipient(ctx, recipient, "The address changed, was suppressed or opted out after queueing.")
+	}
 	message := CampaignMessage(ctx, campaign, recipient)
 
 	now := date.Now(ctx)
 	values := db.Values{"status": string(models.RecipientSent), "sent_at": now}
-	err := mail.To(mail.Addr(recipient.Email)).Send(ctx, message)
+	err = mail.To(mail.Addr(recipient.Email)).Send(ctx, message)
 	if err != nil {
 		detail := err.Error()
 		values = db.Values{"status": string(models.RecipientFailed), "detail": detail}
 	}
 
 	return model.Update(ctx, recipient, values)
+}
+
+func skipRecipient(ctx context.Context, recipient *models.CampaignRecipient, reason string) error {
+	return db.Transaction(ctx, func(tx context.Context) error {
+		changed, err := db.Table("campaign_recipients").
+			WhereEq("id", recipient.ID).
+			WhereEq("status", models.RecipientQueued).
+			Update(tx, db.Values{"status": string(models.RecipientSkipped), "detail": reason})
+		if err != nil || changed == 0 {
+			return err
+		}
+
+		return adjustCampaignTotals(tx, recipient.CampaignID, 0, 0, 1)
+	})
 }
 
 var hrefPattern = regexp.MustCompile(`(?i)(<a\s[^>]*?href\s*=\s*")([^"]+)(")`)
@@ -360,16 +395,16 @@ func CampaignTotals(recipients, opened, clicked int) db.Values {
 	return values
 }
 
-// countEngagement adds a recipient's first open or first click to the campaign's totals.
-func countEngagement(ctx context.Context, campaignID int64, opened, clicked int) error {
-	if opened == 0 && clicked == 0 {
+func adjustCampaignTotals(ctx context.Context, campaignID int64, opened, clicked, skipped int) error {
+	if opened == 0 && clicked == 0 && skipped == 0 {
 		return nil
 	}
 	campaign, err := model.Query[models.Campaign]().WhereEq("id", campaignID).LockForUpdate().First(ctx)
 	if err != nil {
 		return err
 	}
-	totals := CampaignTotals(campaign.RecipientsCount, campaign.OpenedCount+opened, campaign.ClickedCount+clicked)
+	totals := CampaignTotals(campaign.RecipientsCount-skipped, campaign.OpenedCount+opened, campaign.ClickedCount+clicked)
+	totals["skipped_count"] = campaign.SkippedCount + skipped
 	_, err = db.Table("campaigns").WhereEq("id", campaignID).Update(ctx, totals)
 
 	return err

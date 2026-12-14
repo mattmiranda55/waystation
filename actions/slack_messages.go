@@ -304,7 +304,7 @@ func campaignCard(ctx context.Context, campaignID int64) (slackCard, error) {
 		fields: []slack.Field{
 			field("Sent to", slack.Escape(audience)),
 			field("Recipients", slack.Escape(thousands(campaign.RecipientsCount))),
-			field("Skipped", slack.Escape(thousands(campaign.SkippedCount)+" suppressed or opted out")),
+			field("Skipped", slack.Escape(thousands(campaign.SkippedCount))),
 			field("Sent by", slack.Escape(sender)),
 		},
 		buttons: []slack.Element{openButton(ctx, "View report", fmt.Sprintf("/campaigns/%d", campaign.ID))},
