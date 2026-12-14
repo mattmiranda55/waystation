@@ -26,6 +26,25 @@ import (
 
 const batchSize = 100
 
+func UpdateCampaignDraft(ctx context.Context, draft *models.Campaign, field string, changes db.Values) error {
+	return db.Transaction(ctx, func(tx context.Context) error {
+		current, err := model.Query[models.Campaign]().LockForUpdate().Find(tx, draft.ID)
+		if err != nil {
+			return err
+		}
+		if current.Status != models.CampaignDraft || !current.UpdatedAt.Equal(draft.UpdatedAt) {
+			return Invalid(field, "The campaign changed. Reload it before continuing.")
+		}
+
+		return model.Update(tx, &current, changes)
+	})
+}
+
+func TestedTemplate(campaign *models.Campaign, template *models.Template) bool {
+	return campaign.LastTestSentAt != nil && campaign.HTML != nil && campaign.Text != nil &&
+		*campaign.HTML == template.HTML && *campaign.Text == template.Text
+}
+
 // CampaignProblems lists what stops the campaign from being scheduled, in the editor's checklist wording.
 func CampaignProblems(ctx context.Context, campaign *models.Campaign) ([]string, error) {
 	problems := []string{}
@@ -59,6 +78,9 @@ func CampaignProblems(ctx context.Context, campaign *models.Campaign) ([]string,
 		if !HasUnsubscribeLink(template.HTML) {
 			problems = append(problems, "Add an unsubscribe link to the template.")
 		}
+		if campaign.LastTestSentAt != nil && !TestedTemplate(campaign, &template) {
+			problems = append(problems, "The template changed. Send another test email.")
+		}
 	}
 	if campaign.LastTestSentAt == nil {
 		problems = append(problems, "Send a test email first.")
@@ -87,9 +109,14 @@ func StartDueCampaigns(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// StartCampaign snapshots the template and the audience, then queues the sends in batches.
-// Suppressed contacts and those who opted out of the subscription type are skipped.
+// Resolve the audience at send time while keeping the email approved at scheduling.
 func StartCampaign(ctx context.Context, campaign *models.Campaign) error {
+	if campaign.HTML == nil || campaign.Text == nil {
+		return errors.New("campaign has no tested content. Cancel the schedule and send a new test")
+	}
+	if campaign.ListID == nil || campaign.SubscriptionTypeID == nil {
+		return errors.New("campaign needs an audience and subscription type")
+	}
 	list, err := model.Find[models.List](ctx, *campaign.ListID)
 	if err != nil {
 		return err
@@ -100,21 +127,16 @@ func StartCampaign(ctx context.Context, campaign *models.Campaign) error {
 		}
 	}
 
-	template, err := model.Find[models.Template](ctx, *campaign.TemplateID)
-	if err != nil {
-		return err
-	}
-
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		claimed, err := db.Table("campaigns").
 			WhereEq("id", campaign.ID).
 			WhereEq("status", models.CampaignScheduled).
+			WhereEq("scheduled_at", campaign.ScheduledAt).
+			Where("scheduled_at", "<=", date.Now(ctx)).
 			Update(ctx, db.Values{
 				"status":     string(models.CampaignSending),
 				"started_at": date.Now(ctx),
 				"sort_at":    date.Now(ctx),
-				"html":       template.HTML,
-				"text":       template.Text,
 			})
 		if err != nil || claimed == 0 {
 			return err

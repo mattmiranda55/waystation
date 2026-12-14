@@ -272,7 +272,11 @@ func Edit(r *web.Request) *web.Response {
 		sendingDomains[i] = map[string]any{"domain": domain.Domain, "verified": domain.Status == models.DomainVerified}
 	}
 	templateOptions := make([]map[string]any, len(templates))
+	tested := false
 	for i, template := range templates {
+		if campaign.TemplateID != nil && template.ID == *campaign.TemplateID {
+			tested = actions.TestedTemplate(&campaign, &template)
+		}
 		templateOptions[i] = map[string]any{
 			"id":                   template.ID,
 			"name":                 template.Name,
@@ -282,6 +286,9 @@ func Edit(r *web.Request) *web.Response {
 	}
 
 	audienceKey := ""
+	if !tested {
+		campaign.LastTestSentAt = nil
+	}
 	if campaign.List != nil {
 		audienceKey = actions.AudienceKey(campaign.List)
 	}
@@ -374,7 +381,7 @@ func Update(r *web.Request) *web.Response {
 		listID = &parsed
 	}
 
-	err = model.Update(r, &campaign, db.Values{
+	changes := db.Values{
 		"name":                 form.Name,
 		"from_name":            text(form.FromName),
 		"from_local":           text(form.FromLocal),
@@ -388,8 +395,17 @@ func Update(r *web.Request) *web.Response {
 		"track_opens":          form.TrackOpens,
 		"track_clicks":         form.TrackClicks,
 		"updated_by_id":        models.CurrentUser(r).ID,
-	})
-	if err != nil {
+	}
+	if campaign.FromName != text(form.FromName) || campaign.FromLocal != text(form.FromLocal) ||
+		campaign.FromDomain != text(form.FromDomain) || text(campaign.ReplyTo) != text(form.ReplyTo) ||
+		campaign.Subject != text(form.Subject) || campaign.Preheader != text(form.Preheader) ||
+		campaign.TrackOpens != form.TrackOpens || campaign.TrackClicks != form.TrackClicks ||
+		campaign.TemplateID == nil || form.TemplateID == nil || *campaign.TemplateID != *form.TemplateID {
+		changes["last_test_sent_at"] = nil
+		changes["html"] = nil
+		changes["text"] = nil
+	}
+	if err := actions.UpdateCampaignDraft(r, &campaign, "name", changes); err != nil {
 		return web.Fail(err)
 	}
 

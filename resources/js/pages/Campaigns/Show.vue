@@ -263,7 +263,11 @@ const exportOpen = ref(false);
         </template>
     </PageHeader>
 
-    <section v-if="!scheduled" class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <p v-if="scheduled" class="text-sm text-muted">
+        This campaign uses the email you scheduled. Cancel the schedule to change its content.
+        List membership and opt-outs are checked at send time.
+    </p>
+    <section v-else class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
             label="Unique opens"
             :value="formatNumber(opens)"

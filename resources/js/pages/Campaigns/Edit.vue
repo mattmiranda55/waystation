@@ -131,13 +131,24 @@ const recipients = computed(() => {
     return audience.value.contacts - audience.value.suppressed - optedOut.value;
 });
 
+const tested = computed(() => {
+    const draft = form.value;
+    const original = props.campaign;
+    return original.last_test_sent_at !== null &&
+        draft.template_id === original.template_id && draft.subject === original.subject &&
+        draft.preheader === original.preheader && draft.from_name === original.from_name &&
+        draft.from_local === original.from_local && draft.from_domain === original.from_domain &&
+        draft.reply_to === original.reply_to && draft.track_opens === original.track_opens &&
+        draft.track_clicks === original.track_clicks;
+});
+
 const checklist = computed(() => [
     { label: 'Sending domain verified', ok: fromDomain.value?.verified === true },
     { label: 'Subject and preheader set', ok: form.value.subject.trim() !== '' && form.value.preheader.trim() !== '' },
     { label: 'Audience has recipients', ok: recipients.value > 0 },
     { label: 'Subscription type chosen', ok: subscriptionType.value !== undefined },
     { label: 'Template has an unsubscribe link', ok: template.value?.has_unsubscribe_link === true },
-    { label: 'Test email sent', ok: form.value.last_test_sent_at !== null },
+    { label: 'Current email tested', ok: tested.value },
 ]);
 const ready = computed(() => checklist.value.every((item) => item.ok));
 
@@ -240,7 +251,6 @@ function sendTest() {
                 onError: (response) => (errors.value = response),
                 onSuccess: () => {
                     testOpen.value = false;
-                    form.value.last_test_sent_at = props.campaign.last_test_sent_at;
                 },
             },
         ),
@@ -551,9 +561,10 @@ function confirmSend() {
                         <span class="sr-only">{{ item.ok ? '(done)' : '(not done)' }}</span>
                     </span>
                 </div>
-                <p v-if="form.last_test_sent_at" class="text-xs text-muted">
-                    Last test sent {{ formatDateTime(form.last_test_sent_at) }}.
+                <p v-if="tested && campaign.last_test_sent_at" class="text-xs text-muted">
+                    Last test sent {{ formatDateTime(campaign.last_test_sent_at) }}.
                 </p>
+                <p v-else class="text-xs text-muted">Send a test of the current email before scheduling.</p>
                 <UButton :label="sendLabel" block class="mt-2" :disabled="!ready" @click="reviewOpen = true" />
             </UCard>
         </aside>

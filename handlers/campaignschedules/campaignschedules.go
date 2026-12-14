@@ -51,7 +51,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	user := models.CurrentUser(r)
-	err = model.Update(r, &campaign, db.Values{
+	err = actions.UpdateCampaignDraft(r, &campaign, "send_at", db.Values{
 		"status":       string(models.CampaignScheduled),
 		"scheduled_at": sendAt,
 		"sent_by_id":   user.ID,
@@ -61,6 +61,10 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	if form.SendAt == nil {
+		campaign, err = model.Find[models.Campaign](r, campaign.ID)
+		if err != nil {
+			return web.Fail(err)
+		}
 		if err := actions.StartCampaign(r, &campaign); err != nil {
 			return web.Fail(err)
 		}

@@ -253,11 +253,11 @@ async function insert(key: string) {
         color="info"
         variant="subtle"
         icon="i-lucide-info"
-        title="Saving changes the email for campaigns that haven't sent yet"
+        title="Saving updates these campaign drafts"
     >
         <template #description>
-            {{ template.active_campaigns.map((campaign) => campaign.name).join(', ') }} will use the new version. Sent
-            campaigns keep the version they sent with.
+            {{ template.active_campaigns.map((campaign) => campaign.name).join(', ') }} will use the new version.
+            Scheduled campaigns keep their approved content.
         </template>
     </UAlert>
 

@@ -41,6 +41,9 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if campaign.Status != models.CampaignDraft {
+		return web.Invalid("recipients", "Only draft campaigns can send a test.")
+	}
 	if campaign.Template == nil {
 		return web.Invalid("recipients", "Choose a template before sending a test.")
 	}
@@ -73,7 +76,11 @@ func Store(r *web.Request) *web.Response {
 	if err := model.Update(r, user, db.Values{"test_recipients": db.NewJSON(form.Recipients)}); err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Update(r, &campaign, db.Values{"last_test_sent_at": date.Now(r)}); err != nil {
+	if err := actions.UpdateCampaignDraft(r, &campaign, "recipients", db.Values{
+		"last_test_sent_at": date.Now(r),
+		"html":              campaign.Template.HTML,
+		"text":              campaign.Template.Text,
+	}); err != nil {
 		return web.Fail(err)
 	}
 

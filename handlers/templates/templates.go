@@ -226,7 +226,7 @@ func edit(r *web.Request, template *models.Template) *web.Response {
 		active, err = db.Table("campaigns").
 			Select("id", "name", "status").
 			WhereEq("template_id", template.ID).
-			WhereIn("status", []string{"draft", "scheduled"}).
+			WhereEq("status", models.CampaignDraft).
 			OrderBy("name").
 			Get[activeCampaign](r)
 		if err != nil {
