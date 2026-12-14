@@ -134,12 +134,18 @@ const recipients = computed(() => {
 const tested = computed(() => {
     const draft = form.value;
     const original = props.campaign;
-    return original.last_test_sent_at !== null &&
-        draft.template_id === original.template_id && draft.subject === original.subject &&
-        draft.preheader === original.preheader && draft.from_name === original.from_name &&
-        draft.from_local === original.from_local && draft.from_domain === original.from_domain &&
-        draft.reply_to === original.reply_to && draft.track_opens === original.track_opens &&
-        draft.track_clicks === original.track_clicks;
+    return (
+        original.last_test_sent_at !== null &&
+        draft.template_id === original.template_id &&
+        draft.subject === original.subject &&
+        draft.preheader === original.preheader &&
+        draft.from_name === original.from_name &&
+        draft.from_local === original.from_local &&
+        draft.from_domain === original.from_domain &&
+        draft.reply_to === original.reply_to &&
+        draft.track_opens === original.track_opens &&
+        draft.track_clicks === original.track_clicks
+    );
 });
 
 const checklist = computed(() => [
@@ -284,7 +290,6 @@ function confirmSend() {
         ),
     );
 }
-
 </script>
 
 <template>
@@ -485,7 +490,7 @@ function confirmSend() {
                 <template #header>
                     <h2 class="text-sm font-semibold text-highlighted">Delivery</h2>
                 </template>
-                <p class="mb-3 text-sm text-muted">Delivery choices apply when you confirm the send. They aren’t saved with the draft.</p>
+                <p class="mb-3 text-sm text-muted">Saving a draft doesn’t set a delivery time.</p>
                 <URadioGroup
                     v-model="delivery"
                     :items="deliveryItems"

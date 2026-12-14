@@ -262,7 +262,6 @@ function discardChanges() {
     form.value = initial();
     saved.value = JSON.stringify(payload());
 }
-
 </script>
 
 <template>

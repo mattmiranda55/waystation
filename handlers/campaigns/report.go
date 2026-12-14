@@ -204,7 +204,7 @@ var activityFilters = map[string]func(*db.Query) *db.Query{
 	"not_opened": func(q *db.Query) *db.Query {
 		return q.
 			WhereGroup(func(q *db.Query) *db.Query { return q.WhereNull("opened_at").OrWhereEq("machine_open", true) }).
-			WhereNotIn("status", []models.RecipientStatus{models.RecipientBounced, models.RecipientSoftBounce, models.RecipientFailed, models.RecipientSkipped, models.RecipientQueued})
+			WhereNotIn("status", []models.RecipientStatus{models.RecipientBounced, models.RecipientSoftBounce, models.RecipientFailed, models.RecipientSkipped})
 	},
 	"bounced": func(q *db.Query) *db.Query {
 		return q.WhereIn("status", []models.RecipientStatus{models.RecipientBounced, models.RecipientSoftBounce})

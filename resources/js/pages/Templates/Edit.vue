@@ -131,7 +131,6 @@ const testError = computed(() => {
     return errors.value[key];
 });
 
-
 const parts = [
     { value: 'html', label: 'HTML', icon: 'i-lucide-code' },
     { value: 'text', label: 'Plain text', icon: 'i-lucide-align-left' },
@@ -256,8 +255,8 @@ async function insert(key: string) {
         title="Saving updates these campaign drafts"
     >
         <template #description>
-            {{ template.active_campaigns.map((campaign) => campaign.name).join(', ') }} will use the new version.
-            Scheduled campaigns keep their approved content.
+            <p>{{ template.active_campaigns.map((campaign) => campaign.name).join(', ') }}</p>
+            <p>Scheduled campaigns keep their approved content.</p>
         </template>
     </UAlert>
 

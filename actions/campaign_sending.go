@@ -111,11 +111,28 @@ func StartDueCampaigns(ctx context.Context) error {
 
 // Resolve the audience at send time while keeping the email approved at scheduling.
 func StartCampaign(ctx context.Context, campaign *models.Campaign) error {
-	if campaign.HTML == nil || campaign.Text == nil {
-		return errors.New("campaign has no tested content. Cancel the schedule and send a new test")
-	}
 	if campaign.ListID == nil || campaign.SubscriptionTypeID == nil {
 		return errors.New("campaign needs an audience and subscription type")
+	}
+	now := date.Now(ctx)
+	changes := db.Values{"status": string(models.CampaignSending), "started_at": now, "sort_at": now}
+	if campaign.ScheduledAt == nil {
+		if campaign.TemplateID == nil {
+			return errors.New("choose a template before starting the campaign")
+		}
+		template, err := model.Find[models.Template](ctx, *campaign.TemplateID)
+		if err != nil {
+			return err
+		}
+		changes["html"] = template.HTML
+		changes["text"] = template.Text
+	} else {
+		if campaign.ScheduledAt.After(now) {
+			return nil
+		}
+		if campaign.HTML == nil || campaign.Text == nil {
+			return errors.New("campaign has no tested content. Cancel the schedule and send a new test")
+		}
 	}
 	list, err := model.Find[models.List](ctx, *campaign.ListID)
 	if err != nil {
@@ -128,16 +145,15 @@ func StartCampaign(ctx context.Context, campaign *models.Campaign) error {
 	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		claimed, err := db.Table("campaigns").
+		claim := db.Table("campaigns").
 			WhereEq("id", campaign.ID).
-			WhereEq("status", models.CampaignScheduled).
-			WhereEq("scheduled_at", campaign.ScheduledAt).
-			Where("scheduled_at", "<=", date.Now(ctx)).
-			Update(ctx, db.Values{
-				"status":     string(models.CampaignSending),
-				"started_at": date.Now(ctx),
-				"sort_at":    date.Now(ctx),
-			})
+			WhereEq("status", models.CampaignScheduled)
+		if campaign.ScheduledAt == nil {
+			claim = claim.WhereNull("scheduled_at")
+		} else {
+			claim = claim.WhereEq("scheduled_at", *campaign.ScheduledAt)
+		}
+		claimed, err := claim.Update(ctx, changes)
 		if err != nil || claimed == 0 {
 			return err
 		}

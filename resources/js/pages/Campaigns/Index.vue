@@ -152,8 +152,12 @@ function clearFilters() {
                 <template #recipients-header="{ column }">
                     <SortHeader :column="column" label="Recipients" />
                 </template>
-                <template #open_rate-header="{ column }"><SortHeader :column="column" label="Opened (% of recipients)" /></template>
-                <template #click_rate-header="{ column }"><SortHeader :column="column" label="Clicked (% of recipients)" /></template>
+                <template #open_rate-header="{ column }">
+                    <SortHeader :column="column" label="Opened (% of recipients)" />
+                </template>
+                <template #click_rate-header="{ column }">
+                    <SortHeader :column="column" label="Clicked (% of recipients)" />
+                </template>
                 <template #when-header="{ column }"><SortHeader :column="column" label="Last activity" /></template>
 
                 <template #name-cell="{ row }">
