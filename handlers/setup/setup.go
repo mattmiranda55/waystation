@@ -114,6 +114,7 @@ func Store(r *web.Request) *web.Response {
 			OrganizationName:       form.Organization,
 			Timezone:               form.Timezone,
 			AutoAssociateCompanies: true,
+			RequireOptIn:           true,
 			TrackOpens:             true,
 			TrackClicks:            true,
 		}); err != nil {

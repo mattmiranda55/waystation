@@ -165,7 +165,7 @@ func StartCampaign(ctx context.Context, campaign *models.Campaign) error {
 
 		recipients := db.Table("contacts").
 			WhereIn("id", db.Table("list_members").Select("contact_id").WhereEq("list_id", list.ID)).
-			Scope(marketingAudience(*campaign.SubscriptionTypeID)).
+			Scope(MarketingAudience(*campaign.SubscriptionTypeID)).
 			Select("id", "email")
 		type recipient struct {
 			ID    int64  `db:"id"`
@@ -269,15 +269,20 @@ func throttle(ctx context.Context) error {
 	return err
 }
 
-func marketingAudience(typeID int64) func(*db.Query) *db.Query {
+func MarketingAudience(typeID int64) func(*db.Query) *db.Query {
 	return func(q *db.Query) *db.Query {
-		optedOut := db.Table("contact_subscriptions").
-			Select("contact_id").
-			WhereEq("subscription_type_id", typeID).
-			WhereEq("subscribed", false)
+		choices := func(subscribed bool) *db.Query {
+			return db.Table("contact_subscriptions").Select("contact_id").
+				WhereEq("subscription_type_id", typeID).WhereEq("subscribed", subscribed)
+		}
+		allowUnspecified := db.Table("settings").WhereEq("require_opt_in", false)
 
 		return q.WhereNotIn("normalized_email", db.Table("suppressions").Select("email")).
-			WhereNotIn("id", optedOut)
+			WhereGroup(func(q *db.Query) *db.Query {
+				return q.WhereIn("id", choices(true)).OrWhereGroup(func(q *db.Query) *db.Query {
+					return q.WhereExists(allowUnspecified).WhereNotIn("id", choices(false))
+				})
+			})
 	}
 }
 
@@ -288,13 +293,13 @@ func sendToRecipient(ctx context.Context, campaign *models.Campaign, recipient *
 	eligible, err := db.Table("contacts").
 		WhereEq("id", *recipient.ContactID).
 		WhereEq("normalized_email", models.NormalizeEmail(recipient.Email)).
-		Scope(marketingAudience(*campaign.SubscriptionTypeID)).
+		Scope(MarketingAudience(*campaign.SubscriptionTypeID)).
 		Exists(ctx)
 	if err != nil {
 		return err
 	}
 	if !eligible {
-		return skipRecipient(ctx, recipient, "The address changed, was suppressed or opted out after queueing.")
+		return skipRecipient(ctx, recipient, "The address or its marketing eligibility changed after queueing.")
 	}
 	message := CampaignMessage(ctx, campaign, recipient)
 

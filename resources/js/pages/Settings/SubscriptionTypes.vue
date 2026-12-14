@@ -22,7 +22,7 @@ defineProps<{ subscriptionTypes: SubscriptionType[]; unsubscribedFromAll: number
 
 const columns: TableColumn<SubscriptionType>[] = [
     { accessorKey: 'name', header: 'Type' },
-    { accessorKey: 'subscribed_count', header: 'Subscribed' },
+    { accessorKey: 'subscribed_count', header: 'Eligible' },
     { accessorKey: 'opted_out_count', header: 'Opted out' },
     { id: 'opt_out_rate', header: 'Opt-out rate' },
     { accessorKey: 'campaign_count', header: 'Campaigns' },

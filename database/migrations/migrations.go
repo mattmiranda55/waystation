@@ -38,4 +38,5 @@ var All = []db.Migration{
 	{Name: "2026_12_13_000002_add_forms_to_lead_sources", Run: addFormsToLeadSources},
 	{Name: "2026_12_13_000003_create_slack_tables", Run: createSlackTables},
 	{Name: "2026_12_14_000001_add_import_recovery", Run: addImportRecovery},
+	{Name: "2026_12_14_000002_add_marketing_consent_policy", Run: addMarketingConsentPolicy},
 }

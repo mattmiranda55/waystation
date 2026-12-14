@@ -11,7 +11,7 @@ import { formatDateTime, lifecycleStages } from '@/lib/format';
 import type { LifecycleStage } from '@/types';
 
 type FieldType = 'email' | 'text' | 'dropdown' | 'number' | 'date' | 'checkbox';
-type OptInMode = 'off' | 'checkbox' | 'auto';
+type OptInMode = 'off' | 'checkbox';
 
 interface AvailableField {
     key: string;
@@ -129,9 +129,8 @@ function removeField(index: number) {
 const stageOptions = Object.entries(lifecycleStages).map(([value, { label }]) => ({ value, label }));
 
 const modeItems: { value: OptInMode; label: string }[] = [
-    { value: 'off', label: "Don't opt in" },
+    { value: 'off', label: 'Leave preference unchanged' },
     { value: 'checkbox', label: 'Show a checkbox' },
-    { value: 'auto', label: 'Opt in without asking' },
 ];
 
 const afterSubmitItems = [

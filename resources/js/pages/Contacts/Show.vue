@@ -93,8 +93,8 @@ const props = defineProps<{
     subscriptions: {
         id: number;
         name: string;
-        status: 'subscribed' | 'unsubscribed';
-        at: string;
+        status: 'subscribed' | 'unsubscribed' | 'unspecified';
+        at: string | null;
     }[];
     memberships: {
         type: 'static' | 'segment';
@@ -719,10 +719,14 @@ function completeTask(task: Task) {
                     >
                         <div>
                             <div>{{ subscription.name }}</div>
-                            <div class="text-xs text-muted">Since {{ formatDate(subscription.at) }}</div>
+                            <div v-if="subscription.at" class="text-xs text-muted">
+                                Since {{ formatDate(subscription.at) }}
+                            </div>
                         </div>
                         <StatusBadge :tone="subscription.status === 'subscribed' ? 'ok' : 'neutral'">
-                            {{ subscription.status === 'subscribed' ? 'Subscribed' : 'Opted out' }}
+                            <template v-if="subscription.status === 'unspecified'">Not specified</template>
+                            <template v-else-if="subscription.status === 'subscribed'">Subscribed</template>
+                            <template v-else>Opted out</template>
                         </StatusBadge>
                     </li>
                 </ul>

@@ -108,7 +108,7 @@ func CheckForm(ctx context.Context, form *models.Form) error {
 		return invalid("lifecycle_stage", "Choose a lifecycle stage.")
 	}
 	for i, item := range form.Subscriptions.V {
-		if !slices.Contains([]models.OptInMode{models.NoOptIn, models.CheckboxOptIn, models.AutoOptIn}, item.Mode) {
+		if !slices.Contains([]models.OptInMode{models.NoOptIn, models.CheckboxOptIn}, item.Mode) {
 			return invalid(fmt.Sprintf("subscriptions.%d.mode", i), "Choose how this form opts people in.")
 		}
 		if item.Mode == models.CheckboxOptIn && strings.TrimSpace(item.Label) == "" {
@@ -188,8 +188,6 @@ func FormSubmission(ctx context.Context, form *models.Form, values map[string]an
 	optIns := []int64{}
 	for _, item := range form.Subscriptions.V {
 		switch item.Mode {
-		case models.AutoOptIn:
-			optIns = append(optIns, item.SubscriptionTypeID)
 		case models.CheckboxOptIn:
 			agreed := slices.Contains(consents, item.SubscriptionTypeID)
 			key := "subscription_" + strconv.FormatInt(item.SubscriptionTypeID, 10)

@@ -65,7 +65,7 @@ func Update(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// Preview shows the preference center as contacts see it, with every type subscribed. Nothing on it saves.
+// Preview uses the install's policy for contacts without saved choices.
 func Preview(r *web.Request) *web.Response {
 	types, err := actions.Subscriptions(r, &models.Contact{CreatedAt: models.CurrentUser(r).CreatedAt})
 	if err != nil {

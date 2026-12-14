@@ -181,7 +181,7 @@ func SetSubscription(ctx context.Context, contactID, typeID int64, subscribed bo
 	if err != nil {
 		return err
 	}
-	if (len(current) == 0 && subscribed) || (len(current) > 0 && current[0] == subscribed) {
+	if len(current) > 0 && current[0] == subscribed {
 		return nil
 	}
 
@@ -227,11 +227,15 @@ type Subscription struct {
 	Name        string    `json:"name"`
 	Description *string   `json:"description"`
 	Subscribed  bool      `json:"subscribed"`
-	ChangedAt   time.Time `json:"changed_at"`
+	ChangedAt   *time.Time `json:"changed_at"`
 }
 
-// Subscriptions lists every subscription type with the contact's choice. Types the contact never chose count as subscribed since the contact was created.
+// ChangedAt stays nil when the switch reflects install policy instead of a recorded choice.
 func Subscriptions(ctx context.Context, contact *models.Contact) ([]Subscription, error) {
+	settings, err := models.CurrentSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
 	types, err := model.Query[models.SubscriptionType]().OrderBy("name").OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err
@@ -251,10 +255,10 @@ func Subscriptions(ctx context.Context, contact *models.Contact) ([]Subscription
 
 	subscriptions := make([]Subscription, len(types))
 	for i, subscriptionType := range types {
-		subscriptions[i] = Subscription{ID: subscriptionType.ID, Name: subscriptionType.Name, Description: subscriptionType.Description, Subscribed: true, ChangedAt: contact.CreatedAt}
+		subscriptions[i] = Subscription{ID: subscriptionType.ID, Name: subscriptionType.Name, Description: subscriptionType.Description, Subscribed: !settings.RequireOptIn}
 		for _, choice := range choices {
 			if choice.SubscriptionTypeID == subscriptionType.ID {
-				subscriptions[i].Subscribed, subscriptions[i].ChangedAt = choice.Subscribed, choice.ChangedAt
+				subscriptions[i].Subscribed, subscriptions[i].ChangedAt = choice.Subscribed, &choice.ChangedAt
 			}
 		}
 	}

@@ -32,8 +32,10 @@ const dirty = computed(() =>
 
 // The preview has no token, so its changes stay on the page.
 function save() {
+    const submitted = { ...choices.value };
+    const changes = Object.entries(submitted).filter(([id, value]) => value !== savedChoices.value[Number(id)]);
     const done = () => {
-        savedChoices.value = { ...choices.value };
+        savedChoices.value = submitted;
         saved.value = true;
     };
     if (!props.token) {
@@ -43,7 +45,7 @@ function save() {
 
     router.patch(
         `/preferences/${props.token}`,
-        { subscriptions: choices.value },
+        { subscriptions: Object.fromEntries(changes) },
         { preserveScroll: true, onSuccess: done },
     );
 }

@@ -24,6 +24,7 @@ type Changes struct {
 	FreeMailDomains        []string `json:"free_mail_domains"`
 	TrackOpens             bool     `json:"track_opens"`
 	TrackClicks            bool     `json:"track_clicks"`
+	RequireOptIn           validation.Sometimes[bool] `json:"require_opt_in"`
 }
 
 func (f *Changes) Rules() validation.Rules {
@@ -79,6 +80,7 @@ func Update(r *web.Request) *web.Response {
 		"free_mail_domains":        db.NewJSON(domains),
 		"track_opens":              form.TrackOpens,
 		"track_clicks":             form.TrackClicks,
+		"require_opt_in":           form.RequireOptIn,
 	})
 	if err != nil {
 		return web.Fail(err)

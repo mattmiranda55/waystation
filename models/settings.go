@@ -16,6 +16,7 @@ type Settings struct {
 	Timezone               string                      `json:"timezone"`
 	AutoAssociateCompanies bool                        `json:"auto_associate_companies"`
 	TrackOpens             bool                        `json:"track_opens"`
+	RequireOptIn           bool                        `json:"require_opt_in"`
 	FreeMailDomains        db.JSON[[]string]           `json:"free_mail_domains" db:",default"`
 	TrackClicks            bool                        `json:"track_clicks"`
 	MicrosoftTenantID      *string                     `json:"-"`

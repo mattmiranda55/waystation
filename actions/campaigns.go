@@ -37,7 +37,7 @@ func AudienceKey(list *models.List) string {
 	return AudienceType(list.Kind) + ":" + strconv.FormatInt(list.ID, 10)
 }
 
-// Audiences lists every list and segment with how many members are suppressed and how many opted out of each subscription type.
+// Count suppressed addresses separately from exclusions by subscription type.
 func Audiences(ctx context.Context) ([]Audience, error) {
 	lists, err := model.Query[models.List]().WithCount("members").OrderBy("name").OrderBy("id").Get(ctx)
 	if err != nil {
@@ -54,12 +54,10 @@ func Audiences(ctx context.Context) ([]Audience, error) {
 	if err != nil {
 		return nil, err
 	}
-	optedOut := map[int64]map[int64]int{}
+	eligible := map[int64]map[int64]int{}
 	for _, typeID := range types {
-		optedOut[typeID], err = memberCounts(ctx, func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
-			return q.
-				WhereIn("id", db.Table("contact_subscriptions").Select("contact_id").WhereEq("subscription_type_id", typeID).WhereEq("subscribed", false)).
-				WhereNotIn("normalized_email", db.Table("suppressions").Select("email"))
+		eligible[typeID], err = memberCounts(ctx, func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
+			return q.WhereIn("id", db.Table("contacts").Select("id").Scope(MarketingAudience(typeID)))
 		})
 		if err != nil {
 			return nil, err
@@ -78,7 +76,7 @@ func Audiences(ctx context.Context) ([]Audience, error) {
 			OptedOut:   map[int64]int{},
 		}
 		for _, typeID := range types {
-			audiences[i].OptedOut[typeID] = optedOut[typeID][list.ID]
+			audiences[i].OptedOut[typeID] = audiences[i].Contacts - audiences[i].Suppressed - eligible[typeID][list.ID]
 		}
 	}
 

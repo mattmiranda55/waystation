@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -31,12 +32,13 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	unsuppressed := db.Table("contacts").Select("id").WhereNotIn("normalized_email", db.Table("suppressions").Select("email"))
-	sendable, err := unsuppressed.Count(r)
-	if err != nil {
-		return web.Fail(err)
-	}
+	eligible := map[int64]int{}
 	optedOut := map[int64]int{}
 	for _, subscriptionType := range types {
+		eligible[subscriptionType.ID], err = db.Table("contacts").Scope(actions.MarketingAudience(subscriptionType.ID)).Count(r)
+		if err != nil {
+			return web.Fail(err)
+		}
 		optedOut[subscriptionType.ID], err = db.Table("contact_subscriptions").
 			WhereEq("subscription_type_id", subscriptionType.ID).
 			WhereEq("subscribed", false).
@@ -53,7 +55,7 @@ func Index(r *web.Request) *web.Response {
 			ID:              subscriptionType.ID,
 			Name:            subscriptionType.Name,
 			Description:     subscriptionType.Description,
-			SubscribedCount: sendable - optedOut[subscriptionType.ID],
+			SubscribedCount: eligible[subscriptionType.ID],
 			OptedOutCount:   optedOut[subscriptionType.ID],
 			CreatedAt:       subscriptionType.CreatedAt,
 		}

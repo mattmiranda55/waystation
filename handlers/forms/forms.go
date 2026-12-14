@@ -311,7 +311,9 @@ func Edit(r *web.Request) *web.Response {
 		subscriptions[i] = models.FormSubscription{SubscriptionTypeID: subscriptionType.ID, Mode: models.NoOptIn, Label: "Send me " + strings.ToLower(subscriptionType.Name)}
 		for _, saved := range form.Subscriptions.V {
 			if saved.SubscriptionTypeID == subscriptionType.ID {
-				subscriptions[i] = saved
+				if saved.Mode != models.AutoOptIn {
+					subscriptions[i] = saved
+				}
 			}
 		}
 	}

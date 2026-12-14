@@ -300,7 +300,9 @@ func Show(r *web.Request) *web.Response {
 	subscriptions := make([]map[string]any, len(choices))
 	for i, choice := range choices {
 		status := "subscribed"
-		if !choice.Subscribed {
+		if choice.ChangedAt == nil {
+			status = "unspecified"
+		} else if !choice.Subscribed {
 			status = "unsubscribed"
 		}
 		subscriptions[i] = map[string]any{"id": choice.ID, "name": choice.Name, "status": status, "at": choice.ChangedAt}

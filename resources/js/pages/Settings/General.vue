@@ -14,6 +14,7 @@ const props = defineProps<{
         free_mail_domains: string[];
         track_opens: boolean;
         track_clicks: boolean;
+        require_opt_in: boolean;
     };
     signIn: {
         microsoft: { enabled: boolean; tenant: string | null };
@@ -137,6 +138,17 @@ onBeforeUnmount(() => {
                     </template>
                 </USwitch>
                 <p v-if="domainsError" class="mt-2 text-sm text-error">{{ domainsError }}</p>
+            </SettingsSection>
+
+            <SettingsSection
+                title="Marketing email"
+                description="Opt-outs and suppressions always block marketing email. Imports don’t count as consent."
+            >
+                <USwitch
+                    v-model="form.require_opt_in"
+                    label="Require opt-in for each email type"
+                    description="When off, contacts who haven’t chosen a preference can receive campaigns."
+                />
             </SettingsSection>
 
             <SettingsSection title="Tracking defaults">

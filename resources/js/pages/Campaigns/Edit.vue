@@ -426,7 +426,7 @@ function confirmSend() {
                     </div>
                     <div class="bg-default px-4 py-3">
                         <dt class="text-xs text-muted">
-                            {{ subscriptionType ? `Opted out of ${subscriptionType.name}` : 'Opted out' }}
+                            {{ subscriptionType ? `Excluded from ${subscriptionType.name}` : 'Excluded' }}
                         </dt>
                         <dd class="mt-1 font-semibold text-highlighted tabular-nums">
                             {{ formatNumber(optedOut) }}
