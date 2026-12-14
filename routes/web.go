@@ -31,6 +31,7 @@ import (
 	"app/handlers/contactowners"
 	"app/handlers/contacts"
 	"app/handlers/csvimports"
+	"app/handlers/deliveryreviews"
 	"app/handlers/domainchecks"
 	"app/handlers/emailsending"
 	"app/handlers/enrollmentreassignments"
@@ -217,6 +218,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Singleton("test", routing.Singleton{Store: campaigntests.Store})
 				route.Singleton("schedule", routing.Singleton{Store: campaignschedules.Store, Destroy: campaignschedules.Destroy})
 				route.Singleton("duplicate", routing.Singleton{Store: campaignduplicates.Store})
+				route.Post("/recipients/{recipient}/review", deliveryreviews.Store).Name("recipients.review")
 			})
 
 			route.Resource("templates", routing.Resource{

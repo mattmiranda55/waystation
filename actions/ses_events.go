@@ -245,5 +245,15 @@ func updateRecipient(ctx context.Context, recipient *models.CampaignRecipient, v
 		return nil
 	}
 
+	switch recipient.Status {
+	case models.RecipientSending, models.RecipientReview, models.RecipientUnknown:
+		values["sent_at"] = recipient.WorkAt
+		if _, ok := values["detail"]; !ok {
+			values["detail"] = nil
+		}
+		if _, ok := values["status"]; !ok {
+			values["status"] = string(models.RecipientSent)
+		}
+	}
 	return model.Update(ctx, recipient, values)
 }

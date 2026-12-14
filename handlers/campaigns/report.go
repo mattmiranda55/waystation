@@ -7,11 +7,13 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"app/actions"
 	"app/models"
 	"app/support/order"
 	"app/support/props"
@@ -43,7 +45,7 @@ func campaignStats(ctx context.Context, campaign *models.Campaign) (stats, error
 			query *db.Query
 		}{into, query})
 	}
-	add(&result.Sent, recipients().WhereNotIn("status", []models.RecipientStatus{models.RecipientQueued, models.RecipientFailed, models.RecipientSkipped}))
+	add(&result.Sent, recipients().WhereIn("status", []models.RecipientStatus{models.RecipientSent, models.RecipientDelivered, models.RecipientBounced, models.RecipientSoftBounce}))
 	add(&result.Delivered, recipients().WhereEq("status", models.RecipientDelivered))
 	add(&result.UniqueOpens, recipients().WhereNotNull("opened_at"))
 	add(&result.UniqueOpensHuman, opened(recipients()))
@@ -191,7 +193,7 @@ func topLinks(ctx context.Context, campaignID int64) ([]link, error) {
 	return links[:min(len(links), 10)], nil
 }
 
-var activities = []string{"all", "opened", "clicked", "not_opened", "bounced", "unsubscribed", "complained"}
+var activities = []string{"all", "opened", "clicked", "not_opened", "bounced", "unsubscribed", "complained", "review", "unknown"}
 
 func opened(q *db.Query) *db.Query {
 	return q.WhereNotNull("opened_at").WhereEq("machine_open", false)
@@ -199,12 +201,14 @@ func opened(q *db.Query) *db.Query {
 
 // activityFilters are the conditions behind each recipient activity tab. Opened means a likely human open.
 var activityFilters = map[string]func(*db.Query) *db.Query{
+	"review":  func(q *db.Query) *db.Query { return q.WhereEq("status", models.RecipientReview) },
+	"unknown": func(q *db.Query) *db.Query { return q.WhereEq("status", models.RecipientUnknown) },
 	"opened":  opened,
 	"clicked": func(q *db.Query) *db.Query { return q.WhereNotNull("clicked_at") },
 	"not_opened": func(q *db.Query) *db.Query {
 		return q.
 			WhereGroup(func(q *db.Query) *db.Query { return q.WhereNull("opened_at").OrWhereEq("machine_open", true) }).
-			WhereNotIn("status", []models.RecipientStatus{models.RecipientBounced, models.RecipientSoftBounce, models.RecipientFailed, models.RecipientSkipped})
+			WhereIn("status", []models.RecipientStatus{models.RecipientQueued, models.RecipientSent, models.RecipientDelivered})
 	},
 	"bounced": func(q *db.Query) *db.Query {
 		return q.WhereIn("status", []models.RecipientStatus{models.RecipientBounced, models.RecipientSoftBounce})
@@ -244,6 +248,13 @@ func activityCounts(ctx context.Context, campaignID int64) (map[string]int, erro
 		counts[activity] = n
 	}
 
+	pending := db.Table("campaign_recipients").WhereEq("campaign_id", campaignID).
+		WhereIn("status", []models.RecipientStatus{models.RecipientQueued, models.RecipientSending})
+	stalled, err := actions.StalledRecipients(pending, date.Now(ctx)).Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+	counts["stalled"] = stalled
 	return counts, nil
 }
 
@@ -292,6 +303,8 @@ func recipientQuery(campaignID int64, filters RecipientFilters) *model.Builder[m
 // RecipientStatus shows a complaint or unsubscribe over the delivery status.
 func RecipientStatus(recipient *models.CampaignRecipient) string {
 	switch {
+	case recipient.Status == models.RecipientReview:
+		return string(recipient.Status)
 	case recipient.ComplainedAt != nil:
 		return "complained"
 	case recipient.UnsubscribedAt != nil:

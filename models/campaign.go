@@ -113,6 +113,9 @@ type RecipientStatus string
 
 const (
 	RecipientQueued     RecipientStatus = "queued"
+	RecipientSending    RecipientStatus = "sending"
+	RecipientReview     RecipientStatus = "review"
+	RecipientUnknown    RecipientStatus = "unknown"
 	RecipientSkipped    RecipientStatus = "skipped"
 	RecipientSent       RecipientStatus = "sent"
 	RecipientDelivered  RecipientStatus = "delivered"
@@ -130,6 +133,7 @@ type CampaignRecipient struct {
 	Status         RecipientStatus `json:"status"`
 	MessageID      *string         `json:"message_id"`
 	Detail         *string         `json:"detail"`
+	WorkAt         *time.Time      `json:"-"`
 	SentAt         *time.Time      `json:"sent_at"`
 	DeliveredAt    *time.Time      `json:"delivered_at"`
 	OpenedAt       *time.Time      `json:"opened_at"`

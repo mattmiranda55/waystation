@@ -171,6 +171,7 @@ func StartCampaign(ctx context.Context, campaign *models.Campaign) error {
 			ID    int64  `db:"id"`
 			Email string `db:"email"`
 		}
+		total := 0
 		for chunk, err := range recipients.ChunkByID[recipient](ctx, 500, "id") {
 			if err != nil {
 				return err
@@ -179,32 +180,28 @@ func StartCampaign(ctx context.Context, campaign *models.Campaign) error {
 			for i, contact := range chunk {
 				rows[i] = db.Values{
 					"campaign_id": campaign.ID, "contact_id": contact.ID, "email": contact.Email,
-					"token": recipientToken(), "status": string(models.RecipientQueued),
+					"token": recipientToken(), "status": string(models.RecipientQueued), "work_at": now,
 				}
 			}
 			if err := db.Table("campaign_recipients").Insert(ctx, rows...); err != nil {
 				return err
 			}
+			total += len(chunk)
 		}
 
-		ids, err := db.Table("campaign_recipients").WhereEq("campaign_id", campaign.ID).OrderBy("id").Pluck[int64](ctx, "id")
-		if err != nil {
-			return err
-		}
-		totals := CampaignTotals(len(ids), 0, 0)
-		totals["skipped_count"] = int(members) - len(ids)
+		totals := CampaignTotals(total, 0, 0)
+		totals["skipped_count"] = int(members) - total
 		if _, err := db.Table("campaigns").WhereEq("id", campaign.ID).Update(ctx, totals); err != nil {
 			return err
 		}
 
-		for start := 0; start < len(ids); start += batchSize {
-			batch := SendCampaignBatch{CampaignID: campaign.ID, RecipientIDs: ids[start:min(start+batchSize, len(ids))]}
-			if _, err := queue.Dispatch(ctx, batch); err != nil {
-				return err
-			}
+		if total == 0 {
+			return finishCampaign(ctx, campaign.ID)
 		}
 
-		return finishCampaign(ctx, campaign.ID)
+		return db.AfterCommit(ctx, func(ctx context.Context) error {
+			return dispatchRecipients(ctx, campaign.ID)
+		})
 	})
 }
 
@@ -224,8 +221,12 @@ func (j SendCampaignBatch) Handle(ctx context.Context) error {
 		return err
 	}
 
+	if campaign.Status != models.CampaignSending {
+		return nil
+	}
 	recipients, err := model.Query[models.CampaignRecipient]().
 		With("contact.company").
+		WhereEq("campaign_id", campaign.ID).
 		WhereIn("id", j.RecipientIDs).
 		WhereEq("status", models.RecipientQueued).
 		OrderBy("id").
@@ -299,19 +300,63 @@ func sendToRecipient(ctx context.Context, campaign *models.Campaign, recipient *
 		return err
 	}
 	if !eligible {
-		return skipRecipient(ctx, recipient, "The address or its marketing eligibility changed after queueing.")
+		reason, err := marketingSkipReason(ctx, recipient, *campaign.SubscriptionTypeID)
+		if err != nil {
+			return err
+		}
+		return skipRecipient(ctx, recipient, reason)
 	}
 	message := CampaignMessage(ctx, campaign, recipient)
 
 	now := date.Now(ctx)
+	claimed, err := db.Table("campaign_recipients").WhereEq("id", recipient.ID).
+		WhereEq("status", models.RecipientQueued).
+		Update(ctx, db.Values{"status": string(models.RecipientSending), "work_at": now, "detail": nil})
+	if err != nil || claimed == 0 {
+		return err
+	}
+
 	values := db.Values{"status": string(models.RecipientSent), "sent_at": now}
 	err = mail.To(mail.Addr(recipient.Email)).Send(ctx, message)
 	if err != nil {
-		detail := err.Error()
-		values = db.Values{"status": string(models.RecipientFailed), "detail": detail}
+		if rejected, ok := errors.AsType[*mail.RejectedError](err); ok {
+			values = db.Values{"status": string(models.RecipientFailed), "detail": rejected.Error()}
+		} else {
+			values = db.Values{"status": string(models.RecipientReview), "detail": uncertainDelivery}
+		}
 	}
 
-	return model.Update(ctx, recipient, values)
+	// A delivery event can arrive before the synchronous send returns.
+	_, err = db.Table("campaign_recipients").WhereEq("id", recipient.ID).
+		WhereEq("status", models.RecipientSending).Update(ctx, values)
+	return err
+}
+
+func marketingSkipReason(ctx context.Context, recipient *models.CampaignRecipient, typeID int64) (string, error) {
+	suppression, err := FindSuppression(ctx, recipient.Email)
+	if err != nil {
+		return "", err
+	}
+	if suppression != nil {
+		return "This email address is suppressed.", nil
+	}
+	current, err := db.Table("contacts").WhereEq("id", *recipient.ContactID).
+		WhereEq("normalized_email", models.NormalizeEmail(recipient.Email)).Exists(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !current {
+		return "The contact was removed or their address changed.", nil
+	}
+	optedOut, err := db.Table("contact_subscriptions").WhereEq("contact_id", *recipient.ContactID).
+		WhereEq("subscription_type_id", typeID).WhereEq("subscribed", false).Exists(ctx)
+	if err != nil {
+		return "", err
+	}
+	if optedOut {
+		return "The contact opted out of this email type.", nil
+	}
+	return "This email type requires an opt-in.", nil
 }
 
 func skipRecipient(ctx context.Context, recipient *models.CampaignRecipient, reason string) error {
@@ -414,7 +459,8 @@ func RecipientValues(ctx context.Context, campaign *models.Campaign, recipient *
 
 // finishCampaign marks the campaign sent once no recipient is waiting.
 func finishCampaign(ctx context.Context, campaignID int64) error {
-	waiting := db.Table("campaign_recipients").WhereEq("campaign_id", campaignID).WhereEq("status", models.RecipientQueued)
+	waiting := db.Table("campaign_recipients").WhereEq("campaign_id", campaignID).
+		WhereIn("status", []models.RecipientStatus{models.RecipientQueued, models.RecipientSending, models.RecipientReview})
 	finished, err := db.Table("campaigns").
 		WhereEq("id", campaignID).
 		WhereEq("status", models.CampaignSending).

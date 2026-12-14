@@ -16,6 +16,9 @@ import { useCanManageMarketing } from '@/lib/roles';
 
 type DeliveryStatus =
     | 'queued'
+    | 'sending'
+    | 'review'
+    | 'unknown'
     | 'skipped'
     | 'sent'
     | 'delivered'
@@ -24,7 +27,16 @@ type DeliveryStatus =
     | 'failed'
     | 'unsubscribed'
     | 'complained';
-type ActivityFilter = 'all' | 'opened' | 'clicked' | 'not_opened' | 'bounced' | 'unsubscribed' | 'complained';
+type ActivityFilter =
+    | 'all'
+    | 'opened'
+    | 'clicked'
+    | 'not_opened'
+    | 'bounced'
+    | 'unsubscribed'
+    | 'complained'
+    | 'review'
+    | 'unknown';
 
 interface Recipient {
     id: number;
@@ -71,7 +83,7 @@ const props = defineProps<{
     timeline: { label: string; opens: number; opens_human: number; clicks: number }[];
     links: { url: string; clicks: number; unique_clicks: number }[];
     filters: { activity: ActivityFilter; search: string; sort: string };
-    activityCounts: Record<ActivityFilter, number>;
+    activityCounts: Record<ActivityFilter | 'stalled', number>;
     recipients: Paginated & { data: Recipient[] };
     exportColumns: ExportColumn[];
 }>();
@@ -125,6 +137,8 @@ const chartCategories = [
 
 const activityLabels: Record<ActivityFilter, string> = {
     all: 'All',
+    review: 'Needs review',
+    unknown: 'Unknown',
     opened: 'Opened',
     clicked: 'Clicked',
     not_opened: 'Not opened',
@@ -134,19 +148,24 @@ const activityLabels: Record<ActivityFilter, string> = {
 };
 
 const activityTabs = computed(() =>
-    (Object.keys(activityLabels) as ActivityFilter[]).map((value) => ({
-        value,
-        label: activityLabels[value],
-        badge: {
-            label: formatNumber(props.activityCounts[value]),
-            color: 'neutral' as const,
-            variant: 'subtle' as const,
-        },
-    })),
+    (Object.keys(activityLabels) as ActivityFilter[])
+        .filter((key) => !['review', 'unknown'].includes(key) || props.activityCounts[key] || activity.value === key)
+        .map((value) => ({
+            value,
+            label: activityLabels[value],
+            badge: {
+                label: formatNumber(props.activityCounts[value]),
+                color: 'neutral' as const,
+                variant: 'subtle' as const,
+            },
+        })),
 );
 
 const deliveryStatuses: Record<DeliveryStatus, { label: string; tone: Tone }> = {
     queued: { label: 'Queued', tone: 'neutral' },
+    sending: { label: 'Sending', tone: 'neutral' },
+    review: { label: 'Needs review', tone: 'warn' },
+    unknown: { label: 'Unknown', tone: 'warn' },
     skipped: { label: 'Skipped', tone: 'neutral' },
     sent: { label: 'Sent', tone: 'neutral' },
     delivered: { label: 'Delivered', tone: 'ok' },
@@ -428,6 +447,20 @@ const exportOpen = ref(false);
                 class="w-full sm:w-64"
             />
         </div>
+        <UAlert
+            v-if="activityCounts.stalled"
+            color="warning"
+            variant="subtle"
+            :title="`Stalled deliveries: ${formatNumber(activityCounts.stalled)}`"
+            description="The scheduler requeues unstarted emails and flags interrupted sends for review. Check the scheduler and queue workers if this persists."
+        />
+        <UAlert
+            v-if="activityCounts.review"
+            color="warning"
+            variant="subtle"
+            title="Some deliveries need review"
+            description="Open Needs review and check the provider’s activity. Closing a review records the outcome as unknown and lets the campaign finish."
+        />
         <UTabs v-model="activity" :items="activityTabs" :content="false" variant="link" size="sm" />
         <div class="overflow-hidden rounded-md border border-default bg-default">
             <UTable :data="recipients.data" :columns="recipientColumns" :get-row-id="getRowId">
@@ -470,8 +503,15 @@ const exportOpen = ref(false);
                     }}</span>
                 </template>
                 <template #detail-cell="{ row }">
+                    <UButton
+                        v-if="canManage && row.original.status === 'review'"
+                        label="Close without resending"
+                        size="sm"
+                        variant="outline"
+                        @click="router.post(`/campaigns/${campaign.id}/recipients/${row.original.id}/review`)"
+                    />
                     <span
-                        v-if="row.original.detail"
+                        v-else-if="row.original.detail"
                         class="block max-w-72 truncate text-muted"
                         :title="row.original.detail"
                     >
