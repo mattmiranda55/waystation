@@ -91,7 +91,7 @@ The [implementation roadmap](roadmap.md) groups work into beta builds. The v0.x 
 - Emails are threaded as replies
 - Each rep sets a signature on their Account page, and sequence emails add it through the `{{owner.signature}}` merge field. Mail sent through Microsoft Graph doesn't get the signature set in Outlook.
 - Every send checks the suppression list. The unsubscribe link is optional, as in HubSpot.
-- Replies unenroll the contact. Out-of-office replies don't.
+- With stop-on-reply enabled, a thread reply or a new email from the contact to a rep who sent that sequence ends enrollment. Automatic replies and mail before the first send stay on the timeline only.
 - Optionally unenroll other contacts at the same company when one replies
 - Replies and other mail from known contacts appear on the contact's timeline
 - Per-mailbox daily send limits and business-hours sending in the rep's timezone

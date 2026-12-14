@@ -108,22 +108,6 @@ func RecordInbound(ctx context.Context, mailbox *models.Mailbox, message microso
 		return err
 	}
 
-	var enrollment *models.Enrollment
-	if !message.AutoReply() {
-		found, err := model.Query[models.Enrollment]().
-			With("sequence").
-			WhereEq("contact_id", contact.ID).
-			WhereIn("status", openStatuses).
-			Where("created_at", "<=", message.ReceivedAt).
-			First(ctx)
-		if err != nil && !db.IsNotFound(err) {
-			return err
-		}
-		if err == nil {
-			enrollment = &found
-		}
-	}
-
 	err = db.Transaction(ctx, func(tx context.Context) error {
 		inbound := models.InboundMessage{
 			MailboxID:      mailbox.ID,
@@ -134,6 +118,10 @@ func RecordInbound(ctx context.Context, mailbox *models.Mailbox, message microso
 			Preview:        message.BodyPreview,
 			AutoReply:      message.AutoReply(),
 			ReceivedAt:     message.ReceivedAt,
+		}
+		enrollment, messageID, err := replyEnrollment(tx, mailbox, &contact, message)
+		if err != nil {
+			return err
 		}
 		if enrollment != nil {
 			inbound.EnrollmentID = &enrollment.ID
@@ -152,7 +140,7 @@ func RecordInbound(ctx context.Context, mailbox *models.Mailbox, message microso
 			return nil
 		}
 
-		if err := markReplied(tx, enrollment, &contact, message.ReceivedAt); err != nil || inbound.AutoReply {
+		if err := markReplied(tx, enrollment, &contact, messageID, message.ReceivedAt); err != nil {
 			return err
 		}
 
@@ -184,17 +172,56 @@ func inboundContact(ctx context.Context, mailbox *models.Mailbox, message micros
 	return model.Find[models.Contact](ctx, id)
 }
 
-func markReplied(ctx context.Context, enrollment *models.Enrollment, contact *models.Contact, at time.Time) error {
-	message, err := db.Table("sequence_messages").
-		WhereEq("enrollment_id", enrollment.ID).
-		Where("sent_at", "<=", at).
-		OrderByDesc("sent_at").
-		OrderByDesc("id").
-		Value[int64](ctx, "id")
-	if err == nil {
-		_, err = db.Table("sequence_messages").WhereEq("id", message).WhereNull("replied_at").Update(ctx, db.Values{"replied_at": at, "updated_at": date.Now(ctx)})
+func replyEnrollment(ctx context.Context, mailbox *models.Mailbox, contact *models.Contact, message microsoft.Inbound) (*models.Enrollment, int64, error) {
+	if message.AutoReply() {
+		return nil, 0, nil
 	}
-	if err != nil && !db.IsNotFound(err) {
+	sent, err := replyTarget(ctx, mailbox, contact, message)
+	if db.IsNotFound(err) {
+		return nil, 0, nil
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	enrollment, err := model.Query[models.Enrollment]().With("sequence").
+		WhereEq("id", sent.EnrollmentID).
+		WhereEq("contact_id", contact.ID).
+		WhereIn("status", openStatuses).
+		LockForUpdate().First(ctx)
+	if db.IsNotFound(err) {
+		return nil, 0, nil
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+
+	return &enrollment, sent.ID, nil
+}
+
+func replyTarget(ctx context.Context, mailbox *models.Mailbox, contact *models.Contact, message microsoft.Inbound) (models.SequenceMessage, error) {
+	sent := func() *model.Builder[models.SequenceMessage] {
+		return model.Query[models.SequenceMessage]().
+			WhereEq("contact_id", contact.ID).
+			WhereEq("user_id", mailbox.UserID).
+			Where("sent_at", "<=", message.ReceivedAt).
+			OrderByDesc("sent_at").
+			OrderByDesc("id")
+	}
+	if message.ConversationID != "" {
+		thread, err := sent().WhereEq("conversation_id", message.ConversationID).First(ctx)
+		if !db.IsNotFound(err) || message.Sender() != contact.NormalizedEmail {
+			return thread, err
+		}
+	}
+
+	// A fresh conversation counts only in the mailbox that sent the sequence.
+	return sent().WhereIn("enrollment_id", db.Table("enrollments").Select("id").
+		WhereEq("contact_id", contact.ID).WhereIn("status", openStatuses)).First(ctx)
+}
+
+func markReplied(ctx context.Context, enrollment *models.Enrollment, contact *models.Contact, messageID int64, at time.Time) error {
+	_, err := db.Table("sequence_messages").WhereEq("id", messageID).WhereNull("replied_at").Update(ctx, db.Values{"replied_at": at, "updated_at": date.Now(ctx)})
+	if err != nil {
 		return err
 	}
 
