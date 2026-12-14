@@ -2,6 +2,8 @@
 
 Everything Waystation plans to ship, grouped by milestone. Nothing here is released yet; see the [changelog](changelog.md) for what exists today. The [scope document](waystation-scope.md) has the reasoning and open questions behind each item.
 
+The [implementation roadmap](roadmap.md) groups work into beta builds. The v0.x headings below describe feature groups. Marketing automation is part of the first stable release.
+
 ## v0.1: Contacts and campaigns
 
 ### Contacts and companies
@@ -109,11 +111,22 @@ Everything Waystation plans to ship, grouped by milestone. Nothing here is relea
 - **MCP server:** read CRM data and write contacts, companies, notes and tasks from MCP clients, with OAuth sign-in. It can't send campaigns or enroll contacts.
 - **Analytics and dashboards:** email trends, audience growth, rep activity and the lifecycle funnel, on per-user and shared dashboards
 
+## Marketing automations (planned before stable)
+
+- A separate Automations section for marketing email series through Amazon SES. Each contact starts on their own schedule, without a Microsoft mailbox.
+- Visual editor with email steps, delays, conditions and branches. Preview a contact's path before publishing.
+- Start manually or from list and segment changes, a form submission, a tag or property change, or a new owner.
+- Evaluate current list memberships, owner and other CRM properties when a step runs. Use owner details in email content.
+- Link both ways between automations and the CRM records they use. Show progress and history on the contact.
+- Pause, exit and control repeat enrollment. Report delivery outcomes per step and version.
+- Apply campaign subscription rules and check suppressions before every delivery.
+
+The [architecture proposal](automations.md) covers versioning, CRM actions and failure recovery.
+
 ## Later
 
 - Gmail inbox connection
 - More sign-in methods, such as Google
-- Event-triggered drips
 - Double opt-in, consent records, and GDPR export and delete
 - A/B subject-line tests
 - Manual contact merge

@@ -1,6 +1,6 @@
 # Waystation: Scope & Features
 
-As of 2026-12-05
+See the [implementation roadmap](roadmap.md) for beta priorities and the [changelog](changelog.md) for current progress.
 
 Items marked *(proposed)* are not yet confirmed. Most follow HubSpot's behavior.
 
@@ -16,12 +16,13 @@ Waystation is an open-source, self-hosted CRM that combines contacts, sales sequ
 
 **Where HubSpot behavior is the default.** When this document doesn't specify a behavior, follow how HubSpot does it, unless it conflicts with a decision here.
 
-**Target users**
+**Potential users**
 
 - Small and mid-size companies outgrowing HubSpot contact tiers
 - Teams already sending through SES (Sendy, listmonk) who want a CRM attached
 - Teams on traditional PHP/Apache hosting with no container setup
-- Possible first user: the author's company (HubSpot + Sendy today). Not a requirement; the project stands on its own as an open-source Laravel Go app.
+
+Waystation is an independent open-source project. Beta feedback will help identify the primary audience.
 
 **Non-goals for v1:** landing-page builder, lead scoring, Gmail, sign-in methods other than Microsoft and email/password, hosted SaaS, HubSpot feature parity.
 
@@ -102,7 +103,7 @@ Waystation stays ahead on post-quantum encryption without breaking clients and t
 
 ## Feature scope by milestone
 
-### v0.1 — Replace HubSpot contacts + Sendy (internal dogfood)
+### v0.1 Contacts and campaigns
 
 **Contacts**
 - Contacts and companies, with tags and custom fields
@@ -283,11 +284,16 @@ Keeps the suppression list identical across every service that sends mail for th
 - Each user builds their own dashboards. Managers and admins can also publish shared dashboards.
 - Shared dashboards and single widgets are embeddable (see Embedding).
 
+### Marketing automations before stable
+
+Automations has its own section and runs marketing series through SES. Each contact follows an independent schedule. Link the automation to the lists and other CRM resources it references. Evaluate current membership and ownership at each relevant step.
+
+The [architecture proposal](automations.md) defines publication, event handling and delivery. The [roadmap](roadmap.md) lists proposed defaults that need a decision before implementation.
+
 ### Later
 
 - Gmail inbox connection
 - Sign-in methods beyond Microsoft and email/password (e.g. Google)
-- Event-triggered drips (signed up, tag added, field changed)
 - Double opt-in, consent records, GDPR export/delete
 - A/B subject-line tests
 - Manual contact merge
@@ -299,11 +305,12 @@ Keeps the suppression list identical across every service that sends mail for th
 
 ## Email architecture
 
-Two sending paths, mirroring HubSpot:
+The planned design shares SES delivery between broadcasts and automations. Sales sequences keep their Microsoft mailbox delivery path.
 
 ```mermaid
 flowchart LR
-    subgraph Campaigns
+    subgraph Marketing
+      A[Due automation email] --> Q1
       C[Campaign / broadcast] --> Q1[Send queue] --> SES[Amazon SES<br/>mail.example.com]
       SES -- bounce / complaint --> SNS[SNS webhook] --> S[Suppression list]
     end
@@ -324,7 +331,7 @@ flowchart LR
 - Every send checks the suppression list first.
 - The suppression list is shared with the company's other senders through incoming and outgoing webhooks (see v0.1 Webhooks). Incoming webhook endpoints need a public HTTPS URL, like the SNS and Graph endpoints.
 
-**Campaign path (SES)**
+**Marketing path (SES)**
 - Send from a dedicated subdomain (e.g. `mail.example.com`) to protect the root domain's reputation.
 - Required DNS: DKIM (SES Easy DKIM CNAMEs), SPF via custom MAIL FROM, DMARC TXT. Google and Yahoo require all three for bulk senders.
 - SES configuration set → SNS topic → app webhook for bounces, complaints, deliveries.
@@ -470,7 +477,7 @@ erDiagram
 | Tenancy | Single-tenant per install for v1; one install = one organization. Workspaces later if demand appears. |
 | Sign-in | Microsoft OAuth and email/password, both in production from v0.1. Entra app needed only for Microsoft sign-in and sequences. |
 | Unsubscribes | Preference center with subscription types, HubSpot-style |
-| Suppression | Checked on every send, campaigns and sequences. Permanent until removed in Waystation; outside services can add but never remove. |
+| Suppression | Check before every campaign, automation and sales sequence email. Permanent until removed in Waystation. Outside services can add but never remove. |
 | Suppression list screen | Searchable and filterable at any size; a headline feature over SES and Mandrill |
 | Sequence unsubscribe link | Optional, as in HubSpot |
 | Template editor | HTML/code editor |

@@ -93,6 +93,8 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 
 ### Changed
 
+- Added the [beta roadmap](roadmap.md) and [marketing automation design](automations.md). Event-triggered marketing email is planned before the first stable release.
+
 - Managers edit only what their team tree owns: contacts, companies, notes, tasks and sequences owned by anyone who reports to them, directly or through another manager, plus contacts with no owner. Admins still edit everything. The team task view, enrolling contacts in sequences and reassigning a departed rep's enrollments follow the same rule.
 - Password sign-in is turned on or off with `PASSWORD_SIGN_IN` in `.env` instead of a database setting, so an admin can't lock everyone out from the app
 - The starter welcome page is gone. `/` opens the contact list, or the sign-in page for guests.

@@ -47,7 +47,15 @@ An admin can set a brand color and logo in Settings > Branding. `lib/brand.ts` t
 
 ## Navigation
 
-The sidebar has four sections (CRM, Sales, Email and Reports) and a Settings link. It collapses to an icon rail; in that state each section is one icon, and hovering it opens a small menu with the section's pages. The collapsed state is saved in a cookie.
+The sidebar has four sections (CRM, Sales, Email and Reports) and a Settings link. It collapses to an icon rail. Hovering a section opens a small menu with its pages. The collapsed state is saved in a cookie.
+
+### Planned Automations section
+
+Give Automations its own sidebar destination. Show a contact's next action and the reason they entered. Link directly to the list, form or segment that triggered entry. On each source page, link back to the automations that use it.
+
+Use labeled paths in the visual builder. Provide keyboard controls to insert or move steps and a linear view of the selected path on small screens. Distinguish draft changes from the published version and state which contacts will receive changes. See the [automation example](automations.md#example).
+
+### Settings and mobile navigation
 
 Admin pages live in Settings as tabs: General, Branding, Users, Fields and tags, Email sending, Subscription types, Lead routing, Webhooks, Slack, Embedding and Imports. Each user's own mailbox connection and preferences are on the Account page, reached from their name at the bottom of the sidebar.
 

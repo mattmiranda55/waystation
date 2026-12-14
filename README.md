@@ -4,7 +4,7 @@
 
 <p align="center">An open-source CRM you host yourself, with contacts, sales sequences and email campaigns in one app. No per-contact pricing.</p>
 
-> **Status:** early development. Waystation isn't ready to use yet. The v0.1 to v0.3 screens exist as design mockups with fake data while the backend is built.
+> **In development.** No release is available yet. See the [development setup](docs/development.md) to run from source or the [beta roadmap](docs/roadmap.md) to follow progress.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lava.mattmiranda.dev/waystation/contacts-dark.png"><img src="https://lava.mattmiranda.dev/waystation/contacts-light.png" alt="Contacts list in Waystation"></picture></p>
 
@@ -22,10 +22,15 @@ Waystation keeps contacts, campaigns and sequences together on your own infrastr
 - A searchable suppression list, kept in sync with your other senders through webhooks
 - Sales sequences sent from each rep's Microsoft 365 mailbox, with reply detection (v0.2)
 - Importers for HubSpot, Sendy and CSV
+- Hosted and embedded signup forms with lead routing
+
+[Marketing automations](docs/automations.md) are planned before the first stable release. Today, SES campaigns send one broadcast at a time. Sales sequences use Microsoft 365.
 
 See the [full feature list](docs/features.md) for everything planned, by milestone.
 
 ## Screenshots
+
+The dashboard, analytics and branding images are design previews.
 
 <table>
   <tr>
@@ -50,6 +55,8 @@ See the [full feature list](docs/features.md) for everything planned, by milesto
 </table>
 
 ## Self-hosting
+
+The commands below depend on a published stable release. For beta builds, follow the [version-specific installation instructions](docs/development.md#releases).
 
 Each release is a tarball for Linux (amd64 or arm64) with the Waystation binary, its built frontend in `public/`, and the proxy samples in `deploy/`. The binary runs the web server, the queue worker and the scheduler, each as a systemd service. A reverse proxy in front handles TLS.
 
@@ -126,6 +133,8 @@ The [deployment and encryption notes](docs/waystation-scope.md#deployment) cover
 ## Documentation
 
 - [Features](docs/features.md)
+- [Implementation roadmap](docs/roadmap.md)
+- [Marketing automation architecture](docs/automations.md)
 - [API](docs/api.md)
 - [MCP server](docs/mcp.md)
 - [Development setup](docs/development.md)
