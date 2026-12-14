@@ -36,10 +36,10 @@ The [implementation roadmap](roadmap.md) groups work into beta builds. The v0.x 
 ### Campaigns
 
 - HTML template editor with a plain-text part and merge fields
-- Test sends to chosen addresses
-- Scheduling in the install's timezone
+- Test sends to chosen addresses. Changes to the message, sender or tracking settings require a fresh test.
+- Scheduling in the install's timezone. Scheduling freezes the tested email. Cancel the schedule to change it.
 - Sending to a list or segment through Amazon SES, throttled to the account's send rate across every worker and server
-- Each campaign has a subscription type, and contacts who opted out of that type are skipped
+- Each campaign has a subscription type. Workers recheck opt-outs and suppressions before delivery and report late exclusions as skipped.
 - Unsubscribe link and the one-click List-Unsubscribe header that Gmail and Yahoo require
 - Bounce and complaint handling through SES and SNS, with automatic suppression
 - Open and click tracking, on by default and optional per campaign. Likely machine opens are flagged.

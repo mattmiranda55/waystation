@@ -10,6 +10,8 @@ Keep the existing Go binary and Vue interface. An installation can use the CRM b
 
 ## Beta 1. Trustworthy email and drafts
 
+**In progress.** The [unreleased changes](changelog.md#unreleased) cover delivery checks, frozen email content, tracking concurrency and editor fixes. The subscription policy and recovery of interrupted work remain open. Release evaluation is still pending.
+
 1. Establish one subscription policy for forms, imports, preference links and marketing sends. Represent unspecified separately from consent. Recheck eligibility at delivery and show why recipients were skipped.
 2. Separate campaign audience selection from message delivery. Freeze reviewed content when scheduling, invalidate stale test sends and let cancellation return a campaign to draft. Refresh segment membership at send time.
 3. Make deferred work recoverable. Distinguish a failed dispatch from a failed delivery. Surface stalled campaigns and imports. Preserve uncertain send outcomes for review. Count first engagement events atomically.
@@ -62,6 +64,6 @@ Review fresh installs and upgrades across the supported databases. Include inter
 | Repeat entry | Once per contact unless enabled. Never overlap runs of the same automation. | Moving in and out of a segment can repeat emails. |
 | Pause behavior | Freeze remaining waits and ignore new entries until resumed. | Avoid accumulating a burst of delayed sends. |
 | CRM write authority | Use the publisher's current permissions with an admin transfer path. | Owner changes and staff departures can change access. |
-| Content edits | Pin versions for both types of enrollment. Freeze broadcasts at scheduling. | The reviewed message and step order stay reproducible. |
+| Enrollment edits | Pin versions for both types of enrollment. Broadcasts already freeze content at scheduling. | The reviewed message and step order stay reproducible. |
 
 The reference points for these proposals are HubSpot's [subscription states](https://knowledge.hubspot.com/marketing-email/set-up-email-subscription-types), [reply rules](https://knowledge.hubspot.com/sequences/unenroll-from-sequence), [active sequence editing](https://knowledge.hubspot.com/sequences/edit-an-active-sequence) and [scheduled email cancellation](https://knowledge.hubspot.com/marketing-email/cancel-a-scheduled-or-processing-marketing-email). The proposed defaults above are Waystation product choices.

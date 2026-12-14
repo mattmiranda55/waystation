@@ -4,6 +4,19 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 
 ## Unreleased
 
+### Upgrade notes
+
+- Before upgrading, cancel scheduled campaigns created without a saved copy of the email. Send a new test and schedule them again after upgrading. The worker refuses to send a scheduled campaign without saved content. Existing drafts without a saved test copy also need a new test.
+- Restart the scheduler and queue workers with the new application build. Previously recorded open and click counts are unchanged.
+
+### Fixed
+
+- Campaign workers recheck the recipient address, suppression and subscription before delivery. A late exclusion appears as skipped in the recipient report.
+- Scheduling uses the tested email. Changes to the email require a fresh test. Subsequent edits to a shared template leave scheduled mail alone.
+- Concurrent tracking requests use the latest recipient activity when counting unique opens and clicks.
+- A sequence reply must follow a send from the receiving mailbox. Reassignment preserves future waits and moves pending sequence tasks to the new owner.
+- Campaign, form, sequence and template editors warn about unsaved changes. Campaign delivery choices apply at confirmation. Failed inline contact edits restore the saved values and offer a retry.
+
 ### Added
 
 - Scope and feature document covering v0.1 through v0.3
