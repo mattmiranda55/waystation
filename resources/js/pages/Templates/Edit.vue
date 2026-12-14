@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, FormError } from '@nuxt/ui';
 import { Head, router } from '@inertiajs/vue3';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
+import UnsavedChanges from '@/components/UnsavedChanges.vue';
 import { formatDateTime, plural } from '@/lib/format';
 
 interface MergeField {
@@ -77,13 +78,14 @@ function validateTest(): FormError[] {
 }
 
 function save() {
+    const submitted = JSON.stringify(form.value);
     const options = {
         preserveScroll: true,
         onStart: () => (saving.value = true),
         onFinish: () => (saving.value = false),
         onSuccess: () => {
             errors.value = {};
-            saved.value = JSON.stringify(form.value);
+            saved.value = submitted;
         },
         onError: (response: Record<string, string>) => (errors.value = response),
     };
@@ -129,27 +131,6 @@ const testError = computed(() => {
     return errors.value[key];
 });
 
-function warnBeforeUnload(event: BeforeUnloadEvent) {
-    if (dirty.value) {
-        event.preventDefault();
-    }
-}
-
-let removeRouterGuard: () => void;
-
-onMounted(() => {
-    window.addEventListener('beforeunload', warnBeforeUnload);
-    removeRouterGuard = router.on('before', (event) => {
-        if (event.detail.visit.method === 'get' && dirty.value) {
-            return window.confirm('You have unsaved changes. Leave without saving?');
-        }
-    });
-});
-
-onBeforeUnmount(() => {
-    window.removeEventListener('beforeunload', warnBeforeUnload);
-    removeRouterGuard();
-});
 
 const parts = [
     { value: 'html', label: 'HTML', icon: 'i-lucide-code' },
@@ -227,6 +208,7 @@ async function insert(key: string) {
 </script>
 
 <template>
+    <UnsavedChanges :dirty="dirty" />
     <Head :title="template.id ? `Edit ${template.name}` : 'New template'" />
 
     <PageHeader :title="form.name" :back="{ href: '/templates', label: 'Templates' }">
@@ -252,7 +234,7 @@ async function insert(key: string) {
                 label="Discard changes"
                 color="neutral"
                 variant="ghost"
-                :disabled="!dirty"
+                :disabled="!dirty || saving"
                 @click="discardChanges"
             />
             <UButton

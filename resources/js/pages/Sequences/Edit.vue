@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, useTemplateRef } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
+import UnsavedChanges from '@/components/UnsavedChanges.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { useConfirm } from '@/lib/confirm';
 import { sequenceStatuses, taskTypes } from '@/lib/format';
@@ -195,6 +196,9 @@ function payload() {
     return { name: form.value.name, steps: form.value.steps, ...settings.value };
 }
 
+const saved = ref(JSON.stringify(payload()));
+const dirty = computed(() => JSON.stringify(payload()) !== saved.value);
+
 function showErrors(response: Record<string, string>) {
     formRef.value?.setErrors(Object.entries(response).map(([name, message]) => ({ name, message })));
 }
@@ -224,6 +228,8 @@ function save() {
         onSuccess: () => {
             formRef.value?.clear();
             form.value = initialForm();
+            settings.value = { ...props.settings };
+            saved.value = JSON.stringify(payload());
             nextId = Math.max(0, ...props.steps.map((step) => step.id)) + 1;
         },
     });
@@ -231,10 +237,12 @@ function save() {
 </script>
 
 <template>
+    <UnsavedChanges :dirty="dirty" />
     <Head :title="`Edit ${form.name === '' ? 'Untitled sequence' : form.name}`" />
 
     <UForm
         id="sequence-form"
+        :inert="saving || activating"
         ref="formRef"
         :state="form"
         :validate="validate"
@@ -252,6 +260,7 @@ function save() {
                 "
             >
                 <template #badges>
+                    <UBadge v-if="dirty" label="Unsaved changes" color="warning" variant="subtle" size="sm" />
                     <StatusBadge :tone="sequenceStatuses[sequence.status].tone">
                         {{ sequenceStatuses[sequence.status].label }}
                     </StatusBadge>

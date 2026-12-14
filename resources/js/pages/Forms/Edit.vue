@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, FormError, FormErrorEvent } from '@nuxt/ui';
 import { Head, router } from '@inertiajs/vue3';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
 
 import CopyTextButton from '@/components/CopyTextButton.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import UnsavedChanges from '@/components/UnsavedChanges.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDateTime, lifecycleStages } from '@/lib/format';
 import type { LifecycleStage } from '@/types';
@@ -56,8 +57,8 @@ function initial(): typeof props.form {
 }
 
 const form = ref(initial());
-const saved = ref(JSON.stringify(form.value));
-const dirty = computed(() => JSON.stringify(form.value) !== saved.value);
+const saved = ref(JSON.stringify(payload()));
+const dirty = computed(() => JSON.stringify(payload()) !== saved.value);
 
 const tab = ref('fields');
 const tabs = [
@@ -219,9 +220,9 @@ async function onError(event: FormErrorEvent) {
 const builder = useTemplateRef('builder');
 const saving = ref(false);
 
-function save() {
+function payload() {
     const state = form.value;
-    const data = {
+    return {
         name: state.name,
         heading: state.heading,
         fields: state.fields,
@@ -234,7 +235,11 @@ function save() {
         submit_label: state.submit_label,
         allowed_domains: state.allowed_domains,
     };
-    router.patch(`/forms/${props.form.id}`, data, {
+}
+
+function save() {
+    const submitted = JSON.stringify(payload());
+    router.patch(`/forms/${props.form.id}`, payload(), {
         preserveScroll: true,
         onStart: () => (saving.value = true),
         onFinish: () => (saving.value = false),
@@ -244,43 +249,24 @@ function save() {
             tab.value = tabFor(errors[0].name);
         },
         onSuccess: () => {
-            form.value = initial();
-            saved.value = JSON.stringify(form.value);
+            saved.value = submitted;
+            if (!dirty.value) {
+                form.value = initial();
+                saved.value = JSON.stringify(payload());
+            }
         },
     });
 }
 
 function discardChanges() {
     form.value = initial();
-    saved.value = JSON.stringify(form.value);
+    saved.value = JSON.stringify(payload());
 }
 
-const unsavedMessage = 'You have unsaved changes. Leave without saving?';
-
-function warnBeforeUnload(event: BeforeUnloadEvent) {
-    if (dirty.value) {
-        event.preventDefault();
-    }
-}
-
-let removeRouterGuard: () => void;
-
-onMounted(() => {
-    window.addEventListener('beforeunload', warnBeforeUnload);
-    removeRouterGuard = router.on('before', (event) => {
-        if (event.detail.visit.method === 'get' && dirty.value) {
-            return window.confirm(unsavedMessage);
-        }
-    });
-});
-
-onBeforeUnmount(() => {
-    window.removeEventListener('beforeunload', warnBeforeUnload);
-    removeRouterGuard();
-});
 </script>
 
 <template>
+    <UnsavedChanges :dirty="dirty" />
     <Head :title="`Edit ${form.name}`" />
 
     <PageHeader
@@ -303,7 +289,7 @@ onBeforeUnmount(() => {
                 label="Discard changes"
                 color="neutral"
                 variant="ghost"
-                :disabled="!dirty"
+                :disabled="!dirty || saving"
                 @click="discardChanges"
             />
             <UButton type="submit" form="form-builder" label="Save form" :disabled="!dirty" :loading="saving" />

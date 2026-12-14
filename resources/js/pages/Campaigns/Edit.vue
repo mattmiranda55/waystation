@@ -2,10 +2,11 @@
 import type { FormError } from '@nuxt/ui';
 import { DateFormatter, Time, toCalendarDateTime, today } from '@internationalized/date';
 import { Head, router } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 
 import CampaignStatusBadge, { type CampaignStatus } from '@/components/CampaignStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import UnsavedChanges from '@/components/UnsavedChanges.vue';
 import { formatDateTime, formatNumber, plural } from '@/lib/format';
 
 interface Audience {
@@ -74,7 +75,7 @@ const testRecipients = ref([...props.testRecipients]);
 const reviewOpen = ref(false);
 
 function snapshot() {
-    return JSON.stringify([form.value, delivery.value, sendDate.value.toString(), sendTime.value.toString()]);
+    return JSON.stringify(payload());
 }
 
 const saved = ref(snapshot());
@@ -202,6 +203,7 @@ function payload() {
 
 // Saves the draft, then runs next, so tests and sends always use what's on screen.
 function save(next?: () => void) {
+    const submitted = snapshot();
     router.patch(`/campaigns/${props.campaign.id}`, payload(), {
         preserveScroll: true,
         onStart: () => (saving.value = true),
@@ -209,8 +211,10 @@ function save(next?: () => void) {
         onError: (response) => (errors.value = response),
         onSuccess: () => {
             errors.value = {};
-            saved.value = snapshot();
-            next?.();
+            saved.value = submitted;
+            if (!dirty.value) {
+                next?.();
+            }
         },
     });
 }
@@ -221,9 +225,6 @@ function saveDraft() {
 
 function discardChanges() {
     form.value = initialForm();
-    delivery.value = 'later';
-    sendDate.value = today(props.timezone).add({ days: 1 });
-    sendTime.value = new Time(10, 0);
     saved.value = snapshot();
 }
 
@@ -240,7 +241,6 @@ function sendTest() {
                 onSuccess: () => {
                     testOpen.value = false;
                     form.value.last_test_sent_at = props.campaign.last_test_sent_at;
-                    saved.value = snapshot();
                 },
             },
         ),
@@ -275,32 +275,10 @@ function confirmSend() {
     );
 }
 
-const unsavedMessage = 'You have unsaved changes. Leave without saving?';
-
-function warnBeforeUnload(event: BeforeUnloadEvent) {
-    if (dirty.value) {
-        event.preventDefault();
-    }
-}
-
-let removeRouterGuard: () => void;
-
-onMounted(() => {
-    window.addEventListener('beforeunload', warnBeforeUnload);
-    removeRouterGuard = router.on('before', (event) => {
-        if (event.detail.visit.method === 'get' && dirty.value) {
-            return window.confirm(unsavedMessage);
-        }
-    });
-});
-
-onBeforeUnmount(() => {
-    window.removeEventListener('beforeunload', warnBeforeUnload);
-    removeRouterGuard();
-});
 </script>
 
 <template>
+    <UnsavedChanges :dirty="dirty" />
     <Head :title="`Edit ${campaign.name}`" />
 
     <PageHeader :title="form.name" :back="{ href: '/campaigns', label: 'Campaigns' }">
@@ -326,7 +304,7 @@ onBeforeUnmount(() => {
                 label="Discard changes"
                 color="neutral"
                 variant="ghost"
-                :disabled="!dirty"
+                :disabled="!dirty || saving"
                 @click="discardChanges"
             />
             <UButton
@@ -497,6 +475,7 @@ onBeforeUnmount(() => {
                 <template #header>
                     <h2 class="text-sm font-semibold text-highlighted">Delivery</h2>
                 </template>
+                <p class="mb-3 text-sm text-muted">Delivery choices apply when you confirm the send. They aren’t saved with the draft.</p>
                 <URadioGroup
                     v-model="delivery"
                     :items="deliveryItems"
