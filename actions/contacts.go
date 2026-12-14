@@ -178,10 +178,16 @@ func UpdateContact(r *web.Request, contact *models.Contact, form ContactChanges)
 	}
 
 	previousStage := contact.LifecycleStage
+	previousOwner := contact.OwnerID
 
 	err := db.Transaction(r, func(ctx context.Context) error {
 		if err := model.Update(ctx, contact, changes); err != nil {
 			return err
+		}
+		if contact.OwnerID != nil && !sameID(previousOwner, contact.OwnerID) {
+			if err := MoveSequenceTasks(ctx, []int64{contact.ID}, *contact.OwnerID); err != nil {
+				return err
+			}
 		}
 
 		if contact.LifecycleStage != previousStage {

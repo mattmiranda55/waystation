@@ -209,6 +209,21 @@ func PauseForDeparture(ctx context.Context, user *models.User) error {
 	})
 }
 
+func MoveSequenceTasks(ctx context.Context, contactIDs []int64, ownerID int64) error {
+	pending := db.Table("enrollments").
+		Select("task_id").
+		WhereIn("contact_id", contactIDs).
+		WhereIn("status", openStatuses).
+		WhereNotNull("task_id")
+	_, err := db.Table("tasks").
+		WhereIn("id", pending).
+		WhereNull("completed_at").
+		WhereNe("assignee_id", ownerID).
+		Update(ctx, db.Values{"assignee_id": ownerID, "overdue_posted_at": nil, "updated_at": date.Now(ctx)})
+
+	return err
+}
+
 // Reassign gives the contacts a new owner and resumes their enrollments that paused because the old owner left.
 func Reassign(ctx context.Context, contactIDs []int64, owner *models.User) error {
 	sequences, err := db.Table("enrollments").WhereIn("contact_id", contactIDs).Distinct().Pluck[int64](ctx, "sequence_id")
@@ -222,11 +237,20 @@ func Reassign(ctx context.Context, contactIDs []int64, owner *models.User) error
 		if err != nil {
 			return err
 		}
-		_, err = db.Table("enrollments").
-			WhereIn("contact_id", contactIDs).
-			WhereEq("status", models.EnrollmentPaused).
-			WhereEq("note", OwnerLeft).
-			Update(tx, db.Values{"status": models.EnrollmentActive, "note": nil, "next_step_at": now, "updated_at": now})
+		if err := MoveSequenceTasks(tx, contactIDs, owner.ID); err != nil {
+			return err
+		}
+		paused := func() *db.Query {
+			return db.Table("enrollments").
+				WhereIn("contact_id", contactIDs).
+				WhereEq("status", models.EnrollmentPaused).
+				WhereEq("note", OwnerLeft)
+		}
+		if _, err := paused().WhereNull("task_id").WhereNull("next_step_at").
+			Update(tx, db.Values{"next_step_at": now}); err != nil {
+			return err
+		}
+		_, err = paused().Update(tx, db.Values{"status": models.EnrollmentActive, "note": nil, "updated_at": now})
 		if err != nil {
 			return err
 		}

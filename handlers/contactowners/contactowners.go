@@ -2,6 +2,7 @@
 package contactowners
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 
@@ -12,6 +13,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -48,14 +50,23 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 
-	_, err = model.Query[models.Contact]().
-		WhereIn("id", model.Keys(contacts)).
-		Update(r, db.Values{"owner_id": form.OwnerID})
+	owner, err := model.Find[models.User](r, form.OwnerID)
 	if err != nil {
 		return web.Fail(err)
 	}
-
-	owner, err := model.Find[models.User](r, form.OwnerID)
+	if owner.Status != models.Active {
+		return web.Invalid("owner_id", "Choose an active user.")
+	}
+	ids := make([]int64, len(contacts))
+	for i, contact := range contacts {
+		ids[i] = contact.ID
+	}
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if _, err := model.Query[models.Contact]().WhereIn("id", ids).Update(ctx, db.Values{"owner_id": owner.ID}); err != nil {
+			return err
+		}
+		return actions.MoveSequenceTasks(ctx, ids, owner.ID)
+	})
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -2,6 +2,7 @@
 package taskcompletions
 
 import (
+	"context"
 	"time"
 
 	"go.laravel.com/auth"
@@ -32,13 +33,17 @@ func setCompletedAt(r *web.Request, at *time.Time) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Update(r, &task, db.Values{"completed_at": at}); err != nil {
-		return web.Fail(err)
-	}
-	if at != nil {
-		if err := actions.ContinueAfterTask(r, &task); err != nil {
-			return web.Fail(err)
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Update(ctx, &task, db.Values{"completed_at": at}); err != nil {
+			return err
 		}
+		if at != nil {
+			return actions.ContinueAfterTask(ctx, &task)
+		}
+		return nil
+	})
+	if err != nil {
+		return web.Fail(err)
 	}
 
 	return web.Back()

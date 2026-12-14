@@ -31,6 +31,7 @@ func AdvanceDueEnrollments(ctx context.Context) error {
 	now := date.Now(ctx)
 	ids, err := db.Table("enrollments").
 		WhereEq("status", models.EnrollmentActive).
+		WhereNull("task_id").
 		Where("next_step_at", "<=", now).
 		WhereIn("sequence_id", db.Table("sequences").Select("id").WhereEq("status", models.SequenceActive)).
 		OrderBy("next_step_at").
@@ -70,7 +71,7 @@ func (j AdvanceEnrollment) Handle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if enrollment.Status != models.EnrollmentActive || enrollment.Sequence.Status != models.SequenceActive {
+	if enrollment.Status != models.EnrollmentActive || enrollment.Sequence.Status != models.SequenceActive || enrollment.TaskID != nil {
 		return nil
 	}
 
