@@ -117,35 +117,64 @@ const stage = ref(props.contact.lifecycle_stage);
 const owner = ref(props.contact.owner ? props.contact.owner.id : undefined);
 const note = ref('');
 const savingNote = ref(false);
+const savingProperty = ref(false);
 
 function save(changes: Record<string, string | number | null>, title: string) {
+    const contactId = props.contact.id;
     router.patch(`/contacts/${props.contact.id}`, changes, {
         preserveScroll: true,
         preserveState: true,
+        onStart: () => (savingProperty.value = true),
+        onFinish: () => {
+            stage.value = props.contact.lifecycle_stage;
+            owner.value = props.contact.owner?.id;
+            reportsTo.value = props.contact.reports_to?.id ?? null;
+            jobTitle.value = props.contact.job_title ?? '';
+            savingProperty.value = false;
+        },
         onSuccess: () => toast.add({ title, icon: 'i-lucide-check', color: 'success' }),
-        onError: (errors) => toast.add({ title: Object.values(errors)[0], color: 'error' }),
+        onError: (errors) =>
+            toast.add({
+                title: 'Contact change wasn’t saved',
+                description: Object.values(errors)[0],
+                color: 'error',
+                actions: [
+                    {
+                        label: 'Retry',
+                        onClick: () => {
+                            if (props.contact.id === contactId && !savingProperty.value) {
+                                save(changes, title);
+                            }
+                        },
+                    },
+                ],
+            }),
     });
 }
 
 watch(stage, (value) => {
+    if (value === props.contact.lifecycle_stage) {
+        return;
+    }
     save({ lifecycle_stage: value }, `Lifecycle stage set to ${lifecycleStages[value].label}`);
 });
 
 watch(owner, (value) => {
+    if (value === props.contact.owner?.id) {
+        return;
+    }
     const next = props.owners.find((item) => item.id === value);
     save({ owner_id: value === undefined ? null : value }, `Owner set to ${next ? next.name : 'nobody'}`);
 });
 
 const jobTitle = ref(props.contact.job_title === null ? '' : props.contact.job_title);
-let savedJobTitle = jobTitle.value;
 
 function saveJobTitle() {
     const value = jobTitle.value.trim();
     jobTitle.value = value;
-    if (value === savedJobTitle) {
+    if (value === (props.contact.job_title ?? '')) {
         return;
     }
-    savedJobTitle = value;
     save({ job_title: value }, value ? 'Job title saved' : 'Job title removed');
 }
 
@@ -164,6 +193,9 @@ const reportsToOptions = computed(() => {
 });
 
 watch(reportsTo, (value) => {
+    if (value === (props.contact.reports_to?.id ?? null)) {
+        return;
+    }
     const next = props.colleagues.find((colleague) => colleague.id === value);
     save({ reports_to_id: value }, next ? `Reports to set to ${next.name}` : 'Reports to cleared');
 });
@@ -410,6 +442,7 @@ function completeTask(task: Task) {
                         <dd>
                             <USelect
                                 v-model="stage"
+                                :disabled="savingProperty"
                                 :items="stageOptions"
                                 value-key="value"
                                 size="sm"
@@ -424,6 +457,7 @@ function completeTask(task: Task) {
                         <dd>
                             <USelect
                                 v-model="owner"
+                                :disabled="savingProperty"
                                 :items="owners"
                                 value-key="id"
                                 label-key="name"
@@ -452,6 +486,7 @@ function completeTask(task: Task) {
                         <dd class="min-w-0">
                             <UInput
                                 v-model="jobTitle"
+                                :disabled="savingProperty"
                                 size="sm"
                                 variant="ghost"
                                 placeholder="Add job title"
@@ -469,6 +504,7 @@ function completeTask(task: Task) {
                             <USelectMenu
                                 v-if="contact.company"
                                 v-model="reportsTo"
+                                :disabled="savingProperty"
                                 :items="reportsToOptions"
                                 value-key="id"
                                 label-key="name"
