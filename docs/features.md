@@ -44,7 +44,8 @@ The [implementation roadmap](roadmap.md) groups work into beta builds. The v0.x 
 - Unsubscribe link and the one-click List-Unsubscribe header that Gmail and Yahoo require
 - Bounce and complaint handling through SES and SNS, with automatic suppression
 - Open and click tracking, on by default and optional per campaign. Likely machine opens are flagged.
-- Campaign reports show skipped recipients and their reasons. The scheduler retries unstarted work. Uncertain deliveries wait for review without an automatic resend.
+- Filter or export stalled recipients and contacts skipped at send time. Delivery detail explains each skip. Contacts excluded before queueing appear only in the overall skipped count.
+- The scheduler retries unstarted work. Uncertain deliveries wait for review without an automatic resend.
 
 ### Subscription preferences
 

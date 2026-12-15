@@ -154,7 +154,7 @@ var RecipientExportColumns = []props.ExportColumn{
 	{Key: "status", Label: "Status"},
 	{Key: "opened_at", Label: "First opened"},
 	{Key: "clicks", Label: "Clicks"},
-	{Key: "detail", Label: "Bounce or complaint detail"},
+	{Key: "detail", Label: "Delivery detail"},
 }
 
 func Show(r *web.Request) *web.Response {
@@ -191,7 +191,7 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	recipients, err := recipientQuery(campaign.ID, filters).Paginate(r, r.Page(filters.PerPage))
+	recipients, err := recipientQuery(r, campaign.ID, filters).Paginate(r, r.Page(filters.PerPage))
 	if err != nil {
 		return web.Fail(err)
 	}

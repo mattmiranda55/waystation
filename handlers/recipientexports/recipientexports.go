@@ -36,7 +36,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	query := campaigns.Recipients(campaign.ID, filters)
+	query := campaigns.Recipients(r, campaign.ID, filters)
 	name := exports.Slug(campaign.Name) + "-recipients"
 
 	return exports.Download(r, name, columns, query.ChunkByID(r, 500), func(chunk []models.CampaignRecipient) ([][]string, error) {

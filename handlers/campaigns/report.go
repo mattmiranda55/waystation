@@ -193,7 +193,7 @@ func topLinks(ctx context.Context, campaignID int64) ([]link, error) {
 	return links[:min(len(links), 10)], nil
 }
 
-var activities = []string{"all", "opened", "clicked", "not_opened", "bounced", "unsubscribed", "complained", "review", "unknown"}
+var activities = []string{"all", "opened", "clicked", "not_opened", "bounced", "unsubscribed", "complained", "review", "unknown", "stalled", "skipped"}
 
 func opened(q *db.Query) *db.Query {
 	return q.WhereNotNull("opened_at").WhereEq("machine_open", false)
@@ -202,6 +202,7 @@ func opened(q *db.Query) *db.Query {
 // activityFilters are the conditions behind each recipient activity tab. Opened means a likely human open.
 var activityFilters = map[string]func(*db.Query) *db.Query{
 	"review":  func(q *db.Query) *db.Query { return q.WhereEq("status", models.RecipientReview) },
+	"skipped": func(q *db.Query) *db.Query { return q.WhereEq("status", models.RecipientSkipped) },
 	"unknown": func(q *db.Query) *db.Query { return q.WhereEq("status", models.RecipientUnknown) },
 	"opened":  opened,
 	"clicked": func(q *db.Query) *db.Query { return q.WhereNotNull("clicked_at") },
@@ -234,27 +235,28 @@ func (f *RecipientFilters) Rules() validation.Rules {
 	)
 }
 
+func activityQuery(ctx context.Context, campaignID int64, activity string) *db.Query {
+	query := db.Table("campaign_recipients").WhereEq("campaign_id", campaignID)
+	if activity == "stalled" {
+		pending := query.WhereIn("status", []models.RecipientStatus{models.RecipientQueued, models.RecipientSending})
+		return actions.StalledRecipients(pending, date.Now(ctx))
+	}
+	if filter, ok := activityFilters[activity]; ok {
+		return query.Scope(filter)
+	}
+	return query
+}
+
 func activityCounts(ctx context.Context, campaignID int64) (map[string]int, error) {
 	counts := map[string]int{}
 	for _, activity := range activities {
-		query := db.Table("campaign_recipients").WhereEq("campaign_id", campaignID)
-		if filter, ok := activityFilters[activity]; ok {
-			query = query.Scope(filter)
-		}
-		n, err := query.Count(ctx)
+		n, err := activityQuery(ctx, campaignID, activity).Count(ctx)
 		if err != nil {
 			return nil, err
 		}
 		counts[activity] = n
 	}
 
-	pending := db.Table("campaign_recipients").WhereEq("campaign_id", campaignID).
-		WhereIn("status", []models.RecipientStatus{models.RecipientQueued, models.RecipientSending})
-	stalled, err := actions.StalledRecipients(pending, date.Now(ctx)).Count(ctx)
-	if err != nil {
-		return nil, err
-	}
-	counts["stalled"] = stalled
 	return counts, nil
 }
 
@@ -270,10 +272,10 @@ type recipientRow struct {
 }
 
 // Recipients is the campaign's recipients that match the activity filter and search.
-func Recipients(campaignID int64, filters RecipientFilters) *model.Builder[models.CampaignRecipient] {
+func Recipients(ctx context.Context, campaignID int64, filters RecipientFilters) *model.Builder[models.CampaignRecipient] {
 	query := model.Query[models.CampaignRecipient]().With("contact").WhereEq("campaign_id", campaignID)
-	if filter, ok := activityFilters[filters.Activity]; ok {
-		query = query.WhereIn("id", db.Table("campaign_recipients").Select("id").WhereEq("campaign_id", campaignID).Scope(filter))
+	if filters.Activity != "" && filters.Activity != "all" {
+		query = query.WhereIn("id", activityQuery(ctx, campaignID, filters.Activity).Select("id"))
 	}
 	if search := strings.TrimSpace(filters.Search); search != "" {
 		pattern := "%" + search + "%"
@@ -288,8 +290,8 @@ func Recipients(campaignID int64, filters RecipientFilters) *model.Builder[model
 	return query
 }
 
-func recipientQuery(campaignID int64, filters RecipientFilters) *model.Builder[models.CampaignRecipient] {
-	query := Recipients(campaignID, filters)
+func recipientQuery(ctx context.Context, campaignID int64, filters RecipientFilters) *model.Builder[models.CampaignRecipient] {
+	query := Recipients(ctx, campaignID, filters)
 
 	column, descending := strings.TrimPrefix(filters.Sort, "-"), strings.HasPrefix(filters.Sort, "-")
 	if column == "" {

@@ -35,6 +35,8 @@ type ActivityFilter =
     | 'bounced'
     | 'unsubscribed'
     | 'complained'
+    | 'skipped'
+    | 'stalled'
     | 'review'
     | 'unknown';
 
@@ -83,7 +85,7 @@ const props = defineProps<{
     timeline: { label: string; opens: number; opens_human: number; clicks: number }[];
     links: { url: string; clicks: number; unique_clicks: number }[];
     filters: { activity: ActivityFilter; search: string; sort: string };
-    activityCounts: Record<ActivityFilter | 'stalled', number>;
+    activityCounts: Record<ActivityFilter, number>;
     recipients: Paginated & { data: Recipient[] };
     exportColumns: ExportColumn[];
 }>();
@@ -138,6 +140,8 @@ const chartCategories = [
 const activityLabels: Record<ActivityFilter, string> = {
     all: 'All',
     review: 'Needs review',
+    stalled: 'Stalled',
+    skipped: 'Skipped at send time',
     unknown: 'Unknown',
     opened: 'Opened',
     clicked: 'Clicked',
@@ -147,9 +151,10 @@ const activityLabels: Record<ActivityFilter, string> = {
     complained: 'Complained',
 };
 
+const optionalTabs = ['review', 'unknown', 'stalled', 'skipped'];
 const activityTabs = computed(() =>
     (Object.keys(activityLabels) as ActivityFilter[])
-        .filter((key) => !['review', 'unknown'].includes(key) || props.activityCounts[key] || activity.value === key)
+        .filter((key) => !optionalTabs.includes(key) || props.activityCounts[key] || activity.value === key)
         .map((value) => ({
             value,
             label: activityLabels[value],
