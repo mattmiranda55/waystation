@@ -40,4 +40,5 @@ var All = []db.Migration{
 	{Name: "2026_12_14_000001_add_import_recovery", Run: addImportRecovery},
 	{Name: "2026_12_14_000002_add_marketing_consent_policy", Run: addMarketingConsentPolicy},
 	{Name: "2026_12_14_000003_add_campaign_delivery_recovery", Run: addCampaignDeliveryRecovery},
+	{Name: "2026_12_14_000004_add_sequence_recipient_email", Run: addSequenceRecipientEmail},
 }

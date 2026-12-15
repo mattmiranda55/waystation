@@ -48,18 +48,19 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if reader.Contact != nil {
-		choices := map[int64]bool{}
-		for id, subscribed := range form.Subscriptions {
-			typeID, err := strconv.ParseInt(id, 10, 64)
-			if err != nil {
-				return web.Invalid("subscriptions", "Choose from the email types listed.")
-			}
-			choices[typeID] = subscribed
+	if reader.Contact == nil {
+		return web.Invalid("subscriptions", "This link can only manage email for the original address. Reload this page.")
+	}
+	choices := map[int64]bool{}
+	for id, subscribed := range form.Subscriptions {
+		typeID, err := strconv.ParseInt(id, 10, 64)
+		if err != nil {
+			return web.Invalid("subscriptions", "Choose from the email types listed.")
 		}
-		if err := actions.SetPreferences(r, reader.Contact.ID, choices); err != nil {
-			return web.Fail(err)
-		}
+		choices[typeID] = subscribed
+	}
+	if err := actions.SetPreferences(r, reader, choices); err != nil {
+		return web.Fail(err)
 	}
 
 	return web.Back()

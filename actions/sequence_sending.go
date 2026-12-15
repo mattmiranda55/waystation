@@ -229,6 +229,7 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, step *mod
 			ContactID:         contact.ID,
 			UserID:            &owner.ID,
 			Token:             messageToken,
+			RecipientEmail:    &to.Address,
 			GraphMessageID:    sent.ID,
 			ConversationID:    sent.ConversationID,
 			InternetMessageID: sent.InternetMessageID,

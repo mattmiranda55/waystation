@@ -32,21 +32,31 @@ type Reader struct {
 	Recipient *models.CampaignRecipient
 }
 
+func preferenceContact(contact *models.Contact, email string) *models.Contact {
+	if contact == nil || contact.NormalizedEmail != models.NormalizeEmail(email) {
+		return nil
+	}
+	return contact
+}
+
 func ReaderByToken(ctx context.Context, token string) (Reader, error) {
 	recipient, err := RecipientByToken(ctx, token)
 	if err == nil {
-		return Reader{Token: token, Email: recipient.Email, Contact: recipient.Contact, Recipient: &recipient}, nil
+		contact := preferenceContact(recipient.Contact, recipient.Email)
+		return Reader{Token: token, Email: recipient.Email, Contact: contact, Recipient: &recipient}, nil
 	}
 	if !db.IsNotFound(err) {
 		return Reader{}, err
 	}
 
-	message, err := model.Query[models.SequenceMessage]().With("contact").WhereEq("token", token).First(ctx)
+	message, err := model.Query[models.SequenceMessage]().With("contact").
+		WhereEq("token", token).WhereNotNull("recipient_email").First(ctx)
 	if err != nil {
 		return Reader{}, err
 	}
 
-	return Reader{Token: token, Email: message.Contact.Email, Contact: message.Contact}, nil
+	email := *message.RecipientEmail
+	return Reader{Token: token, Email: email, Contact: preferenceContact(message.Contact, email)}, nil
 }
 
 var machineAgents = regexp.MustCompile(`(?i)bot|crawler|spider|barracuda|mimecast|proofpoint|symantec|forcepoint|python|curl|wget`)
@@ -132,8 +142,14 @@ func RecordClick(ctx context.Context, recipient *models.CampaignRecipient, posit
 func OptOutOfCampaignType(ctx context.Context, recipient *models.CampaignRecipient) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if recipient.ContactID != nil && recipient.Campaign.SubscriptionTypeID != nil {
-			if err := SetSubscription(ctx, *recipient.ContactID, *recipient.Campaign.SubscriptionTypeID, false, "Unsubscribe link"); err != nil {
+			contact, err := model.Query[models.Contact]().LockForUpdate().Find(ctx, *recipient.ContactID)
+			if err != nil {
 				return err
+			}
+			if preferenceContact(&contact, recipient.Email) != nil {
+				if err := SetSubscription(ctx, contact.ID, *recipient.Campaign.SubscriptionTypeID, false, "Unsubscribe link"); err != nil {
+					return err
+				}
 			}
 		}
 		if recipient.UnsubscribedAt != nil {
@@ -145,10 +161,17 @@ func OptOutOfCampaignType(ctx context.Context, recipient *models.CampaignRecipie
 }
 
 // SetPreferences saves the contact's choice for each subscription type they can see.
-func SetPreferences(ctx context.Context, contactID int64, choices map[int64]bool) error {
+func SetPreferences(ctx context.Context, reader Reader, choices map[int64]bool) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
+		contact, err := model.Query[models.Contact]().LockForUpdate().Find(ctx, reader.Contact.ID)
+		if err != nil {
+			return err
+		}
+		if preferenceContact(&contact, reader.Email) == nil {
+			return Invalid("subscriptions", "The contact’s email address changed. Reload this page.")
+		}
 		for typeID, subscribed := range choices {
-			if err := SetSubscription(ctx, contactID, typeID, subscribed, preferenceCenter); err != nil {
+			if err := SetSubscription(ctx, contact.ID, typeID, subscribed, preferenceCenter); err != nil {
 				return err
 			}
 		}

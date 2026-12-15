@@ -125,6 +125,7 @@ type SequenceMessage struct {
 	ContactID         int64      `json:"contact_id"`
 	UserID            *int64     `json:"user_id"`
 	Token             string     `json:"-"`
+	RecipientEmail    *string    `json:"-"`
 	GraphMessageID    string     `json:"-"`
 	ConversationID    string     `json:"-"`
 	InternetMessageID string     `json:"-"`
