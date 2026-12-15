@@ -46,6 +46,18 @@ How to run Waystation on your machine and check your changes. For code conventio
 
 If you have the Laravel CLI installed, `laravel <command>` works in place of `go run . <command>`.
 
+## Background work and recovery
+
+`npm run dev` starts the queue worker. Run `go run . schedule:work` in another terminal for scheduled campaigns and recovery. On a server, keep a queue worker running and invoke the binary with `schedule:run` every minute.
+
+The scheduler checks for interrupted work every five minutes.
+
+- **Imports.** After 15 minutes without progress, Settings > Imports shows Waiting for recovery. The worker resumes from the last saved step. Leave the import in place while recovery runs.
+- **Campaigns.** A dispatch error marks remaining queued recipients as stalled. The scheduler requeues those recipients on its next pass. It also picks up queued recipients that have waited 15 minutes without starting.
+- **Uncertain sends.** A provider error with no definite outcome, or an attempted send still pending after 15 minutes, goes to Needs review. Open the campaign report and check the provider’s activity. A marketing manager can choose Close without resending. This records an unknown outcome and lets the campaign finish once all other recipients are settled. A later delivery event can still update the report.
+
+If progress stops, check the scheduler and queue worker logs before starting another import or duplicating a campaign.
+
 ## Local emulators
 
 Three emulators stand in for the outside services, so integrations can run without real accounts:

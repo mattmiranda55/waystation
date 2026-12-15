@@ -24,6 +24,7 @@ The [implementation roadmap](roadmap.md) groups work into beta builds. The v0.x 
 - **HubSpot:** contacts, companies, custom properties, notes, owners (matched to users by email) and static lists. Contacts without an email are skipped and listed in the import report.
 - **Sendy:** lists, subscribers and templates. Each Sendy list becomes a static list, and Sendy unsubscribes, bounces and complaints go to the suppression list.
 - The person who started an import gets an email with the counts and a link to the report when it finishes.
+- Stalled imports resume from the last saved step. Importing a contact leaves their subscription choices unchanged.
 
 ### Lists and segments
 
@@ -43,11 +44,13 @@ The [implementation roadmap](roadmap.md) groups work into beta builds. The v0.x 
 - Unsubscribe link and the one-click List-Unsubscribe header that Gmail and Yahoo require
 - Bounce and complaint handling through SES and SNS, with automatic suppression
 - Open and click tracking, on by default and optional per campaign. Likely machine opens are flagged.
-- A report for each campaign
+- Campaign reports show skipped recipients and their reasons. The scheduler retries unstarted work. Uncertain deliveries wait for review without an automatic resend.
 
 ### Subscription preferences
 
 - Admin-defined subscription types, such as Newsletter or Product updates
+- Campaigns require an explicit opt-in for each email type by default. Admins can allow contacts with no recorded choice in Settings > General. Opt-outs and suppressions still apply.
+- Signup forms record consent only for checked boxes. Saving preferences changes only the types the reader edited.
 - A preference center where a contact can opt out of single types or unsubscribe from all
 - Unsubscribing from all adds the contact to the suppression list
 

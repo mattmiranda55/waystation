@@ -4,13 +4,15 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 
 ## Unreleased
 
-### Upgrade notes
+### Development setup
 
-- Before upgrading, cancel scheduled campaigns created without a saved copy of the email. Send a new test and schedule them again after upgrading. The worker refuses to send a scheduled campaign without saved content. Existing drafts without a saved test copy also need a new test.
-- Restart the scheduler and queue workers with the new application build. Previously recorded open and click counts are unchanged.
+- Run the pending migrations and restart the queue worker and [scheduler](development.md#background-work-and-recovery). Campaigns need a saved test copy before scheduling. Cancel and retest any development schedules that lack one.
+- Sequence messages now store the recipient email. Older development messages without a recorded address cannot open the preference center.
 
 ### Fixed
 
+- Campaign and sequence preference links stay tied to the original email address. Changing a contact’s address prevents older links from editing their current subscriptions.
+- General settings keep edits made while a save is in progress.
 - Campaign workers recheck the recipient address, suppression and subscription before delivery. A late exclusion appears as skipped in the recipient report.
 - Scheduling uses the tested email. Changes to the email require a fresh test. Subsequent edits to a shared template leave scheduled mail alone.
 - Concurrent tracking requests use the latest recipient activity when counting unique opens and clicks.
@@ -61,7 +63,8 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Admins, managers and a list's owner can change a list. Members only change the lists they own.
 - Email templates save for real, with HTML and plain-text parts, merge fields for contact, company and custom fields, a preview filled from a real contact, duplicating, and test sends. A merge field that doesn't exist is rejected when you save.
 - Suppressions are real. Add addresses by hand, filter by reason, source and date, and see each address's history. Managers and admins can remove addresses with a note.
-- Admins can add and rename subscription types. Contacts are subscribed to every type until they opt out, and contact pages show their choices and any suppression.
+- Admins can add and rename subscription types. Campaigns require opt-in by default. Settings > General controls whether contacts with no recorded choice are eligible. Contact pages distinguish unanswered choices from opt-outs.
+- The scheduler resumes stalled imports and requeues unstarted campaign emails. Campaign reports flag uncertain sends for review and exclude them from the sent count.
 - Lists and segment previews count members whose address is suppressed.
 - Admins can add sending domains for campaigns. Waystation registers each domain with Amazon SES, shows the DKIM, MAIL FROM, SPF and DMARC records to add, and rechecks them every hour or on request.
 - Campaigns save as drafts with a sender, audience, subscription type and template, send tests, and send now or at a scheduled time in the install's timezone. Sending skips suppressed contacts and those who opted out of the subscription type, stays under the SES account's send rate across all workers, and adds open and click tracking and one-click unsubscribe headers.
@@ -96,7 +99,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Inbound leads from API sources. Each source posts to `/api/v1/leads` with its own key, which shows once when it's added or rotated. A lead creates or updates the contact by normalized email and keeps every field it sent.
 - Lead routing: rules tried in order, each matching on the source, contact fields, job title or email domain, and assigning a fixed user or round robin through a manager's team. Leads no rule matches go to the fallback owner. Contacts with an active owner keep them.
 - The lead inbox runs on real data: new, qualified and rejected tabs, search, source and owner filters, qualify, reject with a reason, move back to new, reassign, and CSV export. People change only leads whose contact they can edit.
-- Signup forms run on real data. Admins, managers and marketing users build a form from contact and custom fields, choose the lifecycle stage for new contacts, a static list to add them to, and which subscription types to opt them in to. Forms can be paused.
+- Signup forms support contact and custom fields, a lifecycle stage for new contacts and a static list. Checked boxes record opt-ins. Unchecked boxes preserve prior choices. Forms can be paused.
 - Each form has a hosted page at `/f/{id}` and embeds on other sites with a script tag, which sizes the iframe to the form, or a plain iframe. Allowed domains are enforced with CSP `frame-ancestors`.
 - Form submissions go to the lead inbox and are routed like API leads. Each form's page lists its submissions with the page they came from, and exports them as CSV with a column for each field.
 - Slack connects through a Slack app the admin creates from a manifest on the Slack settings tab. The bot token and signing secret go in `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET`.

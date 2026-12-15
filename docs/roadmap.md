@@ -10,14 +10,21 @@ Keep the existing Go binary and Vue interface. An installation can use the CRM b
 
 ## Beta 1. Trustworthy email and drafts
 
-**In progress.** The [unreleased changes](changelog.md#unreleased) cover delivery checks, frozen email content, tracking concurrency and editor fixes. The subscription policy and recovery of interrupted work remain open. Release evaluation is still pending.
+**Release evaluation pending.** The [unreleased changes](changelog.md#unreleased) include opt-in rules and [recovery for interrupted work](development.md#background-work-and-recovery). Before tagging a beta, exercise the scenarios below with a queue worker and scheduler running.
 
 1. Establish one subscription policy for forms, imports, preference links and marketing sends. Represent unspecified separately from consent. Recheck eligibility at delivery and show why recipients were skipped.
 2. Separate campaign audience selection from message delivery. Freeze reviewed content when scheduling, invalidate stale test sends and let cancellation return a campaign to draft. Refresh segment membership at send time.
 3. Make deferred work recoverable. Distinguish a failed dispatch from a failed delivery. Surface stalled campaigns and imports. Preserve uncertain send outcomes for review. Count first engagement events atomically.
 4. Align editor behavior. Only mark the submitted revision saved. Keep edits made during a save, warn before leaving and show failed inline edits. Separate draft fields from scheduling choices.
 
-**Ready when** a late opt-out prevents delivery, a shared template edit cannot alter a scheduled email and an interrupted dispatch leaves visible, recoverable work. The editor must accurately show what was saved.
+**Beta 1 release checks**
+
+- Import a contact with no recorded choice. Confirm the default campaign audience excludes them. Opt in, queue a send and opt out before delivery. Check the skip reason.
+- Edit a shared template after scheduling. Confirm the scheduled email keeps the tested content and uses current segment membership.
+- Interrupt an import between steps. Confirm it resumes at its saved position. Interrupt a campaign dispatch and confirm only unstarted mail returns to the queue.
+- Interrupt a worker during delivery. Confirm the recipient appears under Needs review and closing the review leaves the outcome unknown. Check that a later delivery event updates the report.
+- Change a contact’s email address. Check that an earlier preference link cannot change the new address’s subscriptions.
+- Edit a draft during a save. Confirm the later edits stay unsaved or the editor blocks input until the save completes.
 
 ## Beta 2. A working marketing series
 
@@ -59,7 +66,6 @@ Review fresh installs and upgrades across the supported databases. Include inter
 
 | Decision | Recommended starting point | Why it matters |
 | --- | --- | --- |
-| Unspecified subscriptions | Require explicit opt-in on new installs. Preserve existing choices and review the policy during upgrades. | Avoid silently treating an unanswered checkbox as consent. |
 | Entry on imports or publication | Future events only, with an explicit enrollment preview for imports and existing members. | A list import could otherwise launch a large send. |
 | Repeat entry | Once per contact unless enabled. Never overlap runs of the same automation. | Moving in and out of a segment can repeat emails. |
 | Pause behavior | Freeze remaining waits and ignore new entries until resumed. | Avoid accumulating a burst of delayed sends. |
