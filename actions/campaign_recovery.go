@@ -22,14 +22,26 @@ func dispatchRecipients(ctx context.Context, campaignID int64) error {
 		ids, err := db.Table("campaign_recipients").WhereEq("campaign_id", campaignID).
 			WhereEq("status", models.RecipientQueued).Where("id", ">", lastID).
 			OrderBy("id").Limit(batchSize).Pluck[int64](ctx, "id")
-		if err != nil || len(ids) == 0 {
-			return err
+		if err == nil && len(ids) == 0 {
+			return nil
 		}
-		if _, err := queue.Dispatch(ctx, SendCampaignBatch{CampaignID: campaignID, RecipientIDs: ids}); err != nil {
-			return err
+		if err == nil {
+			_, err = queue.Dispatch(ctx, SendCampaignBatch{CampaignID: campaignID, RecipientIDs: ids})
+		}
+		if err != nil {
+			remaining := db.Table("campaign_recipients").WhereEq("campaign_id", campaignID).
+				WhereEq("status", models.RecipientQueued).Where("id", ">", lastID)
+			return recordDispatchFailure(ctx, remaining, err)
 		}
 		lastID = ids[len(ids)-1]
 	}
+}
+
+func recordDispatchFailure(ctx context.Context, pending *db.Query, cause error) error {
+	_, err := pending.Update(ctx, db.Values{
+		"work_at": nil, "detail": "Queue dispatch stopped. The scheduler will retry.",
+	})
+	return errors.Join(cause, err)
 }
 
 func RecoverCampaigns(ctx context.Context) error {
@@ -80,7 +92,9 @@ func recoverCampaign(ctx context.Context, id int64) error {
 		}
 		if claimed > 0 {
 			if _, err := queue.Dispatch(ctx, SendCampaignBatch{CampaignID: id, RecipientIDs: ids}); err != nil {
-				return err
+				pending := db.Table("campaign_recipients").WhereEq("campaign_id", id).
+					WhereEq("status", models.RecipientQueued).WhereIn("id", ids)
+				return recordDispatchFailure(ctx, pending, err)
 			}
 		}
 	}
