@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import SettingsLayout from '@/components/SettingsLayout.vue';
 import SettingsSection from '@/components/SettingsSection.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import UnsavedChanges from '@/components/UnsavedChanges.vue';
 
 const props = defineProps<{
     settings: {
@@ -36,7 +37,8 @@ function discard() {
 }
 
 function save() {
-    router.patch('/settings', form.value, {
+    const submitted = { ...form.value, free_mail_domains: [...form.value.free_mail_domains] };
+    router.patch('/settings', submitted, {
         preserveScroll: true,
         preserveState: true,
         onStart: () => (saving.value = true),
@@ -44,7 +46,9 @@ function save() {
         onSuccess: () => {
             errors.value = {};
             saved.value = { ...props.settings };
-            form.value = { ...props.settings };
+            if (JSON.stringify(form.value) === JSON.stringify(submitted)) {
+                form.value = { ...props.settings };
+            }
         },
         onError: (problems) => (errors.value = problems),
     });
@@ -72,28 +76,11 @@ function applyDomains() {
         .filter(Boolean);
     domainsOpen.value = false;
 }
-
-function warnBeforeUnload(event: BeforeUnloadEvent) {
-    if (dirty.value) {
-        event.preventDefault();
-    }
-}
-
-const removeRouterGuard = router.on('before', (event) => {
-    if (event.detail.visit.method === 'get' && dirty.value) {
-        return window.confirm('You have unsaved changes. Leave without saving?');
-    }
-});
-
-onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload));
-onBeforeUnmount(() => {
-    window.removeEventListener('beforeunload', warnBeforeUnload);
-    removeRouterGuard();
-});
 </script>
 
 <template>
     <Head title="General settings" />
+    <UnsavedChanges :dirty="dirty" />
 
     <SettingsLayout>
         <UForm :state="form" @submit="save">

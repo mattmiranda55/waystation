@@ -25,6 +25,7 @@ const savedChoices = ref({ ...initial });
 const unsubscribedAll = ref(props.unsubscribedFromAll);
 const confirmOpen = ref(false);
 const saved = ref(false);
+const saveError = ref('');
 
 const dirty = computed(() =>
     props.subscriptionTypes.some((type) => choices.value[type.id] !== savedChoices.value[type.id]),
@@ -32,6 +33,7 @@ const dirty = computed(() =>
 
 // The preview has no token, so its changes stay on the page.
 function save() {
+    saveError.value = '';
     const submitted = { ...choices.value };
     const changes = Object.entries(submitted).filter(([id, value]) => value !== savedChoices.value[Number(id)]);
     const done = () => {
@@ -46,7 +48,11 @@ function save() {
     router.patch(
         `/preferences/${props.token}`,
         { subscriptions: Object.fromEntries(changes) },
-        { preserveScroll: true, onSuccess: done },
+        {
+            preserveScroll: true,
+            onSuccess: done,
+            onError: (errors) => (saveError.value = errors.subscriptions),
+        },
     );
 }
 
@@ -102,6 +108,7 @@ function resubscribe() {
                         { label: 'Subscribe again', color: 'neutral', variant: 'outline', onClick: resubscribe },
                     ]"
                 />
+                <UAlert v-else-if="saveError" class="mt-6" color="error" variant="subtle" :title="saveError" />
                 <UAlert
                     v-else-if="saved && !dirty"
                     class="mt-6"
@@ -114,7 +121,11 @@ function resubscribe() {
             </div>
 
             <template v-if="!unsubscribedAll">
-                <form class="mt-6 rounded-lg border border-default bg-default" @submit.prevent="save">
+                <form
+                    v-if="subscriptionTypes.length"
+                    class="mt-6 rounded-lg border border-default bg-default"
+                    @submit.prevent="save"
+                >
                     <fieldset>
                         <legend class="sr-only">Email types</legend>
                         <ul class="divide-y divide-default">

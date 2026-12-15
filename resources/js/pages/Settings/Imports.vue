@@ -275,7 +275,11 @@ function startCsv() {
 
     <SettingsLayout>
         <div>
-            <SettingsSection title="History" stacked>
+            <SettingsSection
+                title="History"
+                description="Importing contacts leaves their email preferences unchanged. Review the opt-in setting in General before sending a campaign."
+                stacked
+            >
                 <template #actions>
                     <UButton label="Start an import" icon="i-lucide-upload" @click="openImport" />
                 </template>
