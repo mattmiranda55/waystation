@@ -10,14 +10,14 @@
         { "id": 16, "metric": "contacts_total", "visualization": "area", "size": "wide" },
         { "id": 17, "metric": "lifecycle_funnel", "visualization": "bar", "size": "wide" },
         { "id": 18, "metric": "list_sizes", "visualization": "table", "size": "wide" },
-        { "id": 19, "metric": "campaign_performance", "visualization": "table", "size": "wide" }
+        { "id": 19, "metric": "broadcast_performance", "visualization": "table", "size": "wide" }
     ],
     "metrics": [
         {
             "key": "email_sent",
             "label": "Emails sent",
             "area": "Email",
-            "summary": "Campaign emails sent per week across all campaigns.",
+            "summary": "Broadcast emails sent per week across all broadcasts.",
             "stat": { "value": 43837, "previous": 38120, "format": "number" },
             "chart": null,
             "table": null
@@ -26,7 +26,7 @@
             "key": "email_open_rate",
             "label": "Open rate",
             "area": "Email",
-            "summary": "Unique opens as a share of delivered campaign emails, likely machine opens excluded.",
+            "summary": "Unique opens as a share of delivered broadcast emails, likely machine opens excluded.",
             "stat": { "value": 0.288, "previous": 0.274, "format": "percent" },
             "chart": null,
             "table": null
@@ -35,7 +35,7 @@
             "key": "email_engagement",
             "label": "Sends, opens and clicks",
             "area": "Email",
-            "summary": "Weekly emails sent, unique opens and unique clicks across all campaigns, likely machine opens excluded.",
+            "summary": "Weekly emails sent, unique opens and unique clicks across all broadcasts, likely machine opens excluded.",
             "stat": null,
             "chart": {
                 "index": "label",
@@ -56,15 +56,15 @@
             "table": null
         },
         {
-            "key": "campaign_performance",
-            "label": "Campaigns",
+            "key": "broadcast_performance",
+            "label": "Broadcasts",
             "area": "Email",
-            "summary": "Campaigns sent in this period with open and click rates.",
+            "summary": "Broadcasts sent in this period with open and click rates.",
             "stat": null,
             "chart": null,
             "table": {
                 "columns": [
-                    { "key": "name", "label": "Campaign", "format": "text" },
+                    { "key": "name", "label": "Broadcast", "format": "text" },
                     { "key": "sent", "label": "Sent", "format": "number" },
                     { "key": "open_rate", "label": "Open rate", "format": "percent" },
                     { "key": "click_rate", "label": "Click rate", "format": "percent" },

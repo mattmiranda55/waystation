@@ -10,11 +10,11 @@ import (
 	"app/tests"
 )
 
-func TestTheDevSeederAddsASentCampaignWithActivity(t *testing.T) {
+func TestTheDevSeederAddsASentBroadcastWithActivity(t *testing.T) {
 	client := tests.New(t)
 	client.Seed("database")
 
-	campaign, err := model.Query[models.Campaign]().WhereEq("name", "November newsletter").First(client.Context())
+	broadcast, err := model.Query[models.Broadcast]().WhereEq("name", "November newsletter").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,9 +23,9 @@ func TestTheDevSeederAddsASentCampaignWithActivity(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	client.ActingAs(&user).Get("/campaigns/"+itoa(campaign.ID)).
-		AssertInertia("Campaigns/Show").
-		AssertProp("campaign.status", "sent").
+	client.ActingAs(&user).Get("/broadcasts/"+itoa(broadcast.ID)).
+		AssertInertia("Broadcasts/Show").
+		AssertProp("broadcast.status", "sent").
 		AssertInertiaMatches(func(props *webtest.JSON) {
 			props.Where[float64]("stats.unique_opens", func(opens float64) bool { return opens > 0 }).
 				Where[float64]("stats.unique_clicks", func(clicks float64) bool { return clicks > 0 }).

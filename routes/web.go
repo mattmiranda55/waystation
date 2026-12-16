@@ -20,11 +20,11 @@ import (
 
 	"app/handlers/account"
 	"app/handlers/accountpasswords"
+	"app/handlers/broadcastduplicates"
+	"app/handlers/broadcasts"
+	"app/handlers/broadcastschedules"
+	"app/handlers/broadcasttests"
 	"app/handlers/businesshours"
-	"app/handlers/campaignduplicates"
-	"app/handlers/campaigns"
-	"app/handlers/campaignschedules"
-	"app/handlers/campaigntests"
 	"app/handlers/clicks"
 	"app/handlers/companies"
 	"app/handlers/contactnotes"
@@ -187,8 +187,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/lists/{list}/export", listexports.Show).Name("lists.export")
 		route.Resource("lists", routing.Resource{Index: lists.Index, Show: lists.Show})
-		route.Get("/campaigns/{campaign}/export", recipientexports.Show).Name("campaigns.export")
-		route.Resource("campaigns", routing.Resource{Index: campaigns.Index, Show: campaigns.Show})
+		route.Get("/broadcasts/{broadcast}/export", recipientexports.Show).Name("broadcasts.export")
+		route.Resource("broadcasts", routing.Resource{Index: broadcasts.Index, Show: broadcasts.Show})
 		route.Resource("templates", routing.Resource{Index: templates.Index})
 		route.Get("/preferences/preview", preferences.Preview)
 		route.Get("/suppressions/export", suppressionexports.Show).Name("suppressions.export")
@@ -213,11 +213,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 			})
 			route.Singleton("segment-preview", routing.Singleton{Store: segmentpreviews.Store})
 
-			route.Resource("campaigns", routing.Resource{Store: campaigns.Store, Edit: campaigns.Edit, Update: campaigns.Update})
-			route.Prefix("/campaigns/{campaign}").Name("campaigns.").Group(func(route *routing.Router) {
-				route.Singleton("test", routing.Singleton{Store: campaigntests.Store})
-				route.Singleton("schedule", routing.Singleton{Store: campaignschedules.Store, Destroy: campaignschedules.Destroy})
-				route.Singleton("duplicate", routing.Singleton{Store: campaignduplicates.Store})
+			route.Resource("broadcasts", routing.Resource{Store: broadcasts.Store, Edit: broadcasts.Edit, Update: broadcasts.Update})
+			route.Prefix("/broadcasts/{broadcast}").Name("broadcasts.").Group(func(route *routing.Router) {
+				route.Singleton("test", routing.Singleton{Store: broadcasttests.Store})
+				route.Singleton("schedule", routing.Singleton{Store: broadcastschedules.Store, Destroy: broadcastschedules.Destroy})
+				route.Singleton("duplicate", routing.Singleton{Store: broadcastduplicates.Store})
 				route.Post("/recipients/{recipient}/review", deliveryreviews.Store).Name("recipients.review")
 			})
 

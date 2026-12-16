@@ -1,4 +1,4 @@
-package campaigns
+package broadcasts
 
 import (
 	"cmp"
@@ -32,8 +32,8 @@ type stats struct {
 	Complaints       int `json:"complaints"`
 }
 
-func campaignStats(ctx context.Context, campaign *models.Campaign) (stats, error) {
-	recipients := func() *db.Query { return db.Table("campaign_recipients").WhereEq("campaign_id", campaign.ID) }
+func broadcastStats(ctx context.Context, broadcast *models.Broadcast) (stats, error) {
+	recipients := func() *db.Query { return db.Table("broadcast_recipients").WhereEq("broadcast_id", broadcast.ID) }
 	counts := []struct {
 		into  *int
 		query *db.Query
@@ -61,7 +61,7 @@ func campaignStats(ctx context.Context, campaign *models.Campaign) (stats, error
 		}
 		*count.into = n
 	}
-	result.Skipped = campaign.SkippedCount
+	result.Skipped = broadcast.SkippedCount
 
 	return result, nil
 }
@@ -74,7 +74,7 @@ type point struct {
 }
 
 // timeline counts opens and clicks per hour in the install's timezone, or per day once activity runs past two days.
-func timeline(ctx context.Context, campaignID int64, timezone string) ([]point, error) {
+func timeline(ctx context.Context, broadcastID int64, timezone string) ([]point, error) {
 	loc, err := time.LoadLocation(timezone)
 	if err != nil {
 		return nil, err
@@ -86,7 +86,7 @@ func timeline(ctx context.Context, campaignID int64, timezone string) ([]point, 
 		At      time.Time `db:"at"`
 	}
 	events := []event{}
-	query := db.Table("campaign_events").Select("id", "type", "machine", "at").WhereEq("campaign_id", campaignID)
+	query := db.Table("broadcast_events").Select("id", "type", "machine", "at").WhereEq("broadcast_id", broadcastID)
 	for chunk, err := range query.ChunkByID[event](ctx, 1000, "id") {
 		if err != nil {
 			return nil, err
@@ -165,9 +165,9 @@ type link struct {
 	UniqueClicks int    `json:"unique_clicks"`
 }
 
-func topLinks(ctx context.Context, campaignID int64) ([]link, error) {
+func topLinks(ctx context.Context, broadcastID int64) ([]link, error) {
 	clicks := func() *db.Query {
-		return db.Table("campaign_events").WhereEq("campaign_id", campaignID).WhereEq("type", "click")
+		return db.Table("broadcast_events").WhereEq("broadcast_id", broadcastID).WhereEq("type", "click")
 	}
 	urls, err := clicks().Distinct().Pluck[string](ctx, "url")
 	if err != nil {
@@ -180,7 +180,7 @@ func topLinks(ctx context.Context, campaignID int64) ([]link, error) {
 		if err != nil {
 			return nil, err
 		}
-		unique, err := clicks().WhereEq("url", url).CountDistinct(ctx, "campaign_recipient_id")
+		unique, err := clicks().WhereEq("url", url).CountDistinct(ctx, "broadcast_recipient_id")
 		if err != nil {
 			return nil, err
 		}
@@ -235,8 +235,8 @@ func (f *RecipientFilters) Rules() validation.Rules {
 	)
 }
 
-func activityQuery(ctx context.Context, campaignID int64, activity string) *db.Query {
-	query := db.Table("campaign_recipients").WhereEq("campaign_id", campaignID)
+func activityQuery(ctx context.Context, broadcastID int64, activity string) *db.Query {
+	query := db.Table("broadcast_recipients").WhereEq("broadcast_id", broadcastID)
 	if activity == "stalled" {
 		pending := query.WhereIn("status", []models.RecipientStatus{models.RecipientQueued, models.RecipientSending})
 		return actions.StalledRecipients(pending, date.Now(ctx))
@@ -247,10 +247,10 @@ func activityQuery(ctx context.Context, campaignID int64, activity string) *db.Q
 	return query
 }
 
-func activityCounts(ctx context.Context, campaignID int64) (map[string]int, error) {
+func activityCounts(ctx context.Context, broadcastID int64) (map[string]int, error) {
 	counts := map[string]int{}
 	for _, activity := range activities {
-		n, err := activityQuery(ctx, campaignID, activity).Count(ctx)
+		n, err := activityQuery(ctx, broadcastID, activity).Count(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -271,17 +271,17 @@ type recipientRow struct {
 	Detail      *string    `json:"detail"`
 }
 
-// Recipients is the campaign's recipients that match the activity filter and search.
-func Recipients(ctx context.Context, campaignID int64, filters RecipientFilters) *model.Builder[models.CampaignRecipient] {
-	query := model.Query[models.CampaignRecipient]().With("contact").WhereEq("campaign_id", campaignID)
+// Recipients is the broadcast's recipients that match the activity filter and search.
+func Recipients(ctx context.Context, broadcastID int64, filters RecipientFilters) *model.Builder[models.BroadcastRecipient] {
+	query := model.Query[models.BroadcastRecipient]().With("contact").WhereEq("broadcast_id", broadcastID)
 	if filters.Activity != "" && filters.Activity != "all" {
-		query = query.WhereIn("id", activityQuery(ctx, campaignID, filters.Activity).Select("id"))
+		query = query.WhereIn("id", activityQuery(ctx, broadcastID, filters.Activity).Select("id"))
 	}
 	if search := strings.TrimSpace(filters.Search); search != "" {
 		pattern := "%" + search + "%"
 		named := db.Table("contacts").Select("id").WhereLike("name", pattern, false)
-		query = query.WhereGroup(func(q *model.Builder[models.CampaignRecipient]) *model.Builder[models.CampaignRecipient] {
-			return q.WhereLike("email", pattern, false).OrWhereGroup(func(q *model.Builder[models.CampaignRecipient]) *model.Builder[models.CampaignRecipient] {
+		query = query.WhereGroup(func(q *model.Builder[models.BroadcastRecipient]) *model.Builder[models.BroadcastRecipient] {
+			return q.WhereLike("email", pattern, false).OrWhereGroup(func(q *model.Builder[models.BroadcastRecipient]) *model.Builder[models.BroadcastRecipient] {
 				return q.WhereIn("contact_id", named)
 			})
 		})
@@ -290,8 +290,8 @@ func Recipients(ctx context.Context, campaignID int64, filters RecipientFilters)
 	return query
 }
 
-func recipientQuery(ctx context.Context, campaignID int64, filters RecipientFilters) *model.Builder[models.CampaignRecipient] {
-	query := Recipients(ctx, campaignID, filters)
+func recipientQuery(ctx context.Context, broadcastID int64, filters RecipientFilters) *model.Builder[models.BroadcastRecipient] {
+	query := Recipients(ctx, broadcastID, filters)
 
 	column, descending := strings.TrimPrefix(filters.Sort, "-"), strings.HasPrefix(filters.Sort, "-")
 	if column == "" {
@@ -303,7 +303,7 @@ func recipientQuery(ctx context.Context, campaignID int64, filters RecipientFilt
 }
 
 // RecipientStatus shows a complaint or unsubscribe over the delivery status.
-func RecipientStatus(recipient *models.CampaignRecipient) string {
+func RecipientStatus(recipient *models.BroadcastRecipient) string {
 	switch {
 	case recipient.Status == models.RecipientReview:
 		return string(recipient.Status)
@@ -316,7 +316,7 @@ func RecipientStatus(recipient *models.CampaignRecipient) string {
 	return string(recipient.Status)
 }
 
-func toRecipientRow(recipient models.CampaignRecipient) recipientRow {
+func toRecipientRow(recipient models.BroadcastRecipient) recipientRow {
 	status := RecipientStatus(&recipient)
 
 	var contact *props.Ref

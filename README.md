@@ -2,7 +2,7 @@
 
 <h1 align="center">Waystation</h1>
 
-<p align="center">An open-source CRM you host yourself, with contacts, sales sequences and email campaigns in one app. No per-contact pricing.</p>
+<p align="center">An open-source CRM you host yourself, with contacts, sales sequences and marketing email in one app. No per-contact pricing.</p>
 
 > **In development.** No release is available yet. See the [development setup](docs/development.md) to run from source or the [beta roadmap](docs/roadmap.md) to follow progress.
 
@@ -12,7 +12,7 @@
 
 Hosted CRMs charge by contact tier, so the bill grows with your list even when sending is cheap. Teams often add a separate tool like Sendy on Amazon SES for campaigns, which splits contacts across two systems.
 
-Waystation keeps contacts, campaigns and sequences together on your own infrastructure. You control the data, send through your own SES account, and there's no limit on contacts, lists or send size.
+Waystation keeps contacts, marketing email and sequences together on your own infrastructure. You control the data, send through your own SES account, and there's no limit on contacts, lists or send size.
 
 ## Features
 
@@ -38,7 +38,7 @@ The dashboard, analytics and branding images are design previews.
     <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lava.mattmiranda.dev/waystation/company-dark.png"><img src="https://lava.mattmiranda.dev/waystation/company-light.png" alt="Company page with org chart"></picture><p align="center">Company page with org chart</p></td>
   </tr>
   <tr>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lava.mattmiranda.dev/waystation/campaign-report-dark.png"><img src="https://lava.mattmiranda.dev/waystation/campaign-report-light.png" alt="Campaign report"></picture><p align="center">Campaign report</p></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lava.mattmiranda.dev/waystation/campaign-report-dark.png"><img src="https://lava.mattmiranda.dev/waystation/campaign-report-light.png" alt="Broadcast report"></picture><p align="center">Broadcast report</p></td>
     <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lava.mattmiranda.dev/waystation/sequence-builder-dark.png"><img src="https://lava.mattmiranda.dev/waystation/sequence-builder-light.png" alt="Sequence builder"></picture><p align="center">Sequence builder</p></td>
   </tr>
   <tr>

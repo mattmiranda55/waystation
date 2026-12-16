@@ -134,7 +134,7 @@ function applyDomains() {
                 <USwitch
                     v-model="form.require_opt_in"
                     label="Require opt-in for each email type"
-                    description="When off, contacts who haven’t chosen a preference can receive campaigns."
+                    description="When off, contacts who haven’t chosen a preference can receive broadcasts."
                 />
             </SettingsSection>
 

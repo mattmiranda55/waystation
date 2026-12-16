@@ -96,8 +96,8 @@ func SlackEventMessage(ctx context.Context, event string, subjectID int64, text 
 		card, err = leadCard(ctx, settings, event, subjectID)
 	case models.SlackReplyReceived:
 		card, err = replyCard(ctx, settings, subjectID, text)
-	case models.SlackCampaignSent:
-		card, err = campaignCard(ctx, subjectID)
+	case models.SlackBroadcastSent:
+		card, err = broadcastCard(ctx, subjectID)
 	case models.SlackSuppressionAdded:
 		card, err = suppressionCard(ctx, subjectID)
 	case models.SlackTaskOverdue:
@@ -286,28 +286,28 @@ func enrollMenu(ctx context.Context, contactID int64) ([]slack.Element, error) {
 	return []slack.Element{slack.Select{Placeholder: "Enroll in sequence…", Options: options}}, nil
 }
 
-func campaignCard(ctx context.Context, campaignID int64) (slackCard, error) {
-	campaign, err := model.Query[models.Campaign]().With("list", "sent_by").Find(ctx, campaignID)
+func broadcastCard(ctx context.Context, broadcastID int64) (slackCard, error) {
+	broadcast, err := model.Query[models.Broadcast]().With("list", "sent_by").Find(ctx, broadcastID)
 	if err != nil {
 		return slackCard{}, err
 	}
 	audience, sender := "None", "None"
-	if campaign.List != nil {
-		audience = campaign.List.Name
+	if broadcast.List != nil {
+		audience = broadcast.List.Name
 	}
-	if campaign.SentBy != nil {
-		sender = campaign.SentBy.Name
+	if broadcast.SentBy != nil {
+		sender = broadcast.SentBy.Name
 	}
 
 	return slackCard{
-		title: slack.Markdownf("%s was sent", campaign.Name),
+		title: slack.Markdownf("%s was sent", broadcast.Name),
 		fields: []slack.Field{
 			field("Sent to", slack.Escape(audience)),
-			field("Recipients", slack.Escape(thousands(campaign.RecipientsCount))),
-			field("Skipped", slack.Escape(thousands(campaign.SkippedCount))),
+			field("Recipients", slack.Escape(thousands(broadcast.RecipientsCount))),
+			field("Skipped", slack.Escape(thousands(broadcast.SkippedCount))),
 			field("Sent by", slack.Escape(sender)),
 		},
-		buttons: []slack.Element{openButton(ctx, "View report", fmt.Sprintf("/campaigns/%d", campaign.ID))},
+		buttons: []slack.Element{openButton(ctx, "View report", fmt.Sprintf("/broadcasts/%d", broadcast.ID))},
 	}, nil
 }
 

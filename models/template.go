@@ -12,7 +12,7 @@ type Template struct {
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 
-	UpdatedBy      *User      `json:"updated_by,omitzero" model:"belongs_to"`
-	Campaigns      []Campaign `json:"-" model:"has_many"`
-	CampaignsCount *int       `json:"-" model:"count"`
+	UpdatedBy       *User       `json:"updated_by,omitzero" model:"belongs_to"`
+	Broadcasts      []Broadcast `json:"-" model:"has_many"`
+	BroadcastsCount *int        `json:"-" model:"count"`
 }

@@ -33,9 +33,9 @@ See the new import guide: https://northwind.example/docs/imports
 Email preferences: {{preferences_url}}
 Unsubscribe: {{unsubscribe_url}}`
 
-// campaigns adds a verified sending domain, a template and a newsletter sent five days ago with opens, clicks and bounces.
+// broadcasts adds a verified sending domain, a template and a newsletter sent five days ago with opens, clicks and bounces.
 // Recipients are written directly, so seeding never queues real email.
-func campaigns(ctx context.Context, users []models.User) error {
+func broadcasts(ctx context.Context, users []models.User) error {
 	random := rand.New(rand.NewPCG(3, 4))
 	now := date.Now(ctx)
 
@@ -66,8 +66,8 @@ func campaigns(ctx context.Context, users []models.User) error {
 
 	started := now.Add(-5 * 24 * time.Hour).Truncate(time.Hour)
 	finished := started.Add(42 * time.Minute)
-	campaign := models.Campaign{
-		Name: "November newsletter", Status: models.CampaignSent,
+	broadcast := models.Broadcast{
+		Name: "November newsletter", Status: models.BroadcastSent,
 		FromName: "Northwind Traders", FromLocal: "news", FromDomain: domain.Domain,
 		Subject: template.Subject, Preheader: "Faster imports and a new suppression list",
 		ListID: &list.ID, SubscriptionTypeID: &newsletter.ID, TemplateID: &template.ID,
@@ -75,7 +75,7 @@ func campaigns(ctx context.Context, users []models.User) error {
 		ScheduledAt: &started, StartedAt: &started, FinishedAt: &finished, LastTestSentAt: &started,
 		SentByID: &users[0].ID, UpdatedByID: &users[0].ID,
 	}
-	if err := model.Create(ctx, &campaign); err != nil {
+	if err := model.Create(ctx, &broadcast); err != nil {
 		return err
 	}
 
@@ -95,8 +95,8 @@ func campaigns(ctx context.Context, users []models.User) error {
 	for _, c := range audience {
 		token := make([]byte, 16)
 		crand.Read(token)
-		if err := db.Table("campaign_recipients").Insert(ctx, db.Values{
-			"campaign_id": campaign.ID, "contact_id": c.ID, "email": c.Email, "token": hex.EncodeToString(token),
+		if err := db.Table("broadcast_recipients").Insert(ctx, db.Values{
+			"broadcast_id": broadcast.ID, "contact_id": c.ID, "email": c.Email, "token": hex.EncodeToString(token),
 			"status": string(models.RecipientDelivered), "sent_at": started,
 		}); err != nil {
 			return err
@@ -107,11 +107,11 @@ func campaigns(ctx context.Context, users []models.User) error {
 	if err != nil {
 		return err
 	}
-	if err := model.Update(ctx, &campaign, db.Values{"skipped_count": int64(members) - sent}); err != nil {
+	if err := model.Update(ctx, &broadcast, db.Values{"skipped_count": int64(members) - sent}); err != nil {
 		return err
 	}
 
-	recipients, err := model.Query[models.CampaignRecipient]().WhereEq("campaign_id", campaign.ID).OrderBy("id").Get(ctx)
+	recipients, err := model.Query[models.BroadcastRecipient]().WhereEq("broadcast_id", broadcast.ID).OrderBy("id").Get(ctx)
 	if err != nil {
 		return err
 	}
@@ -136,8 +136,8 @@ func campaigns(ctx context.Context, users []models.User) error {
 			if !machine {
 				openedAt = after(random.ExpFloat64() * 6)
 			}
-			if err := model.Create(ctx, &models.CampaignEvent{
-				CampaignID: campaign.ID, CampaignRecipientID: recipient.ID, Type: "open", Machine: machine, At: openedAt,
+			if err := model.Create(ctx, &models.BroadcastEvent{
+				BroadcastID: broadcast.ID, BroadcastRecipientID: recipient.ID, Type: "open", Machine: machine, At: openedAt,
 			}); err != nil {
 				return err
 			}
@@ -148,8 +148,8 @@ func campaigns(ctx context.Context, users []models.User) error {
 				clicks := 1 + random.IntN(3)
 				for i := range clicks {
 					target := links[random.IntN(len(links))]
-					if err := model.Create(ctx, &models.CampaignEvent{
-						CampaignID: campaign.ID, CampaignRecipientID: recipient.ID, Type: "click", URL: &target,
+					if err := model.Create(ctx, &models.BroadcastEvent{
+						BroadcastID: broadcast.ID, BroadcastRecipientID: recipient.ID, Type: "click", URL: &target,
 						At: openedAt.Add(time.Duration(i+1) * time.Minute),
 					}); err != nil {
 						return err
@@ -170,7 +170,7 @@ func campaigns(ctx context.Context, users []models.User) error {
 		}
 	}
 
-	recipientsOf := func() *db.Query { return db.Table("campaign_recipients").WhereEq("campaign_id", campaign.ID) }
+	recipientsOf := func() *db.Query { return db.Table("broadcast_recipients").WhereEq("broadcast_id", broadcast.ID) }
 	opened, err := recipientsOf().WhereNotNull("opened_at").Count(ctx)
 	if err != nil {
 		return err
@@ -179,7 +179,7 @@ func campaigns(ctx context.Context, users []models.User) error {
 	if err != nil {
 		return err
 	}
-	_, err = db.Table("campaigns").WhereEq("id", campaign.ID).Update(ctx, actions.CampaignTotals(len(recipients), opened, clicked))
+	_, err = db.Table("broadcasts").WhereEq("id", broadcast.ID).Update(ctx, actions.BroadcastTotals(len(recipients), opened, clicked))
 
 	return err
 }

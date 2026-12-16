@@ -20,8 +20,8 @@ import (
 	"app/tests"
 )
 
-// readyCampaign creates a draft that can be scheduled, sent to a list of the given contacts.
-func readyCampaign(t *testing.T, client *laraveltest.Client, contacts []models.Contact) models.Campaign {
+// readyBroadcast creates a draft that can be scheduled, sent to a list of the given contacts.
+func readyBroadcast(t *testing.T, client *laraveltest.Client, contacts []models.Contact) models.Broadcast {
 	user := client.Create(factories.User)
 	ctx := client.Context()
 
@@ -44,39 +44,58 @@ func readyCampaign(t *testing.T, client *laraveltest.Client, contacts []models.C
 		}
 	}
 
-	campaign := models.Campaign{
-		Name: "December news", Status: models.CampaignDraft, FromName: "Northwind", FromLocal: "news",
+	broadcast := models.Broadcast{
+		Name: "December news", Status: models.BroadcastDraft, FromName: "Northwind", FromLocal: "news",
 		FromDomain: "mail.example.com", Subject: "News for {{company.name}}", Preheader: "Three changes",
 		ListID: &list.ID, SubscriptionTypeID: &newsletter.ID, TemplateID: &template.ID,
 		TrackOpens: true, TrackClicks: true, UpdatedByID: &user.ID,
 	}
-	if err := model.Create(ctx, &campaign); err != nil {
+	if err := model.Create(ctx, &broadcast); err != nil {
 		t.Fatal(err)
 	}
 
-	return campaign
+	return broadcast
 }
 
-func TestPeopleDraftCampaigns(t *testing.T) {
+func TestBroadcastStartsFromAList(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	user := client.Create(factories.User.State(factories.Marketing))
+	list := client.Create(factories.List)
+	as := client.ActingAs(&user)
+
+	as.Post("/broadcasts", url.Values{"list_id": {"999999"}}).AssertInvalid("list_id")
+	as.Post("/broadcasts", url.Values{"list_id": {itoa(list.ID)}}).AssertRedirectContains("/broadcasts/")
+
+	broadcast, err := model.Query[models.Broadcast]().First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if broadcast.ListID == nil || *broadcast.ListID != list.ID {
+		t.Fatalf("broadcast list = %v, want %d", broadcast.ListID, list.ID)
+	}
+}
+
+func TestPeopleDraftBroadcasts(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
 	emails := mailtest.New(client)
 	user := client.Create(factories.User.State(factories.Marketing))
 	as := client.ActingAs(&user)
 
-	as.Post("/campaigns", nil).AssertRedirectContains("/campaigns/")
-	campaign, err := model.Query[models.Campaign]().First(client.Context())
+	as.Post("/broadcasts", nil).AssertRedirectContains("/broadcasts/")
+	broadcast, err := model.Query[models.Broadcast]().First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := "/campaigns/" + itoa(campaign.ID)
+	path := "/broadcasts/" + itoa(broadcast.ID)
 
-	as.Get(path+"/edit").AssertProp("campaign.name", "Untitled campaign").AssertProp("campaign.reply_to", user.Email)
-	as.Patch(path, url.Values{"name": {""}}).AssertInvalidMessage("name", "Give the campaign a name.")
+	as.Get(path+"/edit").AssertProp("broadcast.name", "Untitled broadcast").AssertProp("broadcast.reply_to", user.Email)
+	as.Patch(path, url.Values{"name": {""}}).AssertInvalidMessage("name", "Give the broadcast a name.")
 	as.Patch(path, url.Values{"name": {"News"}, "from_domain": {"nope.example.com"}}).
 		AssertInvalidMessage("from_domain", "Choose one of your sending domains.")
 	as.Patch(path, url.Values{"name": {"News"}, "subject": {"Hello"}}).AssertFlash("toast.title", "Draft saved")
-	as.Get("/campaigns?status=draft").AssertProp("counts.draft", float64(1)).AssertProp("campaigns.data.0.name", "News")
+	as.Get("/broadcasts?status=draft").AssertProp("counts.draft", float64(1)).AssertProp("broadcasts.data.0.name", "News")
 
 	as.Post(path+"/test", url.Values{"recipients[]": {"me@example.com"}}).
 		AssertInvalidMessage("recipients", "Choose a template before sending a test.")
@@ -84,14 +103,14 @@ func TestPeopleDraftCampaigns(t *testing.T) {
 	emails.AssertNothingSent()
 }
 
-func TestCampaignsSkipSuppressedAndOptedOutContacts(t *testing.T) {
+func TestBroadcastsSkipSuppressedAndOptedOutContacts(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
 	emails := mailtest.New(client)
-	jobs := queuetest.New(client, queuetest.Only(actions.SendCampaignBatch{}))
+	jobs := queuetest.New(client, queuetest.Only(actions.SendBroadcastBatch{}))
 	company := client.Create(factories.Company, func(company *models.Company) { company.Name = "Contoso" })
 	contacts := client.CreateMany(3, factories.Contact.State(factories.AtCompany(company)))
-	campaign := readyCampaign(t, client, contacts)
+	broadcast := readyBroadcast(t, client, contacts)
 	ctx := client.Context()
 
 	if _, err := actions.Suppress(ctx, actions.NewSuppression{
@@ -99,13 +118,13 @@ func TestCampaignsSkipSuppressedAndOptedOutContacts(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := actions.SetSubscription(ctx, contacts[2].ID, *campaign.SubscriptionTypeID, false, "Preference center"); err != nil {
+	if err := actions.SetSubscription(ctx, contacts[2].ID, *broadcast.SubscriptionTypeID, false, "Preference center"); err != nil {
 		t.Fatal(err)
 	}
 
 	user := client.Create(factories.User.State(factories.Marketing))
 	as := client.ActingAs(&user)
-	path := "/campaigns/" + itoa(campaign.ID)
+	path := "/broadcasts/" + itoa(broadcast.ID)
 	as.Post(path+"/schedule", nil).AssertInvalidMessage("send_at", "Send a test email first.")
 
 	as.Post(path+"/test", url.Values{"recipients[]": {"me@example.com"}}).AssertFlash("toast.title", "Test sent to me@example.com")
@@ -115,10 +134,10 @@ func TestCampaignsSkipSuppressedAndOptedOutContacts(t *testing.T) {
 
 	as.Post(path+"/schedule", url.Values{"send_at": {date.Now(ctx).Add(-time.Hour).Format(time.RFC3339)}}).
 		AssertInvalidMessage("send_at", "Pick a time in the future.")
-	as.Post(path+"/schedule", nil).AssertRedirect(path).AssertFlash("toast.title", "Campaign is sending")
+	as.Post(path+"/schedule", nil).AssertRedirect(path).AssertFlash("toast.title", "Broadcast is sending")
 
-	jobs.AssertPushedTimes[actions.SendCampaignBatch](1)
-	batch := jobs.Pushed[actions.SendCampaignBatch]()[0].Job
+	jobs.AssertPushedTimes[actions.SendBroadcastBatch](1)
+	batch := jobs.Pushed[actions.SendBroadcastBatch]()[0].Job
 	if len(batch.RecipientIDs) != 1 {
 		t.Fatalf("the batch has %d recipients", len(batch.RecipientIDs))
 	}
@@ -141,11 +160,11 @@ func TestCampaignsSkipSuppressedAndOptedOutContacts(t *testing.T) {
 		t.Errorf("the HTML isn't tracked: %s", email.HTML)
 	}
 
-	finished, err := model.Find[models.Campaign](ctx, campaign.ID)
+	finished, err := model.Find[models.Broadcast](ctx, broadcast.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if finished.Status != models.CampaignSent || finished.SkippedCount != 2 {
-		t.Errorf("the campaign is %s with %d skipped", finished.Status, finished.SkippedCount)
+	if finished.Status != models.BroadcastSent || finished.SkippedCount != 2 {
+		t.Errorf("the broadcast is %s with %d skipped", finished.Status, finished.SkippedCount)
 	}
 }

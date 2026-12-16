@@ -21,7 +21,7 @@
         { "value": "lead.created", "label": "New lead" },
         { "value": "lead.assigned", "label": "Lead assigned" },
         { "value": "reply.received", "label": "Reply received" },
-        { "value": "campaign.sent", "label": "Campaign sent" },
+        { "value": "broadcast.sent", "label": "Broadcast sent" },
         { "value": "suppression.added", "label": "Suppression added" },
         { "value": "task.overdue", "label": "Task overdue" }
     ],
@@ -49,7 +49,7 @@
         },
         {
             "id": 4,
-            "event": "campaign.sent",
+            "event": "broadcast.sent",
             "channel": "C04MKTG003",
             "active": true,
             "last_posted_at": "2026-12-04T09:31:00Z"
@@ -113,7 +113,7 @@
             ],
             "context": "Unenrolled from the sequence after the reply"
         },
-        "campaign.sent": {
+        "broadcast.sent": {
             "title": "Q4 product update was sent",
             "text": null,
             "fields": [

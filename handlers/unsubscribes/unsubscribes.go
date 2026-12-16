@@ -12,14 +12,14 @@ func Show(r *web.Request) *web.Response {
 	return web.Redirect("/preferences/" + r.PathValue("token"))
 }
 
-// Store is the one-click unsubscribe mail clients post to. It opts out of the campaign's subscription type.
+// Store is the one-click unsubscribe mail clients post to. It opts out of the broadcast's subscription type.
 func Store(r *web.Request) *web.Response {
 	recipient, err := actions.RecipientByToken(r, r.PathValue("token"))
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	if err := actions.OptOutOfCampaignType(r, &recipient); err != nil {
+	if err := actions.OptOutOfBroadcastType(r, &recipient); err != nil {
 		return web.Fail(err)
 	}
 

@@ -68,7 +68,7 @@ func MergeFields(ctx context.Context) ([]MergeField, error) {
 	}
 
 	return append(fields,
-		MergeField{Group: "Campaign", Key: "campaign.subject", Label: "Subject"},
+		MergeField{Group: "Broadcast", Key: "broadcast.subject", Label: "Subject"},
 		MergeField{Group: "Links", Key: "unsubscribe_url", Label: "Unsubscribe link", Sample: "#unsubscribe"},
 		MergeField{Group: "Links", Key: "preferences_url", Label: "Preferences link", Sample: "#preferences"},
 	), nil
@@ -148,7 +148,7 @@ func SampleValues(fields []MergeField, subject string) map[string]string {
 	for _, field := range fields {
 		values[field.Key] = field.Sample
 	}
-	values["campaign.subject"] = subject
+	values["broadcast.subject"] = subject
 
 	return values
 }

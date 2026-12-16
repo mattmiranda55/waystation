@@ -11,7 +11,7 @@
         },
         {
             "id": 2,
-            "name": "Campaign review",
+            "name": "Broadcast review",
             "widgets_count": 4,
             "owner": { "id": 1, "name": "Matt Miranda" },
             "sharing": "private",

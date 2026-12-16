@@ -166,7 +166,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	usedBy, err := campaignsUsing(r, list.ID)
+	usedBy, err := broadcastsUsing(r, list.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -412,18 +412,18 @@ func Members(listID int64, search string) *model.Builder[models.Contact] {
 	return query
 }
 
-type campaignRef struct {
-	ID     int64                 `json:"id" db:"id"`
-	Name   string                `json:"name" db:"name"`
-	Status models.CampaignStatus `json:"status" db:"status"`
+type broadcastRef struct {
+	ID     int64                  `json:"id" db:"id"`
+	Name   string                 `json:"name" db:"name"`
+	Status models.BroadcastStatus `json:"status" db:"status"`
 }
 
-func campaignsUsing(r *web.Request, listID int64) ([]campaignRef, error) {
-	return db.Table("campaigns").
+func broadcastsUsing(r *web.Request, listID int64) ([]broadcastRef, error) {
+	return db.Table("broadcasts").
 		Select("id", "name", "status").
 		WhereEq("list_id", listID).
 		OrderBy("id").
-		Get[campaignRef](r)
+		Get[broadcastRef](r)
 }
 
 type ListName struct {
@@ -458,7 +458,7 @@ func Update(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// Destroy deletes a list and its membership history. Sent campaigns keep their reports and lose only the audience link.
+// Destroy deletes a list and its membership history. Sent broadcasts keep their reports and lose only the audience link.
 func Destroy(r *web.Request) *web.Response {
 	list, err := model.Query[models.List]().FromRoute(r, "list")
 	if err != nil {
@@ -469,21 +469,21 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	usedBy, err := campaignsUsing(r, list.ID)
+	usedBy, err := broadcastsUsing(r, list.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
-	for _, campaign := range usedBy {
+	for _, broadcast := range usedBy {
 		reason := ""
-		switch campaign.Status {
-		case models.CampaignScheduled:
-			reason = " is scheduled to send to it. Change that campaign's audience first."
-		case models.CampaignSending:
+		switch broadcast.Status {
+		case models.BroadcastScheduled:
+			reason = " is scheduled to send to it. Change that broadcast's audience first."
+		case models.BroadcastSending:
 			reason = " is sending to it. Delete the list once it's sent."
 		default:
 			continue
 		}
-		inertia.Flash(r, "toast", map[string]string{"title": list.Name + " wasn't deleted", "description": campaign.Name + reason, "color": "error"})
+		inertia.Flash(r, "toast", map[string]string{"title": list.Name + " wasn't deleted", "description": broadcast.Name + reason, "color": "error"})
 
 		return web.Back()
 	}

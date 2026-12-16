@@ -37,7 +37,7 @@ const (
 	IncomingWebhook   SourceType = "webhook"
 )
 
-// Suppression is an address no campaign or sequence email goes to. Suppressions never expire.
+// Suppression is an address no broadcast or sequence email goes to. Suppressions never expire.
 type Suppression struct {
 	ID              int64                    `json:"id"`
 	Email           string                   `json:"email"`
@@ -46,13 +46,13 @@ type Suppression struct {
 	SourceName      string                   `json:"source_name"`
 	Detail          *string                  `json:"detail"`
 	Payload         *db.JSON[map[string]any] `json:"payload"`
-	CampaignID      *int64                   `json:"campaign_id"`
+	BroadcastID     *int64                   `json:"broadcast_id"`
 	WebhookSourceID *int64                   `json:"webhook_source_id"`
 	SuppressedAt    time.Time                `json:"suppressed_at"`
 	CreatedAt       time.Time                `json:"created_at"`
 	UpdatedAt       time.Time                `json:"updated_at"`
 
-	Campaign *Campaign `json:"campaign,omitzero" model:"belongs_to"`
+	Broadcast *Broadcast `json:"broadcast,omitzero" model:"belongs_to"`
 }
 
 type SuppressionAction string
@@ -71,11 +71,11 @@ type SuppressionEvent struct {
 	UserID       *int64            `json:"user_id"`
 	Note         *string           `json:"note"`
 	WebhooksSent int               `json:"webhooks_sent" db:",default"`
-	CampaignID   *int64            `json:"campaign_id"`
+	BroadcastID  *int64            `json:"broadcast_id"`
 	At           time.Time         `json:"at"`
 
-	User     *User     `json:"user,omitzero" model:"belongs_to"`
-	Campaign *Campaign `json:"campaign,omitzero" model:"belongs_to"`
+	User      *User      `json:"user,omitzero" model:"belongs_to"`
+	Broadcast *Broadcast `json:"broadcast,omitzero" model:"belongs_to"`
 }
 
 func RemoveSuppressions(_ context.Context, user *User) error {

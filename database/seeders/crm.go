@@ -180,7 +180,7 @@ func crm(ctx context.Context, users []models.User) error {
 		return err
 	}
 
-	return campaigns(ctx, users)
+	return broadcasts(ctx, users)
 }
 
 // emailPreferences adds subscription types, a few opt-outs and suppressions from the last few weeks.

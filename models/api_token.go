@@ -25,7 +25,7 @@ var Scopes = []string{
 	"companies:read",
 	"companies:write",
 	"lists:read",
-	"campaigns:read",
+	"broadcasts:read",
 	"sequences:read",
 	"reports:read",
 	"notes:write",

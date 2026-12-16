@@ -50,7 +50,7 @@ const sections: NavSection[] = [
         label: 'Email',
         icon: 'i-lucide-mail',
         links: [
-            { label: 'Campaigns', to: '/campaigns', icon: 'i-lucide-send', matches: ['/campaigns'] },
+            { label: 'Broadcasts', to: '/broadcasts', icon: 'i-lucide-send', matches: ['/broadcasts'] },
             { label: 'Templates', to: '/templates', icon: 'i-lucide-file-code-2', matches: ['/templates'] },
             { label: 'Suppressions', to: '/suppressions', icon: 'i-lucide-shield-ban', matches: ['/suppressions'] },
         ],

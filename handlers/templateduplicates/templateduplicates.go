@@ -1,4 +1,4 @@
-// Package templateduplicates copies a template, for changing one that campaigns already use.
+// Package templateduplicates copies a template, for changing one that broadcasts already use.
 package templateduplicates
 
 import (

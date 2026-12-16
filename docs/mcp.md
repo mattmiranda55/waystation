@@ -33,7 +33,7 @@ Each tool is one operation from the [OpenAPI spec](api.md#spec-and-collections),
 
 A tool call runs the API request in-process with the caller's token. It gets the same scopes, role permissions, validation and rate limit as the API. Each tool's description names the scope it needs. A failed request, such as a missing scope or a validation error, comes back as a tool error whose text is the API's JSON error.
 
-The server leaves out every delete operation. It can't send campaigns or enroll contacts in sequences.
+The server leaves out every delete operation. It can't send broadcasts, start drip campaigns or enroll contacts in sequences.
 
 ## Transport
 

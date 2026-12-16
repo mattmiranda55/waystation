@@ -12,7 +12,7 @@ import type { SuppressionReason } from '@/types';
 type SourceType = 'webhook' | 'delivery' | 'unsubscribe' | 'import' | 'manual';
 
 interface Trigger {
-    type: 'campaign' | 'sequence';
+    type: 'broadcast' | 'sequence';
     id: number;
     name: string;
 }
@@ -67,11 +67,11 @@ const hasPayload = computed(() => Object.keys(props.payload).length > 0);
 const payloadText = computed(() => JSON.stringify(props.payload, null, 2));
 
 function triggerHref(trigger: Trigger) {
-    return trigger.type === 'campaign' ? `/campaigns/${trigger.id}` : `/sequences/${trigger.id}`;
+    return trigger.type === 'broadcast' ? `/broadcasts/${trigger.id}` : `/sequences/${trigger.id}`;
 }
 
 function triggerIcon(trigger: Trigger) {
-    return trigger.type === 'campaign' ? 'i-lucide-send' : 'i-lucide-route';
+    return trigger.type === 'broadcast' ? 'i-lucide-send' : 'i-lucide-route';
 }
 
 const removeOpen = ref(false);

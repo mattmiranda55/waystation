@@ -1,5 +1,5 @@
-// Package campaigntests sends a draft campaign to a few addresses with sample data.
-package campaigntests
+// Package broadcasttests sends a draft broadcast to a few addresses with sample data.
+package broadcasttests
 
 import (
 	"fmt"
@@ -32,7 +32,7 @@ func (f *TestSend) Rules() validation.Rules {
 }
 
 func Store(r *web.Request) *web.Response {
-	campaign, err := model.Query[models.Campaign]().With("template").FromRoute(r, "campaign")
+	broadcast, err := model.Query[models.Broadcast]().With("template").FromRoute(r, "broadcast")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -41,13 +41,13 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if campaign.Status != models.CampaignDraft {
-		return web.Invalid("recipients", "Only draft campaigns can send a test.")
+	if broadcast.Status != models.BroadcastDraft {
+		return web.Invalid("recipients", "Only draft broadcasts can send a test.")
 	}
-	if campaign.Template == nil {
+	if broadcast.Template == nil {
 		return web.Invalid("recipients", "Choose a template before sending a test.")
 	}
-	if campaign.FromDomain == "" {
+	if broadcast.FromDomain == "" {
 		return web.Invalid("recipients", "Choose a sending domain before sending a test.")
 	}
 
@@ -55,16 +55,16 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	values := actions.SampleValues(fields, campaign.Subject)
+	values := actions.SampleValues(fields, broadcast.Subject)
 
 	message := mail.Message{
-		From:    mail.Addr(campaign.FromAddress(), campaign.FromName),
-		Subject: "[Test] " + actions.Merge(campaign.Subject, values, false),
-		HTML:    actions.Merge(actions.WithPreheader(campaign.Template.HTML, campaign.Preheader), values, true),
-		Text:    actions.Merge(campaign.Template.Text, values, false),
+		From:    mail.Addr(broadcast.FromAddress(), broadcast.FromName),
+		Subject: "[Test] " + actions.Merge(broadcast.Subject, values, false),
+		HTML:    actions.Merge(actions.WithPreheader(broadcast.Template.HTML, broadcast.Preheader), values, true),
+		Text:    actions.Merge(broadcast.Template.Text, values, false),
 	}
-	if campaign.ReplyTo != nil {
-		message.ReplyTo = []mail.Address{mail.Addr(*campaign.ReplyTo)}
+	if broadcast.ReplyTo != nil {
+		message.ReplyTo = []mail.Address{mail.Addr(*broadcast.ReplyTo)}
 	}
 	for _, recipient := range form.Recipients {
 		if err := mail.To(mail.Addr(recipient)).Queue(r, message); err != nil {
@@ -76,10 +76,10 @@ func Store(r *web.Request) *web.Response {
 	if err := model.Update(r, user, db.Values{"test_recipients": db.NewJSON(form.Recipients)}); err != nil {
 		return web.Fail(err)
 	}
-	if err := actions.UpdateCampaignDraft(r, &campaign, "recipients", db.Values{
+	if err := actions.UpdateBroadcastDraft(r, &broadcast, "recipients", db.Values{
 		"last_test_sent_at": date.Now(r),
-		"html":              campaign.Template.HTML,
-		"text":              campaign.Template.Text,
+		"html":              broadcast.Template.HTML,
+		"text":              broadcast.Template.Text,
 	}); err != nil {
 		return web.Fail(err)
 	}

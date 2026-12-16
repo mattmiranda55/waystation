@@ -5,8 +5,8 @@
         "redirect_host": "claude.ai"
     },
     "can": [
-        "Read contacts, companies, lists, campaigns, sequences and reports",
+        "Read contacts, companies, lists, broadcasts, sequences and reports",
         "Create and update contacts, companies, notes and tasks"
     ],
-    "cannot": ["Send or schedule campaigns", "Enroll contacts in sequences"]
+    "cannot": ["Send or schedule broadcasts", "Enroll contacts in sequences"]
 }

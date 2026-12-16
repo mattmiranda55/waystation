@@ -6,8 +6,8 @@ import (
 	"go.laravel.com/schema"
 )
 
-func createCampaignsTables(ctx context.Context) error {
-	err := schema.Create(ctx, "campaigns", func(table *schema.Blueprint) {
+func createBroadcastsTables(ctx context.Context) error {
+	err := schema.Create(ctx, "broadcasts", func(table *schema.Blueprint) {
 		table.ID()
 		table.String("name")
 		table.String("status")
@@ -39,9 +39,9 @@ func createCampaignsTables(ctx context.Context) error {
 		return err
 	}
 
-	err = schema.Create(ctx, "campaign_recipients", func(table *schema.Blueprint) {
+	err = schema.Create(ctx, "broadcast_recipients", func(table *schema.Blueprint) {
 		table.ID()
-		table.ForeignID("campaign_id").Constrained().CascadeOnDelete()
+		table.ForeignID("broadcast_id").Constrained().CascadeOnDelete()
 		table.ForeignID("contact_id").Nullable().Constrained().NullOnDelete()
 		table.String("email")
 		table.String("token").Unique()
@@ -57,22 +57,22 @@ func createCampaignsTables(ctx context.Context) error {
 		table.Timestamp("unsubscribed_at").Nullable()
 		table.Timestamp("complained_at").Nullable()
 
-		table.Unique("campaign_id", "email")
-		table.Index("campaign_id", "status")
+		table.Unique("broadcast_id", "email")
+		table.Index("broadcast_id", "status")
 	})
 	if err != nil {
 		return err
 	}
 
-	return schema.Create(ctx, "campaign_events", func(table *schema.Blueprint) {
+	return schema.Create(ctx, "broadcast_events", func(table *schema.Blueprint) {
 		table.ID()
-		table.ForeignID("campaign_id").Constrained().CascadeOnDelete()
-		table.ForeignID("campaign_recipient_id").Constrained().CascadeOnDelete()
+		table.ForeignID("broadcast_id").Constrained().CascadeOnDelete()
+		table.ForeignID("broadcast_recipient_id").Constrained().CascadeOnDelete()
 		table.String("type")
 		table.Text("url").Nullable()
 		table.Boolean("machine").Default(false)
 		table.Timestamp("at")
 
-		table.Index("campaign_id", "type", "at")
+		table.Index("broadcast_id", "type", "at")
 	})
 }

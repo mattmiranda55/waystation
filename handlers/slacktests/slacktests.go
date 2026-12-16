@@ -89,8 +89,8 @@ func latest(r *web.Request, event string) (int64, string, error) {
 			OrderByDesc("id").
 			FirstInto(r, &reply)
 		return reply.EnrollmentID, reply.Preview, err
-	case models.SlackCampaignSent:
-		id, err := db.Table("campaigns").WhereEq("status", models.CampaignSent).OrderByDesc("id").Value[int64](r, "id")
+	case models.SlackBroadcastSent:
+		id, err := db.Table("broadcasts").WhereEq("status", models.BroadcastSent).OrderByDesc("id").Value[int64](r, "id")
 		return id, "", err
 	case models.SlackSuppressionAdded:
 		id, err := db.Table("suppressions").OrderByDesc("id").Value[int64](r, "id")

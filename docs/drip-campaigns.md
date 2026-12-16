@@ -76,7 +76,7 @@ Use Waystation's existing scheduler and queue workers. Keep enrollment progress 
 
 ## Delivery
 
-Extract the shared marketing delivery path from [broadcast sending](../actions/campaign_sending.go). Keep broadcast audience selection separate. Each delivery belongs to a broadcast recipient or a drip enrollment's email. Use the same tracking and preference links as broadcasts. Associate events, including provider feedback, with the drip email and variant that sent them.
+Extract the shared marketing delivery path from [broadcast sending](../actions/broadcast_sending.go). Keep broadcast audience selection separate. Each delivery belongs to a broadcast recipient or a drip enrollment's email. Use the same tracking and preference links as broadcasts. Associate events, including provider feedback, with the drip email and variant that sent them.
 
 - Immediately before sending, check the actual recipient address against suppression and the chosen subscription type. Distinguish subscribed, unsubscribed and unspecified. An installation policy determines whether unspecified is eligible.
 - Require a verified sender, working unsubscribe destination and valid content. Share rate limiting, tracking, unsubscribe handling and bounce processing with broadcasts. Bind preference links to the address that received the message. Recheck after a retry or long wait.

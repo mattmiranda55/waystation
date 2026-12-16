@@ -102,7 +102,7 @@ func TestMembersViewListsButDontChangeThem(t *testing.T) {
 	as.Post("/lists/"+itoa(theirs.ID)+"/members", url.Values{"contacts[]": {itoa(contact.ID)}}).AssertForbidden()
 	as.Post("/lists", url.Values{"name": {"Mine"}}).AssertForbidden()
 	as.Get("/segments/create").AssertForbidden()
-	as.Post("/campaigns", nil).AssertForbidden()
+	as.Post("/broadcasts", nil).AssertForbidden()
 	as.Get("/templates/create").AssertForbidden()
 	as.Post("/suppressions", url.Values{"emails[]": {"a@example.com"}, "reason": {"manual"}}).AssertForbidden()
 	as.Get("/contacts").AssertProp("lists", []any{})
@@ -224,27 +224,27 @@ func TestMarketingRenamesAndDeletesLists(t *testing.T) {
 	}
 }
 
-func TestListsScheduledCampaignsSendToCantBeDeleted(t *testing.T) {
+func TestListsScheduledBroadcastsSendToCantBeDeleted(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
 	admin := client.Create(factories.User.State(factories.Admin))
-	campaign := readyCampaign(t, client, nil)
-	as := client.ActingAs(&admin).From("/lists/" + itoa(*campaign.ListID))
+	broadcast := readyBroadcast(t, client, nil)
+	as := client.ActingAs(&admin).From("/lists/" + itoa(*broadcast.ListID))
 
-	as.Get("/lists/"+itoa(*campaign.ListID)).AssertProp("list.used_by.0.name", "December news")
+	as.Get("/lists/"+itoa(*broadcast.ListID)).AssertProp("list.used_by.0.name", "December news")
 
-	if err := model.Update(client.Context(), &campaign, db.Values{"status": string(models.CampaignScheduled)}); err != nil {
+	if err := model.Update(client.Context(), &broadcast, db.Values{"status": string(models.BroadcastScheduled)}); err != nil {
 		t.Fatal(err)
 	}
-	as.Delete("/lists/"+itoa(*campaign.ListID)).
-		AssertFlash("toast.description", "December news is scheduled to send to it. Change that campaign's audience first.")
+	as.Delete("/lists/"+itoa(*broadcast.ListID)).
+		AssertFlash("toast.description", "December news is scheduled to send to it. Change that broadcast's audience first.")
 
-	if err := model.Update(client.Context(), &campaign, db.Values{"status": string(models.CampaignSent)}); err != nil {
+	if err := model.Update(client.Context(), &broadcast, db.Values{"status": string(models.BroadcastSent)}); err != nil {
 		t.Fatal(err)
 	}
-	as.Delete("/lists/" + itoa(*campaign.ListID)).AssertRedirect("/lists")
-	sent, err := model.Find[models.Campaign](client.Context(), campaign.ID)
+	as.Delete("/lists/" + itoa(*broadcast.ListID)).AssertRedirect("/lists")
+	sent, err := model.Find[models.Broadcast](client.Context(), broadcast.ID)
 	if err != nil || sent.ListID != nil {
-		t.Errorf("the sent campaign still points at list %v: %v", sent.ListID, err)
+		t.Errorf("the sent broadcast still points at list %v: %v", sent.ListID, err)
 	}
 }

@@ -3,7 +3,7 @@ import type { TableColumn } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
-import CampaignStatusBadge, { type CampaignStatus } from '@/components/CampaignStatusBadge.vue';
+import BroadcastStatusBadge, { type BroadcastStatus } from '@/components/BroadcastStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TablePagination from '@/components/TablePagination.vue';
 import SortHeader from '@/components/SortHeader.vue';
@@ -12,10 +12,10 @@ import { useServerTable } from '@/lib/serverTable';
 import type { Paginated } from '@/types';
 import { useCanManageMarketing } from '@/lib/roles';
 
-interface Campaign {
+interface Broadcast {
     id: number;
     name: string;
-    status: CampaignStatus;
+    status: BroadcastStatus;
     subject: string;
     audience: { type: 'list' | 'segment'; id: number; name: string } | null;
     subscription_type: { id: number; name: string } | null;
@@ -28,22 +28,22 @@ interface Campaign {
     updated_by: { id: number; name: string } | null;
 }
 
-type StatusFilter = 'all' | CampaignStatus;
+type StatusFilter = 'all' | BroadcastStatus;
 
 const canManage = useCanManageMarketing();
 const props = defineProps<{
     filters: { status: StatusFilter; search: string; sort: string };
     counts: Record<StatusFilter, number>;
-    campaigns: Paginated & { data: Campaign[] };
+    broadcasts: Paginated & { data: Broadcast[] };
 }>();
 
 const status = ref(props.filters.status);
 const search = ref(props.filters.search);
 
 const { page, perPage, sorting } = useServerTable({
-    url: () => '/campaigns',
-    page: props.campaigns.page,
-    perPage: props.campaigns.per_page,
+    url: () => '/broadcasts',
+    page: props.broadcasts.page,
+    perPage: props.broadcasts.per_page,
     sort: props.filters.sort,
     filters: { status },
     search,
@@ -65,19 +65,19 @@ const tabs = computed(() =>
     })),
 );
 
-function lastActivity(campaign: Campaign) {
-    if (campaign.sent_at) {
-        return { label: 'Sent', at: campaign.sent_at };
+function lastActivity(broadcast: Broadcast) {
+    if (broadcast.sent_at) {
+        return { label: 'Sent', at: broadcast.sent_at };
     }
-    if (campaign.scheduled_at) {
-        return { label: campaign.status === 'sending' ? 'Started' : 'Scheduled', at: campaign.scheduled_at };
+    if (broadcast.scheduled_at) {
+        return { label: broadcast.status === 'sending' ? 'Started' : 'Scheduled', at: broadcast.scheduled_at };
     }
 
-    return { label: 'Edited', at: campaign.updated_at };
+    return { label: 'Edited', at: broadcast.updated_at };
 }
 
 const rows = computed(() =>
-    props.campaigns.data.map((campaign) => ({ ...campaign, activity: lastActivity(campaign) })),
+    props.broadcasts.data.map((broadcast) => ({ ...broadcast, activity: lastActivity(broadcast) })),
 );
 
 type Row = (typeof rows.value)[number];
@@ -85,7 +85,7 @@ type Row = (typeof rows.value)[number];
 const right = { class: { th: 'text-right', td: 'text-right' } };
 
 const columns: TableColumn<Row>[] = [
-    { accessorKey: 'name', header: 'Campaign' },
+    { accessorKey: 'name', header: 'Broadcast' },
     { accessorKey: 'status', header: 'Status' },
     { id: 'audience', header: 'Audience' },
     { accessorKey: 'recipients', header: 'Recipients', meta: right },
@@ -96,14 +96,14 @@ const columns: TableColumn<Row>[] = [
 
 const filtered = computed(() => status.value !== 'all' || search.value !== '');
 
-function newCampaign() {
-    router.post('/campaigns');
+function newBroadcast() {
+    router.post('/broadcasts');
 }
 
-function href(campaign: Campaign) {
-    return campaign.status === 'draft' && canManage.value
-        ? `/campaigns/${campaign.id}/edit`
-        : `/campaigns/${campaign.id}`;
+function href(broadcast: Broadcast) {
+    return broadcast.status === 'draft' && canManage.value
+        ? `/broadcasts/${broadcast.id}/edit`
+        : `/broadcasts/${broadcast.id}`;
 }
 
 function clearFilters() {
@@ -113,11 +113,11 @@ function clearFilters() {
 </script>
 
 <template>
-    <Head title="Campaigns" />
+    <Head title="Broadcasts" />
 
-    <PageHeader title="Campaigns">
+    <PageHeader title="Broadcasts">
         <template #actions>
-            <UButton v-if="canManage" label="New campaign" icon="i-lucide-plus" @click="newCampaign" />
+            <UButton v-if="canManage" label="New broadcast" icon="i-lucide-plus" @click="newBroadcast" />
         </template>
     </PageHeader>
 
@@ -136,7 +136,7 @@ function clearFilters() {
                 v-model="search"
                 icon="i-lucide-search"
                 placeholder="Search name or subject…"
-                aria-label="Search campaigns"
+                aria-label="Search broadcasts"
                 class="w-full sm:w-72"
             />
         </div>
@@ -148,7 +148,7 @@ function clearFilters() {
                 :columns="columns"
                 :sorting-options="{ manualSorting: true }"
             >
-                <template #name-header="{ column }"><SortHeader :column="column" label="Campaign" /></template>
+                <template #name-header="{ column }"><SortHeader :column="column" label="Broadcast" /></template>
                 <template #recipients-header="{ column }">
                     <SortHeader :column="column" label="Recipients" />
                 </template>
@@ -169,7 +169,7 @@ function clearFilters() {
                     </Link>
                 </template>
                 <template #status-cell="{ row }">
-                    <CampaignStatusBadge :status="row.original.status" />
+                    <BroadcastStatusBadge :status="row.original.status" />
                 </template>
                 <template #audience-cell="{ row }">
                     <div v-if="row.original.audience" class="flex items-center gap-1.5">
@@ -209,7 +209,7 @@ function clearFilters() {
 
                 <template #empty>
                     <div v-if="filtered" class="flex flex-col items-center gap-3">
-                        <p class="text-sm text-muted">No campaigns match these filters.</p>
+                        <p class="text-sm text-muted">No broadcasts match these filters.</p>
                         <UButton
                             label="Clear filters"
                             color="neutral"
@@ -219,18 +219,18 @@ function clearFilters() {
                         />
                     </div>
                     <div v-else class="flex flex-col items-center gap-3">
-                        <p class="text-sm text-muted">No campaigns yet. Create one to send to a list or segment.</p>
+                        <p class="text-sm text-muted">No broadcasts yet. Create one to send to a list or segment.</p>
                         <UButton
                             v-if="canManage"
-                            label="New campaign"
+                            label="New broadcast"
                             icon="i-lucide-plus"
                             size="sm"
-                            @click="newCampaign"
+                            @click="newBroadcast"
                         />
                     </div>
                 </template>
             </UTable>
-            <TablePagination v-model:page="page" v-model:per-page="perPage" :total="campaigns.total" />
+            <TablePagination v-model:page="page" v-model:per-page="perPage" :total="broadcasts.total" />
         </div>
     </section>
 </template>

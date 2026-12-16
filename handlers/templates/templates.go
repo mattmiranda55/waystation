@@ -22,13 +22,13 @@ type Filters struct {
 }
 
 type row struct {
-	ID             int64      `json:"id"`
-	Name           string     `json:"name"`
-	Subject        string     `json:"subject"`
-	HasTextPart    bool       `json:"has_text_part"`
-	CampaignsCount int        `json:"campaigns_count"`
-	UpdatedAt      time.Time  `json:"updated_at"`
-	UpdatedBy      *props.Ref `json:"updated_by"`
+	ID              int64      `json:"id"`
+	Name            string     `json:"name"`
+	Subject         string     `json:"subject"`
+	HasTextPart     bool       `json:"has_text_part"`
+	BroadcastsCount int        `json:"broadcasts_count"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+	UpdatedBy       *props.Ref `json:"updated_by"`
 }
 
 func Index(r *web.Request) *web.Response {
@@ -37,7 +37,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	query := model.Query[models.Template]().With("updated_by").WithCount("campaigns").OrderByDesc("updated_at")
+	query := model.Query[models.Template]().With("updated_by").WithCount("broadcasts").OrderByDesc("updated_at")
 	if search := strings.TrimSpace(filters.Search); search != "" {
 		pattern := "%" + search + "%"
 		query = query.WhereGroup(func(q *model.Builder[models.Template]) *model.Builder[models.Template] {
@@ -53,13 +53,13 @@ func Index(r *web.Request) *web.Response {
 	rows := make([]row, len(templates))
 	for i, template := range templates {
 		rows[i] = row{
-			ID:             template.ID,
-			Name:           template.Name,
-			Subject:        template.Subject,
-			HasTextPart:    strings.TrimSpace(template.Text) != "",
-			CampaignsCount: *template.CampaignsCount,
-			UpdatedAt:      template.UpdatedAt,
-			UpdatedBy:      props.UserRef(template.UpdatedBy),
+			ID:              template.ID,
+			Name:            template.Name,
+			Subject:         template.Subject,
+			HasTextPart:     strings.TrimSpace(template.Text) != "",
+			BroadcastsCount: *template.BroadcastsCount,
+			UpdatedAt:       template.UpdatedAt,
+			UpdatedBy:       props.UserRef(template.UpdatedBy),
 		}
 	}
 
@@ -154,14 +154,14 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	used, err := db.Table("campaigns").WhereEq("template_id", template.ID).Exists(r)
+	used, err := db.Table("broadcasts").WhereEq("template_id", template.ID).Exists(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if used {
 		inertia.Flash(r, "toast", map[string]string{
-			"title":       template.Name + " is used by campaigns",
-			"description": "Duplicate it to make a version you can change, or remove it from those campaigns first.",
+			"title":       template.Name + " is used by broadcasts",
+			"description": "Duplicate it to make a version you can change, or remove it from those broadcasts first.",
 			"color":       "error",
 		})
 
@@ -200,35 +200,35 @@ func edit(r *web.Request, template *models.Template) *web.Response {
 		return web.Fail(err)
 	}
 	for i, field := range fields {
-		if field.Key == "campaign.subject" {
+		if field.Key == "broadcast.subject" {
 			fields[i].Sample = template.Subject
 		}
 	}
 
 	var id *int64
 	var updatedAt *time.Time
-	type activeCampaign struct {
-		ID     int64                 `json:"id"`
-		Name   string                `json:"name"`
-		Status models.CampaignStatus `json:"status"`
+	type activeBroadcast struct {
+		ID     int64                  `json:"id"`
+		Name   string                 `json:"name"`
+		Status models.BroadcastStatus `json:"status"`
 	}
-	campaignsCount := 0
-	active := []activeCampaign{}
+	broadcastsCount := 0
+	active := []activeBroadcast{}
 	if template.ID != 0 {
 		id, updatedAt = &template.ID, &template.UpdatedAt
 
-		count, err := db.Table("campaigns").WhereEq("template_id", template.ID).Count(r)
+		count, err := db.Table("broadcasts").WhereEq("template_id", template.ID).Count(r)
 		if err != nil {
 			return web.Fail(err)
 		}
-		campaignsCount = int(count)
+		broadcastsCount = int(count)
 
-		active, err = db.Table("campaigns").
+		active, err = db.Table("broadcasts").
 			Select("id", "name", "status").
 			WhereEq("template_id", template.ID).
-			WhereEq("status", models.CampaignDraft).
+			WhereEq("status", models.BroadcastDraft).
 			OrderBy("name").
-			Get[activeCampaign](r)
+			Get[activeBroadcast](r)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -236,15 +236,15 @@ func edit(r *web.Request, template *models.Template) *web.Response {
 
 	return inertia.Render("Templates/Edit", inertia.Props{
 		"template": map[string]any{
-			"id":               id,
-			"name":             template.Name,
-			"subject":          template.Subject,
-			"html":             template.HTML,
-			"text":             template.Text,
-			"campaigns_count":  campaignsCount,
-			"active_campaigns": active,
-			"updated_at":       updatedAt,
-			"updated_by":       props.UserRef(template.UpdatedBy),
+			"id":                id,
+			"name":              template.Name,
+			"subject":           template.Subject,
+			"html":              template.HTML,
+			"text":              template.Text,
+			"broadcasts_count":  broadcastsCount,
+			"active_broadcasts": active,
+			"updated_at":        updatedAt,
+			"updated_by":        props.UserRef(template.UpdatedBy),
 		},
 		"testRecipients": actions.TestRecipients(models.CurrentUser(r)),
 		"mergeFields":    fields,

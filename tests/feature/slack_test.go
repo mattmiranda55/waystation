@@ -124,8 +124,8 @@ func TestAdminsManageSlackRulesPeopleAndButtons(t *testing.T) {
 	client.AssertDatabaseHas("slack_rules", db.Values{"id": rule.ID, "active": false})
 	as.Delete("/settings/slack/rules/"+itoa(rule.ID)+"/pause").AssertFlash("toast.title", "Lead assigned posts to #sales resumed")
 
-	as.PostJSON("/settings/slack/test", map[string]any{"event": "campaign.sent", "channel": "C02SALES"}).
-		AssertFlash("toast.title", "Nothing to test with yet. A test uses the latest campaign sent.")
+	as.PostJSON("/settings/slack/test", map[string]any{"event": "broadcast.sent", "channel": "C02SALES"}).
+		AssertFlash("toast.title", "Nothing to test with yet. A test uses the latest broadcast sent.")
 
 	as.Post("/settings/slack/people", nil).AssertFlash("toast.title", "People refreshed from Slack")
 	client.AssertDatabaseHas("slack_users", db.Values{"slack_id": "U01ANA", "name": "Ana Costa", "user_id": ana.ID})

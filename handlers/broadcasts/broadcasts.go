@@ -1,4 +1,4 @@
-package campaigns
+package broadcasts
 
 import (
 	"fmt"
@@ -53,16 +53,16 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	query := model.Query[models.Campaign]()
+	query := model.Query[models.Broadcast]()
 	if search := strings.TrimSpace(filters.Search); search != "" {
 		pattern := "%" + search + "%"
-		query = query.WhereGroup(func(q *model.Builder[models.Campaign]) *model.Builder[models.Campaign] {
+		query = query.WhereGroup(func(q *model.Builder[models.Broadcast]) *model.Builder[models.Broadcast] {
 			return q.WhereLike("name", pattern, false).OrWhereLike("subject", pattern, false)
 		})
 	}
 
 	counts := map[string]int{"all": 0}
-	for _, status := range models.CampaignStatuses {
+	for _, status := range models.BroadcastStatuses {
 		count, err := query.WhereEq("status", status).Count(r)
 		if err != nil {
 			return web.Fail(err)
@@ -82,33 +82,33 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Campaigns/Index", inertia.Props{
+	return inertia.Render("Broadcasts/Index", inertia.Props{
 		"filters": filters,
 		"counts":  counts,
-		"campaigns": tables.From(paginator, func(campaign models.Campaign) map[string]any {
+		"broadcasts": tables.From(paginator, func(broadcast models.Broadcast) map[string]any {
 			row := map[string]any{
-				"id":                campaign.ID,
-				"name":              campaign.Name,
-				"status":            campaign.Status,
-				"subject":           campaign.Subject,
+				"id":                broadcast.ID,
+				"name":              broadcast.Name,
+				"status":            broadcast.Status,
+				"subject":           broadcast.Subject,
 				"audience":          nil,
 				"subscription_type": nil,
-				"recipients":        campaign.RecipientsCount,
-				"open_rate":         campaign.OpenRate,
-				"click_rate":        campaign.ClickRate,
-				"scheduled_at":      campaign.ScheduledAt,
-				"sent_at":           campaign.StartedAt,
-				"updated_at":        campaign.UpdatedAt,
+				"recipients":        broadcast.RecipientsCount,
+				"open_rate":         broadcast.OpenRate,
+				"click_rate":        broadcast.ClickRate,
+				"scheduled_at":      broadcast.ScheduledAt,
+				"sent_at":           broadcast.StartedAt,
+				"updated_at":        broadcast.UpdatedAt,
 				"updated_by":        nil,
 			}
-			if campaign.List != nil {
-				row["audience"] = map[string]any{"type": actions.AudienceType(campaign.List.Kind), "id": campaign.List.ID, "name": campaign.List.Name}
+			if broadcast.List != nil {
+				row["audience"] = map[string]any{"type": actions.AudienceType(broadcast.List.Kind), "id": broadcast.List.ID, "name": broadcast.List.Name}
 			}
-			if campaign.SubscriptionType != nil {
-				row["subscription_type"] = props.Ref{ID: campaign.SubscriptionType.ID, Name: campaign.SubscriptionType.Name}
+			if broadcast.SubscriptionType != nil {
+				row["subscription_type"] = props.Ref{ID: broadcast.SubscriptionType.ID, Name: broadcast.SubscriptionType.Name}
 			}
-			if campaign.UpdatedBy != nil {
-				row["updated_by"] = props.Ref{ID: campaign.UpdatedBy.ID, Name: campaign.UpdatedBy.Name}
+			if broadcast.UpdatedBy != nil {
+				row["updated_by"] = props.Ref{ID: broadcast.UpdatedBy.ID, Name: broadcast.UpdatedBy.Name}
 			}
 
 			return row
@@ -116,17 +116,31 @@ func Index(r *web.Request) *web.Response {
 	})
 }
 
+type NewBroadcastForm struct {
+	ListID *int64 `json:"list_id"`
+}
+
+func (f *NewBroadcastForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.ListID, rule.Exists("lists", "id")))
+}
+
 // Store starts a draft with the install's tracking defaults and the first verified sending domain.
 func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[NewBroadcastForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	settings, err := models.CurrentSettings(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	user := models.CurrentUser(r)
-	campaign := models.Campaign{
-		Name:        "Untitled campaign",
-		Status:      models.CampaignDraft,
+	broadcast := models.Broadcast{
+		Name:        "Untitled broadcast",
+		Status:      models.BroadcastDraft,
+		ListID:      form.ListID,
 		FromName:    settings.OrganizationName,
 		FromLocal:   "news",
 		ReplyTo:     &user.Email,
@@ -136,16 +150,16 @@ func Store(r *web.Request) *web.Response {
 	}
 	domain, err := model.Query[models.SendingDomain]().WhereEq("status", models.DomainVerified).OrderBy("domain").First(r)
 	if err == nil {
-		campaign.FromDomain = domain.Domain
+		broadcast.FromDomain = domain.Domain
 	} else if !db.IsNotFound(err) {
 		return web.Fail(err)
 	}
 
-	if err := model.Create(r, &campaign); err != nil {
+	if err := model.Create(r, &broadcast); err != nil {
 		return web.Fail(err)
 	}
 
-	return web.Redirect(fmt.Sprintf("/campaigns/%d/edit", campaign.ID))
+	return web.Redirect(fmt.Sprintf("/broadcasts/%d/edit", broadcast.ID))
 }
 
 var RecipientExportColumns = []props.ExportColumn{
@@ -158,12 +172,12 @@ var RecipientExportColumns = []props.ExportColumn{
 }
 
 func Show(r *web.Request) *web.Response {
-	campaign, err := model.Query[models.Campaign]().With("list", "subscription_type", "template", "sent_by").FromRoute(r, "campaign")
+	broadcast, err := model.Query[models.Broadcast]().With("list", "subscription_type", "template", "sent_by").FromRoute(r, "broadcast")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if campaign.Status == models.CampaignDraft {
-		return web.Redirect(fmt.Sprintf("/campaigns/%d/edit", campaign.ID))
+	if broadcast.Status == models.BroadcastDraft {
+		return web.Redirect(fmt.Sprintf("/broadcasts/%d/edit", broadcast.ID))
 	}
 
 	filters := RecipientFilters{Activity: "all", PerPage: 25}
@@ -175,52 +189,52 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	summary, err := campaignStats(r, &campaign)
+	summary, err := broadcastStats(r, &broadcast)
 	if err != nil {
 		return web.Fail(err)
 	}
-	points, err := timeline(r, campaign.ID, settings.Timezone)
+	points, err := timeline(r, broadcast.ID, settings.Timezone)
 	if err != nil {
 		return web.Fail(err)
 	}
-	links, err := topLinks(r, campaign.ID)
+	links, err := topLinks(r, broadcast.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
-	counts, err := activityCounts(r, campaign.ID)
+	counts, err := activityCounts(r, broadcast.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
-	recipients, err := recipientQuery(r, campaign.ID, filters).Paginate(r, r.Page(filters.PerPage))
+	recipients, err := recipientQuery(r, broadcast.ID, filters).Paginate(r, r.Page(filters.PerPage))
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	var audience map[string]any
-	if campaign.List != nil {
-		audience = map[string]any{"type": actions.AudienceType(campaign.List.Kind), "id": campaign.List.ID, "name": campaign.List.Name}
+	if broadcast.List != nil {
+		audience = map[string]any{"type": actions.AudienceType(broadcast.List.Kind), "id": broadcast.List.ID, "name": broadcast.List.Name}
 	}
 	var subscriptionType *props.Ref
-	if campaign.SubscriptionType != nil {
-		subscriptionType = &props.Ref{ID: campaign.SubscriptionType.ID, Name: campaign.SubscriptionType.Name}
+	if broadcast.SubscriptionType != nil {
+		subscriptionType = &props.Ref{ID: broadcast.SubscriptionType.ID, Name: broadcast.SubscriptionType.Name}
 	}
 
-	return inertia.Render("Campaigns/Show", inertia.Props{
-		"campaign": map[string]any{
-			"id":                campaign.ID,
-			"name":              campaign.Name,
-			"status":            campaign.Status,
-			"subject":           campaign.Subject,
-			"from":              campaign.FromName + " <" + campaign.FromAddress() + ">",
+	return inertia.Render("Broadcasts/Show", inertia.Props{
+		"broadcast": map[string]any{
+			"id":                broadcast.ID,
+			"name":              broadcast.Name,
+			"status":            broadcast.Status,
+			"subject":           broadcast.Subject,
+			"from":              broadcast.FromName + " <" + broadcast.FromAddress() + ">",
 			"audience":          audience,
 			"subscription_type": subscriptionType,
-			"template":          props.Ref{ID: campaign.Template.ID, Name: campaign.Template.Name},
-			"scheduled_at":      campaign.ScheduledAt,
-			"sent_at":           campaign.StartedAt,
-			"finished_at":       campaign.FinishedAt,
-			"track_opens":       campaign.TrackOpens,
-			"track_clicks":      campaign.TrackClicks,
-			"sent_by":           props.UserRef(campaign.SentBy),
+			"template":          props.Ref{ID: broadcast.Template.ID, Name: broadcast.Template.Name},
+			"scheduled_at":      broadcast.ScheduledAt,
+			"sent_at":           broadcast.StartedAt,
+			"finished_at":       broadcast.FinishedAt,
+			"track_opens":       broadcast.TrackOpens,
+			"track_clicks":      broadcast.TrackClicks,
+			"sent_by":           props.UserRef(broadcast.SentBy),
 		},
 		"timezone":       settings.Timezone,
 		"stats":          summary,
@@ -234,12 +248,12 @@ func Show(r *web.Request) *web.Response {
 }
 
 func Edit(r *web.Request) *web.Response {
-	campaign, err := model.Query[models.Campaign]().With("list", "updated_by").FromRoute(r, "campaign")
+	broadcast, err := model.Query[models.Broadcast]().With("list", "updated_by").FromRoute(r, "broadcast")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if campaign.Status != models.CampaignDraft {
-		return web.Redirect(fmt.Sprintf("/campaigns/%d", campaign.ID))
+	if broadcast.Status != models.BroadcastDraft {
+		return web.Redirect(fmt.Sprintf("/broadcasts/%d", broadcast.ID))
 	}
 
 	settings, err := models.CurrentSettings(r)
@@ -274,45 +288,45 @@ func Edit(r *web.Request) *web.Response {
 	templateOptions := make([]map[string]any, len(templates))
 	tested := false
 	for i, template := range templates {
-		if campaign.TemplateID != nil && template.ID == *campaign.TemplateID {
-			tested = actions.TestedTemplate(&campaign, &template)
+		if broadcast.TemplateID != nil && template.ID == *broadcast.TemplateID {
+			tested = actions.TestedTemplate(&broadcast, &template)
 		}
 		templateOptions[i] = map[string]any{
 			"id":                   template.ID,
 			"name":                 template.Name,
 			"has_unsubscribe_link": actions.HasUnsubscribeLink(template.HTML),
-			"html":                 actions.Merge(template.HTML, actions.SampleValues(fields, campaign.Subject), true),
+			"html":                 actions.Merge(template.HTML, actions.SampleValues(fields, broadcast.Subject), true),
 		}
 	}
 
 	audienceKey := ""
 	if !tested {
-		campaign.LastTestSentAt = nil
+		broadcast.LastTestSentAt = nil
 	}
-	if campaign.List != nil {
-		audienceKey = actions.AudienceKey(campaign.List)
+	if broadcast.List != nil {
+		audienceKey = actions.AudienceKey(broadcast.List)
 	}
 
-	return inertia.Render("Campaigns/Edit", inertia.Props{
-		"campaign": map[string]any{
-			"id":                   campaign.ID,
-			"name":                 campaign.Name,
-			"status":               campaign.Status,
-			"from_name":            campaign.FromName,
-			"from_local":           campaign.FromLocal,
-			"from_domain":          campaign.FromDomain,
-			"reply_to":             text(campaign.ReplyTo),
-			"subject":              campaign.Subject,
-			"preheader":            campaign.Preheader,
+	return inertia.Render("Broadcasts/Edit", inertia.Props{
+		"broadcast": map[string]any{
+			"id":                   broadcast.ID,
+			"name":                 broadcast.Name,
+			"status":               broadcast.Status,
+			"from_name":            broadcast.FromName,
+			"from_local":           broadcast.FromLocal,
+			"from_domain":          broadcast.FromDomain,
+			"reply_to":             text(broadcast.ReplyTo),
+			"subject":              broadcast.Subject,
+			"preheader":            broadcast.Preheader,
 			"audience_key":         audienceKey,
-			"subscription_type_id": campaign.SubscriptionTypeID,
-			"template_id":          campaign.TemplateID,
-			"track_opens":          campaign.TrackOpens,
-			"track_clicks":         campaign.TrackClicks,
-			"scheduled_at":         campaign.ScheduledAt,
-			"last_test_sent_at":    campaign.LastTestSentAt,
-			"updated_at":           campaign.UpdatedAt,
-			"updated_by":           props.UserRef(campaign.UpdatedBy),
+			"subscription_type_id": broadcast.SubscriptionTypeID,
+			"template_id":          broadcast.TemplateID,
+			"track_opens":          broadcast.TrackOpens,
+			"track_clicks":         broadcast.TrackClicks,
+			"scheduled_at":         broadcast.ScheduledAt,
+			"last_test_sent_at":    broadcast.LastTestSentAt,
+			"updated_at":           broadcast.UpdatedAt,
+			"updated_by":           props.UserRef(broadcast.UpdatedBy),
 		},
 		"timezone":          settings.Timezone,
 		"sendingDomains":    sendingDomains,
@@ -323,7 +337,7 @@ func Edit(r *web.Request) *web.Response {
 	})
 }
 
-type CampaignForm struct {
+type BroadcastForm struct {
 	Name               string  `json:"name"`
 	FromName           *string `json:"from_name"`
 	FromLocal          *string `json:"from_local"`
@@ -338,9 +352,9 @@ type CampaignForm struct {
 	TrackClicks        bool    `json:"track_clicks"`
 }
 
-func (f *CampaignForm) Rules() validation.Rules {
+func (f *BroadcastForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.Name, rule.Message(rule.Required, "Give the campaign a name."), rule.Max(255)),
+		rule.Field(&f.Name, rule.Message(rule.Required, "Give the broadcast a name."), rule.Max(255)),
 		rule.Field(&f.FromName, rule.Max(255)),
 		rule.Field(&f.FromLocal, rule.Regex(`^[A-Za-z0-9._%+-]+$`).Message("Use letters, numbers, dots or dashes."), rule.Max(64)),
 		rule.Field(&f.FromDomain, rule.Exists("sending_domains", "domain").Message("Choose one of your sending domains.")),
@@ -354,15 +368,15 @@ func (f *CampaignForm) Rules() validation.Rules {
 }
 
 func Update(r *web.Request) *web.Response {
-	campaign, err := model.FromRoute[models.Campaign](r, "campaign")
+	broadcast, err := model.FromRoute[models.Broadcast](r, "broadcast")
 	if err != nil {
 		return web.Fail(err)
 	}
-	if campaign.Status != models.CampaignDraft {
-		return web.Invalid("name", "This campaign has already been scheduled or sent, so it can't change.")
+	if broadcast.Status != models.BroadcastDraft {
+		return web.Invalid("name", "This broadcast has already been scheduled or sent, so it can't change.")
 	}
 
-	form, err := r.Validate[CampaignForm]()
+	form, err := r.Validate[BroadcastForm]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -396,16 +410,16 @@ func Update(r *web.Request) *web.Response {
 		"track_clicks":         form.TrackClicks,
 		"updated_by_id":        models.CurrentUser(r).ID,
 	}
-	if campaign.FromName != text(form.FromName) || campaign.FromLocal != text(form.FromLocal) ||
-		campaign.FromDomain != text(form.FromDomain) || text(campaign.ReplyTo) != text(form.ReplyTo) ||
-		campaign.Subject != text(form.Subject) || campaign.Preheader != text(form.Preheader) ||
-		campaign.TrackOpens != form.TrackOpens || campaign.TrackClicks != form.TrackClicks ||
-		campaign.TemplateID == nil || form.TemplateID == nil || *campaign.TemplateID != *form.TemplateID {
+	if broadcast.FromName != text(form.FromName) || broadcast.FromLocal != text(form.FromLocal) ||
+		broadcast.FromDomain != text(form.FromDomain) || text(broadcast.ReplyTo) != text(form.ReplyTo) ||
+		broadcast.Subject != text(form.Subject) || broadcast.Preheader != text(form.Preheader) ||
+		broadcast.TrackOpens != form.TrackOpens || broadcast.TrackClicks != form.TrackClicks ||
+		broadcast.TemplateID == nil || form.TemplateID == nil || *broadcast.TemplateID != *form.TemplateID {
 		changes["last_test_sent_at"] = nil
 		changes["html"] = nil
 		changes["text"] = nil
 	}
-	if err := actions.UpdateCampaignDraft(r, &campaign, "name", changes); err != nil {
+	if err := actions.UpdateBroadcastDraft(r, &broadcast, "name", changes); err != nil {
 		return web.Fail(err)
 	}
 

@@ -16,20 +16,20 @@ import (
 
 const preferenceCenter = "Preference center"
 
-// RecipientByToken finds the campaign recipient a tracking, unsubscribe or preferences link belongs to.
-func RecipientByToken(ctx context.Context, token string) (models.CampaignRecipient, error) {
-	return model.Query[models.CampaignRecipient]().
-		With("campaign", "contact.company").
+// RecipientByToken finds the broadcast recipient a tracking, unsubscribe or preferences link belongs to.
+func RecipientByToken(ctx context.Context, token string) (models.BroadcastRecipient, error) {
+	return model.Query[models.BroadcastRecipient]().
+		With("broadcast", "contact.company").
 		WhereEq("token", token).
 		First(ctx)
 }
 
-// Reader is whoever a preferences or unsubscribe link was sent to: a campaign recipient, or the contact a sequence emailed.
+// Reader is whoever a preferences or unsubscribe link was sent to: a broadcast recipient, or the contact a sequence emailed.
 type Reader struct {
 	Token     string
 	Email     string
 	Contact   *models.Contact
-	Recipient *models.CampaignRecipient
+	Recipient *models.BroadcastRecipient
 }
 
 func preferenceContact(contact *models.Contact, email string) *models.Contact {
@@ -62,13 +62,13 @@ func ReaderByToken(ctx context.Context, token string) (Reader, error) {
 var machineAgents = regexp.MustCompile(`(?i)bot|crawler|spider|barracuda|mimecast|proofpoint|symantec|forcepoint|python|curl|wget`)
 
 // RecordOpen counts an open. Opens from mail scanners, or within seconds of sending, are marked as machine opens.
-func RecordOpen(ctx context.Context, recipient *models.CampaignRecipient, userAgent string) error {
+func RecordOpen(ctx context.Context, recipient *models.BroadcastRecipient, userAgent string) error {
 	now := date.Now(ctx)
 	machine := userAgent == "" || machineAgents.MatchString(userAgent) ||
 		(recipient.SentAt != nil && now.Sub(*recipient.SentAt) < 10*time.Second)
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		current, err := model.Query[models.CampaignRecipient]().LockForUpdate().Find(ctx, recipient.ID)
+		current, err := model.Query[models.BroadcastRecipient]().LockForUpdate().Find(ctx, recipient.ID)
 		if err != nil {
 			return err
 		}
@@ -76,7 +76,7 @@ func RecordOpen(ctx context.Context, recipient *models.CampaignRecipient, userAg
 		if current.OpenedAt == nil {
 			values["opened_at"] = now
 			values["machine_open"] = machine
-			if err := adjustCampaignTotals(ctx, recipient.CampaignID, 1, 0, 0); err != nil {
+			if err := adjustBroadcastTotals(ctx, recipient.BroadcastID, 1, 0, 0); err != nil {
 				return err
 			}
 		} else if current.MachineOpen && !machine {
@@ -88,27 +88,27 @@ func RecordOpen(ctx context.Context, recipient *models.CampaignRecipient, userAg
 			}
 		}
 
-		return model.Create(ctx, &models.CampaignEvent{
-			CampaignID: recipient.CampaignID, CampaignRecipientID: recipient.ID, Type: "open", Machine: machine, At: now,
+		return model.Create(ctx, &models.BroadcastEvent{
+			BroadcastID: recipient.BroadcastID, BroadcastRecipientID: recipient.ID, Type: "open", Machine: machine, At: now,
 		})
 	})
 }
 
-// RecordClick counts a click on the campaign's link at position (from 1) and returns where it goes.
+// RecordClick counts a click on the broadcast's link at position (from 1) and returns where it goes.
 // A click is also a human open. ok is false when there's no such link.
-func RecordClick(ctx context.Context, recipient *models.CampaignRecipient, position int) (target string, ok bool, err error) {
-	links := CampaignLinks(*recipient.Campaign.HTML)
+func RecordClick(ctx context.Context, recipient *models.BroadcastRecipient, position int) (target string, ok bool, err error) {
+	links := BroadcastLinks(*recipient.Broadcast.HTML)
 	if position < 1 || position > len(links) {
 		return "", false, nil
 	}
-	target = Merge(html.UnescapeString(links[position-1]), RecipientValues(ctx, recipient.Campaign, recipient), false)
+	target = Merge(html.UnescapeString(links[position-1]), RecipientValues(ctx, recipient.Broadcast, recipient), false)
 	if !strings.HasPrefix(target, "https://") && !strings.HasPrefix(target, "http://") {
 		return "", false, nil
 	}
 
 	now := date.Now(ctx)
 	err = db.Transaction(ctx, func(ctx context.Context) error {
-		current, err := model.Query[models.CampaignRecipient]().LockForUpdate().Find(ctx, recipient.ID)
+		current, err := model.Query[models.BroadcastRecipient]().LockForUpdate().Find(ctx, recipient.ID)
 		if err != nil {
 			return err
 		}
@@ -122,7 +122,7 @@ func RecordClick(ctx context.Context, recipient *models.CampaignRecipient, posit
 			values["opened_at"] = now
 			opened = 1
 		}
-		if err := adjustCampaignTotals(ctx, recipient.CampaignID, opened, clicked, 0); err != nil {
+		if err := adjustBroadcastTotals(ctx, recipient.BroadcastID, opened, clicked, 0); err != nil {
 			return err
 		}
 
@@ -130,24 +130,24 @@ func RecordClick(ctx context.Context, recipient *models.CampaignRecipient, posit
 			return err
 		}
 
-		return model.Create(ctx, &models.CampaignEvent{
-			CampaignID: recipient.CampaignID, CampaignRecipientID: recipient.ID, Type: "click", URL: &target, At: now,
+		return model.Create(ctx, &models.BroadcastEvent{
+			BroadcastID: recipient.BroadcastID, BroadcastRecipientID: recipient.ID, Type: "click", URL: &target, At: now,
 		})
 	})
 
 	return target, err == nil, err
 }
 
-// OptOutOfCampaignType opts the recipient out of the campaign's subscription type, as one-click List-Unsubscribe asks.
-func OptOutOfCampaignType(ctx context.Context, recipient *models.CampaignRecipient) error {
+// OptOutOfBroadcastType opts the recipient out of the broadcast's subscription type, as one-click List-Unsubscribe asks.
+func OptOutOfBroadcastType(ctx context.Context, recipient *models.BroadcastRecipient) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		if recipient.ContactID != nil && recipient.Campaign.SubscriptionTypeID != nil {
+		if recipient.ContactID != nil && recipient.Broadcast.SubscriptionTypeID != nil {
 			contact, err := model.Query[models.Contact]().LockForUpdate().Find(ctx, *recipient.ContactID)
 			if err != nil {
 				return err
 			}
 			if preferenceContact(&contact, recipient.Email) != nil {
-				if err := SetSubscription(ctx, contact.ID, *recipient.Campaign.SubscriptionTypeID, false, "Unsubscribe link"); err != nil {
+				if err := SetSubscription(ctx, contact.ID, *recipient.Broadcast.SubscriptionTypeID, false, "Unsubscribe link"); err != nil {
 					return err
 				}
 			}
@@ -180,7 +180,7 @@ func SetPreferences(ctx context.Context, reader Reader, choices map[int64]bool) 
 	})
 }
 
-// UnsubscribeFromAll suppresses the reader's address, so no campaign or sequence email reaches it.
+// UnsubscribeFromAll suppresses the reader's address, so no broadcast or sequence email reaches it.
 func UnsubscribeFromAll(ctx context.Context, reader Reader) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if _, err := Suppress(ctx, NewSuppression{

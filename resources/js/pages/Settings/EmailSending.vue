@@ -30,7 +30,7 @@ interface Domain {
     status: 'verified' | 'pending' | 'failed';
     checked_at: string | null;
     verified_at: string | null;
-    campaigns_sent: number;
+    broadcasts_sent: number;
     records: DnsRecord[];
 }
 
@@ -143,7 +143,7 @@ async function remove(domain: Domain) {
     const approved = await confirm({
         title: `Remove ${domain.domain}?`,
         description:
-            'Draft and scheduled campaigns that send from this domain need a new from address before they send.',
+            'Draft and scheduled broadcasts that send from this domain need a new from address before they send.',
         confirmLabel: 'Remove domain',
     });
     if (approved) {
@@ -193,7 +193,7 @@ function addDomain() {
 
     <SettingsLayout>
         <div>
-            <SettingsSection title="Campaigns" stacked>
+            <SettingsSection title="Broadcasts" stacked>
                 <template #actions>
                     <UButton label="Add domain" icon="i-lucide-plus" @click="addOpen = true" />
                 </template>
@@ -203,7 +203,7 @@ function addDomain() {
                     class="flex flex-col items-center gap-3 rounded-md border border-dashed border-default px-6 py-12 text-center"
                 >
                     <UIcon name="i-lucide-globe" class="size-6 text-muted" />
-                    <p class="text-sm text-muted">No sending domains yet. Add a domain to start sending campaigns.</p>
+                    <p class="text-sm text-muted">No sending domains yet. Add a domain to start sending broadcasts.</p>
                     <UButton label="Add domain" icon="i-lucide-plus" @click="addOpen = true" />
                 </div>
 
@@ -262,8 +262,8 @@ function addDomain() {
                                     @click="verify(selected)"
                                 />
                                 <UTooltip
-                                    v-if="selected.campaigns_sent > 0"
-                                    text="Domains that have sent campaigns can't be removed."
+                                    v-if="selected.broadcasts_sent > 0"
+                                    text="Domains that have sent broadcasts can't be removed."
                                 >
                                     <span tabindex="0" class="inline-flex rounded-md">
                                         <UButton
@@ -299,7 +299,7 @@ function addDomain() {
                             color="warning"
                             variant="subtle"
                             icon="i-lucide-clock"
-                            title="Campaigns can't send from this domain yet"
+                            title="Broadcasts can't send from this domain yet"
                             description="Gmail and Yahoo require DKIM, SPF and DMARC for bulk senders. DNS changes can take a few hours to show up."
                         />
                         <UAlert

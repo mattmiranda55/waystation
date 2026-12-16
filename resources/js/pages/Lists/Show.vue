@@ -198,14 +198,14 @@ function appendEmails(emails: string[]) {
                 <time :datetime="list.created_at">{{ formatDate(list.created_at) }}</time>.
                 <template v-if="list.used_by.length">
                     Used by
-                    <template v-for="(campaign, index) in list.used_by" :key="campaign.id">
-                        <Link :href="`/campaigns/${campaign.id}`" class="text-primary hover:underline">{{
-                            campaign.name
+                    <template v-for="(broadcast, index) in list.used_by" :key="broadcast.id">
+                        <Link :href="`/broadcasts/${broadcast.id}`" class="text-primary hover:underline">{{
+                            broadcast.name
                         }}</Link
                         ><span>{{ index < list.used_by.length - 1 ? ', ' : '.' }}</span>
                     </template>
                 </template>
-                <template v-else>Not used by any campaign.</template>
+                <template v-else>Not used by any broadcast.</template>
             </p>
         </template>
         <template #actions>
@@ -217,6 +217,13 @@ function appendEmails(emails: string[]) {
                 @click="exportOpen = true"
             />
             <template v-if="canManage">
+                <UButton
+                    label="New broadcast"
+                    icon="i-lucide-send"
+                    color="neutral"
+                    variant="outline"
+                    @click="router.post('/broadcasts', { list_id: list.id })"
+                />
                 <UButton label="Add contacts" icon="i-lucide-user-plus" @click="addOpen = true" />
                 <UDropdownMenu :items="listActions" :content="{ align: 'end' }">
                     <UButton icon="i-lucide-ellipsis" color="neutral" variant="outline" aria-label="More actions" />

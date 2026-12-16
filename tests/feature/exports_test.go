@@ -68,7 +68,7 @@ func TestContactsExportUsesTheFiltersAndChosenColumns(t *testing.T) {
 	as.From("/contacts").Get("/contacts/export").AssertInvalid("columns")
 }
 
-func TestListCampaignAndSuppressionExports(t *testing.T) {
+func TestListBroadcastAndSuppressionExports(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
 	user := client.Create(factories.User.State(factories.Admin))
@@ -100,9 +100,9 @@ func TestListCampaignAndSuppressionExports(t *testing.T) {
 		t.Errorf("the suppression export is:\n%s", body)
 	}
 
-	campaign, recipients := startedCampaign(t, client, []models.Contact{contact})
+	broadcast, recipients := startedBroadcast(t, client, []models.Contact{contact})
 	recipient := recipients[0]
-	body = as.Get("/campaigns/" + itoa(campaign.ID) + "/export" + exportQuery(nil, "email", "status", "clicks")).AssertOK().Body
+	body = as.Get("/broadcasts/" + itoa(broadcast.ID) + "/export" + exportQuery(nil, "email", "status", "clicks")).AssertOK().Body
 	if !strings.HasPrefix(body, "Email,Status,Clicks\n"+recipient.Email+",") {
 		t.Errorf("the recipient export is:\n%s", body)
 	}

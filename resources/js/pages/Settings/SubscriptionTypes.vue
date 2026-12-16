@@ -13,7 +13,7 @@ interface SubscriptionType {
     description: string | null;
     subscribed_count: number;
     opted_out_count: number;
-    campaign_count: number;
+    broadcast_count: number;
     last_sent_at: string | null;
     created_at: string;
 }
@@ -25,7 +25,7 @@ const columns: TableColumn<SubscriptionType>[] = [
     { accessorKey: 'subscribed_count', header: 'Eligible' },
     { accessorKey: 'opted_out_count', header: 'Opted out' },
     { id: 'opt_out_rate', header: 'Opt-out rate' },
-    { accessorKey: 'campaign_count', header: 'Campaigns' },
+    { accessorKey: 'broadcast_count', header: 'Broadcasts' },
     { accessorKey: 'last_sent_at', header: 'Last sent' },
     { id: 'actions', header: '' },
 ];
@@ -112,14 +112,14 @@ function optOutRate(type: SubscriptionType) {
                             </div>
                             <span v-else class="text-muted">No data yet</span>
                         </template>
-                        <template #campaign_count-cell="{ row }">
+                        <template #broadcast_count-cell="{ row }">
                             <Link
-                                v-if="row.original.campaign_count"
-                                :href="`/campaigns?subscription_type=${row.original.id}`"
+                                v-if="row.original.broadcast_count"
+                                :href="`/broadcasts?subscription_type=${row.original.id}`"
                                 class="text-primary tabular-nums hover:underline"
-                                :aria-label="`${plural(row.original.campaign_count, 'campaign')} sent as ${row.original.name}`"
+                                :aria-label="`${plural(row.original.broadcast_count, 'broadcast')} sent as ${row.original.name}`"
                             >
-                                {{ formatNumber(row.original.campaign_count) }}
+                                {{ formatNumber(row.original.broadcast_count) }}
                             </Link>
                             <span v-else class="text-muted tabular-nums">0</span>
                         </template>
@@ -156,7 +156,7 @@ function optOutRate(type: SubscriptionType) {
                     icon="i-lucide-shield-ban"
                     color="neutral"
                     variant="subtle"
-                    :description="`${plural(unsubscribedFromAll, 'contact')} unsubscribed from everything. They're on the suppression list and get no campaign or sequence email.`"
+                    :description="`${plural(unsubscribedFromAll, 'contact')} unsubscribed from everything. They're on the suppression list and get no broadcast or sequence email.`"
                     :actions="[
                         {
                             label: 'View suppressions',

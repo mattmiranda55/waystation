@@ -23,7 +23,7 @@ var scopeLabels = map[string]string{
 	"companies:read":  "Read companies",
 	"companies:write": "Create and update companies",
 	"lists:read":      "Read lists and segments",
-	"campaigns:read":  "Read campaigns",
+	"broadcasts:read": "Read broadcasts",
 	"sequences:read":  "Read sequences",
 	"reports:read":    "Read reports",
 	"notes:write":     "Add notes",

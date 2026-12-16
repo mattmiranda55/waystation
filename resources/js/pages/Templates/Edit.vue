@@ -21,8 +21,8 @@ const props = defineProps<{
         subject: string;
         html: string;
         text: string;
-        campaigns_count: number;
-        active_campaigns: { id: number; name: string; status: string }[];
+        broadcasts_count: number;
+        active_broadcasts: { id: number; name: string; status: string }[];
         updated_at: string | null;
         updated_by: { id: number; name: string } | null;
     };
@@ -216,7 +216,7 @@ async function insert(key: string) {
         </template>
         <template #meta>
             <p v-if="template.updated_at" class="mt-1 text-sm text-muted">
-                Used by {{ plural(template.campaigns_count, 'campaign') }}. Last saved
+                Used by {{ plural(template.broadcasts_count, 'broadcast') }}. Last saved
                 {{ formatDateTime(template.updated_at)
                 }}<template v-if="template.updated_by"> by {{ template.updated_by.name }}</template>.
             </p>
@@ -248,15 +248,15 @@ async function insert(key: string) {
     </PageHeader>
 
     <UAlert
-        v-if="template.active_campaigns.length"
+        v-if="template.active_broadcasts.length"
         color="info"
         variant="subtle"
         icon="i-lucide-info"
-        title="Saving updates these campaign drafts"
+        title="Saving updates these broadcast drafts"
     >
         <template #description>
-            <p>{{ template.active_campaigns.map((campaign) => campaign.name).join(', ') }}</p>
-            <p>Scheduled campaigns keep their approved content.</p>
+            <p>{{ template.active_broadcasts.map((broadcast) => broadcast.name).join(', ') }}</p>
+            <p>Scheduled broadcasts keep their approved content.</p>
         </template>
     </UAlert>
 
@@ -280,7 +280,7 @@ async function insert(key: string) {
         color="warning"
         variant="subtle"
         icon="i-lucide-triangle-alert"
-        title="Campaigns can't use this template until these are fixed"
+        title="Broadcasts can't use this template until these are fixed"
     >
         <template #description>
             <ul class="list-disc pl-4">

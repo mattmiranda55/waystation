@@ -10,11 +10,11 @@ import (
 )
 
 func Store(r *web.Request) *web.Response {
-	campaign, err := model.FromRoute[models.Campaign](r, "campaign")
+	broadcast, err := model.FromRoute[models.Broadcast](r, "broadcast")
 	if err != nil {
 		return web.Fail(err)
 	}
-	recipient, err := model.Query[models.CampaignRecipient]().WhereEq("campaign_id", campaign.ID).FromRoute(r, "recipient")
+	recipient, err := model.Query[models.BroadcastRecipient]().WhereEq("broadcast_id", broadcast.ID).FromRoute(r, "recipient")
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -174,7 +174,7 @@ Keeps the suppression list identical across every service that sends mail for th
 - Setup check: Mandrill sends `HEAD` to the URL when the webhook is created and expects `200`. If that fails, it sends a `POST` with an empty `mandrill_events` array signed with the key `test-webhook`, which must also get a `200`.
 - Responses: return `200` fast and process in a queued job. Any other status is retried up to 20 times, 15–25 minutes apart, and blocks later batches to that URL until it succeeds or gives up. Too many failures make Mandrill disable the webhook. A bad signature returns non-`200`, as Mandrill recommends, so the batch retries after a key fix.
 - Outgoing webhooks send Waystation events to URLs an admin registers. Each endpoint picks its events and gets its own signing secret. Requests are signed with HMAC-SHA256 *(proposed)*.
-- Events in v0.1: `suppression.added`, `suppression.removed`, `subscription.changed` (opt-out or opt-in of an email type). More event types follow the same mechanism: `contact.created`, `contact.updated`, `campaign.sent` *(proposed)*.
+- Events in v0.1: `suppression.added`, `suppression.removed`, `subscription.changed` (opt-out or opt-in of an email type). More event types follow the same mechanism: `contact.created`, `contact.updated`, `broadcast.sent` *(proposed)*.
 - Deliveries go through the queue, with retries and backoff. Every delivery and its response is stored and visible in the UI, with a manual resend.
 - An event that came in from a source is not sent back to that same source, to avoid loops.
 - Each suppression records its source (SES, incoming webhook, Waystation unsubscribe, manual).
@@ -258,7 +258,7 @@ A general sequence can carry one email aimed at the contact's industry. The rep 
 
 **Slack**
 - One Slack workspace per install. Slack users are matched to Waystation users by email.
-- Channel notifications: admins choose which events post to which channels, e.g. new lead, reply received, campaign sent, suppression added *(proposed event list)*.
+- Channel notifications: admins choose which events post to which channels, e.g. new lead, reply received, broadcast sent, suppression added *(proposed event list)*.
 - Lookup commands: a slash command looks up a contact or company and shows a summary with recent timeline.
 - Interactive actions: claim or assign a lead, complete a task, enroll a contact in a sequence. Actions run as the matched Waystation user and follow their permissions.
 - No personal DMs.
@@ -273,9 +273,9 @@ A general sequence can carry one email aimed at the contact's industry. The rep 
 **MCP server**
 - Remote MCP server served by the main binary at `/api/v1/mcp` (started 2026-12-06). See [mcp.md](mcp.md).
 - Each tool is an API operation from the OpenAPI spec, called in-process with the caller's token. New API endpoints become tools without extra code. Delete operations are left out.
-- Read: contacts, companies, lists, segments, campaigns, sequences and reports.
+- Read: contacts, companies, lists, segments, broadcasts, sequences and reports.
 - Write: create and update contacts, companies, notes and tasks.
-- No sending: it can't send or schedule campaigns or enroll contacts in sequences.
+- No sending: it can't send or schedule broadcasts, start drip campaigns or enroll contacts in sequences.
 
 **API authentication**
 - One token table and one request guard (`auth.Via`) serve both the API and the MCP server. Laravel Go v0.2.0 has request guards for stateless auth but no OAuth server.
@@ -403,9 +403,9 @@ erDiagram
     CONTACT ||--o{ ACTIVITY : timeline
     SUBSCRIPTION_TYPE ||--o{ SUBSCRIPTION : has
     CONTACT ||--o{ SUBSCRIPTION : "opts in/out"
-    CAMPAIGN }o--|| TEMPLATE : uses
-    CAMPAIGN }o--|| SUBSCRIPTION_TYPE : "sent under"
-    CAMPAIGN ||--o{ MESSAGE : sends
+    BROADCAST }o--|| TEMPLATE : uses
+    BROADCAST }o--|| SUBSCRIPTION_TYPE : "sent under"
+    BROADCAST ||--o{ MESSAGE : sends
     CONTACT ||--o{ MESSAGE : receives
     LIST ||--o{ DRIP_CAMPAIGN : feeds
     DRIP_CAMPAIGN ||--o{ DRIP_EMAIL : has
@@ -451,11 +451,11 @@ erDiagram
 | Subscription type | name, description |
 | Subscription | contact_id, subscription_type_id, status (subscribed, unsubscribed), at |
 | Template | subject, html, text, merge fields |
-| Campaign (broadcast) | template_id, subscription_type_id, from address, audience (list/segment), tracking flags, status, scheduled_at |
+| Broadcast | template_id, subscription_type_id, from address, audience (list/segment), tracking flags, status, scheduled_at |
 | Drip campaign *(proposed)* | list_id, start type (after joining, on a date, every year), date field (date types only), subscription_type_id, from address, tracking flags, status (draft, running, paused, archived), locked |
 | Drip email *(proposed)* | drip_campaign_id, position, delay, subject, html, text, condition (optional), default variant, conditional sections |
 | Drip enrollment *(proposed)* | drip_campaign_id, contact_id, next email, next send at, state |
-| Message | contact_id, campaign_id, drip email and enrollment, or sequence enrollment_id, variant (drip only), provider message id, status |
+| Message | contact_id, broadcast_id, drip email and enrollment, or sequence enrollment_id, variant (drip only), provider message id, status |
 | Event | message_id, type (open, click, bounce, complaint, reply), machine-open flag, payload, at |
 | Mailbox | user_id, provider, encrypted refresh token, daily limit, status (connected, disconnected) |
 | Sequence / Step | owner_id, tracking flag; steps ordered: email, wait, task. Email steps are fixed or fillable and use a sales template version or their own subject and body. |
@@ -491,7 +491,7 @@ erDiagram
 | Laravel Go has no OAuth server, so Waystation builds its own | Narrow scope: one sign-in flow, MCP clients only, tokens shared with personal access tokens. Decide hand-written vs `ory/fosite` when v0.3 starts. |
 | Embedded views expose CRM data inside other apps | Short-lived signed embed tokens, a secret per host app, allowed origins via `frame-ancestors` |
 | Small, price-sensitive self-host market | HubSpot/Sendy importers lower switching cost; being an early flagship Laravel Go app brings visibility |
-| Twenty adds sequences | Lead with SES campaigns + no per-contact pricing, not sequences alone |
+| Twenty adds sequences | Lead with SES broadcasts and drip campaigns + no per-contact pricing, not sequences alone |
 
 ## Decisions
 

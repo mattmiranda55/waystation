@@ -421,7 +421,7 @@ function completeTask(task: Task) {
         variant="soft"
         icon="i-lucide-shield-ban"
         :title="`${suppressionReasons[suppression.reason].label} from ${suppression.source} on ${formatDate(suppression.suppressed_at)}`"
-        description="No campaign or sequence email is sent to this address until someone removes it from the suppression list."
+        description="No broadcast or sequence email is sent to this address until someone removes it from the suppression list."
         :actions="[
             {
                 label: 'View suppression',

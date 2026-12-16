@@ -8,7 +8,7 @@ const (
 	SlackLeadCreated      = "lead.created"
 	SlackLeadAssigned     = "lead.assigned"
 	SlackReplyReceived    = "reply.received"
-	SlackCampaignSent     = "campaign.sent"
+	SlackBroadcastSent    = "broadcast.sent"
 	SlackSuppressionAdded = "suppression.added"
 	SlackTaskOverdue      = "task.overdue"
 )
@@ -22,7 +22,7 @@ var SlackEvents = []SlackEvent{
 	{SlackLeadCreated, "New lead"},
 	{SlackLeadAssigned, "Lead assigned"},
 	{SlackReplyReceived, "Reply received"},
-	{SlackCampaignSent, "Campaign sent"},
+	{SlackBroadcastSent, "Broadcast sent"},
 	{SlackSuppressionAdded, "Suppression added"},
 	{SlackTaskOverdue, "Task overdue"},
 }

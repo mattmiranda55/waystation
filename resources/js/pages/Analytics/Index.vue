@@ -3,7 +3,7 @@ import type { TableColumn } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
-import CampaignStatusBadge, { type CampaignStatus } from '@/components/CampaignStatusBadge.vue';
+import BroadcastStatusBadge, { type BroadcastStatus } from '@/components/BroadcastStatusBadge.vue';
 import type { Visualization } from '@/components/DashboardWidget.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatCard from '@/components/StatCard.vue';
@@ -13,10 +13,10 @@ import type { LifecycleStage } from '@/types';
 
 type Range = '30d' | '90d' | '12m';
 
-interface CampaignRow {
+interface BroadcastRow {
     id: number;
     name: string;
-    status: CampaignStatus;
+    status: BroadcastStatus;
     sent_at: string;
     sent: number;
     open_rate: number;
@@ -88,7 +88,7 @@ const props = defineProps<{
             unsubscribes: number;
             complaints: number;
         }[];
-        campaigns: CampaignRow[];
+        broadcasts: BroadcastRow[];
     };
     audience: {
         totals: { contacts: number; added: number; removed: number; joined: number; left: number };
@@ -164,8 +164,8 @@ const problemCategories = [
     { key: 'complaints' as const, label: 'Spam complaints', color: 'warning' },
 ];
 
-const campaignColumns: TableColumn<CampaignRow>[] = [
-    { accessorKey: 'name', header: 'Campaign' },
+const broadcastColumns: TableColumn<BroadcastRow>[] = [
+    { accessorKey: 'name', header: 'Broadcast' },
     { accessorKey: 'sent_at', header: 'Sent on' },
     { accessorKey: 'sent', header: 'Sent', meta: right },
     { accessorKey: 'open_rate', header: 'Open rate', meta: right },
@@ -393,7 +393,7 @@ function confirmAdd() {
                 :height="240"
                 :format="formatNumber"
                 aria-label="Sends, opens and clicks over time"
-                :aria-description="`Daily emails sent, unique opens and unique clicks across all campaigns for the ${rangeLabels[range]}, in ${timezone}${excludeMachine ? ', likely machine opens excluded' : ''}.`"
+                :aria-description="`Daily emails sent, unique opens and unique clicks across all broadcasts for the ${rangeLabels[range]}, in ${timezone}${excludeMachine ? ', likely machine opens excluded' : ''}.`"
             />
         </UCard>
 
@@ -420,34 +420,34 @@ function confirmAdd() {
                 :height="200"
                 :format="formatNumber"
                 aria-label="Bounces and unsubscribes over time"
-                :aria-description="`Daily bounces, unsubscribes and spam complaints across all campaigns for the ${rangeLabels[range]}. ${formatNumber(email.totals.bounces)} bounces, ${formatNumber(email.totals.unsubscribes)} unsubscribes and ${formatNumber(email.totals.complaints)} spam complaints in total.`"
+                :aria-description="`Daily bounces, unsubscribes and spam complaints across all broadcasts for the ${rangeLabels[range]}. ${formatNumber(email.totals.bounces)} bounces, ${formatNumber(email.totals.unsubscribes)} unsubscribes and ${formatNumber(email.totals.complaints)} spam complaints in total.`"
             />
         </UCard>
 
         <UCard :ui="{ body: 'p-0 sm:p-0' }">
             <template #header>
                 <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                    <h2 class="text-sm font-semibold text-highlighted">Campaigns</h2>
+                    <h2 class="text-sm font-semibold text-highlighted">Broadcasts</h2>
                     <UButton
                         label="Add to dashboard"
                         icon="i-lucide-layout-dashboard"
                         color="neutral"
                         variant="ghost"
                         size="sm"
-                        @click="addToDashboard('campaign_performance', 'table', 'Campaigns')"
+                        @click="addToDashboard('broadcast_performance', 'table', 'Broadcasts')"
                     />
                 </div>
             </template>
-            <UTable :data="email.campaigns" :columns="campaignColumns" :ui="{ td: 'py-2.5' }">
+            <UTable :data="email.broadcasts" :columns="broadcastColumns" :ui="{ td: 'py-2.5' }">
                 <template #name-cell="{ row }">
                     <span class="flex items-center gap-2">
                         <Link
-                            :href="`/campaigns/${row.original.id}`"
+                            :href="`/broadcasts/${row.original.id}`"
                             class="font-medium text-highlighted hover:underline"
                         >
                             {{ row.original.name }}
                         </Link>
-                        <CampaignStatusBadge v-if="row.original.status === 'sending'" :status="row.original.status" />
+                        <BroadcastStatusBadge v-if="row.original.status === 'sending'" :status="row.original.status" />
                     </span>
                 </template>
                 <template #sent_at-cell="{ row }">
@@ -461,7 +461,7 @@ function confirmAdd() {
                 <template #bounces-cell="{ row }">{{ formatNumber(row.original.bounces) }}</template>
                 <template #unsubscribes-cell="{ row }">{{ formatNumber(row.original.unsubscribes) }}</template>
                 <template #empty>
-                    <p class="text-sm text-muted">No campaigns were sent in this period. Pick a longer date range.</p>
+                    <p class="text-sm text-muted">No broadcasts were sent in this period. Pick a longer date range.</p>
                 </template>
             </UTable>
         </UCard>

@@ -15,7 +15,7 @@ interface Template {
     name: string;
     subject: string;
     has_text_part: boolean;
-    campaigns_count: number;
+    broadcasts_count: number;
     updated_at: string;
     updated_by: { id: number; name: string } | null;
 }
@@ -58,7 +58,7 @@ const columns: TableColumn<Template>[] = [
     { accessorKey: 'name', header: 'Name' },
     { accessorKey: 'subject', header: 'Subject' },
     { id: 'parts', header: 'Plain text' },
-    { accessorKey: 'campaigns_count', header: 'Used by', meta: { class: { th: 'text-right', td: 'text-right' } } },
+    { accessorKey: 'broadcasts_count', header: 'Used by', meta: { class: { th: 'text-right', td: 'text-right' } } },
     { accessorKey: 'updated_at', header: 'Updated' },
     { id: 'actions' },
 ];
@@ -76,7 +76,7 @@ async function destroy(template: Template) {
 }
 
 function actions(template: Template): DropdownMenuItem[] {
-    const inUse = template.campaigns_count > 0;
+    const inUse = template.broadcasts_count > 0;
 
     return [
         { label: 'Edit', icon: 'i-lucide-pencil', to: `/templates/${template.id}/edit` },
@@ -91,7 +91,7 @@ function actions(template: Template): DropdownMenuItem[] {
             color: 'error',
             disabled: inUse,
             description: inUse
-                ? `Used by ${plural(template.campaigns_count, 'campaign')}. Duplicate it to make changes.`
+                ? `Used by ${plural(template.broadcasts_count, 'broadcast')}. Duplicate it to make changes.`
                 : undefined,
             onSelect: () => destroy(template),
         },
@@ -120,7 +120,7 @@ function actions(template: Template): DropdownMenuItem[] {
         <div class="overflow-hidden rounded-md border border-default bg-default">
             <UTable v-model:sorting="sorting" :data="rows" :columns="columns">
                 <template #name-header="{ column }"><SortHeader :column="column" label="Name" /></template>
-                <template #campaigns_count-header="{ column }">
+                <template #broadcasts_count-header="{ column }">
                     <SortHeader :column="column" label="Used by" />
                 </template>
                 <template #updated_at-header="{ column }"><SortHeader :column="column" label="Updated" /></template>
@@ -141,8 +141,8 @@ function actions(template: Template): DropdownMenuItem[] {
                 <template #parts-cell="{ row }">
                     <StatusBadge v-if="!row.original.has_text_part" tone="warn">Missing</StatusBadge>
                 </template>
-                <template #campaigns_count-cell="{ row }">
-                    <span class="tabular-nums">{{ plural(row.original.campaigns_count, 'campaign') }}</span>
+                <template #broadcasts_count-cell="{ row }">
+                    <span class="tabular-nums">{{ plural(row.original.broadcasts_count, 'broadcast') }}</span>
                 </template>
                 <template #updated_at-cell="{ row }">
                     <div class="tabular-nums">{{ formatDateTime(row.original.updated_at) }}</div>
@@ -180,7 +180,7 @@ function actions(template: Template): DropdownMenuItem[] {
                         />
                     </div>
                     <div v-else class="flex flex-col items-center gap-3 py-6">
-                        <p class="text-sm text-muted">No templates yet. Campaigns need one before they can send.</p>
+                        <p class="text-sm text-muted">No templates yet. Broadcasts need one before they can send.</p>
                         <UButton
                             v-if="canManage"
                             label="New template"

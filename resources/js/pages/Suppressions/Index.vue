@@ -15,7 +15,7 @@ import { useServerTable } from '@/lib/serverTable';
 import type { Paginated, SuppressionReason } from '@/types';
 
 interface Trigger {
-    type: 'campaign' | 'sequence';
+    type: 'broadcast' | 'sequence';
     id: number;
     name: string;
 }
@@ -102,11 +102,11 @@ const columns: TableColumn<Suppression>[] = [
 ];
 
 function triggerHref(trigger: Trigger) {
-    return trigger.type === 'campaign' ? `/campaigns/${trigger.id}` : `/sequences/${trigger.id}`;
+    return trigger.type === 'broadcast' ? `/broadcasts/${trigger.id}` : `/sequences/${trigger.id}`;
 }
 
 function triggerIcon(trigger: Trigger) {
-    return trigger.type === 'campaign' ? 'i-lucide-send' : 'i-lucide-route';
+    return trigger.type === 'broadcast' ? 'i-lucide-send' : 'i-lucide-route';
 }
 
 const exportOpen = ref(false);
@@ -454,7 +454,7 @@ function appendEmails(emails: string[]) {
                     </UFormField>
                     <UFormField
                         v-if="triggerOptions.length"
-                        label="Campaign or sequence"
+                        label="Broadcast or sequence"
                         name="trigger"
                         hint="Optional"
                     >

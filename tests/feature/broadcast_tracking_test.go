@@ -29,33 +29,33 @@ import (
 	"app/tests"
 )
 
-// startedCampaign starts a campaign to the given contacts and returns their recipients in order, without sending.
-func startedCampaign(t *testing.T, client *laraveltest.Client, contacts []models.Contact) (models.Campaign, []models.CampaignRecipient) {
-	queuetest.New(client, queuetest.Only(actions.SendCampaignBatch{}))
-	campaign := readyCampaign(t, client, contacts)
+// startedBroadcast starts a broadcast to the given contacts and returns their recipients in order, without sending.
+func startedBroadcast(t *testing.T, client *laraveltest.Client, contacts []models.Contact) (models.Broadcast, []models.BroadcastRecipient) {
+	queuetest.New(client, queuetest.Only(actions.SendBroadcastBatch{}))
+	broadcast := readyBroadcast(t, client, contacts)
 	ctx := client.Context()
 
-	if err := model.Update(ctx, &campaign, db.Values{"status": string(models.CampaignScheduled)}); err != nil {
+	if err := model.Update(ctx, &broadcast, db.Values{"status": string(models.BroadcastScheduled)}); err != nil {
 		t.Fatal(err)
 	}
-	if err := actions.StartCampaign(ctx, &campaign); err != nil {
+	if err := actions.StartBroadcast(ctx, &broadcast); err != nil {
 		t.Fatal(err)
 	}
 
-	recipients := make([]models.CampaignRecipient, len(contacts))
+	recipients := make([]models.BroadcastRecipient, len(contacts))
 	for i, contact := range contacts {
-		recipient, err := model.Query[models.CampaignRecipient]().WhereEq("email", contact.Email).First(ctx)
+		recipient, err := model.Query[models.BroadcastRecipient]().WhereEq("email", contact.Email).First(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		recipients[i] = recipient
 	}
 
-	return campaign, recipients
+	return broadcast, recipients
 }
 
-func reloadRecipient(t *testing.T, client *laraveltest.Client, id int64) models.CampaignRecipient {
-	recipient, err := model.Find[models.CampaignRecipient](client.Context(), id)
+func reloadRecipient(t *testing.T, client *laraveltest.Client, id int64) models.BroadcastRecipient {
+	recipient, err := model.Find[models.BroadcastRecipient](client.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,11 +63,11 @@ func reloadRecipient(t *testing.T, client *laraveltest.Client, id int64) models.
 	return recipient
 }
 
-func TestCampaignOpensClicksAndUnsubscribes(t *testing.T) {
+func TestBroadcastOpensClicksAndUnsubscribes(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
 	contacts := client.CreateMany(1, factories.Contact)
-	campaign, recipients := startedCampaign(t, client, contacts)
+	broadcast, recipients := startedBroadcast(t, client, contacts)
 	token := recipients[0].Token
 
 	client.WithHeader("User-Agent", "Mozilla/5.0 (Macintosh)").Get("/o/"+token).
@@ -84,12 +84,12 @@ func TestCampaignOpensClicksAndUnsubscribes(t *testing.T) {
 	if clicked.ClickedAt == nil || clicked.Clicks != 1 {
 		t.Errorf("clicked at %v, %d clicks", clicked.ClickedAt, clicked.Clicks)
 	}
-	client.AssertDatabaseCount("campaign_events", 2)
+	client.AssertDatabaseCount("broadcast_events", 2)
 
 	client.WithoutRedirects().Get("/u/" + token).AssertRedirect("/preferences/" + token)
 	client.Post("/u/"+token, nil).AssertNoContent()
 	client.AssertDatabaseHas("contact_subscriptions", db.Values{
-		"contact_id": contacts[0].ID, "subscription_type_id": *campaign.SubscriptionTypeID, "subscribed": false,
+		"contact_id": contacts[0].ID, "subscription_type_id": *broadcast.SubscriptionTypeID, "subscribed": false,
 	})
 	if reloadRecipient(t, client, recipients[0].ID).UnsubscribedAt == nil {
 		t.Error("the recipient isn't marked unsubscribed")
@@ -100,10 +100,10 @@ func TestContactsManageTheirPreferences(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
 	contacts := client.CreateMany(1, factories.Contact)
-	campaign, recipients := startedCampaign(t, client, contacts)
+	broadcast, recipients := startedBroadcast(t, client, contacts)
 	token := recipients[0].Token
 	page := "/preferences/" + token
-	typeID := strconv.FormatInt(*campaign.SubscriptionTypeID, 10)
+	typeID := strconv.FormatInt(*broadcast.SubscriptionTypeID, 10)
 
 	client.Get(page).
 		AssertInertia("Preferences/Show").
@@ -114,7 +114,7 @@ func TestContactsManageTheirPreferences(t *testing.T) {
 
 	client.From(page).PatchJSON(page, map[string]any{"subscriptions": map[string]bool{typeID: false}}).AssertRedirect(page)
 	client.AssertDatabaseHas("contact_subscriptions", db.Values{
-		"contact_id": contacts[0].ID, "subscription_type_id": *campaign.SubscriptionTypeID, "subscribed": false, "source": "Preference center",
+		"contact_id": contacts[0].ID, "subscription_type_id": *broadcast.SubscriptionTypeID, "subscribed": false, "source": "Preference center",
 	})
 
 	client.From(page).Post(page+"/suppression", nil).AssertRedirect(page)
@@ -208,9 +208,9 @@ func TestSESEventsUpdateRecipientsAndSuppressAddresses(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
 	contacts := client.CreateMany(3, factories.Contact)
-	campaign, recipients := startedCampaign(t, client, contacts)
+	broadcast, recipients := startedBroadcast(t, client, contacts)
 	signer := newSNSSigner(t, client)
-	tags := func(recipient models.CampaignRecipient) map[string]any {
+	tags := func(recipient models.BroadcastRecipient) map[string]any {
 		return map[string]any{"tags": map[string][]string{"waystation_recipient": {recipient.Token}}}
 	}
 
@@ -228,7 +228,7 @@ func TestSESEventsUpdateRecipientsAndSuppressAddresses(t *testing.T) {
 		}},
 	})).AssertNoContent()
 	client.AssertDatabaseHas("suppressions", db.Values{
-		"email": contacts[1].Email, "reason": "hard_bounce", "source_type": "delivery", "campaign_id": campaign.ID,
+		"email": contacts[1].Email, "reason": "hard_bounce", "source_type": "delivery", "broadcast_id": broadcast.ID,
 		"detail": "smtp; 550 5.1.1 user unknown",
 	})
 	if bounced := reloadRecipient(t, client, recipients[1].ID); bounced.Status != models.RecipientBounced {
@@ -241,7 +241,7 @@ func TestSESEventsUpdateRecipientsAndSuppressAddresses(t *testing.T) {
 			{"emailAddress": contacts[2].Email},
 		}},
 	})).AssertNoContent()
-	client.AssertDatabaseHas("suppressions", db.Values{"email": contacts[2].Email, "reason": "complaint", "campaign_id": campaign.ID})
+	client.AssertDatabaseHas("suppressions", db.Values{"email": contacts[2].Email, "reason": "complaint", "broadcast_id": broadcast.ID})
 	if complained := reloadRecipient(t, client, recipients[2].ID); complained.ComplainedAt == nil {
 		t.Error("the complaint wasn't recorded")
 	}
@@ -259,22 +259,22 @@ func TestSESEventsUpdateRecipientsAndSuppressAddresses(t *testing.T) {
 	postSNS(t, client, sha1).AssertForbidden()
 }
 
-func TestCampaignReportsDuplicatesAndCancelledSends(t *testing.T) {
+func TestBroadcastReportsDuplicatesAndCancelledSends(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
 	contacts := client.CreateMany(2, factories.Contact)
-	campaign, recipients := startedCampaign(t, client, contacts)
+	broadcast, recipients := startedBroadcast(t, client, contacts)
 	client.WithHeader("User-Agent", "Mozilla/5.0").Get("/o/" + recipients[0].Token).AssertOK()
 	client.WithoutRedirects().Get("/c/" + recipients[0].Token + "/1").AssertFound()
 
 	user := client.Create(factories.User.State(factories.Marketing))
 	as := client.ActingAs(&user)
-	path := "/campaigns/" + itoa(campaign.ID)
+	path := "/broadcasts/" + itoa(broadcast.ID)
 
 	as.Get(path + "/edit").AssertRedirect(path)
 	as.Get(path).
-		AssertInertia("Campaigns/Show").
-		AssertProp("campaign.status", "sending").
+		AssertInertia("Broadcasts/Show").
+		AssertProp("broadcast.status", "sending").
 		AssertProp("stats.unique_opens", 1).
 		AssertProp("stats.unique_clicks", 1).
 		AssertProp("activityCounts.all", 2).
@@ -283,22 +283,22 @@ func TestCampaignReportsDuplicatesAndCancelledSends(t *testing.T) {
 		AssertProp("recipients.total", 2)
 	as.Get(path+"?activity=clicked").AssertProp("recipients.total", 1).AssertProp("recipients.data.0.email", contacts[0].Email)
 
-	as.Post(path+"/duplicate", nil).AssertFlash("toast.title", "Campaign duplicated")
-	copied, err := model.Query[models.Campaign]().WhereEq("name", "December news (copy)").First(client.Context())
+	as.Post(path+"/duplicate", nil).AssertFlash("toast.title", "Broadcast duplicated")
+	copied, err := model.Query[models.Broadcast]().WhereEq("name", "December news (copy)").First(client.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if copied.Status != models.CampaignDraft || *copied.TemplateID != *campaign.TemplateID {
+	if copied.Status != models.BroadcastDraft || *copied.TemplateID != *broadcast.TemplateID {
 		t.Errorf("the copy is %s with template %d", copied.Status, *copied.TemplateID)
 	}
 
-	as.Delete(path+"/schedule").AssertRedirect(path).AssertFlash("toast.title", "This campaign has already started sending.")
+	as.Delete(path+"/schedule").AssertRedirect(path).AssertFlash("toast.title", "This broadcast has already started sending.")
 
-	copyPath := "/campaigns/" + itoa(copied.ID)
-	if err := model.Update(client.Context(), &copied, db.Values{"status": string(models.CampaignScheduled), "scheduled_at": time.Now().Add(time.Hour)}); err != nil {
+	copyPath := "/broadcasts/" + itoa(copied.ID)
+	if err := model.Update(client.Context(), &copied, db.Values{"status": string(models.BroadcastScheduled), "scheduled_at": time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
-	as.Get(copyPath).AssertInertia("Campaigns/Show").AssertProp("campaign.status", "scheduled")
+	as.Get(copyPath).AssertInertia("Broadcasts/Show").AssertProp("broadcast.status", "scheduled")
 	as.Delete(copyPath+"/schedule").AssertRedirect(copyPath+"/edit").AssertFlash("toast.title", "Send cancelled")
-	client.AssertDatabaseHas("campaigns", db.Values{"id": copied.ID, "status": "draft", "scheduled_at": nil})
+	client.AssertDatabaseHas("broadcasts", db.Values{"id": copied.ID, "status": "draft", "scheduled_at": nil})
 }

@@ -1,7 +1,7 @@
 import { usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
-// Admins, managers and marketing manage lists, segments, campaigns, templates and suppressions.
+// Admins, managers and marketing manage lists, segments, broadcasts, templates and suppressions.
 export function useCanManageMarketing() {
     const page = usePage();
 

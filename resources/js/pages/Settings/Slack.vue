@@ -108,7 +108,7 @@ const previews: Record<string, Message> = {
         ],
         context: 'Unenrolled from the sequence after the reply',
     },
-    'campaign.sent': {
+    'broadcast.sent': {
         title: 'Q4 product update was sent',
         text: null,
         fields: [

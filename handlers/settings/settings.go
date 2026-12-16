@@ -18,12 +18,12 @@ import (
 )
 
 type Changes struct {
-	OrganizationName       string   `json:"organization_name"`
-	Timezone               string   `json:"timezone"`
-	AutoAssociateCompanies bool     `json:"auto_associate_companies"`
-	FreeMailDomains        []string `json:"free_mail_domains"`
-	TrackOpens             bool     `json:"track_opens"`
-	TrackClicks            bool     `json:"track_clicks"`
+	OrganizationName       string                     `json:"organization_name"`
+	Timezone               string                     `json:"timezone"`
+	AutoAssociateCompanies bool                       `json:"auto_associate_companies"`
+	FreeMailDomains        []string                   `json:"free_mail_domains"`
+	TrackOpens             bool                       `json:"track_opens"`
+	TrackClicks            bool                       `json:"track_clicks"`
 	RequireOptIn           validation.Sometimes[bool] `json:"require_opt_in"`
 }
 

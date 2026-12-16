@@ -4,7 +4,7 @@ import { DateFormatter, Time, toCalendarDateTime, today } from '@internationaliz
 import { Head, router } from '@inertiajs/vue3';
 import { computed, ref, shallowRef } from 'vue';
 
-import CampaignStatusBadge, { type CampaignStatus } from '@/components/CampaignStatusBadge.vue';
+import BroadcastStatusBadge, { type BroadcastStatus } from '@/components/BroadcastStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import UnsavedChanges from '@/components/UnsavedChanges.vue';
 import { formatDateTime, formatNumber, plural } from '@/lib/format';
@@ -27,10 +27,10 @@ interface Template {
 }
 
 const props = defineProps<{
-    campaign: {
+    broadcast: {
         id: number;
         name: string;
-        status: CampaignStatus;
+        status: BroadcastStatus;
         from_name: string;
         from_local: string;
         from_domain: string;
@@ -57,9 +57,9 @@ const props = defineProps<{
 
 function initialForm() {
     return {
-        ...props.campaign,
-        subscription_type_id: props.campaign.subscription_type_id || undefined,
-        template_id: props.campaign.template_id || undefined,
+        ...props.broadcast,
+        subscription_type_id: props.broadcast.subscription_type_id || undefined,
+        template_id: props.broadcast.template_id || undefined,
     };
 }
 
@@ -133,7 +133,7 @@ const recipients = computed(() => {
 
 const tested = computed(() => {
     const draft = form.value;
-    const original = props.campaign;
+    const original = props.broadcast;
     return (
         original.last_test_sent_at !== null &&
         draft.template_id === original.template_id &&
@@ -178,7 +178,7 @@ const invalidTestRecipients = computed(() => testRecipients.value.filter((email)
 function validate(state: Partial<typeof form.value>): FormError[] {
     const errors: FormError[] = [];
     if (!state.name || state.name.trim() === '') {
-        errors.push({ name: 'name', message: 'Give the campaign a name.' });
+        errors.push({ name: 'name', message: 'Give the broadcast a name.' });
     }
     if (!state.subject || state.subject.trim() === '') {
         errors.push({ name: 'subject', message: 'Add a subject line.' });
@@ -221,7 +221,7 @@ function payload() {
 // Saves the draft, then runs next, so tests and sends always use what's on screen.
 function save(next?: () => void) {
     const submitted = snapshot();
-    router.patch(`/campaigns/${props.campaign.id}`, payload(), {
+    router.patch(`/broadcasts/${props.broadcast.id}`, payload(), {
         preserveScroll: true,
         onStart: () => (saving.value = true),
         onFinish: () => (saving.value = false),
@@ -248,7 +248,7 @@ function discardChanges() {
 function sendTest() {
     save(() =>
         router.post(
-            `/campaigns/${props.campaign.id}/test`,
+            `/broadcasts/${props.broadcast.id}/test`,
             { recipients: testRecipients.value },
             {
                 preserveScroll: true,
@@ -280,7 +280,7 @@ function confirmSend() {
 
     save(() =>
         router.post(
-            `/campaigns/${props.campaign.id}/schedule`,
+            `/broadcasts/${props.broadcast.id}/schedule`,
             { send_at: sendAt },
             {
                 onStart: () => (sending.value = true),
@@ -294,17 +294,17 @@ function confirmSend() {
 
 <template>
     <UnsavedChanges :dirty="dirty" />
-    <Head :title="`Edit ${campaign.name}`" />
+    <Head :title="`Edit ${broadcast.name}`" />
 
-    <PageHeader :title="form.name" :back="{ href: '/campaigns', label: 'Campaigns' }">
+    <PageHeader :title="form.name" :back="{ href: '/broadcasts', label: 'Broadcasts' }">
         <template #badges>
-            <CampaignStatusBadge :status="campaign.status" />
+            <BroadcastStatusBadge :status="broadcast.status" />
             <UBadge v-if="dirty" label="Unsaved changes" color="warning" variant="subtle" size="sm" />
         </template>
         <template #meta>
             <p class="mt-1 text-sm text-muted">
-                Last saved {{ formatDateTime(campaign.updated_at)
-                }}<template v-if="campaign.updated_by"> by {{ campaign.updated_by.name }}</template>.
+                Last saved {{ formatDateTime(broadcast.updated_at)
+                }}<template v-if="broadcast.updated_by"> by {{ broadcast.updated_by.name }}</template>.
             </p>
         </template>
         <template #actions>
@@ -324,7 +324,7 @@ function confirmSend() {
             />
             <UButton
                 type="submit"
-                form="campaign-form"
+                form="broadcast-form"
                 label="Save draft"
                 color="neutral"
                 variant="outline"
@@ -335,12 +335,12 @@ function confirmSend() {
     </PageHeader>
 
     <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <UForm id="campaign-form" :state="form" :validate="validate" class="flex flex-col gap-6" @submit="saveDraft">
+        <UForm id="broadcast-form" :state="form" :validate="validate" class="flex flex-col gap-6" @submit="saveDraft">
             <UCard :ui="{ body: 'grid grid-cols-1 gap-4 sm:grid-cols-2' }">
                 <template #header>
                     <h2 class="text-sm font-semibold text-highlighted">Details</h2>
                 </template>
-                <UFormField label="Campaign name" name="name" class="sm:col-span-2" :error="errors.name">
+                <UFormField label="Broadcast name" name="name" class="sm:col-span-2" :error="errors.name">
                     <UInput v-model="form.name" class="w-full" />
                 </UFormField>
                 <UFormField label="From name" name="from_name" :error="errors.from_name">
@@ -462,7 +462,7 @@ function confirmSend() {
                     variant="subtle"
                     icon="i-lucide-triangle-alert"
                     title="This template has no unsubscribe link"
-                    description="Add an unsubscribe link to the template. Campaigns can't send without one."
+                    description="Add an unsubscribe link to the template. Broadcasts can't send without one."
                 />
                 <div class="mt-4 overflow-hidden rounded-md border border-default bg-elevated/60 p-3">
                     <iframe
@@ -566,8 +566,8 @@ function confirmSend() {
                         <span class="sr-only">{{ item.ok ? '(done)' : '(not done)' }}</span>
                     </span>
                 </div>
-                <p v-if="tested && campaign.last_test_sent_at" class="text-xs text-muted">
-                    Last test sent {{ formatDateTime(campaign.last_test_sent_at) }}.
+                <p v-if="tested && broadcast.last_test_sent_at" class="text-xs text-muted">
+                    Last test sent {{ formatDateTime(broadcast.last_test_sent_at) }}.
                 </p>
                 <p v-else class="text-xs text-muted">Send a test of the current email before scheduling.</p>
                 <UButton :label="sendLabel" block class="mt-2" :disabled="!ready" @click="reviewOpen = true" />
@@ -617,7 +617,7 @@ function confirmSend() {
 
     <UModal
         v-model:open="reviewOpen"
-        :title="delivery === 'now' ? 'Send this campaign' : 'Schedule this campaign'"
+        :title="delivery === 'now' ? 'Send this broadcast' : 'Schedule this broadcast'"
         :ui="{ footer: 'justify-end' }"
     >
         <template #body>
@@ -643,7 +643,7 @@ function confirmSend() {
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="reviewOpen = false" />
             <UButton
-                :label="delivery === 'now' ? `Send to ${plural(recipients, 'contact')}` : 'Schedule campaign'"
+                :label="delivery === 'now' ? `Send to ${plural(recipients, 'contact')}` : 'Schedule broadcast'"
                 :loading="saving || sending"
                 @click="confirmSend"
             />

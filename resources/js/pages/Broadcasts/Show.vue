@@ -3,7 +3,7 @@ import type { TableColumn } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
-import CampaignStatusBadge, { type CampaignStatus } from '@/components/CampaignStatusBadge.vue';
+import BroadcastStatusBadge, { type BroadcastStatus } from '@/components/BroadcastStatusBadge.vue';
 import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TablePagination from '@/components/TablePagination.vue';
@@ -53,10 +53,10 @@ interface Recipient {
 
 const canManage = useCanManageMarketing();
 const props = defineProps<{
-    campaign: {
+    broadcast: {
         id: number;
         name: string;
-        status: CampaignStatus;
+        status: BroadcastStatus;
         subject: string;
         from: string;
         audience: { type: 'list' | 'segment'; id: number; name: string } | null;
@@ -95,7 +95,7 @@ const activity = ref(props.filters.activity);
 const search = ref(props.filters.search);
 
 const { page, perPage, getRowId } = useServerTable({
-    url: () => `/campaigns/${props.campaign.id}`,
+    url: () => `/broadcasts/${props.broadcast.id}`,
     page: props.recipients.page,
     perPage: props.recipients.per_page,
     sort: props.filters.sort,
@@ -105,15 +105,15 @@ const { page, perPage, getRowId } = useServerTable({
 
 const opens = computed(() => (excludeMachine.value ? props.stats.unique_opens_human : props.stats.unique_opens));
 const duration = computed(() => {
-    if (!props.campaign.finished_at || !props.campaign.sent_at) {
+    if (!props.broadcast.finished_at || !props.broadcast.sent_at) {
         return null;
     }
 
     return Math.round(
-        (new Date(props.campaign.finished_at).getTime() - new Date(props.campaign.sent_at).getTime()) / 60000,
+        (new Date(props.broadcast.finished_at).getTime() - new Date(props.broadcast.sent_at).getTime()) / 60000,
     );
 });
-const scheduled = computed(() => props.campaign.status === 'scheduled');
+const scheduled = computed(() => props.broadcast.status === 'scheduled');
 
 function share(part: number, whole: number, suffix = '') {
     const value = ratio(part, whole);
@@ -214,38 +214,38 @@ function clearFilters() {
 }
 
 function duplicate() {
-    router.post(`/campaigns/${props.campaign.id}/duplicate`);
+    router.post(`/broadcasts/${props.broadcast.id}/duplicate`);
 }
 
 const cancelOpen = ref(false);
 function cancelSend() {
-    router.delete(`/campaigns/${props.campaign.id}/schedule`, { onFinish: () => (cancelOpen.value = false) });
+    router.delete(`/broadcasts/${props.broadcast.id}/schedule`, { onFinish: () => (cancelOpen.value = false) });
 }
 
 const exportOpen = ref(false);
 </script>
 
 <template>
-    <Head :title="campaign.name" />
+    <Head :title="broadcast.name" />
 
-    <PageHeader :title="campaign.name" :back="{ href: '/campaigns', label: 'Campaigns' }">
+    <PageHeader :title="broadcast.name" :back="{ href: '/broadcasts', label: 'Broadcasts' }">
         <template #badges>
-            <CampaignStatusBadge :status="campaign.status" />
+            <BroadcastStatusBadge :status="broadcast.status" />
         </template>
         <template #meta>
             <p class="mt-1 text-sm text-muted">
-                <template v-if="scheduled && campaign.scheduled_at">
-                    Scheduled for {{ formatDateTime(campaign.scheduled_at) }}
+                <template v-if="scheduled && broadcast.scheduled_at">
+                    Scheduled for {{ formatDateTime(broadcast.scheduled_at) }}
                 </template>
-                <template v-else-if="campaign.sent_at">
-                    {{ campaign.status === 'sending' ? 'Sending since' : 'Sent' }}
-                    {{ formatDateTime(campaign.sent_at) }}
+                <template v-else-if="broadcast.sent_at">
+                    {{ broadcast.status === 'sending' ? 'Sending since' : 'Sent' }}
+                    {{ formatDateTime(broadcast.sent_at) }}
                 </template>
-                <template v-if="campaign.sent_by"> by {{ campaign.sent_by.name }}</template>
-                <template v-if="campaign.audience">
+                <template v-if="broadcast.sent_by"> by {{ broadcast.sent_by.name }}</template>
+                <template v-if="broadcast.audience">
                     to
-                    <Link :href="`/lists/${campaign.audience.id}`" class="text-primary hover:underline">{{
-                        campaign.audience.name
+                    <Link :href="`/lists/${broadcast.audience.id}`" class="text-primary hover:underline">{{
+                        broadcast.audience.name
                     }}</Link></template
                 >.
                 <template v-if="duration !== null"> Finished in {{ plural(duration, 'minute') }}.</template>
@@ -258,7 +258,7 @@ const exportOpen = ref(false);
                 icon="i-lucide-file-code-2"
                 color="neutral"
                 variant="outline"
-                :to="`/templates/${campaign.template.id}/edit`"
+                :to="`/templates/${broadcast.template.id}/edit`"
             />
             <UButton
                 v-if="scheduled && canManage"
@@ -367,46 +367,46 @@ const exportOpen = ref(false);
 
         <UCard>
             <template #header>
-                <h2 class="text-sm font-semibold text-highlighted">Campaign</h2>
+                <h2 class="text-sm font-semibold text-highlighted">Broadcast</h2>
             </template>
             <dl class="flex flex-col gap-3 text-sm">
                 <div>
                     <dt class="text-xs text-muted">Subject</dt>
-                    <dd class="text-highlighted">{{ campaign.subject }}</dd>
+                    <dd class="text-highlighted">{{ broadcast.subject }}</dd>
                 </div>
                 <div>
                     <dt class="text-xs text-muted">From</dt>
-                    <dd class="font-mono text-xs break-all text-highlighted">{{ campaign.from }}</dd>
+                    <dd class="font-mono text-xs break-all text-highlighted">{{ broadcast.from }}</dd>
                 </div>
                 <div>
                     <dt class="text-xs text-muted">Sent under</dt>
-                    <dd class="text-highlighted">{{ campaign.subscription_type?.name }}</dd>
+                    <dd class="text-highlighted">{{ broadcast.subscription_type?.name }}</dd>
                 </div>
                 <div>
                     <dt class="text-xs text-muted">Template</dt>
                     <dd>
                         <Link
                             v-if="canManage"
-                            :href="`/templates/${campaign.template.id}/edit`"
+                            :href="`/templates/${broadcast.template.id}/edit`"
                             class="text-primary hover:underline"
                         >
-                            {{ campaign.template.name }}
+                            {{ broadcast.template.name }}
                         </Link>
-                        <template v-else>{{ campaign.template.name }}</template>
+                        <template v-else>{{ broadcast.template.name }}</template>
                     </dd>
                 </div>
                 <div>
                     <dt class="text-xs text-muted">Tracking</dt>
                     <dd class="text-highlighted">
-                        Opens {{ campaign.track_opens ? 'on' : 'off' }}, clicks
-                        {{ campaign.track_clicks ? 'on' : 'off' }}
+                        Opens {{ broadcast.track_opens ? 'on' : 'off' }}, clicks
+                        {{ broadcast.track_clicks ? 'on' : 'off' }}
                     </dd>
                 </div>
             </dl>
         </UCard>
     </div>
 
-    <section v-if="!scheduled && campaign.track_clicks" class="flex flex-col gap-3">
+    <section v-if="!scheduled && broadcast.track_clicks" class="flex flex-col gap-3">
         <h2 class="font-semibold text-highlighted">Top links</h2>
         <div class="overflow-hidden rounded-md border border-default bg-default">
             <UTable :data="links" :columns="linkColumns" empty="No link clicks yet.">
@@ -438,7 +438,7 @@ const exportOpen = ref(false);
         </div>
     </section>
     <p v-else-if="!scheduled" class="text-sm text-muted">
-        Click tracking was off for this campaign, so there is no link report.
+        Click tracking was off for this broadcast, so there is no link report.
     </p>
 
     <section v-if="!scheduled" class="flex flex-col gap-3">
@@ -464,7 +464,7 @@ const exportOpen = ref(false);
             color="warning"
             variant="subtle"
             title="Some deliveries need review"
-            description="Open Needs review and check the provider’s activity. Closing a review records the outcome as unknown and lets the campaign finish."
+            description="Open Needs review and check the provider’s activity. Closing a review records the outcome as unknown and lets the broadcast finish."
         />
         <UTabs v-model="activity" :items="activityTabs" :content="false" variant="link" size="sm" />
         <div class="overflow-hidden rounded-md border border-default bg-default">
@@ -513,7 +513,7 @@ const exportOpen = ref(false);
                         label="Close without resending"
                         size="sm"
                         variant="outline"
-                        @click="router.post(`/campaigns/${campaign.id}/recipients/${row.original.id}/review`)"
+                        @click="router.post(`/broadcasts/${broadcast.id}/recipients/${row.original.id}/review`)"
                     />
                     <span
                         v-else-if="row.original.detail"
@@ -544,7 +544,7 @@ const exportOpen = ref(false);
 
     <UModal v-model:open="cancelOpen" title="Cancel this send" :ui="{ footer: 'justify-end' }">
         <template #body>
-            <p class="text-sm text-muted">The campaign goes back to drafts. You can edit it and schedule it again.</p>
+            <p class="text-sm text-muted">The broadcast goes back to drafts. You can edit it and schedule it again.</p>
         </template>
         <template #footer>
             <UButton label="Keep scheduled" color="neutral" variant="ghost" @click="cancelOpen = false" />
@@ -554,7 +554,7 @@ const exportOpen = ref(false);
 
     <ExportDialog
         v-model:open="exportOpen"
-        :url="`/campaigns/${campaign.id}/export`"
+        :url="`/broadcasts/${broadcast.id}/export`"
         singular="recipient"
         :count="recipients.total"
         :filtered="filtered"

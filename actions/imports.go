@@ -255,18 +255,18 @@ func (run *importRun) save(ctx context.Context) error {
 		WhereEq("revision", imp.Revision).
 		WhereEq("status", models.ImportRunning).
 		Update(ctx, db.Values{
-			"revision":   imp.Revision + 1,
+			"revision":    imp.Revision + 1,
 			"recovery_at": nil,
-			"updated_at": date.Now(ctx),
-			"cursor":     db.NewJSON(run.cursor),
-			"options":    imp.Options,
-			"progress":   imp.Progress,
-			"created":    imp.Created,
-			"updated":    imp.Updated,
-			"skipped":    imp.Skipped,
-			"suppressed": imp.Suppressed,
-			"breakdown":  imp.Breakdown,
-			"owners":     imp.Owners,
+			"updated_at":  date.Now(ctx),
+			"cursor":      db.NewJSON(run.cursor),
+			"options":     imp.Options,
+			"progress":    imp.Progress,
+			"created":     imp.Created,
+			"updated":     imp.Updated,
+			"skipped":     imp.Skipped,
+			"suppressed":  imp.Suppressed,
+			"breakdown":   imp.Breakdown,
+			"owners":      imp.Owners,
 		})
 	if err != nil {
 		return err

@@ -1,4 +1,4 @@
-// Package clicks counts a click on a campaign link and sends the reader on to it.
+// Package clicks counts a click on a broadcast link and sends the reader on to it.
 package clicks
 
 import (

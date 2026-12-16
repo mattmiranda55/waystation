@@ -55,7 +55,7 @@ A token either has every scope or a list of them. A request without the route's 
 | `notes:write` | Adding, editing and deleting notes |
 | `tasks:read` | Listing and showing tasks |
 | `tasks:write` | Creating, updating and deleting tasks |
-| `lists:read`, `campaigns:read`, `sequences:read`, `reports:read` | Reserved for endpoints that don't exist yet |
+| `lists:read`, `broadcasts:read`, `sequences:read`, `reports:read` | Reserved for endpoints that don't exist yet |
 
 Users, tags and custom field definitions need no scope.
 

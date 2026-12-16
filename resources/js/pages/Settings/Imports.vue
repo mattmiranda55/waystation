@@ -277,7 +277,7 @@ function startCsv() {
         <div>
             <SettingsSection
                 title="History"
-                description="Importing contacts leaves their email preferences unchanged. Review the opt-in setting in General before sending a campaign."
+                description="Importing contacts leaves their email preferences unchanged. Review the opt-in setting in General before sending a broadcast."
                 stacked
             >
                 <template #actions>

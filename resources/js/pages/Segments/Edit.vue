@@ -8,7 +8,7 @@ import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDateTime, formatNumber, lifecycleStages, plural } from '@/lib/format';
 import type { LifecycleStage } from '@/types';
 
-type FieldType = 'text' | 'select' | 'tags' | 'number' | 'campaign' | 'days' | 'flag';
+type FieldType = 'text' | 'select' | 'tags' | 'number' | 'broadcast' | 'days' | 'flag';
 type Match = 'all' | 'any';
 type ConditionValue = string | string[] | number | null;
 
@@ -94,7 +94,7 @@ const operators: Record<FieldType, { value: string; label: string }[]> = {
         { value: 'lt', label: 'is less than' },
         { value: 'eq', label: 'equals' },
     ],
-    campaign: [{ value: 'is', label: 'is' }],
+    broadcast: [{ value: 'is', label: 'is' }],
     days: [
         { value: 'within', label: 'within the last' },
         { value: 'not_within', label: 'not within the last' },
@@ -336,6 +336,15 @@ onBeforeUnmount(() => {
             </p>
         </template>
         <template #actions>
+            <UButton
+                v-if="segment.id"
+                label="New broadcast"
+                icon="i-lucide-send"
+                color="neutral"
+                variant="outline"
+                :disabled="dirty"
+                @click="router.post('/broadcasts', { list_id: segment.id })"
+            />
             <UButton label="Discard changes" color="neutral" variant="ghost" :disabled="!dirty" @click="discard" />
             <UButton
                 type="submit"
@@ -452,12 +461,12 @@ onBeforeUnmount(() => {
                                         @update:model-value="(value: string[]) => (condition.value = value)"
                                     />
                                 </template>
-                                <template v-else-if="fieldFor(condition).type === 'campaign'">
+                                <template v-else-if="fieldFor(condition).type === 'broadcast'">
                                     <USelect
                                         :model-value="condition.value as string"
                                         :items="fieldFor(condition).options"
-                                        placeholder="Choose a campaign…"
-                                        :aria-label="`Campaign, condition ${index + 1}`"
+                                        placeholder="Choose a broadcast…"
+                                        :aria-label="`Broadcast, condition ${index + 1}`"
                                         class="min-w-56 flex-1"
                                         @update:model-value="(value: string) => (condition.value = value)"
                                     />
@@ -608,15 +617,15 @@ onBeforeUnmount(() => {
 
             <section class="rounded-md border border-default bg-default p-4 text-sm">
                 <h2 class="mb-2 text-xs font-medium text-muted">Used by</h2>
-                <p v-if="!segment.used_by.length" class="text-muted">Not used by any campaign.</p>
+                <p v-if="!segment.used_by.length" class="text-muted">Not used by any broadcast.</p>
                 <Link
-                    v-for="campaign in segment.used_by"
-                    :key="campaign.id"
-                    :href="`/campaigns/${campaign.id}`"
+                    v-for="broadcast in segment.used_by"
+                    :key="broadcast.id"
+                    :href="`/broadcasts/${broadcast.id}`"
                     class="flex items-center gap-2 text-primary hover:underline"
                 >
                     <UIcon name="i-lucide-send" class="size-3.5" />
-                    {{ campaign.name }}
+                    {{ broadcast.name }}
                 </Link>
             </section>
         </aside>

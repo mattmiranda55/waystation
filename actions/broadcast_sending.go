@@ -26,73 +26,73 @@ import (
 
 const batchSize = 100
 
-func UpdateCampaignDraft(ctx context.Context, draft *models.Campaign, field string, changes db.Values) error {
+func UpdateBroadcastDraft(ctx context.Context, draft *models.Broadcast, field string, changes db.Values) error {
 	return db.Transaction(ctx, func(tx context.Context) error {
-		current, err := model.Query[models.Campaign]().LockForUpdate().Find(tx, draft.ID)
+		current, err := model.Query[models.Broadcast]().LockForUpdate().Find(tx, draft.ID)
 		if err != nil {
 			return err
 		}
-		if current.Status != models.CampaignDraft || !current.UpdatedAt.Equal(draft.UpdatedAt) {
-			return Invalid(field, "The campaign changed. Reload it before continuing.")
+		if current.Status != models.BroadcastDraft || !current.UpdatedAt.Equal(draft.UpdatedAt) {
+			return Invalid(field, "The broadcast changed. Reload it before continuing.")
 		}
 
 		return model.Update(tx, &current, changes)
 	})
 }
 
-func TestedTemplate(campaign *models.Campaign, template *models.Template) bool {
-	return campaign.LastTestSentAt != nil && campaign.HTML != nil && campaign.Text != nil &&
-		*campaign.HTML == template.HTML && *campaign.Text == template.Text
+func TestedTemplate(broadcast *models.Broadcast, template *models.Template) bool {
+	return broadcast.LastTestSentAt != nil && broadcast.HTML != nil && broadcast.Text != nil &&
+		*broadcast.HTML == template.HTML && *broadcast.Text == template.Text
 }
 
-// CampaignProblems lists what stops the campaign from being scheduled, in the editor's checklist wording.
-func CampaignProblems(ctx context.Context, campaign *models.Campaign) ([]string, error) {
+// BroadcastProblems lists what stops the broadcast from being scheduled, in the editor's checklist wording.
+func BroadcastProblems(ctx context.Context, broadcast *models.Broadcast) ([]string, error) {
 	problems := []string{}
 
 	verified, err := model.Query[models.SendingDomain]().
-		WhereEq("domain", campaign.FromDomain).
+		WhereEq("domain", broadcast.FromDomain).
 		WhereEq("status", models.DomainVerified).
 		Exists(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if !verified || campaign.FromLocal == "" {
+	if !verified || broadcast.FromLocal == "" {
 		problems = append(problems, "Choose a verified sending domain.")
 	}
-	if campaign.Subject == "" || campaign.Preheader == "" {
+	if broadcast.Subject == "" || broadcast.Preheader == "" {
 		problems = append(problems, "Add a subject and preheader.")
 	}
-	if campaign.ListID == nil {
+	if broadcast.ListID == nil {
 		problems = append(problems, "Choose a list or segment.")
 	}
-	if campaign.SubscriptionTypeID == nil {
+	if broadcast.SubscriptionTypeID == nil {
 		problems = append(problems, "Choose a subscription type.")
 	}
-	if campaign.TemplateID == nil {
+	if broadcast.TemplateID == nil {
 		problems = append(problems, "Choose a template.")
 	} else {
-		template, err := model.Find[models.Template](ctx, *campaign.TemplateID)
+		template, err := model.Find[models.Template](ctx, *broadcast.TemplateID)
 		if err != nil {
 			return nil, err
 		}
 		if !HasUnsubscribeLink(template.HTML) {
 			problems = append(problems, "Add an unsubscribe link to the template.")
 		}
-		if campaign.LastTestSentAt != nil && !TestedTemplate(campaign, &template) {
+		if broadcast.LastTestSentAt != nil && !TestedTemplate(broadcast, &template) {
 			problems = append(problems, "The template changed. Send another test email.")
 		}
 	}
-	if campaign.LastTestSentAt == nil {
+	if broadcast.LastTestSentAt == nil {
 		problems = append(problems, "Send a test email first.")
 	}
 
 	return problems, nil
 }
 
-// StartDueCampaigns starts every scheduled campaign whose time has come. The scheduler runs it every minute.
-func StartDueCampaigns(ctx context.Context) error {
-	due, err := model.Query[models.Campaign]().
-		WhereEq("status", models.CampaignScheduled).
+// StartDueBroadcasts starts every scheduled broadcast whose time has come. The scheduler runs it every minute.
+func StartDueBroadcasts(ctx context.Context) error {
+	due, err := model.Query[models.Broadcast]().
+		WhereEq("status", models.BroadcastScheduled).
 		Where("scheduled_at", "<=", date.Now(ctx)).
 		Get(ctx)
 	if err != nil {
@@ -100,9 +100,9 @@ func StartDueCampaigns(ctx context.Context) error {
 	}
 
 	var errs []error
-	for _, campaign := range due {
-		if err := StartCampaign(ctx, &campaign); err != nil {
-			errs = append(errs, fmt.Errorf("campaign %d: %w", campaign.ID, err))
+	for _, broadcast := range due {
+		if err := StartBroadcast(ctx, &broadcast); err != nil {
+			errs = append(errs, fmt.Errorf("broadcast %d: %w", broadcast.ID, err))
 		}
 	}
 
@@ -110,31 +110,31 @@ func StartDueCampaigns(ctx context.Context) error {
 }
 
 // Resolve the audience at send time while keeping the email approved at scheduling.
-func StartCampaign(ctx context.Context, campaign *models.Campaign) error {
-	if campaign.ListID == nil || campaign.SubscriptionTypeID == nil {
-		return errors.New("campaign needs an audience and subscription type")
+func StartBroadcast(ctx context.Context, broadcast *models.Broadcast) error {
+	if broadcast.ListID == nil || broadcast.SubscriptionTypeID == nil {
+		return errors.New("broadcast needs an audience and subscription type")
 	}
 	now := date.Now(ctx)
-	changes := db.Values{"status": string(models.CampaignSending), "started_at": now, "sort_at": now}
-	if campaign.ScheduledAt == nil {
-		if campaign.TemplateID == nil {
-			return errors.New("choose a template before starting the campaign")
+	changes := db.Values{"status": string(models.BroadcastSending), "started_at": now, "sort_at": now}
+	if broadcast.ScheduledAt == nil {
+		if broadcast.TemplateID == nil {
+			return errors.New("choose a template before starting the broadcast")
 		}
-		template, err := model.Find[models.Template](ctx, *campaign.TemplateID)
+		template, err := model.Find[models.Template](ctx, *broadcast.TemplateID)
 		if err != nil {
 			return err
 		}
 		changes["html"] = template.HTML
 		changes["text"] = template.Text
 	} else {
-		if campaign.ScheduledAt.After(now) {
+		if broadcast.ScheduledAt.After(now) {
 			return nil
 		}
-		if campaign.HTML == nil || campaign.Text == nil {
-			return errors.New("campaign has no tested content. Cancel the schedule and send a new test")
+		if broadcast.HTML == nil || broadcast.Text == nil {
+			return errors.New("broadcast has no tested content. Cancel the schedule and send a new test")
 		}
 	}
-	list, err := model.Find[models.List](ctx, *campaign.ListID)
+	list, err := model.Find[models.List](ctx, *broadcast.ListID)
 	if err != nil {
 		return err
 	}
@@ -145,13 +145,13 @@ func StartCampaign(ctx context.Context, campaign *models.Campaign) error {
 	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		claim := db.Table("campaigns").
-			WhereEq("id", campaign.ID).
-			WhereEq("status", models.CampaignScheduled)
-		if campaign.ScheduledAt == nil {
+		claim := db.Table("broadcasts").
+			WhereEq("id", broadcast.ID).
+			WhereEq("status", models.BroadcastScheduled)
+		if broadcast.ScheduledAt == nil {
 			claim = claim.WhereNull("scheduled_at")
 		} else {
-			claim = claim.WhereEq("scheduled_at", *campaign.ScheduledAt)
+			claim = claim.WhereEq("scheduled_at", *broadcast.ScheduledAt)
 		}
 		claimed, err := claim.Update(ctx, changes)
 		if err != nil || claimed == 0 {
@@ -165,7 +165,7 @@ func StartCampaign(ctx context.Context, campaign *models.Campaign) error {
 
 		recipients := db.Table("contacts").
 			WhereIn("id", db.Table("list_members").Select("contact_id").WhereEq("list_id", list.ID)).
-			Scope(MarketingAudience(*campaign.SubscriptionTypeID)).
+			Scope(MarketingAudience(*broadcast.SubscriptionTypeID)).
 			Select("id", "email")
 		type recipient struct {
 			ID    int64  `db:"id"`
@@ -179,54 +179,54 @@ func StartCampaign(ctx context.Context, campaign *models.Campaign) error {
 			rows := make([]db.Values, len(chunk))
 			for i, contact := range chunk {
 				rows[i] = db.Values{
-					"campaign_id": campaign.ID, "contact_id": contact.ID, "email": contact.Email,
+					"broadcast_id": broadcast.ID, "contact_id": contact.ID, "email": contact.Email,
 					"token": recipientToken(), "status": string(models.RecipientQueued), "work_at": now,
 				}
 			}
-			if err := db.Table("campaign_recipients").Insert(ctx, rows...); err != nil {
+			if err := db.Table("broadcast_recipients").Insert(ctx, rows...); err != nil {
 				return err
 			}
 			total += len(chunk)
 		}
 
-		totals := CampaignTotals(total, 0, 0)
+		totals := BroadcastTotals(total, 0, 0)
 		totals["skipped_count"] = int(members) - total
-		if _, err := db.Table("campaigns").WhereEq("id", campaign.ID).Update(ctx, totals); err != nil {
+		if _, err := db.Table("broadcasts").WhereEq("id", broadcast.ID).Update(ctx, totals); err != nil {
 			return err
 		}
 
 		if total == 0 {
-			return finishCampaign(ctx, campaign.ID)
+			return finishBroadcast(ctx, broadcast.ID)
 		}
 
 		return db.AfterCommit(ctx, func(ctx context.Context) error {
-			return dispatchRecipients(ctx, campaign.ID)
+			return dispatchRecipients(ctx, broadcast.ID)
 		})
 	})
 }
 
-// SendCampaignBatch sends a campaign to up to 100 recipients. Recipients that were already sent are skipped, so a retried batch doesn't send twice.
-type SendCampaignBatch struct {
-	CampaignID   int64
+// SendBroadcastBatch sends a broadcast to up to 100 recipients. Recipients that were already sent are skipped, so a retried batch doesn't send twice.
+type SendBroadcastBatch struct {
+	BroadcastID  int64
 	RecipientIDs []int64
 }
 
-func (SendCampaignBatch) JobOptions() queue.Options {
+func (SendBroadcastBatch) JobOptions() queue.Options {
 	return queue.Options{RetryFor: 24 * time.Hour, MaxErrors: 5}
 }
 
-func (j SendCampaignBatch) Handle(ctx context.Context) error {
-	campaign, err := model.Find[models.Campaign](ctx, j.CampaignID)
+func (j SendBroadcastBatch) Handle(ctx context.Context) error {
+	broadcast, err := model.Find[models.Broadcast](ctx, j.BroadcastID)
 	if err != nil {
 		return err
 	}
 
-	if campaign.Status != models.CampaignSending {
+	if broadcast.Status != models.BroadcastSending {
 		return nil
 	}
-	recipients, err := model.Query[models.CampaignRecipient]().
+	recipients, err := model.Query[models.BroadcastRecipient]().
 		With("contact.company").
-		WhereEq("campaign_id", campaign.ID).
+		WhereEq("broadcast_id", broadcast.ID).
 		WhereIn("id", j.RecipientIDs).
 		WhereEq("status", models.RecipientQueued).
 		OrderBy("id").
@@ -239,12 +239,12 @@ func (j SendCampaignBatch) Handle(ctx context.Context) error {
 		if err := throttle(ctx); err != nil {
 			return err
 		}
-		if err := sendToRecipient(ctx, &campaign, &recipient); err != nil {
+		if err := sendToRecipient(ctx, &broadcast, &recipient); err != nil {
 			return err
 		}
 	}
 
-	return finishCampaign(ctx, campaign.ID)
+	return finishBroadcast(ctx, broadcast.ID)
 }
 
 // throttle keeps every worker together under the SES account's send rate. Other mailers aren't throttled.
@@ -287,29 +287,29 @@ func MarketingAudience(typeID int64) func(*db.Query) *db.Query {
 	}
 }
 
-func sendToRecipient(ctx context.Context, campaign *models.Campaign, recipient *models.CampaignRecipient) error {
-	if recipient.ContactID == nil || campaign.SubscriptionTypeID == nil {
+func sendToRecipient(ctx context.Context, broadcast *models.Broadcast, recipient *models.BroadcastRecipient) error {
+	if recipient.ContactID == nil || broadcast.SubscriptionTypeID == nil {
 		return skipRecipient(ctx, recipient, "The contact or subscription type was removed.")
 	}
 	eligible, err := db.Table("contacts").
 		WhereEq("id", *recipient.ContactID).
 		WhereEq("normalized_email", models.NormalizeEmail(recipient.Email)).
-		Scope(MarketingAudience(*campaign.SubscriptionTypeID)).
+		Scope(MarketingAudience(*broadcast.SubscriptionTypeID)).
 		Exists(ctx)
 	if err != nil {
 		return err
 	}
 	if !eligible {
-		reason, err := marketingSkipReason(ctx, recipient, *campaign.SubscriptionTypeID)
+		reason, err := marketingSkipReason(ctx, recipient, *broadcast.SubscriptionTypeID)
 		if err != nil {
 			return err
 		}
 		return skipRecipient(ctx, recipient, reason)
 	}
-	message := CampaignMessage(ctx, campaign, recipient)
+	message := BroadcastMessage(ctx, broadcast, recipient)
 
 	now := date.Now(ctx)
-	claimed, err := db.Table("campaign_recipients").WhereEq("id", recipient.ID).
+	claimed, err := db.Table("broadcast_recipients").WhereEq("id", recipient.ID).
 		WhereEq("status", models.RecipientQueued).
 		Update(ctx, db.Values{"status": string(models.RecipientSending), "work_at": now, "detail": nil})
 	if err != nil || claimed == 0 {
@@ -327,12 +327,12 @@ func sendToRecipient(ctx context.Context, campaign *models.Campaign, recipient *
 	}
 
 	// A delivery event can arrive before the synchronous send returns.
-	_, err = db.Table("campaign_recipients").WhereEq("id", recipient.ID).
+	_, err = db.Table("broadcast_recipients").WhereEq("id", recipient.ID).
 		WhereEq("status", models.RecipientSending).Update(ctx, values)
 	return err
 }
 
-func marketingSkipReason(ctx context.Context, recipient *models.CampaignRecipient, typeID int64) (string, error) {
+func marketingSkipReason(ctx context.Context, recipient *models.BroadcastRecipient, typeID int64) (string, error) {
 	suppression, err := FindSuppression(ctx, recipient.Email)
 	if err != nil {
 		return "", err
@@ -359,9 +359,9 @@ func marketingSkipReason(ctx context.Context, recipient *models.CampaignRecipien
 	return "This email type requires an opt-in.", nil
 }
 
-func skipRecipient(ctx context.Context, recipient *models.CampaignRecipient, reason string) error {
+func skipRecipient(ctx context.Context, recipient *models.BroadcastRecipient, reason string) error {
 	return db.Transaction(ctx, func(tx context.Context) error {
-		changed, err := db.Table("campaign_recipients").
+		changed, err := db.Table("broadcast_recipients").
 			WhereEq("id", recipient.ID).
 			WhereEq("status", models.RecipientQueued).
 			Update(tx, db.Values{"status": string(models.RecipientSkipped), "detail": reason})
@@ -369,14 +369,14 @@ func skipRecipient(ctx context.Context, recipient *models.CampaignRecipient, rea
 			return err
 		}
 
-		return adjustCampaignTotals(tx, recipient.CampaignID, 0, 0, 1)
+		return adjustBroadcastTotals(tx, recipient.BroadcastID, 0, 0, 1)
 	})
 }
 
 var hrefPattern = regexp.MustCompile(`(?i)(<a\s[^>]*?href\s*=\s*")([^"]+)(")`)
 
-// CampaignLinks lists the campaign's tracked links in order. Click URLs point at a link by its position.
-func CampaignLinks(html string) []string {
+// BroadcastLinks lists the broadcast's tracked links in order. Click URLs point at a link by its position.
+func BroadcastLinks(html string) []string {
 	links := []string{}
 	for _, match := range hrefPattern.FindAllStringSubmatch(html, -1) {
 		if trackable(match[2]) {
@@ -397,12 +397,12 @@ func trackable(href string) bool {
 
 var absoluteLink = regexp.MustCompile(`(?i)^(https?://|\{\{)`)
 
-// CampaignMessage builds the email one recipient gets, with their merge values, tracking and unsubscribe headers.
-func CampaignMessage(ctx context.Context, campaign *models.Campaign, recipient *models.CampaignRecipient) mail.Message {
-	values := RecipientValues(ctx, campaign, recipient)
+// BroadcastMessage builds the email one recipient gets, with their merge values, tracking and unsubscribe headers.
+func BroadcastMessage(ctx context.Context, broadcast *models.Broadcast, recipient *models.BroadcastRecipient) mail.Message {
+	values := RecipientValues(ctx, broadcast, recipient)
 
-	html := WithPreheader(*campaign.HTML, campaign.Preheader)
-	if campaign.TrackClicks {
+	html := WithPreheader(*broadcast.HTML, broadcast.Preheader)
+	if broadcast.TrackClicks {
 		position := 0
 		html = hrefPattern.ReplaceAllStringFunc(html, func(anchor string) string {
 			parts := hrefPattern.FindStringSubmatch(anchor)
@@ -415,7 +415,7 @@ func CampaignMessage(ctx context.Context, campaign *models.Campaign, recipient *
 		})
 	}
 	html = Merge(html, values, true)
-	if campaign.TrackOpens {
+	if broadcast.TrackOpens {
 		pixel := `<img src="` + urls.To(ctx, "/o/"+recipient.Token) + `" width="1" height="1" alt="" style="display:block;border:0">`
 		if location := closingBody.FindStringIndex(html); location != nil {
 			html = html[:location[0]] + pixel + html[location[0]:]
@@ -425,18 +425,18 @@ func CampaignMessage(ctx context.Context, campaign *models.Campaign, recipient *
 	}
 
 	message := mail.Message{
-		From:    mail.Addr(campaign.FromAddress(), campaign.FromName),
-		Subject: Merge(campaign.Subject, values, false),
+		From:    mail.Addr(broadcast.FromAddress(), broadcast.FromName),
+		Subject: Merge(broadcast.Subject, values, false),
 		HTML:    html,
-		Text:    Merge(*campaign.Text, values, false),
+		Text:    Merge(*broadcast.Text, values, false),
 		Headers: map[string]string{
 			"List-Unsubscribe":      "<" + values["unsubscribe_url"] + ">",
 			"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
 		},
 		Tags: map[string]string{"waystation_recipient": recipient.Token},
 	}
-	if campaign.ReplyTo != nil {
-		message.ReplyTo = []mail.Address{mail.Addr(*campaign.ReplyTo)}
+	if broadcast.ReplyTo != nil {
+		message.ReplyTo = []mail.Address{mail.Addr(*broadcast.ReplyTo)}
 	}
 
 	return message
@@ -445,36 +445,36 @@ func CampaignMessage(ctx context.Context, campaign *models.Campaign, recipient *
 var closingBody = regexp.MustCompile(`(?i)</body>`)
 
 // RecipientValues fills every merge field for one recipient. A recipient whose contact was deleted only has an email.
-func RecipientValues(ctx context.Context, campaign *models.Campaign, recipient *models.CampaignRecipient) map[string]string {
+func RecipientValues(ctx context.Context, broadcast *models.Broadcast, recipient *models.BroadcastRecipient) map[string]string {
 	values := map[string]string{"contact.email": recipient.Email}
 	if recipient.Contact != nil {
 		values = MergeValues(recipient.Contact, recipient.Contact.Company)
 	}
-	values["campaign.subject"] = campaign.Subject
+	values["broadcast.subject"] = broadcast.Subject
 	values["unsubscribe_url"] = urls.To(ctx, "/u/"+recipient.Token)
 	values["preferences_url"] = urls.To(ctx, "/preferences/"+recipient.Token)
 
 	return values
 }
 
-// finishCampaign marks the campaign sent once no recipient is waiting.
-func finishCampaign(ctx context.Context, campaignID int64) error {
-	waiting := db.Table("campaign_recipients").WhereEq("campaign_id", campaignID).
+// finishBroadcast marks the broadcast sent once no recipient is waiting.
+func finishBroadcast(ctx context.Context, broadcastID int64) error {
+	waiting := db.Table("broadcast_recipients").WhereEq("broadcast_id", broadcastID).
 		WhereIn("status", []models.RecipientStatus{models.RecipientQueued, models.RecipientSending, models.RecipientReview})
-	finished, err := db.Table("campaigns").
-		WhereEq("id", campaignID).
-		WhereEq("status", models.CampaignSending).
+	finished, err := db.Table("broadcasts").
+		WhereEq("id", broadcastID).
+		WhereEq("status", models.BroadcastSending).
 		WhereNotExists(waiting).
-		Update(ctx, db.Values{"status": string(models.CampaignSent), "finished_at": date.Now(ctx)})
+		Update(ctx, db.Values{"status": string(models.BroadcastSent), "finished_at": date.Now(ctx)})
 	if err != nil || finished == 0 {
 		return err
 	}
 
-	return NotifySlack(ctx, models.SlackCampaignSent, campaignID, "")
+	return NotifySlack(ctx, models.SlackBroadcastSent, broadcastID, "")
 }
 
-// CampaignTotals is the stored recipient, open and click totals with the rates the campaign list sorts by.
-func CampaignTotals(recipients, opened, clicked int) db.Values {
+// BroadcastTotals is the stored recipient, open and click totals with the rates the broadcast list sorts by.
+func BroadcastTotals(recipients, opened, clicked int) db.Values {
 	values := db.Values{"recipients_count": recipients, "opened_count": opened, "clicked_count": clicked, "open_rate": nil, "click_rate": nil}
 	if recipients > 0 {
 		values["open_rate"] = float64(opened) / float64(recipients)
@@ -484,17 +484,17 @@ func CampaignTotals(recipients, opened, clicked int) db.Values {
 	return values
 }
 
-func adjustCampaignTotals(ctx context.Context, campaignID int64, opened, clicked, skipped int) error {
+func adjustBroadcastTotals(ctx context.Context, broadcastID int64, opened, clicked, skipped int) error {
 	if opened == 0 && clicked == 0 && skipped == 0 {
 		return nil
 	}
-	campaign, err := model.Query[models.Campaign]().WhereEq("id", campaignID).LockForUpdate().First(ctx)
+	broadcast, err := model.Query[models.Broadcast]().WhereEq("id", broadcastID).LockForUpdate().First(ctx)
 	if err != nil {
 		return err
 	}
-	totals := CampaignTotals(campaign.RecipientsCount-skipped, campaign.OpenedCount+opened, campaign.ClickedCount+clicked)
-	totals["skipped_count"] = campaign.SkippedCount + skipped
-	_, err = db.Table("campaigns").WhereEq("id", campaignID).Update(ctx, totals)
+	totals := BroadcastTotals(broadcast.RecipientsCount-skipped, broadcast.OpenedCount+opened, broadcast.ClickedCount+clicked)
+	totals["skipped_count"] = broadcast.SkippedCount + skipped
+	_, err = db.Table("broadcasts").WhereEq("id", broadcastID).Update(ctx, totals)
 
 	return err
 }

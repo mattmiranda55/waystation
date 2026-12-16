@@ -77,7 +77,7 @@ The UI is built on [Nuxt UI](https://ui.nuxt.com), which is MIT licensed and run
 - `SettingsLayout`: the Settings header and tab bar shared by every settings page
 - `SettingsSection`: a full-width settings row, with the section name on the left and its fields on the right
 - `CopyTextButton`: copy a value with a confirmation tooltip
-- `CampaignStatusBadge`: draft, scheduled, sending or sent
+- `BroadcastStatusBadge`: draft, scheduled, sending or sent
 - `AuthShell`: the centered logo, title and card used by the sign-in, password reset, invite and setup pages
 - `MicrosoftButton`: the Microsoft sign-in button
 - `PasswordInput`: password field with a show and hide toggle

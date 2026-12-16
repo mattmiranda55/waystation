@@ -7,7 +7,7 @@ import (
 )
 
 var All = []any{
-	actions.SendCampaignBatch{},
+	actions.SendBroadcastBatch{},
 	actions.DeliverWebhook{},
 	actions.RecordIncomingEvents{},
 	actions.ImportStep{},

@@ -110,7 +110,7 @@ function saveNote() {
             icon="i-lucide-shield-ban"
             class="mt-4"
             :title="`${suppressionReasons[suppression.reason].label} from ${suppression.source} on ${formatDate(suppression.suppressed_at)}`"
-            description="No campaign or sequence email goes to this address."
+            description="No broadcast or sequence email goes to this address."
         />
 
         <dl class="mt-4 grid grid-cols-1 gap-x-6 gap-y-2.5 rounded-md border border-default p-3 sm:grid-cols-2">

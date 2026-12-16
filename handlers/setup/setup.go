@@ -135,7 +135,7 @@ func Store(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "toast", inertia.Props{
 		"title":       "Admin account created",
-		"description": "Next, set up a sending domain so campaigns can go out.",
+		"description": "Next, set up a sending domain so broadcasts can go out.",
 		"color":       "success",
 	})
 

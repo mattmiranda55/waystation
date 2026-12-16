@@ -2,11 +2,11 @@
 import StatusBadge from '@/components/StatusBadge.vue';
 import type { Tone } from '@/types';
 
-export type CampaignStatus = 'draft' | 'scheduled' | 'sending' | 'sent';
+export type BroadcastStatus = 'draft' | 'scheduled' | 'sending' | 'sent';
 
-defineProps<{ status: CampaignStatus }>();
+defineProps<{ status: BroadcastStatus }>();
 
-const statuses: Record<CampaignStatus, { label: string; tone: Tone }> = {
+const statuses: Record<BroadcastStatus, { label: string; tone: Tone }> = {
     draft: { label: 'Draft', tone: 'neutral' },
     scheduled: { label: 'Scheduled', tone: 'info' },
     sending: { label: 'Sending', tone: 'warn' },

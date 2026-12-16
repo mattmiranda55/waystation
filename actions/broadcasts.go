@@ -23,7 +23,7 @@ type Audience struct {
 	OptedOut   map[int64]int `json:"opted_out"`
 }
 
-// AudienceType is what campaign pages call a list's kind: list or segment.
+// AudienceType is what broadcast pages call a list's kind: list or segment.
 func AudienceType(kind models.ListKind) string {
 	if kind == models.SegmentList {
 		return "segment"
@@ -32,7 +32,7 @@ func AudienceType(kind models.ListKind) string {
 	return "list"
 }
 
-// AudienceKey names a list or segment the way the campaign editor does, such as list:3 or segment:5.
+// AudienceKey names a list or segment the way the broadcast editor does, such as list:3 or segment:5.
 func AudienceKey(list *models.List) string {
 	return AudienceType(list.Kind) + ":" + strconv.FormatInt(list.ID, 10)
 }

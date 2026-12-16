@@ -1,4 +1,4 @@
-// Package opens serves the tracking pixel in campaign emails.
+// Package opens serves the tracking pixel in broadcast emails.
 package opens
 
 import (

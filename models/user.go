@@ -16,7 +16,7 @@ const (
 	Admin   Role = "admin"
 	Manager Role = "manager"
 	Member  Role = "member"
-	// Marketing edits contacts as a member does, and manages lists, segments, campaigns, templates and suppressions.
+	// Marketing edits contacts as a member does, and manages lists, segments, broadcasts, templates and suppressions.
 	Marketing Role = "marketing"
 )
 

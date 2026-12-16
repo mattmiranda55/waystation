@@ -13,15 +13,15 @@ import (
 
 // NewSuppression describes an address to suppress and where the suppression came from.
 type NewSuppression struct {
-	Email      string
-	Reason     models.SuppressionReason
-	SourceType models.SourceType
-	SourceName string
-	Detail     *string
-	Payload    map[string]any
-	User       *models.User
-	Note       *string
-	CampaignID *int64
+	Email       string
+	Reason      models.SuppressionReason
+	SourceType  models.SourceType
+	SourceName  string
+	Detail      *string
+	Payload     map[string]any
+	User        *models.User
+	Note        *string
+	BroadcastID *int64
 	// WebhookSourceID is set for suppressions reported by an incoming webhook source.
 	WebhookSourceID *int64
 }
@@ -55,7 +55,7 @@ func Suppress(ctx context.Context, input NewSuppression) (bool, error) {
 		"detail":            input.Detail,
 		"payload":           nil,
 		"suppressed_at":     now,
-		"campaign_id":       input.CampaignID,
+		"broadcast_id":      input.BroadcastID,
 		"webhook_source_id": input.WebhookSourceID,
 		"created_at":        now,
 		"updated_at":        now,
@@ -73,13 +73,13 @@ func Suppress(ctx context.Context, input NewSuppression) (bool, error) {
 		added = true
 
 		event := models.SuppressionEvent{
-			Email:      email,
-			Action:     models.SuppressionAdded,
-			Reason:     input.Reason,
-			SourceName: sourceName,
-			Note:       input.Note,
-			CampaignID: input.CampaignID,
-			At:         now,
+			Email:       email,
+			Action:      models.SuppressionAdded,
+			Reason:      input.Reason,
+			SourceName:  sourceName,
+			Note:        input.Note,
+			BroadcastID: input.BroadcastID,
+			At:          now,
 		}
 		if input.User != nil {
 			event.UserID = &input.User.ID
@@ -223,10 +223,10 @@ func SetSubscription(ctx context.Context, contactID, typeID int64, subscribed bo
 }
 
 type Subscription struct {
-	ID          int64     `json:"id"`
-	Name        string    `json:"name"`
-	Description *string   `json:"description"`
-	Subscribed  bool      `json:"subscribed"`
+	ID          int64      `json:"id"`
+	Name        string     `json:"name"`
+	Description *string    `json:"description"`
+	Subscribed  bool       `json:"subscribed"`
 	ChangedAt   *time.Time `json:"changed_at"`
 }
 

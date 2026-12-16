@@ -19,13 +19,13 @@ func Show(r *web.Request) *web.Response {
 	rows := make([]map[string]any, len(domains))
 	for i, domain := range domains {
 		rows[i] = map[string]any{
-			"id":             domain.ID,
-			"domain":         domain.Domain,
-			"status":         domain.Status,
-			"checked_at":     domain.CheckedAt,
-			"verified_at":    domain.VerifiedAt,
-			"campaigns_sent": 0,
-			"records":        domain.Records.V,
+			"id":              domain.ID,
+			"domain":          domain.Domain,
+			"status":          domain.Status,
+			"checked_at":      domain.CheckedAt,
+			"verified_at":     domain.VerifiedAt,
+			"broadcasts_sent": 0,
+			"records":         domain.Records.V,
 		}
 	}
 

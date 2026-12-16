@@ -3,7 +3,7 @@
     "timezone": "America/New_York",
     "dashboards": [
         { "id": 1, "name": "Marketing overview", "widgets_count": 9 },
-        { "id": 2, "name": "Campaign review", "widgets_count": 4 },
+        { "id": 2, "name": "Broadcast review", "widgets_count": 4 },
         { "id": 6, "name": "Board pack, Q4", "widgets_count": 5 }
     ],
     "email": {
@@ -319,7 +319,7 @@
                 "complaints": 0
             }
         ],
-        "campaigns": [
+        "broadcasts": [
             {
                 "id": 35,
                 "name": "Webinar reminder: data residency",

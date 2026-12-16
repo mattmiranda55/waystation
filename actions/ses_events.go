@@ -174,7 +174,7 @@ func HandleSESEvent(ctx context.Context, body string) error {
 		return err
 	}
 
-	var recipient *models.CampaignRecipient
+	var recipient *models.BroadcastRecipient
 	if tokens := event.Mail.Tags["waystation_recipient"]; len(tokens) > 0 {
 		found, err := RecipientByToken(ctx, tokens[0])
 		if err != nil && !db.IsNotFound(err) {
@@ -184,9 +184,9 @@ func HandleSESEvent(ctx context.Context, body string) error {
 			recipient = &found
 		}
 	}
-	var campaignID *int64
+	var broadcastID *int64
 	if recipient != nil {
-		campaignID = &recipient.CampaignID
+		broadcastID = &recipient.BroadcastID
 	}
 
 	kind := event.EventType
@@ -211,7 +211,7 @@ func HandleSESEvent(ctx context.Context, body string) error {
 				}
 				if _, err := Suppress(ctx, NewSuppression{
 					Email: bounced.EmailAddress, Reason: models.HardBounce, SourceType: models.DeliverySource,
-					Detail: &detail, Payload: payload, CampaignID: campaignID,
+					Detail: &detail, Payload: payload, BroadcastID: broadcastID,
 				}); err != nil {
 					return err
 				}
@@ -228,7 +228,7 @@ func HandleSESEvent(ctx context.Context, body string) error {
 			for _, complained := range event.Complaint.ComplainedRecipients {
 				if _, err := Suppress(ctx, NewSuppression{
 					Email: complained.EmailAddress, Reason: models.Complaint, SourceType: models.DeliverySource,
-					Detail: &detail, Payload: payload, CampaignID: campaignID,
+					Detail: &detail, Payload: payload, BroadcastID: broadcastID,
 				}); err != nil {
 					return err
 				}
@@ -240,7 +240,7 @@ func HandleSESEvent(ctx context.Context, body string) error {
 	})
 }
 
-func updateRecipient(ctx context.Context, recipient *models.CampaignRecipient, values db.Values) error {
+func updateRecipient(ctx context.Context, recipient *models.BroadcastRecipient, values db.Values) error {
 	if recipient == nil {
 		return nil
 	}

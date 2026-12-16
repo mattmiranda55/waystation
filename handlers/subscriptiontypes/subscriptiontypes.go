@@ -20,7 +20,7 @@ type row struct {
 	Description     *string    `json:"description"`
 	SubscribedCount int        `json:"subscribed_count"`
 	OptedOutCount   int        `json:"opted_out_count"`
-	CampaignCount   int        `json:"campaign_count"`
+	BroadcastCount  int        `json:"broadcast_count"`
 	LastSentAt      *time.Time `json:"last_sent_at"`
 	CreatedAt       time.Time  `json:"created_at"`
 }

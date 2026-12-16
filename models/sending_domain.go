@@ -14,7 +14,7 @@ const (
 	DomainFailed   DomainStatus = "failed"
 )
 
-// SendingDomain is a domain campaigns send from through Amazon SES.
+// SendingDomain is a domain broadcasts send from through Amazon SES.
 type SendingDomain struct {
 	ID         int64                `json:"id"`
 	Domain     string               `json:"domain"`
