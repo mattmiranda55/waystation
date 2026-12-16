@@ -1,6 +1,6 @@
 # Drip campaign architecture
 
-Design for the [implementation roadmap](roadmap.md). Drip campaigns are planned. The examples below describe the intended behavior. The internal contracts and defaults are proposals for review before implementation.
+Design for the [implementation roadmap](roadmap.md). Drip campaigns with plain emails are built: start types, enrollment, sending, tracking, pause and lock. Conditions, variants and the visual editor are planned.
 
 ## Product boundary
 
@@ -20,7 +20,11 @@ A drip campaign uses one static list. A list can feed any number of drip campaig
 | On a date | Once, from a date in a contact date field |
 | Every year | Every year, from the month and day in a contact date field |
 
-When a drip campaign starts, every current member of its list is added, and so is everyone who joins later.
+When a drip campaign starts, every current member of its list is added, and so is everyone who joins later. For members already on the list, an after-joining clock starts when the drip campaign starts.
+
+A date-based drip campaign can hold several emails, each sent a number of hours, days or weeks before, on or after the date, at the drip campaign's send time in the install timezone. A Feb 29 date sends on Feb 28 in other years. A contact with no date stays enrolled and gets nothing until the field has a value.
+
+A contact who leaves the list ends their enrollment. Rejoining doesn't restart it.
 
 ## Example
 
@@ -48,7 +52,7 @@ The condition is checked when the email sends. If someone's funded date changes 
 ## Editing and locking
 
 - Edits to emails, delays and conditions apply to contacts already partway through the drip campaign.
-- Locking a drip campaign freezes it. Nothing in it can be edited.
+- Locking a drip campaign freezes it. Nothing in it can be edited. Anyone who can edit it can unlock it.
 - The drip campaign editor has a Sendy-style list of emails and a visual editor, with a switch between them. Both edit the same drip campaign. How the list view shows conditions is decided after reviewing visual options.
 
 ## Execution
@@ -56,7 +60,7 @@ The condition is checked when the email sends. If someone's funded date changes 
 Use Waystation's existing scheduler and queue workers. Keep enrollment progress in the application so the editor, activity timeline and recovery screen share one account of pending work.
 
 1. Enroll from list membership. Starting a drip campaign enrolls current members in chunks. Adding a contact to a list enrolls them in that list's running drip campaigns in the same transaction, through the shared membership operations in [lists.go](../actions/lists.go). Imports and API writes use the same operations.
-2. A date-based drip campaign is checked by a daily sweep that finds contacts whose date field matches, in the install timezone.
+2. A date-based drip campaign stores each enrollment's next due time. An hourly sweep recomputes them so changed dates are picked up.
 3. Permit at most one open enrollment per contact and drip campaign.
 4. A minute sweep in [schedule.go](../commands/schedule.go) claims due work with expiring leases. Queue IDs and the expected enrollment revision through [jobs.go](../jobs/jobs.go). A worker must claim that revision, confirm the current email and recheck pause and exit state. Stale jobs do nothing. A lease never replaces the intended send time.
 5. Store due instants in UTC and show them in the install timezone. A periodic sweep recovers missed wakeups.
@@ -70,7 +74,7 @@ Use Waystation's existing scheduler and queue workers. Keep enrollment progress 
 | Pause | Stop new sends. Hold remaining waits. Show already submitted email separately. |
 | Resume | Restore remaining waits, then check eligibility before continuing. |
 | Lock | Freeze emails, delays and conditions. |
-| Remove a contact | End their enrollment and invalidate outstanding work. |
+| Remove a contact | End their enrollment and invalidate outstanding work. Rejoining doesn't restart it. |
 | Archive | Stop new enrollments. Require a choice to let current contacts finish or end their enrollments. Keep history. |
 | Block | Record the reason and allow a reviewed retry or removal. A deleted contact ends the enrollment. |
 
@@ -97,10 +101,3 @@ These come with the CRM and segment work:
 
 - Starts from segments, forms, tags, owner changes and other field changes
 - CRM actions: list and tag changes, field updates, owner assignment and tasks
-
-## Open questions
-
-- Re-entry: if a contact leaves the list and rejoins, does the drip campaign start over? Decide together with how unsubscribes, bounces and leaving the list affect a contact partway through.
-- For "after joining", does an existing member's clock start at their join date or when the drip campaign starts?
-- Can a date-based drip campaign hold several emails, sent before, on or after the date?
-- Can a locked drip campaign be unlocked?

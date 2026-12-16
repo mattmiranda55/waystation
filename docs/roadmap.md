@@ -69,8 +69,8 @@ Review fresh installs across the supported databases. Include broadcast and drip
 
 | Decision | Recommended starting point | Why it matters |
 | --- | --- | --- |
-| Re-entry and exits | Decide with unsubscribe and bounce handling. | Leaving and rejoining a list could repeat emails. |
-| Existing members on "after joining" drip campaigns | Not yet chosen. | Counting from an old join date could send several emails at once. |
+| Re-entry and exits | Leaving the list ends the enrollment. Rejoining doesn't restart it. | Leaving and rejoining a list could repeat emails. |
+| Existing members on "after joining" drip campaigns | Their clocks start when the drip campaign starts. | Counting from an old join date could send several emails at once. |
 | Pause behavior | Freeze remaining waits until resumed. | Avoid a burst of delayed sends. |
 
 The reference points for these proposals are HubSpot's [subscription states](https://knowledge.hubspot.com/marketing-email/set-up-email-subscription-types), [reply rules](https://knowledge.hubspot.com/sequences/unenroll-from-sequence), [active sequence editing](https://knowledge.hubspot.com/sequences/edit-an-active-sequence) and [scheduled email cancellation](https://knowledge.hubspot.com/marketing-email/cancel-a-scheduled-or-processing-marketing-email). The proposed defaults above are Waystation product choices.
