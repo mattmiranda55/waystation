@@ -1,0 +1,339 @@
+package feature_test
+
+import (
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/mailtest"
+	"go.laravel.com/model"
+	"go.laravel.com/queuetest"
+
+	"app/actions"
+	"app/database/factories"
+	"app/models"
+	"app/tests"
+)
+
+// readyDrip creates a draft drip campaign on a list of the given contacts, with emails at the given delays in days.
+func readyDrip(t *testing.T, client *laraveltest.Client, contacts []models.Contact, days ...int) (models.DripCampaign, models.List) {
+	t.Helper()
+	ctx := client.Context()
+
+	if err := model.Create(ctx, &models.SendingDomain{
+		Domain: "mail.example.com", Status: models.DomainVerified, Records: db.NewJSON([]models.DNSRecord{}),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	newsletter := models.SubscriptionType{Name: "Newsletter"}
+	if err := model.Create(ctx, &newsletter); err != nil {
+		t.Fatal(err)
+	}
+	template := client.Create(factories.Template, func(template *models.Template) {
+		template.HTML = `<html><body><p>Hi {{contact.first_name}}</p><a href="https://example.com/news">Read</a> <a href="{{unsubscribe_url}}">Unsubscribe</a></body></html>`
+	})
+	list := client.Create(factories.List)
+	for _, contact := range contacts {
+		if err := db.Table("list_members").Insert(ctx, db.Values{"list_id": list.ID, "contact_id": contact.ID, "joined_at": date.Now(ctx)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	drip := models.DripCampaign{
+		Name: "Welcome", Status: models.DripDraft, ListID: &list.ID, StartType: models.AfterJoining,
+		SubscriptionTypeID: &newsletter.ID, FromName: "Northwind", FromLocal: "news", FromDomain: "mail.example.com",
+		TrackOpens: true, TrackClicks: true,
+	}
+	if err := model.Create(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	for i, delay := range days {
+		email := models.DripEmail{
+			DripCampaignID: drip.ID, DelayAmount: delay, DelayUnit: models.Days, DelayMinutes: delay * 24 * 60,
+			Subject: "Email " + itoa(int64(i+1)), Preheader: "Hello", TemplateID: &template.ID,
+		}
+		if err := model.Create(ctx, &email); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	return drip, list
+}
+
+// sendDue runs the minute sweep and handles the jobs it queued.
+func sendDue(t *testing.T, client *laraveltest.Client, jobs *queuetest.Fake, handled *int) {
+	t.Helper()
+	ctx := client.Context()
+	if err := actions.SendDueDripEmails(ctx); err != nil {
+		t.Fatal(err)
+	}
+	pushed := jobs.Pushed[actions.SendDripEmail]()
+	for _, job := range pushed[*handled:] {
+		if err := job.Job.Handle(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	*handled = len(pushed)
+}
+
+func enrollment(t *testing.T, client *laraveltest.Client, dripID, contactID int64) models.DripEnrollment {
+	t.Helper()
+	found, err := model.Query[models.DripEnrollment]().
+		WhereEq("drip_campaign_id", dripID).WhereEq("contact_id", contactID).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return found
+}
+
+func TestPeopleBuildAndStartDripCampaigns(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	user := client.Create(factories.User.State(factories.Marketing))
+	contacts := client.CreateMany(2, factories.Contact)
+	drip, list := readyDrip(t, client, contacts)
+	segment := client.Create(factories.List, func(list *models.List) { list.Kind = models.SegmentList })
+	as := client.ActingAs(&user)
+	path := "/drip-campaigns/" + itoa(drip.ID)
+
+	as.Post("/drip-campaigns", url.Values{"list_id": {itoa(segment.ID)}}).
+		AssertInvalidMessage("list_id", "Choose a static list. Drip campaigns can't use segments.")
+	as.Post("/drip-campaigns", url.Values{"list_id": {itoa(list.ID)}}).AssertRedirectContains("/drip-campaigns/")
+
+	as.Get(path+"/edit").AssertProp("problems.0", "Add an email.")
+	as.Post(path+"/start", nil).AssertInvalidMessage("start", "Add an email.")
+
+	as.Post(path+"/emails", url.Values{"delay_amount": {"1"}, "delay_unit": {"days"}}).
+		AssertInvalidMessage("subject", "Add a subject line.")
+	as.Post(path+"/emails", url.Values{"delay_amount": {"1"}, "delay_unit": {"days"}, "subject": {"Welcome"}}).
+		AssertFlash("toast.title", "Email added")
+	as.Get(path+"/edit").AssertProp("problems.0", "Choose a template for email 1.")
+
+	email, err := model.Query[models.DripEmail]().WhereEq("drip_campaign_id", drip.ID).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if email.DelayMinutes != 24*60 {
+		t.Errorf("the delay is %d minutes", email.DelayMinutes)
+	}
+	template := client.Create(factories.Template, func(template *models.Template) {
+		template.HTML = `<a href="{{unsubscribe_url}}">Unsubscribe</a>`
+	})
+	as.Patch(path+"/emails/"+itoa(email.ID), url.Values{
+		"delay_amount": {"1"}, "delay_unit": {"days"}, "subject": {"Welcome"}, "template_id": {itoa(template.ID)},
+	}).AssertFlash("toast.title", "Email saved")
+
+	as.Post(path+"/start", nil).AssertRedirect(path).AssertFlash("toast.title", "Welcome started")
+	client.AssertDatabaseCount("drip_enrollments", 2)
+	as.Get(path).AssertProp("enrollments.active", float64(2))
+
+	as.Patch(path, url.Values{"name": {"Welcome"}, "start_type": {"after_joining"}, "list_id": {itoa(segment.ID)}}).
+		AssertInvalid("list_id")
+	as.Delete(path).AssertFlash("toast.title", "Welcome wasn't deleted")
+}
+
+func TestLockedDripCampaignsCantChange(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	user := client.Create(factories.User.State(factories.Marketing))
+	drip, _ := readyDrip(t, client, nil, 0)
+	as := client.ActingAs(&user)
+	path := "/drip-campaigns/" + itoa(drip.ID)
+
+	as.Post(path+"/lock", nil).AssertFlash("toast.title", "Welcome locked")
+	as.Patch(path, url.Values{"name": {"Changed"}, "start_type": {"after_joining"}}).
+		AssertInvalidMessage("name", "This drip campaign is locked. Unlock it to make changes.")
+	as.Post(path+"/emails", url.Values{"delay_amount": {"1"}, "delay_unit": {"days"}, "subject": {"More"}}).
+		AssertInvalid("subject")
+
+	as.Delete(path+"/lock").AssertFlash("toast.title", "Welcome unlocked")
+	as.Patch(path, url.Values{"name": {"Changed"}, "start_type": {"after_joining"}}).
+		AssertFlash("toast.title", "Drip campaign saved")
+}
+
+func TestDripEmailsSendOnScheduleAndSkipOptedOutContacts(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	emails := mailtest.New(client)
+	jobs := queuetest.New(client, queuetest.Only(actions.SendDripEmail{}))
+	contacts := client.CreateMany(2, factories.Contact)
+	drip, _ := readyDrip(t, client, contacts, 0, 2)
+	ctx := client.Context()
+	handled := 0
+
+	if err := actions.StartDrip(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	sendDue(t, client, jobs, &handled)
+	if sent := emails.Emails(); len(sent) != 2 || sent[0].Subject != "Email 1" {
+		t.Fatalf("sent %d emails", len(sent))
+	}
+	first := emails.Emails()[0]
+	if !strings.Contains(first.HTML, "/c/") || !strings.Contains(first.HTML, "/o/") ||
+		!strings.Contains(first.Headers["List-Unsubscribe"], "/u/") {
+		t.Errorf("the email isn't tracked: %s", first.HTML)
+	}
+
+	sendDue(t, client, jobs, &handled)
+	if len(emails.Emails()) != 2 {
+		t.Fatal("email 2 went out before its delay")
+	}
+
+	if err := actions.SetSubscription(ctx, contacts[1].ID, *drip.SubscriptionTypeID, false, "Preference center"); err != nil {
+		t.Fatal(err)
+	}
+	client.Travel(2*24*time.Hour + time.Minute)
+	sendDue(t, client, jobs, &handled)
+
+	if len(emails.Emails()) != 3 {
+		t.Fatalf("sent %d emails in all", len(emails.Emails()))
+	}
+	client.AssertDatabaseHas("drip_deliveries", db.Values{
+		"contact_id": contacts[1].ID, "subject": "Email 2", "status": string(models.RecipientSkipped),
+		"detail": "The contact opted out of this email type.",
+	})
+	for _, contact := range contacts {
+		if status := enrollment(t, client, drip.ID, contact.ID).Status; status != models.DripFinished {
+			t.Errorf("contact %d is %s", contact.ID, status)
+		}
+	}
+}
+
+func TestLeavingTheListEndsTheDripCampaignForGood(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	user := client.Create(factories.User.State(factories.Marketing))
+	contacts := client.CreateMany(2, factories.Contact)
+	drip, list := readyDrip(t, client, contacts[:1], 0)
+	ctx := client.Context()
+
+	if err := actions.StartDrip(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := actions.RemoveFromList(ctx, &list, []int64{contacts[0].ID}, &user); err != nil {
+		t.Fatal(err)
+	}
+	if status := enrollment(t, client, drip.ID, contacts[0].ID).Status; status != models.DripLeft {
+		t.Fatalf("after leaving the enrollment is %s", status)
+	}
+
+	if _, err := actions.AddToList(ctx, &list, []int64{contacts[0].ID, contacts[1].ID}, &user); err != nil {
+		t.Fatal(err)
+	}
+	if status := enrollment(t, client, drip.ID, contacts[0].ID).Status; status != models.DripLeft {
+		t.Errorf("rejoining restarted the drip campaign: %s", status)
+	}
+	if status := enrollment(t, client, drip.ID, contacts[1].ID).Status; status != models.DripActive {
+		t.Errorf("a new member's enrollment is %s", status)
+	}
+}
+
+func TestYearlyDripsCountFromTheContactsDate(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	jobs := queuetest.New(client, queuetest.Only(actions.SendDripEmail{}))
+	location, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.TravelTo(time.Date(2026, time.December, 16, 14, 0, 0, 0, location))
+	ctx := client.Context()
+
+	if err := model.Create(ctx, &models.CustomField{
+		Entity: models.ContactField, Key: "funded_date", Label: "Funded date", Type: models.DateField,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	funded := func(day string) func(*models.Contact) {
+		return func(contact *models.Contact) {
+			contact.CustomFields = db.NewJSON(map[string]any{"funded_date": day})
+		}
+	}
+	tomorrow := client.Create(factories.Contact, funded("2021-12-17"))
+	today := client.Create(factories.Contact, funded("2019-12-16"))
+	leap := client.Create(factories.Contact, funded("2024-02-29"))
+	undated := client.Create(factories.Contact)
+
+	drip, _ := readyDrip(t, client, []models.Contact{tomorrow, today, leap, undated})
+	if err := model.Update(ctx, &drip, db.Values{
+		"start_type": string(models.EveryYear), "date_field": "funded_date", "send_time": "09:00",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	template, err := model.Query[models.Template]().First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, minutes := range []int{-24 * 60, 0} {
+		if err := model.Create(ctx, &models.DripEmail{
+			DripCampaignID: drip.ID, DelayAmount: 1, DelayUnit: models.Days, DelayMinutes: minutes,
+			Subject: "Anniversary", TemplateID: &template.ID,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := actions.StartDrip(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	handled := 0
+	sendDue(t, client, jobs, &handled)
+
+	want := map[int64]*time.Time{
+		tomorrow.ID: new(time.Date(2026, time.December, 17, 9, 0, 0, 0, location)),
+		today.ID:    new(time.Date(2027, time.December, 15, 9, 0, 0, 0, location)),
+		leap.ID:     new(time.Date(2027, time.February, 27, 9, 0, 0, 0, location)),
+		undated.ID:  nil,
+	}
+	for id, due := range want {
+		next := enrollment(t, client, drip.ID, id).NextSendAt
+		if (due == nil) != (next == nil) || (due != nil && !due.Equal(*next)) {
+			t.Errorf("contact %d is next due %v, want %v", id, next, due)
+		}
+	}
+	client.AssertDatabaseCount("drip_deliveries", 0)
+}
+
+func TestDripEmailLinksTrackAndUnsubscribe(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	mailtest.New(client)
+	jobs := queuetest.New(client, queuetest.Only(actions.SendDripEmail{}))
+	contacts := client.CreateMany(1, factories.Contact)
+	drip, _ := readyDrip(t, client, contacts, 0)
+	ctx := client.Context()
+
+	if err := actions.StartDrip(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	handled := 0
+	sendDue(t, client, jobs, &handled)
+	delivery, err := model.Query[models.DripDelivery]().First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := delivery.Token
+	client.Travel(time.Minute)
+
+	client.WithHeader("User-Agent", "Mozilla/5.0 (Macintosh)").Get("/o/" + token).AssertOK()
+	client.WithoutRedirects().Get("/c/" + token + "/1").AssertRedirect("https://example.com/news")
+	client.Get("/c/" + token + "/2").AssertNotFound()
+	client.Get("/preferences/" + token).AssertOK()
+	client.Post("/u/"+token, nil).AssertNoContent()
+
+	client.AssertDatabaseHas("contact_subscriptions", db.Values{
+		"contact_id": contacts[0].ID, "subscription_type_id": *drip.SubscriptionTypeID, "subscribed": false,
+	})
+	tracked, err := model.Find[models.DripDelivery](ctx, delivery.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tracked.OpenedAt == nil || tracked.MachineOpen || tracked.Clicks != 1 || tracked.UnsubscribedAt == nil {
+		t.Errorf("opened %v, machine %v, %d clicks, unsubscribed %v", tracked.OpenedAt, tracked.MachineOpen, tracked.Clicks, tracked.UnsubscribedAt)
+	}
+}
