@@ -12,6 +12,8 @@ var All = []any{
 	actions.RecordIncomingEvents{},
 	actions.ImportStep{},
 	actions.AdvanceEnrollment{},
+	actions.SendDripEmail{},
+	actions.RescheduleDrip{},
 	actions.CheckInbox{},
 	actions.PostSlackEvent{},
 }

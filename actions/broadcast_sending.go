@@ -300,7 +300,7 @@ func sendToRecipient(ctx context.Context, broadcast *models.Broadcast, recipient
 		return err
 	}
 	if !eligible {
-		reason, err := marketingSkipReason(ctx, recipient, *broadcast.SubscriptionTypeID)
+		reason, err := marketingSkipReason(ctx, *recipient.ContactID, recipient.Email, *broadcast.SubscriptionTypeID)
 		if err != nil {
 			return err
 		}
@@ -332,23 +332,23 @@ func sendToRecipient(ctx context.Context, broadcast *models.Broadcast, recipient
 	return err
 }
 
-func marketingSkipReason(ctx context.Context, recipient *models.BroadcastRecipient, typeID int64) (string, error) {
-	suppression, err := FindSuppression(ctx, recipient.Email)
+func marketingSkipReason(ctx context.Context, contactID int64, email string, typeID int64) (string, error) {
+	suppression, err := FindSuppression(ctx, email)
 	if err != nil {
 		return "", err
 	}
 	if suppression != nil {
 		return "This email address is suppressed.", nil
 	}
-	current, err := db.Table("contacts").WhereEq("id", *recipient.ContactID).
-		WhereEq("normalized_email", models.NormalizeEmail(recipient.Email)).Exists(ctx)
+	current, err := db.Table("contacts").WhereEq("id", contactID).
+		WhereEq("normalized_email", models.NormalizeEmail(email)).Exists(ctx)
 	if err != nil {
 		return "", err
 	}
 	if !current {
 		return "The contact was removed or their address changed.", nil
 	}
-	optedOut, err := db.Table("contact_subscriptions").WhereEq("contact_id", *recipient.ContactID).
+	optedOut, err := db.Table("contact_subscriptions").WhereEq("contact_id", contactID).
 		WhereEq("subscription_type_id", typeID).WhereEq("subscribed", false).Exists(ctx)
 	if err != nil {
 		return "", err
@@ -399,10 +399,28 @@ var absoluteLink = regexp.MustCompile(`(?i)^(https?://|\{\{)`)
 
 // BroadcastMessage builds the email one recipient gets, with their merge values, tracking and unsubscribe headers.
 func BroadcastMessage(ctx context.Context, broadcast *models.Broadcast, recipient *models.BroadcastRecipient) mail.Message {
-	values := RecipientValues(ctx, broadcast, recipient)
+	return marketingMessage(ctx, marketingEmail{
+		From: mail.Addr(broadcast.FromAddress(), broadcast.FromName), ReplyTo: broadcast.ReplyTo,
+		Subject: broadcast.Subject, Preheader: broadcast.Preheader, HTML: *broadcast.HTML, Text: *broadcast.Text,
+		TrackOpens: broadcast.TrackOpens, TrackClicks: broadcast.TrackClicks,
+	}, recipient.Token, RecipientValues(ctx, broadcast, recipient))
+}
 
-	html := WithPreheader(*broadcast.HTML, broadcast.Preheader)
-	if broadcast.TrackClicks {
+type marketingEmail struct {
+	From        mail.Address
+	ReplyTo     *string
+	Subject     string
+	Preheader   string
+	HTML        string
+	Text        string
+	TrackOpens  bool
+	TrackClicks bool
+}
+
+// marketingMessage builds a broadcast or drip email for the recipient whose token is given.
+func marketingMessage(ctx context.Context, email marketingEmail, token string, values map[string]string) mail.Message {
+	html := WithPreheader(email.HTML, email.Preheader)
+	if email.TrackClicks {
 		position := 0
 		html = hrefPattern.ReplaceAllStringFunc(html, func(anchor string) string {
 			parts := hrefPattern.FindStringSubmatch(anchor)
@@ -411,12 +429,12 @@ func BroadcastMessage(ctx context.Context, broadcast *models.Broadcast, recipien
 			}
 			position++
 
-			return parts[1] + urls.To(ctx, "/c/"+recipient.Token+"/"+strconv.Itoa(position)) + parts[3]
+			return parts[1] + urls.To(ctx, "/c/"+token+"/"+strconv.Itoa(position)) + parts[3]
 		})
 	}
 	html = Merge(html, values, true)
-	if broadcast.TrackOpens {
-		pixel := `<img src="` + urls.To(ctx, "/o/"+recipient.Token) + `" width="1" height="1" alt="" style="display:block;border:0">`
+	if email.TrackOpens {
+		pixel := `<img src="` + urls.To(ctx, "/o/"+token) + `" width="1" height="1" alt="" style="display:block;border:0">`
 		if location := closingBody.FindStringIndex(html); location != nil {
 			html = html[:location[0]] + pixel + html[location[0]:]
 		} else {
@@ -425,18 +443,18 @@ func BroadcastMessage(ctx context.Context, broadcast *models.Broadcast, recipien
 	}
 
 	message := mail.Message{
-		From:    mail.Addr(broadcast.FromAddress(), broadcast.FromName),
-		Subject: Merge(broadcast.Subject, values, false),
+		From:    email.From,
+		Subject: Merge(email.Subject, values, false),
 		HTML:    html,
-		Text:    Merge(*broadcast.Text, values, false),
+		Text:    Merge(email.Text, values, false),
 		Headers: map[string]string{
 			"List-Unsubscribe":      "<" + values["unsubscribe_url"] + ">",
 			"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
 		},
-		Tags: map[string]string{"waystation_recipient": recipient.Token},
+		Tags: map[string]string{"waystation_recipient": token},
 	}
-	if broadcast.ReplyTo != nil {
-		message.ReplyTo = []mail.Address{mail.Addr(*broadcast.ReplyTo)}
+	if email.ReplyTo != nil {
+		message.ReplyTo = []mail.Address{mail.Addr(*email.ReplyTo)}
 	}
 
 	return message
@@ -446,13 +464,17 @@ var closingBody = regexp.MustCompile(`(?i)</body>`)
 
 // RecipientValues fills every merge field for one recipient. A recipient whose contact was deleted only has an email.
 func RecipientValues(ctx context.Context, broadcast *models.Broadcast, recipient *models.BroadcastRecipient) map[string]string {
-	values := map[string]string{"contact.email": recipient.Email}
-	if recipient.Contact != nil {
-		values = MergeValues(recipient.Contact, recipient.Contact.Company)
+	return marketingValues(ctx, recipient.Contact, recipient.Email, broadcast.Subject, recipient.Token)
+}
+
+func marketingValues(ctx context.Context, contact *models.Contact, email, subject, token string) map[string]string {
+	values := map[string]string{"contact.email": email}
+	if contact != nil {
+		values = MergeValues(contact, contact.Company)
 	}
-	values["broadcast.subject"] = broadcast.Subject
-	values["unsubscribe_url"] = urls.To(ctx, "/u/"+recipient.Token)
-	values["preferences_url"] = urls.To(ctx, "/preferences/"+recipient.Token)
+	values["email.subject"] = subject
+	values["unsubscribe_url"] = urls.To(ctx, "/u/"+token)
+	values["preferences_url"] = urls.To(ctx, "/preferences/"+token)
 
 	return values
 }

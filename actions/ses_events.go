@@ -175,6 +175,7 @@ func HandleSESEvent(ctx context.Context, body string) error {
 	}
 
 	var recipient *models.BroadcastRecipient
+	var delivery *models.DripDelivery
 	if tokens := event.Mail.Tags["waystation_recipient"]; len(tokens) > 0 {
 		found, err := RecipientByToken(ctx, tokens[0])
 		if err != nil && !db.IsNotFound(err) {
@@ -182,11 +183,28 @@ func HandleSESEvent(ctx context.Context, body string) error {
 		}
 		if err == nil {
 			recipient = &found
+		} else {
+			found, err := DeliveryByToken(ctx, tokens[0])
+			if err != nil && !db.IsNotFound(err) {
+				return err
+			}
+			if err == nil {
+				delivery = &found
+			}
 		}
 	}
-	var broadcastID *int64
+	var broadcastID, dripID *int64
 	if recipient != nil {
 		broadcastID = &recipient.BroadcastID
+	}
+	if delivery != nil {
+		dripID = &delivery.DripCampaignID
+	}
+	update := func(ctx context.Context, values db.Values) error {
+		if delivery != nil {
+			return updateDelivery(ctx, delivery, values)
+		}
+		return updateRecipient(ctx, recipient, values)
 	}
 
 	kind := event.EventType
@@ -198,24 +216,24 @@ func HandleSESEvent(ctx context.Context, body string) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		switch kind {
 		case "Delivery":
-			return updateRecipient(ctx, recipient, db.Values{"status": string(models.RecipientDelivered), "delivered_at": now})
+			return update(ctx, db.Values{"status": string(models.RecipientDelivered), "delivered_at": now})
 
 		case "Bounce":
 			for _, bounced := range event.Bounce.BouncedRecipients {
 				detail := bounced.DiagnosticCode
 				if event.Bounce.BounceType != "Permanent" {
-					if err := updateRecipient(ctx, recipient, db.Values{"status": string(models.RecipientSoftBounce), "detail": detail}); err != nil {
+					if err := update(ctx, db.Values{"status": string(models.RecipientSoftBounce), "detail": detail}); err != nil {
 						return err
 					}
 					continue
 				}
 				if _, err := Suppress(ctx, NewSuppression{
 					Email: bounced.EmailAddress, Reason: models.HardBounce, SourceType: models.DeliverySource,
-					Detail: &detail, Payload: payload, BroadcastID: broadcastID,
+					Detail: &detail, Payload: payload, BroadcastID: broadcastID, DripCampaignID: dripID,
 				}); err != nil {
 					return err
 				}
-				if err := updateRecipient(ctx, recipient, db.Values{"status": string(models.RecipientBounced), "detail": detail}); err != nil {
+				if err := update(ctx, db.Values{"status": string(models.RecipientBounced), "detail": detail}); err != nil {
 					return err
 				}
 			}
@@ -228,12 +246,12 @@ func HandleSESEvent(ctx context.Context, body string) error {
 			for _, complained := range event.Complaint.ComplainedRecipients {
 				if _, err := Suppress(ctx, NewSuppression{
 					Email: complained.EmailAddress, Reason: models.Complaint, SourceType: models.DeliverySource,
-					Detail: &detail, Payload: payload, BroadcastID: broadcastID,
+					Detail: &detail, Payload: payload, BroadcastID: broadcastID, DripCampaignID: dripID,
 				}); err != nil {
 					return err
 				}
 			}
-			return updateRecipient(ctx, recipient, db.Values{"complained_at": now})
+			return update(ctx, db.Values{"complained_at": now})
 		}
 
 		return nil

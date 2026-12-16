@@ -24,12 +24,14 @@ func RecipientByToken(ctx context.Context, token string) (models.BroadcastRecipi
 		First(ctx)
 }
 
-// Reader is whoever a preferences or unsubscribe link was sent to: a broadcast recipient, or the contact a sequence emailed.
+// Reader is whoever a preferences or unsubscribe link was sent to: a broadcast recipient, a drip delivery, or the
+// contact a sequence emailed.
 type Reader struct {
 	Token     string
 	Email     string
 	Contact   *models.Contact
 	Recipient *models.BroadcastRecipient
+	Delivery  *models.DripDelivery
 }
 
 func preferenceContact(contact *models.Contact, email string) *models.Contact {
@@ -44,6 +46,15 @@ func ReaderByToken(ctx context.Context, token string) (Reader, error) {
 	if err == nil {
 		contact := preferenceContact(recipient.Contact, recipient.Email)
 		return Reader{Token: token, Email: recipient.Email, Contact: contact, Recipient: &recipient}, nil
+	}
+	if !db.IsNotFound(err) {
+		return Reader{}, err
+	}
+
+	delivery, err := DeliveryByToken(ctx, token)
+	if err == nil {
+		contact := preferenceContact(delivery.Contact, delivery.Email)
+		return Reader{Token: token, Email: delivery.Email, Contact: contact, Delivery: &delivery}, nil
 	}
 	if !db.IsNotFound(err) {
 		return Reader{}, err
@@ -190,6 +201,9 @@ func UnsubscribeFromAll(ctx context.Context, reader Reader) error {
 			Detail:     new("Unsubscribed from all email"),
 		}); err != nil {
 			return err
+		}
+		if reader.Delivery != nil && reader.Delivery.UnsubscribedAt == nil {
+			return model.Update(ctx, reader.Delivery, db.Values{"unsubscribed_at": date.Now(ctx)})
 		}
 		if reader.Recipient == nil || reader.Recipient.UnsubscribedAt != nil {
 			return nil

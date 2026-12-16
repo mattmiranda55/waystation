@@ -1,27 +1,35 @@
-// Package clicks counts a click on a broadcast link and sends the reader on to it.
+// Package clicks counts a click on a broadcast or drip email link and sends the reader on to it.
 package clicks
 
 import (
 	"net/http"
 	"strconv"
 
+	"go.laravel.com/db"
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/models"
 )
 
 func Show(r *web.Request) *web.Response {
-	recipient, err := actions.RecipientByToken(r, r.PathValue("token"))
-	if err != nil {
-		return web.Fail(err)
-	}
-
 	position, err := strconv.Atoi(r.PathValue("link"))
 	if err != nil {
 		return web.Text("Link not found").WithStatus(http.StatusNotFound)
 	}
 
-	target, ok, err := actions.RecordClick(r, &recipient, position)
+	token := r.PathValue("token")
+	var target string
+	var ok bool
+	recipient, err := actions.RecipientByToken(r, token)
+	if err == nil {
+		target, ok, err = actions.RecordClick(r, &recipient, position)
+	} else if db.IsNotFound(err) {
+		var delivery models.DripDelivery
+		if delivery, err = actions.DeliveryByToken(r, token); err == nil {
+			target, ok, err = actions.RecordDripClick(r, &delivery, position)
+		}
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

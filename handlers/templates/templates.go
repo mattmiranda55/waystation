@@ -200,7 +200,7 @@ func edit(r *web.Request, template *models.Template) *web.Response {
 		return web.Fail(err)
 	}
 	for i, field := range fields {
-		if field.Key == "broadcast.subject" {
+		if field.Key == "email.subject" {
 			fields[i].Sample = template.Subject
 		}
 	}

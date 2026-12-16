@@ -573,6 +573,7 @@ func listEvent(listID int64, contact listContact, action models.ListAction, via 
 }
 
 // addMembers adds the contacts the query matches to the list, with a joined event for each, a chunk at a time.
+// They're enrolled in the list's running drip campaigns.
 func addMembers(ctx context.Context, listID int64, contacts *db.Query, via string, userID *int64, now time.Time) error {
 	for rows, err := range contacts.Select("id", "name", "email").ChunkByID[listContact](ctx, 500, "id") {
 		if err != nil {
@@ -580,14 +581,19 @@ func addMembers(ctx context.Context, listID int64, contacts *db.Query, via strin
 		}
 		events := make([]db.Values, len(rows))
 		members := make([]db.Values, len(rows))
+		ids := make([]int64, len(rows))
 		for i, row := range rows {
 			events[i] = listEvent(listID, row, models.Joined, via, userID, now)
 			members[i] = db.Values{"list_id": listID, "contact_id": row.ID, "joined_at": now}
+			ids[i] = row.ID
 		}
 		if err := db.Table("list_events").Insert(ctx, events...); err != nil {
 			return err
 		}
 		if err := db.Table("list_members").Insert(ctx, members...); err != nil {
+			return err
+		}
+		if err := enrollJoined(ctx, listID, ids, now); err != nil {
 			return err
 		}
 	}
@@ -611,6 +617,9 @@ func removeMembers(ctx context.Context, listID int64, contacts *db.Query, via st
 			return err
 		}
 		if _, err := db.Table("list_members").WhereEq("list_id", listID).WhereIn("contact_id", ids).Delete(ctx); err != nil {
+			return err
+		}
+		if err := endLeaving(ctx, listID, ids, now); err != nil {
 			return err
 		}
 	}
