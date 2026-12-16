@@ -6,13 +6,13 @@ Items marked *(proposed)* are not yet confirmed. Most follow HubSpot's behavior.
 
 ## Overview
 
-Waystation is an open-source, self-hosted CRM that combines contacts, sales sequences and email campaigns in one app, with no per-contact pricing.
+Waystation is an open-source, self-hosted CRM that combines contacts, sales sequences and marketing email in one app, with no per-contact pricing.
 
 **Problem.** Teams on HubSpot pay by marketing-contact tier, so cost grows with the list even when sending is cheap. Many already run a separate tool like Sendy on SES for campaigns, which splits contacts across two systems. No open-source product does a modern CRM and sequences well in one place: Mautic is strong on campaigns but weak on CRM; Twenty is strong on CRM but has no sequences.
 
 **Positioning.** Sendy-level sending cost plus HubSpot-style contacts and sequences, self-hosted as a single binary.
 
-**No limits.** Waystation sets no cap on contacts, lists or send size. Hitting HubSpot's contact limit is what started this project. Every bulk path (import, export, segment queries, campaign sends) works in chunks and streams, so size is bounded by the operator's hardware and SES quota, not the app.
+**No limits.** Waystation sets no cap on contacts, lists or send size. Hitting HubSpot's contact limit is what started this project. Every bulk path (import, export, segment queries, broadcast and drip sends) works in chunks and streams, so size is bounded by the operator's hardware and SES quota, not the app.
 
 **Where HubSpot behavior is the default.** When this document doesn't specify a behavior, follow how HubSpot does it, unless it conflicts with a decision here.
 
@@ -36,7 +36,7 @@ Waystation is an independent open-source project. Beta feedback will help identi
 | Queues | Redis (dev); Redis or SQS (prod) | Both are supported production queue drivers. Retries, backoff, failed-job inspection built in. |
 | Long-running flows | Scheduled sweep plus queued jobs | Each enrollment keeps its next step and when it's due. A sweep every minute queues the due ones. Pausing, editing a live sequence and changing owners only change rows. |
 | Frontend | Inertia + Vue 3 + Nuxt UI | Laravel Go supports Inertia; its starter ships React, swapped for Vue 3. TypeScript, Tailwind v4, Nuxt UI (MIT, on Reka UI) for tables, forms, modals. PrimeVue was dropped: v5 moved to a commercial license. Brand and screens: `docs/design/`. |
-| Campaign sending | Amazon SES | Laravel Go's built-in `ses` mailer (`MAIL_MAILER=ses`). Messages support custom headers (List-Unsubscribe), raw `HTML`/`Text` bodies and provider tags; `SES_CONFIGURATION_SET` applies one configuration set to every send. |
+| Marketing sending | Amazon SES | Laravel Go's built-in `ses` mailer (`MAIL_MAILER=ses`). Messages support custom headers (List-Unsubscribe), raw `HTML`/`Text` bodies and provider tags; `SES_CONFIGURATION_SET` applies one configuration set to every send. |
 | Inbox sending | Microsoft Graph | Go SDK; Laravel Go social login covers Microsoft OAuth |
 | Distribution | Release tarball: one Go binary plus `public/` (+ optional Docker image) | The binary holds the Go code, views and migrations, and serves the app, the tracking endpoint and the workers. Laravel Go reads the Vite build from `public/build` on disk, so the built frontend ships next to the binary in the same tarball. Runs as systemd services; no Docker required. |
 
@@ -103,7 +103,7 @@ Waystation stays ahead on post-quantum encryption without breaking clients and t
 
 ## Feature scope by milestone
 
-### v0.1 Contacts and campaigns
+### v0.1 Contacts and broadcasts
 
 **Contacts**
 - Contacts and companies, with tags and custom fields
@@ -120,27 +120,28 @@ Waystation stays ahead on post-quantum encryption without breaking clients and t
 **Lists and segments**
 - Static lists
 - Dynamic segments filtered on fields, tags and engagement
-- Engagement filters: opened / clicked / not opened a given campaign, last opened or clicked within N days, never opened, bounced *(proposed)*
+- Engagement filters: opened / clicked / not opened a given broadcast or drip email, last opened or clicked within N days, never opened, bounced *(proposed)*
 - List and segment membership is stored in the database, with history: each membership row records when the contact joined and left, for historical analytics
-- Segment membership is recomputed on a schedule and right before a campaign sends to it *(proposed cadence)*
+- Segment membership is recomputed on a schedule and right before a broadcast sends to it *(proposed cadence)*
 
-**Campaigns (broadcasts)**
+**Broadcasts**
+- A broadcast is one email sent once to a list or segment, started from that list or segment
 - Template editor: HTML/code editor with a plain-text part and merge fields. No drag-and-drop builder.
 - Test sends to chosen addresses
 - Scheduling in the install's configured timezone
 - Send to a list or segment through SES, throttled to the account's send rate. The throttle is global across all workers and servers, held in the shared store *(proposed)*
-- Each campaign picks a subscription type; contacts opted out of that type are skipped
+- Each broadcast picks a subscription type; contacts opted out of that type are skipped
 - Sendy importer: lists, subscribers, templates. Each Sendy list becomes a static list; the importer creates no subscription types. Sendy unsubscribes, bounces and complaints all go to the suppression list. Campaign history is not imported *(proposed)*
 - Unsubscribe link + one-click List-Unsubscribe header (required by Gmail/Yahoo)
 - Bounce and complaint handling via SES → SNS webhooks; auto-suppress
-- Open and click tracking, on by default, can be turned off per campaign *(proposed)*
-- Per-campaign reports
+- Open and click tracking, on by default, can be turned off per broadcast *(proposed)*
+- Per-broadcast reports
 
 **Subscription preferences**
 - Admin-defined subscription types (e.g. Newsletter, Product updates), as in HubSpot
 - Preference center page: a contact can opt out of single types or unsubscribe from all
 - Unsubscribe from all adds the contact to the suppression list
-- One-click List-Unsubscribe opts out of the campaign's subscription type *(proposed)*
+- One-click List-Unsubscribe opts out of the email's subscription type *(proposed)*
 
 **Suppression list**
 
@@ -148,8 +149,8 @@ Suppressions are permanent. Unsubscribes, spam complaints and hard bounces stay 
 
 The suppression list screen is a headline feature. SES's console can't search it at all and Mandrill's barely can and can't filter; Waystation's should be fast and searchable at any size.
 - Search by full or partial email, or by domain.
-- Filter by reason (unsubscribe, hard bounce, spam complaint, manual), source (SES, each incoming webhook source by name e.g. Mandrill, Waystation unsubscribe, import, manual), date range, and the campaign or sequence that triggered it. Filters combine and show up in the URL, so a filtered view can be bookmarked or shared.
-- Columns: email, reason, source, suppressed at, linked contact, triggering campaign or sequence, bounce or complaint detail. Sort on any column; paginated for large lists.
+- Filter by reason (unsubscribe, hard bounce, spam complaint, manual), source (SES, each incoming webhook source by name e.g. Mandrill, Waystation unsubscribe, import, manual), date range, and the broadcast, drip campaign or sequence that triggered it. Filters combine and show up in the URL, so a filtered view can be bookmarked or shared.
+- Columns: email, reason, source, suppressed at, linked contact, triggering broadcast, drip campaign or sequence, bounce or complaint detail. Sort on any column; paginated for large lists.
 - Summary counts by reason and source for the current filter, plus suppressions over time.
 - Detail view per email: full history of every add and remove, who or what did it, and the raw provider payload.
 - Bulk actions: add (paste or CSV), export the current filtered view to CSV, remove selected.
@@ -180,24 +181,26 @@ Keeps the suppression list identical across every service that sends mail for th
 
 **Accounts and settings**
 - Two sign-in methods, both available in production: Microsoft OAuth and email/password.
-- An Entra app is needed only for Microsoft sign-in and for sequences (v0.2). A campaigns-only install that uses password login doesn't need one.
+- An Entra app is needed only for Microsoft sign-in and for sequences (v0.2). A marketing-only install that uses password login doesn't need one.
 - Password reset by email. Login attempts are throttled *(proposed)*.
 - First admin created with a CLI command; other users are invited by an admin *(proposed)*
 - Users and roles (admin, manager, marketing, member). Everyone can view all contacts. Members and marketing users can edit only the contacts they own; managers and admins can edit any contact. v0.3 limits managers to their own team (see Sales hierarchy).
-- Admins, managers and marketing users manage lists, segments, campaigns, templates and suppressions. Everyone can view them.
+- Admins, managers and marketing users manage lists, segments, broadcasts, drip campaigns, marketing templates and suppressions. Everyone can view them.
 - Admins also manage users, settings, sending domains, subscription types, imports and deletes. Companies are editable by every role *(proposed)*
-- Install timezone setting, used for campaign scheduling
+- Install timezone setting, used for broadcast scheduling and date-based drip campaigns
 - Sending-domain setup screen that shows the DKIM/SPF/DMARC records to add and verifies them. Multiple sending domains per install, one SES account and region *(proposed)*
 
 ### v0.2 — Sequences
 
 - Connect a rep's M365 inbox (Graph, delegated permissions)
-- Sequence builder: email step, wait step, task step, stop-on-reply
+- Sequence builder: email step, wait step, task step, stop-on-reply. A HubSpot-style step list and a visual editor, with a switch between them.
+- A sequence belongs to the rep who built it. Only that rep's contacts can be enrolled, and only the rep or their manager can enroll them.
 - Enroll contacts manually or from a segment
 - A contact can be in only one active sequence at a time *(proposed)*
 - Send from the contact owner's mailbox, threaded as replies. Tasks go to the owner too.
 - Every send checks the suppression list
 - Unsubscribe link is optional on sequence emails, as in HubSpot
+- Open and click tracking on sequence emails, turned on or off per sequence. On by default *(proposed)*.
 - Reply detection (Graph change notifications, polling fallback) → auto-unenroll
 - Per-sequence option to also unenroll other contacts at the same company when one replies; off by default *(proposed)*
 - Auto-replies (out-of-office) are detected by their headers and do not unenroll *(proposed)*
@@ -205,7 +208,24 @@ Keeps the suppression list identical across every service that sends mail for th
 - Per-mailbox daily send limits and business-hours sending, in the owner's timezone. No per-sequence send window.
 - Tasks: assignee, contact, type (call, email, to-do), due date, completed. Each user has a task list. A task step waits until the task is done before the next step runs *(proposed)*. Tasks ship in v0.2 but are built last; email and wait steps come first.
 - Disconnecting a mailbox or deactivating a user pauses its enrollments. An admin reassigns them to another rep's mailbox, which resumes them.
-- Sequence reports: enrolled, replied, bounced, finished
+- Sequence reports: enrolled, replied, bounced, finished, with opens and clicks per step. Fillable steps break results down by the template sent *(proposed)*.
+
+**Sales templates**
+- A template bank for sequence emails, separate from marketing templates
+- Templates are versioned. Stats roll up across every sequence and contact that used a template, overall and per version.
+- Tags on a template are matched against a contact's tags and field values to recommend templates for that contact.
+- A rep can copy any template and edit the copy. Copies are private to the rep until they share them to the bank.
+
+**Fillable steps**
+
+A general sequence can carry one email aimed at the contact's industry. The rep keeps the contact in that sequence and swaps the industry email for one from the bank.
+
+- The author marks email steps as fixed or fillable when building the sequence. A fixed step uses a bank template or its own subject and body. A fillable step must have a default template from the bank.
+- For one contact's enrollment, the rep can swap the template on a fillable step, add fillable steps and remove fillable steps, until that step sends. Fixed steps stay as the author built them.
+- Templates can't be edited for one contact. To change the wording, copy the template and edit the copy.
+- Recommended templates for the contact appear first when picking.
+- Each step the author sets uses the template version the author picked. When the author changes that version, contacts already enrolled get the new one.
+- A template the rep picks for a fillable step sends the version that's current at send time, unless the rep locks a version.
 
 ### v0.3 — Leads, integrations and reporting
 
@@ -274,7 +294,7 @@ Keeps the suppression list identical across every service that sends mail for th
 - Writing the OAuth server by hand vs using `ory/fosite` is decided when v0.3 starts, after checking the current MCP auth spec and the official Go MCP SDK.
 
 **Analytics**
-- Email trends across all campaigns over time: sends, opens, clicks, bounces, unsubscribes. Likely machine opens can be excluded.
+- Email trends across all broadcasts and drip campaigns over time: sends, opens, clicks, bounces, unsubscribes. Likely machine opens can be excluded.
 - Audience growth: contact, list and segment size over time, from membership history.
 - Rep activity: sequence emails sent, replies, tasks completed and leads worked, per rep and rolled up by team.
 - Lifecycle funnel: conversion between lifecycle stages and time in each stage, from stored stage changes.
@@ -284,11 +304,18 @@ Keeps the suppression list identical across every service that sends mail for th
 - Each user builds their own dashboards. Managers and admins can also publish shared dashboards.
 - Shared dashboards and single widgets are embeddable (see Embedding).
 
-### Marketing automations before stable
+### Drip campaigns before stable
 
-Automations has its own section and runs marketing series through SES. Each contact follows an independent schedule. Link the automation to the lists and other CRM resources it references. Evaluate current membership and ownership at each relevant step.
+Sendy-style email series through SES. Each drip campaign uses one static list, and each contact follows their own schedule.
 
-The [architecture proposal](automations.md) defines publication, event handling and delivery. The [roadmap](roadmap.md) lists proposed defaults that need a decision before implementation.
+- Start types: a delay after joining the list, once from a contact date field, and every year from a contact date field
+- Starting a drip campaign adds every current member of its list. People who join later are added as they join.
+- An email can have a condition with two variants: a whole different email, or sections inside one email. Conditions use contact fields and tags, checked at send. An empty field gets the default.
+- Edits apply to contacts partway through. Locking a drip campaign freezes it against edits.
+- A Sendy-style email list editor and a visual editor, with a switch between them
+- Reports per email and per variant
+
+The [architecture proposal](drip-campaigns.md) defines execution and delivery. The [roadmap](roadmap.md) lists proposed defaults that need a decision before implementation.
 
 ### Later
 
@@ -302,16 +329,18 @@ The [architecture proposal](automations.md) defines publication, event handling 
 - Deals and pipeline
 - Lead scoring
 - Integrations with existing CRMs (Twenty, HubSpot two-way sync)
+- Drip campaign starts from segments, forms, tags, owner changes and other field changes
+- CRM actions in drip campaigns: list and tag changes, field updates, owner assignment and tasks
 
 ## Email architecture
 
-The planned design shares SES delivery between broadcasts and automations. Sales sequences keep their Microsoft mailbox delivery path.
+The planned design shares SES delivery between broadcasts and drip campaigns. Sales sequences keep their Microsoft mailbox delivery path.
 
 ```mermaid
 flowchart LR
     subgraph Marketing
-      A[Due automation email] --> Q1
-      C[Campaign / broadcast] --> Q1[Send queue] --> SES[Amazon SES<br/>mail.example.com]
+      A[Due drip email] --> Q1
+      C[Broadcast] --> Q1[Send queue] --> SES[Amazon SES<br/>mail.example.com]
       SES -- bounce / complaint --> SNS[SNS webhook] --> S[Suppression list]
     end
     subgraph Sequences
@@ -378,6 +407,11 @@ erDiagram
     CAMPAIGN }o--|| SUBSCRIPTION_TYPE : "sent under"
     CAMPAIGN ||--o{ MESSAGE : sends
     CONTACT ||--o{ MESSAGE : receives
+    LIST ||--o{ DRIP_CAMPAIGN : feeds
+    DRIP_CAMPAIGN ||--o{ DRIP_EMAIL : has
+    DRIP_CAMPAIGN ||--o{ DRIP_ENROLLMENT : has
+    CONTACT ||--o{ DRIP_ENROLLMENT : enrolled
+    DRIP_EMAIL ||--o{ MESSAGE : sends
     MESSAGE ||--o{ EVENT : "open/click/bounce"
     USER ||--o{ MAILBOX : connects
     USER ||--o{ TASK : assigned
@@ -387,6 +421,10 @@ erDiagram
     CONTACT ||--o{ ENROLLMENT : enrolled
     ENROLLMENT }o--|| MAILBOX : "sends via"
     ENROLLMENT ||--o{ TASK : creates
+    SALES_TEMPLATE ||--o{ SALES_TEMPLATE_VERSION : has
+    SEQUENCE_STEP }o--o| SALES_TEMPLATE_VERSION : uses
+    ENROLLMENT ||--o{ ENROLLMENT_STEP : customizes
+    ENROLLMENT_STEP }o--|| SALES_TEMPLATE : uses
     CONTACT ||--o| SUPPRESSION : suppressed
     SUPPRESSION ||--o{ SUPPRESSION_EVENT : history
     WEBHOOK_SOURCE ||--o{ SUPPRESSION : reports
@@ -413,11 +451,17 @@ erDiagram
 | Subscription type | name, description |
 | Subscription | contact_id, subscription_type_id, status (subscribed, unsubscribed), at |
 | Template | subject, html, text, merge fields |
-| Campaign | template_id, subscription_type_id, from address, audience (list/segment), tracking flags, status, scheduled_at |
-| Message | contact_id, campaign_id or enrollment_id, provider message id, status |
+| Campaign (broadcast) | template_id, subscription_type_id, from address, audience (list/segment), tracking flags, status, scheduled_at |
+| Drip campaign *(proposed)* | list_id, start type (after joining, on a date, every year), date field (date types only), subscription_type_id, from address, tracking flags, status (draft, running, paused, archived), locked |
+| Drip email *(proposed)* | drip_campaign_id, position, delay, subject, html, text, condition (optional), default variant, conditional sections |
+| Drip enrollment *(proposed)* | drip_campaign_id, contact_id, next email, next send at, state |
+| Message | contact_id, campaign_id, drip email and enrollment, or sequence enrollment_id, variant (drip only), provider message id, status |
 | Event | message_id, type (open, click, bounce, complaint, reply), machine-open flag, payload, at |
 | Mailbox | user_id, provider, encrypted refresh token, daily limit, status (connected, disconnected) |
-| Sequence / Step | steps ordered: email, wait, task |
+| Sequence / Step | owner_id, tracking flag; steps ordered: email, wait, task. Email steps are fixed or fillable and use a sales template version or their own subject and body. |
+| Sales template *(proposed)* | owner_id, name, shared, tags (contact tags and field matches), current version |
+| Sales template version *(proposed)* | sales_template_id, number, subject, body |
+| Enrollment step *(proposed)* | enrollment_id, position, sales_template_id, locked version (optional), added or removed |
 | Enrollment | contact_id, sequence_id, next step position, next step at, thread message and owner, open task, state (active, paused, replied, finished, bounced, unsubscribed, unenrolled) |
 | Task | assignee_id, contact_id, enrollment_id (optional), type (call, email, to-do), due_at, completed_at |
 | Suppression | email (unique), domain (indexed), reason (unsubscribe, hard bounce, complaint, manual), source (ses, webhook, unsubscribe, import, manual), webhook_source_id (set when source is webhook), message_id (triggering message, optional), detail, at. One row per currently suppressed email. |
@@ -463,7 +507,7 @@ erDiagram
 | Webhooks | In v0.1: incoming webhooks feed the suppression list, with one source type in the UI and Mandrill payloads detected in the backend; outgoing webhooks publish suppression and subscription changes. |
 | Public API | Documented REST API in v0.3; the MCP server and lead intake build on it |
 | API auth | Personal access tokens plus a built-in OAuth 2.1 server for MCP clients, sharing one token table. Lead intake uses per-source API keys. Entra, Keycloak and Authentik ruled out as authorization servers. |
-| MCP server | Read plus CRM writes (contacts, companies, notes, tasks); no campaign sending or sequence enrollment |
+| MCP server | Read plus CRM writes (contacts, companies, notes, tasks); no broadcast sending, drip campaign starts or sequence enrollment |
 | Embedding | Signup forms on external sites; contact, company and dashboard views in other apps via signed embed tokens |
 | Slack | One workspace per install, users matched by email; channel notifications, lookup commands, interactive actions; no DMs |
 | Sales hierarchy | User manager tree drives edit permissions, team reporting, lead routing and an org chart screen |
@@ -477,18 +521,22 @@ erDiagram
 | Tenancy | Single-tenant per install for v1; one install = one organization. Workspaces later if demand appears. |
 | Sign-in | Microsoft OAuth and email/password, both in production from v0.1. Entra app needed only for Microsoft sign-in and sequences. |
 | Unsubscribes | Preference center with subscription types, HubSpot-style |
-| Suppression | Check before every campaign, automation and sales sequence email. Permanent until removed in Waystation. Outside services can add but never remove. |
+| Email terms | Broadcast: one email sent once to a list or segment. Drip campaign: a Sendy-style series on one static list. Sequence: a HubSpot-style series a rep sends to their own contacts. |
+| Drip campaigns | One static list each. Start after joining, on a date or every year. Edits reach contacts partway through unless the drip campaign is locked. |
+| Sequence ownership | A sequence belongs to its author. Only the author's contacts are enrolled, by the author or their manager. |
+| Sales templates | A versioned bank separate from marketing templates. Reps fill fillable steps per contact from the bank. |
+| Suppression | Check before every broadcast, drip campaign and sequence email. Permanent until removed in Waystation. Outside services can add but never remove. |
 | Suppression list screen | Searchable and filterable at any size; a headline feature over SES and Mandrill |
 | Sequence unsubscribe link | Optional, as in HubSpot |
 | Template editor | HTML/code editor |
-| Campaign extras in v0.1 | Test sends; scheduling in the install timezone. A/B tests later. |
+| Broadcast extras in v0.1 | Test sends; scheduling in the install timezone. A/B tests later. |
 | Consent / GDPR tooling | Deferred past v0.1 |
 | Limits | No caps on contacts, lists or send size |
 | Rep leaves | Their enrollments are paused for reassignment to another rep |
 | Activity timeline | Includes replies and inbound mail from contacts |
 | Default behavior | Follow HubSpot where this document is silent |
 | License | AGPL-3.0: keeps hosted forks open source. |
-| Campaign mailer | Laravel Go's built-in `ses` mailer; no custom SES wrapper |
+| Marketing mailer | Laravel Go's built-in `ses` mailer; no custom SES wrapper |
 | Timeline | No target date for v0.1 |
 | Maintainers | The author builds it alone for now and stays primary maintainer once it's open source |
 | HubSpot import (proposed) | v0.1: contacts, companies, custom properties, notes, owners, static lists. Deals wait for the pipeline feature. |
@@ -498,3 +546,6 @@ erDiagram
 - Review every *(proposed)* item above and confirm or change it.
 - What happens to a rejected inbound lead: deleted, kept but hidden, or suppressed?
 - Can an admin turn off either sign-in method (Microsoft or password)?
+- A sequence holds only its author's contacts. What happens to an enrollment when the contact's owner changes or the rep leaves?
+- Who can add templates to the sales template bank directly, without sharing a private copy?
+- The drip campaign open questions are listed in the [architecture proposal](drip-campaigns.md#open-questions).

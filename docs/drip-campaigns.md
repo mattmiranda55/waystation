@@ -1,0 +1,106 @@
+# Drip campaign architecture
+
+Design for the [implementation roadmap](roadmap.md). Drip campaigns are planned. The examples below describe the intended behavior. The internal contracts and defaults are proposals for review before implementation.
+
+## Product boundary
+
+| Feature | Who receives the email | Clock | Delivery |
+| --- | --- | --- | --- |
+| Broadcasts | Everyone in one list or segment | One send time | Amazon SES |
+| Drip campaigns | Every member of one static list | Each contact's join time or a date field | Amazon SES |
+| Sequences | Contacts the sequence's author enrolls | Rep's business hours and tasks | Microsoft 365 |
+
+A drip campaign uses one static list. A list can feed any number of drip campaigns. A contact can be in several drip campaigns at once, and drip campaigns don't count toward the one active sequence per contact. Drip campaigns don't need a Microsoft mailbox.
+
+## Start types
+
+| Type | When emails send |
+| --- | --- |
+| After joining | Each email has a delay, counted from when the contact joined the list |
+| On a date | Once, from a date in a contact date field |
+| Every year | Every year, from the month and day in a contact date field |
+
+When a drip campaign starts, every current member of its list is added, and so is everyone who joins later.
+
+## Example
+
+The **Funded customers** list holds everyone who has funded an application. A custom date field, **Funded date**, holds their most recent funding.
+
+```mermaid
+flowchart TD
+    A[Joins Funded customers] --> B[Wait 1 day]
+    B --> C[Send welcome email]
+    C --> D[Wait 30 days]
+    D --> E{Funded date more than 3 years ago?}
+    E -->|Yes| F[Send the long-time customer email]
+    E -->|No or empty| G[Send the standard check-in email]
+```
+
+The condition is checked when the email sends. If someone's funded date changes during the 30-day wait, the new date decides which email they get. A contact with no funded date gets the default email.
+
+## Emails and conditions
+
+- An email can have a condition with two variants: the email sent when the condition matches, and the default email. A variant is either a whole different email or one email with sections that show only when their condition matches.
+- Conditions use the contact's fields: built-in fields, custom fields and tags. They support relative dates such as "more than 3 years ago", number comparisons, dropdown values and tags, grouped with AND and OR. Company fields are not available.
+- Use the same condition rules as segment filters where the meanings agree. Distinguish an empty field from a deleted field. An empty value never matches, so the contact gets the default.
+- Each delivery records which variant it used and the exact subject and body it sent. Reports show results per variant and for the email as a whole.
+
+## Editing and locking
+
+- Edits to emails, delays and conditions apply to contacts already partway through the drip campaign.
+- Locking a drip campaign freezes it. Nothing in it can be edited.
+- The drip campaign editor has a Sendy-style list of emails and a visual editor, with a switch between them. Both edit the same drip campaign. How the list view shows conditions is decided after reviewing visual options.
+
+## Execution
+
+Use Waystation's existing scheduler and queue workers. Keep enrollment progress in the application so the editor, activity timeline and recovery screen share one account of pending work.
+
+1. Enroll from list membership. Starting a drip campaign enrolls current members in chunks. Adding a contact to a list enrolls them in that list's running drip campaigns in the same transaction, through the shared membership operations in [lists.go](../actions/lists.go). Imports and API writes use the same operations.
+2. A date-based drip campaign is checked by a daily sweep that finds contacts whose date field matches, in the install timezone.
+3. Permit at most one open enrollment per contact and drip campaign.
+4. A minute sweep in [schedule.go](../commands/schedule.go) claims due work with expiring leases. Queue IDs and the expected enrollment revision through [jobs.go](../jobs/jobs.go). A worker must claim that revision, confirm the current email and recheck pause and exit state. Stale jobs do nothing. A lease never replaces the intended send time.
+5. Store due instants in UTC and show them in the install timezone. A periodic sweep recovers missed wakeups.
+6. Persist pending dispatches with the change that creates them. Laravel for Go v0.2.0 pushes queued jobs after commit. A failed push can leave committed work behind. Retry pending dispatches and reclaim abandoned work without repeating completed sends. Process bulk changes in chunks.
+
+### Lifecycle
+
+| Action | Proposed behavior |
+| --- | --- |
+| Start | Enroll current list members and begin accepting new ones. |
+| Pause | Stop new sends. Hold remaining waits. Show already submitted email separately. |
+| Resume | Restore remaining waits, then check eligibility before continuing. |
+| Lock | Freeze emails, delays and conditions. |
+| Remove a contact | End their enrollment and invalidate outstanding work. |
+| Archive | Stop new enrollments. Require a choice to let current contacts finish or end their enrollments. Keep history. |
+| Block | Record the reason and allow a reviewed retry or removal. A deleted contact ends the enrollment. |
+
+## Delivery
+
+Extract the shared marketing delivery path from [broadcast sending](../actions/campaign_sending.go). Keep broadcast audience selection separate. Each delivery belongs to a broadcast recipient or a drip enrollment's email. Use the same tracking and preference links as broadcasts. Associate events, including provider feedback, with the drip email and variant that sent them.
+
+- Immediately before sending, check the actual recipient address against suppression and the chosen subscription type. Distinguish subscribed, unsubscribed and unspecified. An installation policy determines whether unspecified is eligible.
+- Require a verified sender, working unsubscribe destination and valid content. Share rate limiting, tracking, unsubscribe handling and bounce processing with broadcasts. Bind preference links to the address that received the message. Recheck after a retry or long wait.
+- Record a skipped delivery and the reason. Never retry a policy exclusion as a transport error.
+- Reserve one delivery per enrollment and email before contacting the provider. Keep a stable correlation ID. Retry known transient failures with bounded backoff. If acceptance is uncertain after a timeout or crash, reconcile with delivery events or request operator review before resending.
+
+## Operator experience
+
+Show each drip campaign's list, start type, status, lock state, enrollment counts, current waits and blocked work. Preview a selected contact's path without sending mail, and label the preview with the current time because later evaluations may differ.
+
+From a contact, show their drip campaigns, next email and timeline. From a list, show the drip campaigns that use it. Respect the viewer's existing access on every linked screen.
+
+For each email show attempts, skips, failures, accepted mail and delivery outcomes, per variant and in total. Count unique opens and clicks once per delivery, preserve machine-open indicators and name each rate's denominator.
+
+## Later
+
+These come with the CRM and segment work:
+
+- Starts from segments, forms, tags, owner changes and other field changes
+- CRM actions: list and tag changes, field updates, owner assignment and tasks
+
+## Open questions
+
+- Re-entry: if a contact leaves the list and rejoins, does the drip campaign start over? Decide together with how unsubscribes, bounces and leaving the list affect a contact partway through.
+- For "after joining", does an existing member's clock start at their join date or when the drip campaign starts?
+- Can a date-based drip campaign hold several emails, sent before, on or after the date?
+- Can a locked drip campaign be unlocked?

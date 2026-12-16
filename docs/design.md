@@ -49,11 +49,11 @@ An admin can set a brand color and logo in Settings > Branding. `lib/brand.ts` t
 
 The sidebar has four sections (CRM, Sales, Email and Reports) and a Settings link. It collapses to an icon rail. Hovering a section opens a small menu with its pages. The collapsed state is saved in a cookie.
 
-### Planned Automations section
+### Planned drip campaigns and editors
 
-Give Automations its own sidebar destination. Show a contact's next action and the reason they entered. Link directly to the list, form or segment that triggered entry. On each source page, link back to the automations that use it.
+Give drip campaigns their own page in the Email section. Show a contact's next drip email and the list that enrolled them. On each list page, link to the drip campaigns that use it.
 
-Use labeled paths in the visual builder. Provide keyboard controls to insert or move steps and a linear view of the selected path on small screens. Distinguish draft changes from the published version and state which contacts will receive changes. See the [automation example](automations.md#example).
+Drip campaigns and sequences each have a list editor (Sendy-style for drip campaigns, HubSpot-style for sequences) and a visual editor, with a switch between them. Use labeled paths in the visual editor. Provide keyboard controls to insert or move steps and a linear view of the selected path on small screens. Review visual options for showing conditions in the list editors before building them. See the [drip campaign example](drip-campaigns.md#example).
 
 ### Settings and mobile navigation
 
