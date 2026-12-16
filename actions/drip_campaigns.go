@@ -49,7 +49,16 @@ func DripProblems(ctx context.Context, drip *models.DripCampaign, emails []model
 	if len(emails) == 0 {
 		problems = append(problems, "Add an email.")
 	}
+	var fields []SegmentField
 	for i, email := range emails {
+		if email.Condition != nil {
+			if fields == nil {
+				if fields, err = SegmentFields(ctx); err != nil {
+					return nil, err
+				}
+			}
+			problems = append(problems, conditionProblems(email, i+1, fields)...)
+		}
 		if email.Subject == "" {
 			problems = append(problems, fmt.Sprintf("Add a subject to email %d.", i+1))
 		}
@@ -81,7 +90,7 @@ func dripDateField(ctx context.Context, drip *models.DripCampaign) (*models.Cust
 
 // DripEmails loads the drip campaign's emails in send order, with their templates.
 func DripEmails(ctx context.Context, dripID int64) ([]models.DripEmail, error) {
-	return model.Query[models.DripEmail]().With("template").
+	return model.Query[models.DripEmail]().With("template", "variant_template").
 		WhereEq("drip_campaign_id", dripID).
 		OrderBy("delay_minutes").
 		OrderBy("id").

@@ -337,3 +337,132 @@ func TestDripEmailLinksTrackAndUnsubscribe(t *testing.T) {
 		t.Errorf("opened %v, machine %v, %d clicks, unsubscribed %v", tracked.OpenedAt, tracked.MachineOpen, tracked.Clicks, tracked.UnsubscribedAt)
 	}
 }
+
+func fundedCondition(days int) map[string]any {
+	return map[string]any{"match": "all", "groups": []any{map[string]any{"match": "all", "conditions": []any{
+		map[string]any{"field": "custom.funded_date", "operator": "not_within", "value": days},
+	}}}}
+}
+
+func TestPeopleAddConditionsToDripEmails(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	user := client.Create(factories.User.State(factories.Marketing))
+	drip, _ := readyDrip(t, client, nil)
+	ctx := client.Context()
+	if err := model.Create(ctx, &models.CustomField{
+		Entity: models.ContactField, Key: "funded_date", Label: "Funded date", Type: models.DateField,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	template, err := model.Query[models.Template]().First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	as := client.ActingAs(&user)
+	path := "/drip-campaigns/" + itoa(drip.ID)
+	email := map[string]any{
+		"delay_amount": 1, "delay_unit": "days", "subject": "Checking in", "template_id": template.ID,
+		"condition": fundedCondition(1095),
+	}
+
+	as.PostJSON(path+"/emails", email).AssertInvalidMessage("variant_subject", "Add a subject line.")
+	email["variant_subject"] = "Thanks for three years"
+	email["condition"] = map[string]any{"match": "all", "groups": []any{}}
+	as.PostJSON(path+"/emails", email).AssertInvalidMessage("condition", "Add a condition.")
+	email["condition"] = map[string]any{"match": "all", "groups": []any{map[string]any{"match": "all", "conditions": []any{
+		map[string]any{"field": "custom.gone", "operator": "within", "value": 30},
+	}}}}
+	as.PostJSON(path+"/emails", email).AssertInvalidMessage("condition.groups.0.conditions.0", "Choose a field.")
+
+	email["condition"] = fundedCondition(1095)
+	as.PostJSON(path+"/emails", email).AssertFlash("toast.title", "Email added")
+	as.Get(path+"/edit").
+		AssertProp("emails.0.variant_subject", "Thanks for three years").
+		AssertProp("emails.0.condition.groups.0.conditions.0.field", "custom.funded_date").
+		AssertProp("problems.0", "Choose a template for contacts who match in email 1.")
+
+	saved, err := model.Query[models.DripEmail]().WhereEq("drip_campaign_id", drip.ID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	email["condition"] = nil
+	as.PatchJSON(path+"/emails/"+itoa(saved.ID), email).AssertFlash("toast.title", "Email saved")
+	client.AssertDatabaseHas("drip_emails", db.Values{"id": saved.ID, "condition": nil, "variant_subject": ""})
+}
+
+func TestConditionalDripEmailsPickTheVariantWhenTheySend(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	emails := mailtest.New(client)
+	jobs := queuetest.New(client, queuetest.Only(actions.SendDripEmail{}))
+	location, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.TravelTo(time.Date(2026, time.December, 16, 14, 0, 0, 0, location))
+	ctx := client.Context()
+	if err := model.Create(ctx, &models.CustomField{
+		Entity: models.ContactField, Key: "funded_date", Label: "Funded date", Type: models.DateField,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	funded := func(day string) func(*models.Contact) {
+		return func(contact *models.Contact) {
+			contact.CustomFields = db.NewJSON(map[string]any{"funded_date": day})
+		}
+	}
+	longtime := client.Create(factories.Contact, funded("2020-03-01"))
+	recent := client.Create(factories.Contact, funded("2026-06-01"))
+	undated := client.Create(factories.Contact)
+
+	drip, _ := readyDrip(t, client, []models.Contact{longtime, recent, undated}, 0, 1)
+	second, err := model.Query[models.DripEmail]().WhereEq("drip_campaign_id", drip.ID).WhereEq("delay_minutes", 24*60).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(ctx, &second, db.Values{
+		"condition":           db.NewJSON(models.SegmentRules{Match: models.MatchAll, Groups: []models.ConditionGroup{{Match: models.MatchAll, Conditions: []models.Condition{{Field: "custom.funded_date", Operator: "not_within", Value: 1095}}}}}),
+		"variant_subject":     "Thanks for three years",
+		"variant_template_id": second.TemplateID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := actions.StartDrip(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	handled := 0
+	sendDue(t, client, jobs, &handled)
+
+	// The condition is checked at send time, so a date changed during the wait decides the variant.
+	if err := model.Update(ctx, &recent, db.Values{"custom_fields": db.NewJSON(map[string]any{"funded_date": "2019-01-01"})}); err != nil {
+		t.Fatal(err)
+	}
+	client.Travel(24*time.Hour + time.Minute)
+	sendDue(t, client, jobs, &handled)
+
+	want := map[int64]struct {
+		subject string
+		variant models.DripVariant
+	}{
+		longtime.ID: {"Thanks for three years", models.MatchedVariant},
+		recent.ID:   {"Thanks for three years", models.MatchedVariant},
+		undated.ID:  {"Email 2", models.DefaultVariant},
+	}
+	for id, expected := range want {
+		client.AssertDatabaseHas("drip_deliveries", db.Values{
+			"contact_id": id, "drip_email_id": second.ID, "subject": expected.subject, "variant": string(expected.variant),
+		})
+	}
+	if len(emails.Emails()) != 6 {
+		t.Fatalf("sent %d emails", len(emails.Emails()))
+	}
+
+	user := client.Create(factories.User.State(factories.Marketing))
+	client.ActingAs(&user).Get("/drip-campaigns/"+itoa(drip.ID)).
+		AssertProp("emails.1.variants.0.variant", "matched").
+		AssertProp("emails.1.variants.0.sent", float64(2)).
+		AssertProp("emails.1.variants.1.sent", float64(1)).
+		AssertProp("emails.1.sent", float64(3))
+}

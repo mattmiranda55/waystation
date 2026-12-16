@@ -5,10 +5,12 @@ import { computed, ref } from 'vue';
 
 import DripStatusBadge, { type DripStatus } from '@/components/DripStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import RuleGroups from '@/components/RuleGroups.vue';
 import UnsavedChanges from '@/components/UnsavedChanges.vue';
 import { useConfirm } from '@/lib/confirm';
 import { delayUnits, startTypes, timing, type DelayUnit, type StartType } from '@/lib/drips';
 import { formatDateTime, formatNumber, plural } from '@/lib/format';
+import { describeRules, keyed, plainGroups, type Field, type KeyedGroup, type Match, type Rules } from '@/lib/rules';
 
 interface Email {
     id: number;
@@ -18,6 +20,10 @@ interface Email {
     subject: string;
     preheader: string;
     template_id: number | null;
+    condition: Rules | null;
+    variant_subject: string;
+    variant_preheader: string;
+    variant_template_id: number | null;
 }
 
 interface Template {
@@ -56,6 +62,7 @@ const props = defineProps<{
     subscriptionTypes: { id: number; name: string }[];
     templates: Template[];
     dateFields: { key: string; label: string }[];
+    fields: Field[];
 }>();
 
 const confirm = useConfirm();
@@ -164,6 +171,9 @@ function blankEmail() {
         subject: '',
         preheader: '',
         template_id: undefined as number | undefined,
+        variant_subject: '',
+        variant_preheader: '',
+        variant_template_id: undefined as number | undefined,
     };
     const last = props.emails[props.emails.length - 1];
     if (last) {
@@ -174,9 +184,27 @@ function blankEmail() {
     return email;
 }
 
+const hasCondition = ref(false);
+const conditionMatch = ref<Match>('all');
+const conditionGroups = ref<KeyedGroup[]>([]);
+
+function setCondition(rules: Rules | null) {
+    hasCondition.value = rules !== null;
+    conditionMatch.value = rules ? rules.match : 'all';
+    conditionGroups.value = keyed(rules ? rules.groups : []);
+}
+
+function addCondition() {
+    setCondition({
+        match: 'all',
+        groups: [{ match: 'all', conditions: [{ field: 'lifecycle_stage', operator: 'in', value: [] }] }],
+    });
+}
+
 function addEmail() {
     editing.value = null;
     emailForm.value = blankEmail();
+    setCondition(null);
     emailErrors.value = {};
     emailOpen.value = true;
 }
@@ -190,7 +218,11 @@ function editEmail(email: Email) {
         subject: email.subject,
         preheader: email.preheader,
         template_id: email.template_id || undefined,
+        variant_subject: email.variant_subject,
+        variant_preheader: email.variant_preheader,
+        variant_template_id: email.variant_template_id || undefined,
     };
+    setCondition(email.condition);
     emailErrors.value = {};
     emailOpen.value = true;
 }
@@ -203,12 +235,22 @@ function validateEmail(state: Partial<typeof emailForm.value>): FormError[] {
     if (!state.subject || state.subject.trim() === '') {
         problems.push({ name: 'subject', message: 'Add a subject line.' });
     }
+    if (hasCondition.value && (!state.variant_subject || state.variant_subject.trim() === '')) {
+        problems.push({ name: 'variant_subject', message: 'Add a subject line.' });
+    }
 
     return problems;
 }
 
 function saveEmail() {
-    const data = { ...emailForm.value, template_id: emailForm.value.template_id || null };
+    const data = {
+        ...emailForm.value,
+        template_id: emailForm.value.template_id || null,
+        variant_template_id: emailForm.value.variant_template_id || null,
+        condition: hasCondition.value
+            ? { match: conditionMatch.value, groups: plainGroups(conditionGroups.value) }
+            : null,
+    };
     const options = {
         preserveScroll: true,
         onStart: () => (emailSaving.value = true),
@@ -472,44 +514,106 @@ function setLocked(value: boolean) {
                     </div>
                 </template>
                 <ol v-if="emails.length > 0" class="divide-y divide-default">
-                    <li
-                        v-for="(email, index) in emails"
-                        :key="email.id"
-                        class="flex items-center gap-4 px-4 py-3 sm:px-6"
-                    >
-                        <span
-                            class="flex size-7 shrink-0 items-center justify-center rounded-full bg-elevated text-xs font-semibold text-highlighted tabular-nums"
-                        >
-                            {{ index + 1 }}
-                        </span>
-                        <div class="min-w-0 flex-1">
-                            <div class="truncate font-medium text-highlighted">{{ email.subject }}</div>
-                            <div class="text-xs text-muted">
-                                {{ timing(drip.start_type, email.delay_amount, email.delay_unit, email.delay_minutes) }}
-                                <template v-if="templateName(email.template_id)">
-                                    · {{ templateName(email.template_id) }}
+                    <li v-for="(email, index) in emails" :key="email.id" class="px-4 py-3 sm:px-6">
+                        <div class="flex items-center gap-4">
+                            <span
+                                class="flex size-7 shrink-0 items-center justify-center rounded-full bg-elevated text-xs font-semibold text-highlighted tabular-nums"
+                            >
+                                {{ index + 1 }}
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <template v-if="email.condition">
+                                    <div class="truncate font-medium text-highlighted">
+                                        If {{ describeRules(email.condition, fields) }}
+                                    </div>
+                                    <div class="text-xs text-muted">
+                                        {{
+                                            timing(
+                                                drip.start_type,
+                                                email.delay_amount,
+                                                email.delay_unit,
+                                                email.delay_minutes,
+                                            )
+                                        }}
+                                    </div>
                                 </template>
-                                <span v-else class="text-warning"> · No template</span>
+                                <template v-else>
+                                    <div class="truncate font-medium text-highlighted">{{ email.subject }}</div>
+                                    <div class="text-xs text-muted">
+                                        {{
+                                            timing(
+                                                drip.start_type,
+                                                email.delay_amount,
+                                                email.delay_unit,
+                                                email.delay_minutes,
+                                            )
+                                        }}
+                                        <template v-if="templateName(email.template_id)">
+                                            · {{ templateName(email.template_id) }}
+                                        </template>
+                                        <span v-else class="text-warning"> · No template</span>
+                                    </div>
+                                </template>
                             </div>
+                            <UButton
+                                icon="i-lucide-pencil"
+                                color="neutral"
+                                variant="ghost"
+                                size="sm"
+                                :aria-label="`Edit email ${index + 1}`"
+                                :disabled="locked"
+                                @click="editEmail(email)"
+                            />
+                            <UButton
+                                icon="i-lucide-trash-2"
+                                color="neutral"
+                                variant="ghost"
+                                size="sm"
+                                :aria-label="`Remove email ${index + 1}`"
+                                :disabled="locked"
+                                @click="removeEmail(email, index + 1)"
+                            />
                         </div>
-                        <UButton
-                            icon="i-lucide-pencil"
-                            color="neutral"
-                            variant="ghost"
-                            size="sm"
-                            :aria-label="`Edit email ${index + 1}`"
-                            :disabled="locked"
-                            @click="editEmail(email)"
-                        />
-                        <UButton
-                            icon="i-lucide-trash-2"
-                            color="neutral"
-                            variant="ghost"
-                            size="sm"
-                            :aria-label="`Remove email ${index + 1}`"
-                            :disabled="locked"
-                            @click="removeEmail(email, index + 1)"
-                        />
+                        <ul
+                            v-if="email.condition"
+                            class="mt-2 ml-11 flex flex-col gap-2 border-l-2 border-default pl-3"
+                        >
+                            <li
+                                v-for="variant in [
+                                    {
+                                        label: 'Matches',
+                                        color: 'primary' as const,
+                                        subject: email.variant_subject,
+                                        template: email.variant_template_id,
+                                    },
+                                    {
+                                        label: 'Default',
+                                        color: 'neutral' as const,
+                                        subject: email.subject,
+                                        template: email.template_id,
+                                    },
+                                ]"
+                                :key="variant.label"
+                                class="flex items-center gap-3"
+                            >
+                                <UBadge
+                                    :label="variant.label"
+                                    :color="variant.color"
+                                    variant="subtle"
+                                    size="sm"
+                                    class="w-18 shrink-0 justify-center"
+                                />
+                                <div class="min-w-0">
+                                    <div class="truncate text-sm text-highlighted">{{ variant.subject }}</div>
+                                    <div class="text-xs text-muted">
+                                        <template v-if="templateName(variant.template)">
+                                            {{ templateName(variant.template) }}
+                                        </template>
+                                        <span v-else class="text-warning">No template</span>
+                                    </div>
+                                </div>
+                            </li>
+                        </ul>
                     </li>
                 </ol>
                 <div v-else class="flex flex-col items-center gap-3 px-4 py-8">
@@ -576,7 +680,11 @@ function setLocked(value: boolean) {
         </aside>
     </div>
 
-    <UModal v-model:open="emailOpen" :title="editing ? 'Edit email' : 'Add email'" :ui="{ footer: 'justify-end' }">
+    <UModal
+        v-model:open="emailOpen"
+        :title="editing ? 'Edit email' : 'Add email'"
+        :ui="{ content: hasCondition ? 'sm:max-w-3xl' : undefined, footer: 'justify-end' }"
+    >
         <template #body>
             <UForm
                 id="email-form"
@@ -609,15 +717,86 @@ function setLocked(value: boolean) {
                         <span v-else class="self-center text-sm text-muted">after joining</span>
                     </div>
                 </UFormField>
-                <UFormField label="Subject" name="subject" :error="emailErrors.subject">
-                    <UInput v-model="emailForm.subject" class="w-full" />
-                </UFormField>
-                <UFormField label="Preheader" name="preheader" :error="emailErrors.preheader">
-                    <UInput v-model="emailForm.preheader" class="w-full" />
-                </UFormField>
-                <UFormField label="Template" name="template_id" :error="emailErrors.template_id">
-                    <USelect v-model="emailForm.template_id" :items="templateItems" value-key="value" class="w-full" />
-                </UFormField>
+                <template v-if="hasCondition">
+                    <div class="flex items-center justify-between gap-3">
+                        <h3 class="text-sm font-semibold text-highlighted">Condition</h3>
+                        <UButton
+                            label="Remove condition"
+                            icon="i-lucide-x"
+                            color="neutral"
+                            variant="ghost"
+                            size="sm"
+                            @click="setCondition(null)"
+                        />
+                    </div>
+                    <RuleGroups
+                        v-model:match="conditionMatch"
+                        v-model:groups="conditionGroups"
+                        :fields="fields"
+                        :errors="emailErrors"
+                        error-prefix="condition."
+                        empty-text="No conditions yet."
+                    />
+                    <p v-if="emailErrors.condition" class="text-sm text-error">{{ emailErrors.condition }}</p>
+
+                    <div class="flex flex-col gap-4 rounded-md border border-default p-4">
+                        <UBadge label="Matches" color="primary" variant="subtle" size="sm" class="self-start" />
+                        <UFormField label="Subject" name="variant_subject" :error="emailErrors.variant_subject">
+                            <UInput v-model="emailForm.variant_subject" class="w-full" />
+                        </UFormField>
+                        <UFormField label="Preheader" name="variant_preheader" :error="emailErrors.variant_preheader">
+                            <UInput v-model="emailForm.variant_preheader" class="w-full" />
+                        </UFormField>
+                        <UFormField
+                            label="Template"
+                            name="variant_template_id"
+                            :error="emailErrors.variant_template_id"
+                        >
+                            <USelect
+                                v-model="emailForm.variant_template_id"
+                                :items="templateItems"
+                                value-key="value"
+                                class="w-full"
+                            />
+                        </UFormField>
+                    </div>
+                </template>
+
+                <div :class="hasCondition ? 'flex flex-col gap-4 rounded-md border border-default p-4' : 'contents'">
+                    <UBadge
+                        v-if="hasCondition"
+                        label="Default"
+                        color="neutral"
+                        variant="subtle"
+                        size="sm"
+                        class="self-start"
+                    />
+                    <UFormField label="Subject" name="subject" :error="emailErrors.subject">
+                        <UInput v-model="emailForm.subject" class="w-full" />
+                    </UFormField>
+                    <UFormField label="Preheader" name="preheader" :error="emailErrors.preheader">
+                        <UInput v-model="emailForm.preheader" class="w-full" />
+                    </UFormField>
+                    <UFormField label="Template" name="template_id" :error="emailErrors.template_id">
+                        <USelect
+                            v-model="emailForm.template_id"
+                            :items="templateItems"
+                            value-key="value"
+                            class="w-full"
+                        />
+                    </UFormField>
+                </div>
+
+                <UButton
+                    v-if="!hasCondition"
+                    label="Add condition"
+                    icon="i-lucide-git-branch"
+                    color="neutral"
+                    variant="outline"
+                    size="sm"
+                    class="self-start"
+                    @click="addCondition"
+                />
             </UForm>
         </template>
         <template #footer>

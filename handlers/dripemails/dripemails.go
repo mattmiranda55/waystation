@@ -23,6 +23,11 @@ type EmailForm struct {
 	Subject     string           `json:"subject"`
 	Preheader   string           `json:"preheader"`
 	TemplateID  *int64           `json:"template_id"`
+
+	Condition         *models.SegmentRules `json:"condition"`
+	VariantSubject    string               `json:"variant_subject"`
+	VariantPreheader  string               `json:"variant_preheader"`
+	VariantTemplateID *int64               `json:"variant_template_id"`
 }
 
 func (f *EmailForm) Rules() validation.Rules {
@@ -32,7 +37,18 @@ func (f *EmailForm) Rules() validation.Rules {
 		rule.Field(&f.Subject, rule.Message(rule.Required, "Add a subject line."), rule.Max(255)),
 		rule.Field(&f.Preheader, rule.Max(255)),
 		rule.Field(&f.TemplateID, rule.Exists("templates", "id").Message("Choose a template.")),
+		rule.Field(&f.VariantSubject, rule.Max(255)),
+		rule.Field(&f.VariantPreheader, rule.Max(255)),
+		rule.Field(&f.VariantTemplateID, rule.Exists("templates", "id").Message("Choose a template.")),
 	)
+}
+
+func (f *EmailForm) condition() *db.JSON[models.SegmentRules] {
+	if f.Condition == nil {
+		return nil
+	}
+
+	return new(db.NewJSON(*f.Condition))
 }
 
 func (f *EmailForm) values(drip *models.DripCampaign) db.Values {
@@ -42,12 +58,16 @@ func (f *EmailForm) values(drip *models.DripCampaign) db.Values {
 	}
 
 	return db.Values{
-		"delay_amount":  f.DelayAmount,
-		"delay_unit":    string(f.DelayUnit),
-		"delay_minutes": minutes,
-		"subject":       f.Subject,
-		"preheader":     f.Preheader,
-		"template_id":   f.TemplateID,
+		"delay_amount":        f.DelayAmount,
+		"delay_unit":          string(f.DelayUnit),
+		"delay_minutes":       minutes,
+		"subject":             f.Subject,
+		"preheader":           f.Preheader,
+		"template_id":         f.TemplateID,
+		"condition":           f.condition(),
+		"variant_subject":     f.VariantSubject,
+		"variant_preheader":   f.VariantPreheader,
+		"variant_template_id": f.VariantTemplateID,
 	}
 }
 
@@ -59,13 +79,17 @@ func Store(r *web.Request) *web.Response {
 
 	values := form.values(&drip)
 	email := models.DripEmail{
-		DripCampaignID: drip.ID,
-		DelayAmount:    form.DelayAmount,
-		DelayUnit:      form.DelayUnit,
-		DelayMinutes:   values["delay_minutes"].(int),
-		Subject:        form.Subject,
-		Preheader:      form.Preheader,
-		TemplateID:     form.TemplateID,
+		DripCampaignID:    drip.ID,
+		DelayAmount:       form.DelayAmount,
+		DelayUnit:         form.DelayUnit,
+		DelayMinutes:      values["delay_minutes"].(int),
+		Subject:           form.Subject,
+		Preheader:         form.Preheader,
+		TemplateID:        form.TemplateID,
+		Condition:         form.condition(),
+		VariantSubject:    form.VariantSubject,
+		VariantPreheader:  form.VariantPreheader,
+		VariantTemplateID: form.VariantTemplateID,
 	}
 
 	return save(r, &drip, "Email added", func(ctx context.Context) error {
@@ -117,6 +141,20 @@ func load(r *web.Request) (models.DripCampaign, *EmailForm, *web.Response) {
 	form, err := r.Validate[EmailForm]()
 	if err != nil {
 		return drip, nil, web.Fail(err)
+	}
+	if form.Condition == nil {
+		form.VariantSubject, form.VariantPreheader, form.VariantTemplateID = "", "", nil
+	} else {
+		fields, err := actions.SegmentFields(r)
+		if err != nil {
+			return drip, nil, web.Fail(err)
+		}
+		if err := actions.CheckDripCondition(*form.Condition, fields); err != nil {
+			return drip, nil, web.Fail(err)
+		}
+		if form.VariantSubject == "" {
+			return drip, nil, web.Invalid("variant_subject", "Add a subject line.")
+		}
 	}
 
 	return drip, &form, nil

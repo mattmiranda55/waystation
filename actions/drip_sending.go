@@ -96,12 +96,29 @@ func (j SendDripEmail) Handle(ctx context.Context) error {
 
 func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails []models.DripEmail, step dripStep, location *time.Location, now time.Time) error {
 	drip, contact, email := enrollment.DripCampaign, enrollment.Contact, step.Email
+	subject, preheader, template := email.Subject, email.Preheader, email.Template
 
+	var variant *models.DripVariant
 	skip := ""
+	if email.Condition != nil {
+		picked, reason, err := pickDripVariant(ctx, email, contact.ID, now)
+		if err != nil {
+			return err
+		}
+		if reason == "" {
+			variant = &picked
+		}
+		skip = reason
+		if picked == models.MatchedVariant {
+			subject, preheader, template = email.VariantSubject, email.VariantPreheader, email.VariantTemplate
+		}
+	}
+
 	switch {
+	case skip != "":
 	case drip.SubscriptionTypeID == nil:
 		skip = "The subscription type was removed."
-	case email.Template == nil:
+	case template == nil:
 		skip = "The email has no template."
 	default:
 		eligible, err := db.Table("contacts").WhereEq("id", contact.ID).
@@ -122,13 +139,13 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 
 	delivery := models.DripDelivery{
 		DripCampaignID: drip.ID, DripEmailID: &email.ID, DripEnrollmentID: enrollment.ID, ContactID: &contact.ID,
-		Email: contact.Email, Token: recipientToken(), Status: models.RecipientSending, Subject: email.Subject,
+		Email: contact.Email, Token: recipientToken(), Status: models.RecipientSending, Subject: subject, Variant: variant,
 		Links: db.NewJSON([]string{}), SubscriptionTypeID: drip.SubscriptionTypeID, WorkAt: &now,
 	}
 	if skip != "" {
 		delivery.Status, delivery.Detail, delivery.WorkAt = models.RecipientSkipped, &skip, nil
 	} else {
-		delivery.Links = db.NewJSON(BroadcastLinks(email.Template.HTML))
+		delivery.Links = db.NewJSON(BroadcastLinks(template.HTML))
 	}
 
 	claimed := false
@@ -154,9 +171,9 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 	}
 	message := marketingMessage(ctx, marketingEmail{
 		From: mail.Addr(drip.FromAddress(), drip.FromName), ReplyTo: drip.ReplyTo,
-		Subject: email.Subject, Preheader: email.Preheader, HTML: email.Template.HTML, Text: email.Template.Text,
+		Subject: subject, Preheader: preheader, HTML: template.HTML, Text: template.Text,
 		TrackOpens: drip.TrackOpens, TrackClicks: drip.TrackClicks,
-	}, delivery.Token, marketingValues(ctx, contact, contact.Email, email.Subject, delivery.Token))
+	}, delivery.Token, marketingValues(ctx, contact, contact.Email, subject, delivery.Token))
 
 	values := db.Values{"status": string(models.RecipientSent), "sent_at": now}
 	if err := mail.To(mail.Addr(contact.Email)).Send(ctx, message); err != nil {

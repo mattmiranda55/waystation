@@ -210,6 +210,10 @@ func matchAll(q *db.Query) *db.Query { return q.WhereNotNull("contacts.id") }
 // SegmentFilter turns the rules into conditions on the contacts table. Rules with no groups match no one.
 // Incomplete conditions, like an empty list of values, still compile so a preview works while someone edits.
 func SegmentFilter(rules models.SegmentRules, fields []SegmentField, now time.Time) (contactFilter, error) {
+	return rulesFilter(rules, fields, now, conditionFilter)
+}
+
+func rulesFilter(rules models.SegmentRules, fields []SegmentField, now time.Time, build func(SegmentField, models.Condition, time.Time) contactFilter) (contactFilter, error) {
 	if len(rules.Groups) == 0 {
 		return matchNone, nil
 	}
@@ -222,7 +226,7 @@ func SegmentFilter(rules models.SegmentRules, fields []SegmentField, now time.Ti
 			if !ok || !slices.Contains(Operators[field.Type], condition.Operator) {
 				return nil, invalid("groups", "Choose a field and a comparison for every condition.")
 			}
-			conditions = append(conditions, conditionFilter(field, condition, now))
+			conditions = append(conditions, build(field, condition, now))
 		}
 		groups = append(groups, joinFilters(conditions, group.Match))
 	}

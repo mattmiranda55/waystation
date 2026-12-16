@@ -43,6 +43,10 @@ func createDripCampaignsTables(ctx context.Context) error {
 		table.String("subject").Default("")
 		table.String("preheader").Default("")
 		table.ForeignID("template_id").Nullable().Constrained().RestrictOnDelete()
+		table.JSON("condition").Nullable()
+		table.String("variant_subject").Default("")
+		table.String("variant_preheader").Default("")
+		table.ForeignID("variant_template_id").Nullable().References("templates").RestrictOnDelete()
 		table.Timestamps()
 
 		table.Index("drip_campaign_id", "delay_minutes")
@@ -81,6 +85,7 @@ func createDripCampaignsTables(ctx context.Context) error {
 		table.String("token").Unique()
 		table.String("status")
 		table.String("subject")
+		table.String("variant").Nullable()
 		table.JSON("links")
 		table.ForeignID("subscription_type_id").Nullable().Constrained().NullOnDelete()
 		table.Text("detail").Nullable()

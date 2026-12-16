@@ -89,11 +89,26 @@ type DripEmail struct {
 	Subject        string    `json:"subject" db:",default"`
 	Preheader      string    `json:"preheader" db:",default"`
 	TemplateID     *int64    `json:"template_id"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
 
-	Template *Template `json:"template,omitzero" model:"belongs_to"`
+	// Condition picks the variant at send time. Contacts who match get the variant, everyone else the email above.
+	Condition         *db.JSON[SegmentRules] `json:"condition"`
+	VariantSubject    string                 `json:"variant_subject" db:",default"`
+	VariantPreheader  string                 `json:"variant_preheader" db:",default"`
+	VariantTemplateID *int64                 `json:"variant_template_id"`
+
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	Template        *Template `json:"template,omitzero" model:"belongs_to"`
+	VariantTemplate *Template `json:"variant_template,omitzero" model:"belongs_to"`
 }
+
+type DripVariant string
+
+const (
+	MatchedVariant DripVariant = "matched"
+	DefaultVariant DripVariant = "default"
+)
 
 type DripEnrollmentStatus string
 
@@ -133,6 +148,7 @@ type DripDelivery struct {
 	Email              string            `json:"email"`
 	Token              string            `json:"-"`
 	Status             RecipientStatus   `json:"status"`
+	Variant            *DripVariant      `json:"variant"`
 	Subject            string            `json:"subject"`
 	Links              db.JSON[[]string] `json:"-"`
 	SubscriptionTypeID *int64            `json:"subscription_type_id"`

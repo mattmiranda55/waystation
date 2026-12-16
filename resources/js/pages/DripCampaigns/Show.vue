@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import DripStatusBadge, { type DripStatus } from '@/components/DripStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -10,6 +10,7 @@ import StatusBadge from '@/components/StatusBadge.vue';
 import { startTypes, timing, type DelayUnit, type StartType } from '@/lib/drips';
 import { formatDateTime, formatNumber, formatPercent, ratio } from '@/lib/format';
 import { useCanManageMarketing } from '@/lib/roles';
+import { describeRules, type Field, type Rules } from '@/lib/rules';
 import type { Tone } from '@/types';
 
 interface Stats {
@@ -22,13 +23,23 @@ interface Stats {
     unsubscribed: number;
 }
 
-interface EmailRow extends Stats {
+interface EmailStats extends Stats {
     id: number;
     subject: string;
     delay_amount: number;
     delay_unit: DelayUnit;
     delay_minutes: number;
+    condition: Rules | null;
+    variants: (Stats & { variant: 'matched' | 'default'; subject: string })[];
 }
+
+type Row = Stats & {
+    key: string;
+    position: number | null;
+    title: string;
+    timing: string | null;
+    variant: 'matched' | 'default' | null;
+};
 
 type DeliveryStatus =
     | 'sending'
@@ -62,10 +73,11 @@ const props = defineProps<{
         list: { id: number; name: string } | null;
         subscription_type: { id: number; name: string } | null;
     };
-    emails: EmailRow[];
+    emails: EmailStats[];
     total: Stats;
     enrollments: { active: number; finished: number; left: number };
     recent: Delivery[];
+    fields: Field[];
 }>();
 
 const canManage = useCanManageMarketing();
@@ -90,7 +102,27 @@ function rate(part: number, whole: number) {
 
 const right = { class: { th: 'text-right', td: 'text-right' } };
 
-const emailColumns: TableColumn<EmailRow>[] = [
+const rows = computed(() =>
+    props.emails.flatMap((email, index): Row[] => [
+        {
+            ...email,
+            key: `email-${email.id}`,
+            position: index + 1,
+            title: email.condition ? `If ${describeRules(email.condition, props.fields)}` : email.subject,
+            timing: timing(props.drip.start_type, email.delay_amount, email.delay_unit, email.delay_minutes),
+            variant: null,
+        },
+        ...email.variants.map((variant) => ({
+            ...variant,
+            key: `email-${email.id}-${variant.variant}`,
+            position: null,
+            title: variant.subject,
+            timing: null,
+        })),
+    ]),
+);
+
+const emailColumns: TableColumn<Row>[] = [
     { id: 'position', header: '#' },
     { accessorKey: 'subject', header: 'Email' },
     { accessorKey: 'sent', header: 'Sent', meta: right },
@@ -186,23 +218,28 @@ function resume() {
 
     <section class="mb-6">
         <h2 class="mb-3 text-sm font-semibold text-highlighted">Emails</h2>
-        <div class="overflow-hidden rounded-md border border-default bg-default">
-            <UTable :data="emails" :columns="emailColumns">
+        <div class="overflow-x-auto rounded-md border border-default bg-default">
+            <UTable :data="rows" :columns="emailColumns" :get-row-id="(row: Row) => row.key">
                 <template #position-cell="{ row }">
-                    <span class="tabular-nums text-muted">{{ row.index + 1 }}</span>
+                    <span v-if="row.original.position" class="tabular-nums text-muted">{{
+                        row.original.position
+                    }}</span>
                 </template>
                 <template #subject-cell="{ row }">
-                    <div class="font-medium text-highlighted">{{ row.original.subject }}</div>
-                    <div class="text-xs text-muted">
-                        {{
-                            timing(
-                                drip.start_type,
-                                row.original.delay_amount,
-                                row.original.delay_unit,
-                                row.original.delay_minutes,
-                            )
-                        }}
+                    <div v-if="row.original.variant" class="flex items-center gap-3 border-l-2 border-default pl-3">
+                        <UBadge
+                            :label="row.original.variant === 'matched' ? 'Matches' : 'Default'"
+                            :color="row.original.variant === 'matched' ? 'primary' : 'neutral'"
+                            variant="subtle"
+                            size="sm"
+                            class="w-18 shrink-0 justify-center"
+                        />
+                        <span class="text-highlighted">{{ row.original.title }}</span>
                     </div>
+                    <template v-else>
+                        <div class="font-medium text-highlighted">{{ row.original.title }}</div>
+                        <div class="text-xs text-muted">{{ row.original.timing }}</div>
+                    </template>
                 </template>
                 <template #sent-cell="{ row }">
                     <span class="tabular-nums">{{ formatNumber(row.original.sent) }}</span>
@@ -231,7 +268,7 @@ function resume() {
 
     <section>
         <h2 class="mb-3 text-sm font-semibold text-highlighted">Recent deliveries</h2>
-        <div class="overflow-hidden rounded-md border border-default bg-default">
+        <div class="overflow-x-auto rounded-md border border-default bg-default">
             <UTable :data="recent" :columns="deliveryColumns">
                 <template #subject-cell="{ row }">
                     <span class="text-muted">{{ row.original.subject }}</span>

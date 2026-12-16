@@ -150,7 +150,29 @@ func Show(r *web.Request) *web.Response {
 		stats["delay_amount"] = email.DelayAmount
 		stats["delay_unit"] = email.DelayUnit
 		stats["delay_minutes"] = email.DelayMinutes
+		stats["condition"] = email.Condition
+		stats["variants"] = []any{}
+		if email.Condition != nil {
+			variants := []any{}
+			for _, variant := range []models.DripVariant{models.MatchedVariant, models.DefaultVariant} {
+				counts, err := emailStats(r, db.Table("drip_deliveries").WhereEq("drip_email_id", email.ID).WhereEq("variant", variant))
+				if err != nil {
+					return web.Fail(err)
+				}
+				counts["variant"] = variant
+				counts["subject"] = email.Subject
+				if variant == models.MatchedVariant {
+					counts["subject"] = email.VariantSubject
+				}
+				variants = append(variants, counts)
+			}
+			stats["variants"] = variants
+		}
 		rows[i] = stats
+	}
+	fields, err := actions.SegmentFields(r)
+	if err != nil {
+		return web.Fail(err)
 	}
 	total, err := emailStats(r, db.Table("drip_deliveries").WhereEq("drip_campaign_id", drip.ID))
 	if err != nil {
@@ -178,6 +200,7 @@ func Show(r *web.Request) *web.Response {
 		"total":       total,
 		"enrollments": counts,
 		"recent":      recent,
+		"fields":      fields,
 	})
 }
 
@@ -329,7 +352,16 @@ func edit(r *web.Request, drip *models.DripCampaign) *web.Response {
 			"subject":       email.Subject,
 			"preheader":     email.Preheader,
 			"template_id":   email.TemplateID,
+
+			"condition":           email.Condition,
+			"variant_subject":     email.VariantSubject,
+			"variant_preheader":   email.VariantPreheader,
+			"variant_template_id": email.VariantTemplateID,
 		}
+	}
+	fields, err := actions.SegmentFields(r)
+	if err != nil {
+		return web.Fail(err)
 	}
 
 	return inertia.Render("DripCampaigns/Edit", inertia.Props{
@@ -362,6 +394,7 @@ func edit(r *web.Request, drip *models.DripCampaign) *web.Response {
 		"subscriptionTypes": types,
 		"templates":         templateOptions,
 		"dateFields":        fieldOptions,
+		"fields":            fields,
 	})
 }
 
