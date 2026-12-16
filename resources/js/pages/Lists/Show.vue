@@ -83,6 +83,19 @@ async function deleteList() {
     }
 }
 
+const emailActions = [
+    {
+        label: 'Broadcast',
+        icon: 'i-lucide-send',
+        onSelect: () => router.post('/broadcasts', { list_id: props.list.id }),
+    },
+    {
+        label: 'Drip campaign',
+        icon: 'i-lucide-droplets',
+        onSelect: () => router.post('/drip-campaigns', { list_id: props.list.id }),
+    },
+];
+
 const listActions = [
     [
         {
@@ -139,7 +152,10 @@ async function removeSelected() {
     const count = selectedIds.value.length;
     const confirmed = await confirm({
         title: `Remove ${plural(count, 'contact')} from ${props.list.name}?`,
-        description: 'The contacts stay in Waystation, and the removal is kept in the list history.',
+        description:
+            props.list.drips.length > 0
+                ? 'The contacts stay in Waystation, and the removal is kept in the list history. Their drip campaigns stop, and adding them back won’t restart them.'
+                : 'The contacts stay in Waystation, and the removal is kept in the list history.',
         confirmLabel: `Remove ${plural(count, 'contact')}`,
         color: 'error',
     });
@@ -227,20 +243,15 @@ function appendEmails(emails: string[]) {
                 @click="exportOpen = true"
             />
             <template v-if="canManage">
-                <UButton
-                    label="New broadcast"
-                    icon="i-lucide-send"
-                    color="neutral"
-                    variant="outline"
-                    @click="router.post('/broadcasts', { list_id: list.id })"
-                />
-                <UButton
-                    label="New drip campaign"
-                    icon="i-lucide-droplets"
-                    color="neutral"
-                    variant="outline"
-                    @click="router.post('/drip-campaigns', { list_id: list.id })"
-                />
+                <UDropdownMenu :items="emailActions" :content="{ align: 'end' }">
+                    <UButton
+                        label="New email"
+                        icon="i-lucide-mail"
+                        trailing-icon="i-lucide-chevron-down"
+                        color="neutral"
+                        variant="outline"
+                    />
+                </UDropdownMenu>
                 <UButton label="Add contacts" icon="i-lucide-user-plus" @click="addOpen = true" />
                 <UDropdownMenu :items="listActions" :content="{ align: 'end' }">
                     <UButton icon="i-lucide-ellipsis" color="neutral" variant="outline" aria-label="More actions" />

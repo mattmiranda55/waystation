@@ -253,6 +253,7 @@ async function start() {
         title: `Start ${props.drip.name}?`,
         description: `${plural(target.contacts, 'contact')} in ${target.name} are enrolled now, and so is everyone who joins later.`,
         confirmLabel: 'Start drip campaign',
+        color: 'primary',
     });
     if (ok) {
         router.post(
@@ -446,8 +447,11 @@ function setLocked(value: boolean) {
                             <Link href="/settings/fields" class="underline">Settings, Fields</Link>.
                         </template>
                     </UFormField>
-                    <UFormField label="Send time" name="send_time" :error="errors.send_time" :hint="timezone">
-                        <UInput v-model="form.send_time" type="time" class="w-full" />
+                    <UFormField label="Send time" name="send_time" :error="errors.send_time">
+                        <div class="flex items-center gap-2">
+                            <UInput v-model="form.send_time" type="time" class="w-36" />
+                            <span class="text-xs text-muted">{{ timezone }}</span>
+                        </div>
                     </UFormField>
                 </div>
             </UCard>
