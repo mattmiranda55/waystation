@@ -1,6 +1,6 @@
 # Drip campaign architecture
 
-Design for the [implementation roadmap](roadmap.md). Drip campaigns with plain emails are built: start types, enrollment, sending, tracking, pause and lock. Conditions, variants and the visual editor are planned.
+Design for the [implementation roadmap](roadmap.md). Drip campaigns are built: start types, enrollment, sending, tracking, pause, lock, and conditional emails where each variant is a whole email. Conditional sections inside one email, storing each delivery's body and the visual editor are planned.
 
 ## Product boundary
 
@@ -46,14 +46,14 @@ The condition is checked when the email sends. If someone's funded date changes 
 
 - An email can have a condition with two variants: the email sent when the condition matches, and the default email. A variant is either a whole different email or one email with sections that show only when their condition matches.
 - Conditions use the contact's fields: built-in fields, custom fields and tags. They support relative dates such as "more than 3 years ago", number comparisons, dropdown values and tags, grouped with AND and OR. Company fields are not available.
-- Use the same condition rules as segment filters where the meanings agree. Distinguish an empty field from a deleted field. An empty value never matches, so the contact gets the default.
-- Each delivery records which variant it used and the exact subject and body it sent. Reports show results per variant and for the email as a whole.
+- Use the same condition rules as segment filters where the meanings agree. Distinguish an empty field from a deleted field. An empty value never matches, so the contact gets the default, even for "is none of", "not within the last" and "no". A condition on a deleted field skips the email and records why.
+- Each delivery records which variant it used and the subject it sent. Reports show results per variant and for the email as a whole.
 
 ## Editing and locking
 
 - Edits to emails, delays and conditions apply to contacts already partway through the drip campaign.
 - Locking a drip campaign freezes it. Nothing in it can be edited. Anyone who can edit it can unlock it.
-- The drip campaign editor has a Sendy-style list of emails and a visual editor, with a switch between them. Both edit the same drip campaign. How the list view shows conditions is decided after reviewing visual options.
+- The drip campaign editor has a Sendy-style list of emails and a visual editor, with a switch between them. Both edit the same drip campaign. The list view shows a conditional email's condition with its Matches and Default variants indented underneath.
 
 ## Execution
 

@@ -46,7 +46,7 @@ Sequence work can proceed alongside Beta 2.
 - Add fillable steps with required defaults. Let the rep swap templates, add fillable steps and remove fillable steps for one contact until each step sends. Apply the version rules for author-set steps and rep picks, including version locks.
 - Recommend templates by matching template tags to the contact's tags and field values.
 - Add open and click tracking to sequence emails with a switch per sequence. Break fillable step results down by template in sequence reports.
-- Add the visual editor for drip campaigns and sequences, with a switch to the list editors. Review visual options for showing conditions in the list editors before building them.
+- Add the visual editor for drip campaigns and sequences, with a switch to the list editors.
 - Preserve outstanding tasks and waits on reassignment. Match replies to the relevant rep or thread, including replies from another address. Keep automatic replies out of reply counts. Guard mailbox limits when workers overlap.
 
 **Ready when** a rep swaps one fillable step for a single contact and the rest of the sequence continues unchanged. A reordered sequence cannot repeat a completed step for contacts already enrolled.

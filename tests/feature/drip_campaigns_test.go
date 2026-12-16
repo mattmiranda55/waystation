@@ -466,3 +466,36 @@ func TestConditionalDripEmailsPickTheVariantWhenTheySend(t *testing.T) {
 		AssertProp("emails.1.variants.1.sent", float64(1)).
 		AssertProp("emails.1.sent", float64(3))
 }
+
+func TestDripEmailsSkipWhenTheConditionFieldIsDeleted(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	mailtest.New(client)
+	jobs := queuetest.New(client, queuetest.Only(actions.SendDripEmail{}))
+	contacts := client.CreateMany(1, factories.Contact)
+	drip, _ := readyDrip(t, client, contacts, 0)
+	ctx := client.Context()
+
+	email, err := model.Query[models.DripEmail]().WhereEq("drip_campaign_id", drip.ID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(ctx, &email, db.Values{
+		"condition":           db.NewJSON(models.SegmentRules{Match: models.MatchAll, Groups: []models.ConditionGroup{{Match: models.MatchAll, Conditions: []models.Condition{{Field: "custom.funded_date", Operator: "within", Value: 30}}}}}),
+		"variant_subject":     "Recently funded",
+		"variant_template_id": email.TemplateID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := actions.StartDrip(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	handled := 0
+	sendDue(t, client, jobs, &handled)
+
+	client.AssertDatabaseHas("drip_deliveries", db.Values{
+		"contact_id": contacts[0].ID, "status": string(models.RecipientSkipped), "variant": nil,
+		"detail": "The condition uses a field that was deleted.",
+	})
+}

@@ -523,7 +523,7 @@ function setLocked(value: boolean) {
                             </span>
                             <div class="min-w-0 flex-1">
                                 <template v-if="email.condition">
-                                    <div class="truncate font-medium text-highlighted">
+                                    <div class="font-medium text-pretty text-highlighted">
                                         If {{ describeRules(email.condition, fields) }}
                                     </div>
                                     <div class="text-xs text-muted">
