@@ -33,6 +33,11 @@ import (
 	"app/handlers/csvimports"
 	"app/handlers/deliveryreviews"
 	"app/handlers/domainchecks"
+	"app/handlers/dripcampaigns"
+	"app/handlers/dripemails"
+	"app/handlers/driplocks"
+	"app/handlers/drippauses"
+	"app/handlers/dripstarts"
 	"app/handlers/emailsending"
 	"app/handlers/enrollmentreassignments"
 	"app/handlers/enrollments"
@@ -189,6 +194,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Resource("lists", routing.Resource{Index: lists.Index, Show: lists.Show})
 		route.Get("/broadcasts/{broadcast}/export", recipientexports.Show).Name("broadcasts.export")
 		route.Resource("broadcasts", routing.Resource{Index: broadcasts.Index, Show: broadcasts.Show})
+		route.Resource("drip-campaigns", routing.Resource{Index: dripcampaigns.Index, Show: dripcampaigns.Show})
 		route.Resource("templates", routing.Resource{Index: templates.Index})
 		route.Get("/preferences/preview", preferences.Preview)
 		route.Get("/suppressions/export", suppressionexports.Show).Name("suppressions.export")
@@ -219,6 +225,19 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Singleton("schedule", routing.Singleton{Store: broadcastschedules.Store, Destroy: broadcastschedules.Destroy})
 				route.Singleton("duplicate", routing.Singleton{Store: broadcastduplicates.Store})
 				route.Post("/recipients/{recipient}/review", deliveryreviews.Store).Name("recipients.review")
+			})
+
+			route.Resource("drip-campaigns", routing.Resource{
+				Store:   dripcampaigns.Store,
+				Edit:    dripcampaigns.Edit,
+				Update:  dripcampaigns.Update,
+				Destroy: dripcampaigns.Destroy,
+			})
+			route.Prefix("/drip-campaigns/{drip_campaign}").Name("drip-campaigns.").Group(func(route *routing.Router) {
+				route.Resource("emails", routing.Resource{Store: dripemails.Store, Update: dripemails.Update, Destroy: dripemails.Destroy})
+				route.Singleton("start", routing.Singleton{Store: dripstarts.Store})
+				route.Singleton("pause", routing.Singleton{Store: drippauses.Store, Destroy: drippauses.Destroy})
+				route.Singleton("lock", routing.Singleton{Store: driplocks.Store, Destroy: driplocks.Destroy})
 			})
 
 			route.Resource("templates", routing.Resource{

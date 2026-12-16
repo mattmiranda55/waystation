@@ -170,6 +170,10 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	drips, err := dripsUsing(r, list.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	paginator, err := Members(list.ID, filters.Search).
 		With("company").
@@ -253,6 +257,7 @@ func Show(r *web.Request) *web.Response {
 			"owner":        props.UserRef(list.Owner),
 			"created_at":   list.CreatedAt,
 			"used_by":      usedBy,
+			"drips":        drips,
 		},
 		"stats": stats,
 		"members": tables.From(paginator, func(contact models.Contact) member {
@@ -426,6 +431,20 @@ func broadcastsUsing(r *web.Request, listID int64) ([]broadcastRef, error) {
 		Get[broadcastRef](r)
 }
 
+type dripRef struct {
+	ID     int64             `json:"id" db:"id"`
+	Name   string            `json:"name" db:"name"`
+	Status models.DripStatus `json:"status" db:"status"`
+}
+
+func dripsUsing(r *web.Request, listID int64) ([]dripRef, error) {
+	return db.Table("drip_campaigns").
+		Select("id", "name", "status").
+		WhereEq("list_id", listID).
+		OrderBy("id").
+		Get[dripRef](r)
+}
+
 type ListName struct {
 	Name string `json:"name"`
 }
@@ -484,6 +503,15 @@ func Destroy(r *web.Request) *web.Response {
 			continue
 		}
 		inertia.Flash(r, "toast", map[string]string{"title": list.Name + " wasn't deleted", "description": broadcast.Name + reason, "color": "error"})
+
+		return web.Back()
+	}
+	drips, err := dripsUsing(r, list.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(drips) > 0 {
+		inertia.Flash(r, "toast", map[string]string{"title": list.Name + " wasn't deleted", "description": drips[0].Name + " sends to it.", "color": "error"})
 
 		return web.Back()
 	}

@@ -1,0 +1,256 @@
+<script setup lang="ts">
+import type { TableColumn } from '@nuxt/ui';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { ref } from 'vue';
+
+import DripStatusBadge, { type DripStatus } from '@/components/DripStatusBadge.vue';
+import PageHeader from '@/components/PageHeader.vue';
+import StatCard from '@/components/StatCard.vue';
+import StatusBadge from '@/components/StatusBadge.vue';
+import { startTypes, timing, type DelayUnit, type StartType } from '@/lib/drips';
+import { formatDateTime, formatNumber, formatPercent, ratio } from '@/lib/format';
+import { useCanManageMarketing } from '@/lib/roles';
+import type { Tone } from '@/types';
+
+interface Stats {
+    sent: number;
+    skipped: number;
+    failed: number;
+    bounced: number;
+    opened: number;
+    clicked: number;
+    unsubscribed: number;
+}
+
+interface EmailRow extends Stats {
+    id: number;
+    subject: string;
+    delay_amount: number;
+    delay_unit: DelayUnit;
+    delay_minutes: number;
+}
+
+type DeliveryStatus =
+    | 'sending'
+    | 'review'
+    | 'unknown'
+    | 'skipped'
+    | 'sent'
+    | 'delivered'
+    | 'bounced'
+    | 'soft_bounced'
+    | 'failed';
+
+interface Delivery {
+    id: number;
+    email: string;
+    subject: string;
+    status: DeliveryStatus;
+    detail: string | null;
+    sent_at: string | null;
+}
+
+const props = defineProps<{
+    drip: {
+        id: number;
+        name: string;
+        status: DripStatus;
+        locked: boolean;
+        start_type: StartType;
+        started_at: string | null;
+        paused_at: string | null;
+        list: { id: number; name: string } | null;
+        subscription_type: { id: number; name: string } | null;
+    };
+    emails: EmailRow[];
+    total: Stats;
+    enrollments: { active: number; finished: number; left: number };
+    recent: Delivery[];
+}>();
+
+const canManage = useCanManageMarketing();
+const errors = ref<Record<string, string>>({});
+
+const deliveryStatuses: Record<DeliveryStatus, { label: string; tone: Tone }> = {
+    sending: { label: 'Sending', tone: 'neutral' },
+    review: { label: 'Needs review', tone: 'warn' },
+    unknown: { label: 'Unknown', tone: 'warn' },
+    skipped: { label: 'Skipped', tone: 'neutral' },
+    sent: { label: 'Sent', tone: 'neutral' },
+    delivered: { label: 'Delivered', tone: 'ok' },
+    bounced: { label: 'Bounced', tone: 'danger' },
+    soft_bounced: { label: 'Soft bounce', tone: 'warn' },
+    failed: { label: 'Failed', tone: 'danger' },
+};
+
+function rate(part: number, whole: number) {
+    const value = ratio(part, whole);
+    return value === null ? '–' : formatPercent(value);
+}
+
+const right = { class: { th: 'text-right', td: 'text-right' } };
+
+const emailColumns: TableColumn<EmailRow>[] = [
+    { id: 'position', header: '#' },
+    { accessorKey: 'subject', header: 'Email' },
+    { accessorKey: 'sent', header: 'Sent', meta: right },
+    { accessorKey: 'opened', header: 'Open rate', meta: right },
+    { accessorKey: 'clicked', header: 'Click rate', meta: right },
+    { accessorKey: 'unsubscribed', header: 'Unsubscribed', meta: right },
+    { accessorKey: 'bounced', header: 'Bounced', meta: right },
+    { accessorKey: 'skipped', header: 'Skipped', meta: right },
+];
+
+const deliveryColumns: TableColumn<Delivery>[] = [
+    { accessorKey: 'email', header: 'Recipient' },
+    { accessorKey: 'subject', header: 'Email' },
+    { accessorKey: 'status', header: 'Status' },
+    { accessorKey: 'sent_at', header: 'Sent' },
+];
+
+function pause() {
+    router.post(
+        `/drip-campaigns/${props.drip.id}/pause`,
+        {},
+        { preserveScroll: true, onError: (e) => (errors.value = e) },
+    );
+}
+
+function resume() {
+    router.delete(`/drip-campaigns/${props.drip.id}/pause`, {
+        preserveScroll: true,
+        onError: (e) => (errors.value = e),
+    });
+}
+</script>
+
+<template>
+    <Head :title="drip.name" />
+
+    <PageHeader :title="drip.name" :back="{ href: '/drip-campaigns', label: 'Drip campaigns' }">
+        <template #badges>
+            <DripStatusBadge :status="drip.status" :locked="drip.locked" />
+        </template>
+        <template #meta>
+            <p class="mt-1 text-sm text-muted">
+                {{ startTypes[drip.start_type].label }}
+                <template v-if="drip.list">
+                    · <Link :href="`/lists/${drip.list.id}`" class="hover:underline">{{ drip.list.name }}</Link>
+                </template>
+                <template v-if="drip.subscription_type"> · {{ drip.subscription_type.name }}</template>
+                <template v-if="drip.started_at"> · Started {{ formatDateTime(drip.started_at) }}</template>
+                <template v-if="drip.paused_at"> · Paused {{ formatDateTime(drip.paused_at) }}</template>
+            </p>
+        </template>
+        <template v-if="canManage" #actions>
+            <UButton
+                v-if="drip.status === 'running'"
+                label="Pause"
+                icon="i-lucide-pause"
+                color="neutral"
+                variant="outline"
+                @click="pause"
+            />
+            <UButton
+                v-if="drip.status === 'paused'"
+                label="Resume"
+                icon="i-lucide-play"
+                color="neutral"
+                variant="outline"
+                @click="resume"
+            />
+            <UButton :to="`/drip-campaigns/${drip.id}/edit`" label="Edit" icon="i-lucide-pencil" />
+        </template>
+    </PageHeader>
+
+    <UAlert
+        v-if="errors.pause"
+        class="mb-6"
+        color="error"
+        variant="subtle"
+        icon="i-lucide-circle-x"
+        :title="errors.pause"
+    />
+
+    <div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <StatCard label="In progress" :value="formatNumber(enrollments.active)" />
+        <StatCard label="Finished" :value="formatNumber(enrollments.finished)" />
+        <StatCard label="Left the list" :value="formatNumber(enrollments.left)" />
+        <StatCard label="Emails sent" :value="formatNumber(total.sent)" />
+        <StatCard
+            label="Open rate"
+            :value="rate(total.opened, total.sent)"
+            :hint="`Click rate ${rate(total.clicked, total.sent)}`"
+        />
+    </div>
+
+    <section class="mb-6">
+        <h2 class="mb-3 text-sm font-semibold text-highlighted">Emails</h2>
+        <div class="overflow-hidden rounded-md border border-default bg-default">
+            <UTable :data="emails" :columns="emailColumns">
+                <template #position-cell="{ row }">
+                    <span class="tabular-nums text-muted">{{ row.index + 1 }}</span>
+                </template>
+                <template #subject-cell="{ row }">
+                    <div class="font-medium text-highlighted">{{ row.original.subject }}</div>
+                    <div class="text-xs text-muted">
+                        {{
+                            timing(
+                                drip.start_type,
+                                row.original.delay_amount,
+                                row.original.delay_unit,
+                                row.original.delay_minutes,
+                            )
+                        }}
+                    </div>
+                </template>
+                <template #sent-cell="{ row }">
+                    <span class="tabular-nums">{{ formatNumber(row.original.sent) }}</span>
+                </template>
+                <template #opened-cell="{ row }">
+                    <span class="tabular-nums">{{ rate(row.original.opened, row.original.sent) }}</span>
+                </template>
+                <template #clicked-cell="{ row }">
+                    <span class="tabular-nums">{{ rate(row.original.clicked, row.original.sent) }}</span>
+                </template>
+                <template #unsubscribed-cell="{ row }">
+                    <span class="tabular-nums">{{ formatNumber(row.original.unsubscribed) }}</span>
+                </template>
+                <template #bounced-cell="{ row }">
+                    <span class="tabular-nums">{{ formatNumber(row.original.bounced) }}</span>
+                </template>
+                <template #skipped-cell="{ row }">
+                    <span class="tabular-nums">{{ formatNumber(row.original.skipped) }}</span>
+                </template>
+                <template #empty>
+                    <p class="py-6 text-center text-sm text-muted">This drip campaign has no emails.</p>
+                </template>
+            </UTable>
+        </div>
+    </section>
+
+    <section>
+        <h2 class="mb-3 text-sm font-semibold text-highlighted">Recent deliveries</h2>
+        <div class="overflow-hidden rounded-md border border-default bg-default">
+            <UTable :data="recent" :columns="deliveryColumns">
+                <template #subject-cell="{ row }">
+                    <span class="text-muted">{{ row.original.subject }}</span>
+                </template>
+                <template #status-cell="{ row }">
+                    <StatusBadge :tone="deliveryStatuses[row.original.status].tone">
+                        {{ deliveryStatuses[row.original.status].label }}
+                    </StatusBadge>
+                    <div v-if="row.original.detail" class="mt-1 text-xs text-muted">{{ row.original.detail }}</div>
+                </template>
+                <template #sent_at-cell="{ row }">
+                    <span v-if="row.original.sent_at" class="tabular-nums">{{
+                        formatDateTime(row.original.sent_at)
+                    }}</span>
+                </template>
+                <template #empty>
+                    <p class="py-6 text-center text-sm text-muted">Nothing sent yet.</p>
+                </template>
+            </UTable>
+        </div>
+    </section>
+</template>

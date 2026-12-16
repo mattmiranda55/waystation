@@ -46,6 +46,7 @@ const props = defineProps<{
         owner: { id: number; name: string };
         created_at: string;
         used_by: { id: number; name: string; status: string }[];
+        drips: { id: number; name: string; status: string }[];
     };
     stats: {
         joined_30d: number;
@@ -206,6 +207,15 @@ function appendEmails(emails: string[]) {
                     </template>
                 </template>
                 <template v-else>Not used by any broadcast.</template>
+                <template v-if="list.drips.length">
+                    Drip campaigns:
+                    <template v-for="(drip, index) in list.drips" :key="drip.id">
+                        <Link :href="`/drip-campaigns/${drip.id}`" class="text-primary hover:underline">{{
+                            drip.name
+                        }}</Link
+                        ><span>{{ index < list.drips.length - 1 ? ', ' : '.' }}</span>
+                    </template>
+                </template>
             </p>
         </template>
         <template #actions>
@@ -223,6 +233,13 @@ function appendEmails(emails: string[]) {
                     color="neutral"
                     variant="outline"
                     @click="router.post('/broadcasts', { list_id: list.id })"
+                />
+                <UButton
+                    label="New drip campaign"
+                    icon="i-lucide-droplets"
+                    color="neutral"
+                    variant="outline"
+                    @click="router.post('/drip-campaigns', { list_id: list.id })"
                 />
                 <UButton label="Add contacts" icon="i-lucide-user-plus" @click="addOpen = true" />
                 <UDropdownMenu :items="listActions" :content="{ align: 'end' }">
