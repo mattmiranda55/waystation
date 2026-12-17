@@ -1,39 +1,17 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, FormError, FormErrorEvent } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
+import SequenceCanvas from '@/components/SequenceCanvas.vue';
+import SequenceStepFields from '@/components/SequenceStepFields.vue';
 import UnsavedChanges from '@/components/UnsavedChanges.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { useConfirm } from '@/lib/confirm';
-import { sequenceStatuses, taskTypes } from '@/lib/format';
-import type { SequenceStatus, TaskType } from '@/types';
-
-interface EmailStep {
-    id: number;
-    type: 'email';
-    subject: string;
-    body: string;
-    same_thread: boolean;
-}
-
-interface WaitStep {
-    id: number;
-    type: 'wait';
-    days: number;
-}
-
-interface TaskStep {
-    id: number;
-    type: 'task';
-    task_type: TaskType;
-    title: string;
-    note: string;
-}
-
-type Step = EmailStep | WaitStep | TaskStep;
-type TextField = 'subject' | 'body';
+import { sequenceStatuses } from '@/lib/format';
+import { isFirstEmail, stepMeta, stepPositions, type Step } from '@/lib/sequences';
+import type { SequenceStatus } from '@/types';
 
 const props = defineProps<{
     sequence: {
@@ -63,56 +41,74 @@ const form = ref(initialForm());
 const settings = ref({ ...props.settings });
 const isDraft = computed(() => props.sequence.status === 'draft');
 
-const stepMeta = {
-    email: { label: 'Email', icon: 'i-lucide-mail' },
-    wait: { label: 'Wait', icon: 'i-lucide-hourglass' },
-    task: { label: 'Task', icon: 'i-lucide-list-checks' },
-};
+const positions = computed(() => stepPositions(form.value.steps));
 
-const taskTypeItems = (Object.keys(taskTypes) as TaskType[]).map((value) => ({ value, label: taskTypes[value].label }));
+type View = 'canvas' | 'list' | 'settings';
+const views = [
+    { label: 'Canvas', value: 'canvas', icon: 'i-lucide-workflow' },
+    { label: 'List', value: 'list', icon: 'i-lucide-list' },
+    { label: 'Settings', value: 'settings', icon: 'i-lucide-settings' },
+];
+const view = ref<View>('canvas');
+const canvas = useTemplateRef('canvas');
 
-// Waits aren't numbered, so each email or task step gets its number and business day here.
-const positions = computed(() => {
-    let number = 0;
-    let day = 1;
-
-    return form.value.steps.map((step) => {
-        if (step.type === 'wait') {
-            day += step.days;
-            return { number: 0, day };
-        }
-        number += 1;
-        return { number, day };
-    });
+onMounted(() => {
+    const remembered = localStorage.getItem('sequence-editor-view');
+    if (remembered === 'canvas' || remembered === 'list' || remembered === 'settings') {
+        view.value = remembered;
+    }
 });
 
-function previousSubject(index: number) {
-    const earlier = form.value.steps.slice(0, index).filter((step): step is EmailStep => step.type === 'email');
-    const threadStart = earlier.findLast((step) => !step.same_thread);
+watch(view, async (value) => {
+    localStorage.setItem('sequence-editor-view', value);
+    if (value === 'canvas') {
+        // The canvas measures itself, which it can't do while hidden.
+        await nextTick();
+        canvas.value?.fit();
+    }
+});
 
-    return threadStart ? threadStart.subject : '';
+// Errors show on the fields in the list and settings tabs, so the page moves to the first one.
+function showTabFor(names: string[]) {
+    if (names.some((name) => name.startsWith('steps'))) {
+        view.value = 'list';
+    } else if (names.length > 0) {
+        view.value = 'settings';
+    }
 }
 
-function isFirstEmail(index: number) {
-    return !form.value.steps.slice(0, index).some((step) => step.type === 'email');
-}
-
-function ownsSubject(step: EmailStep, index: number) {
-    return isFirstEmail(index) || !step.same_thread;
-}
+const editing = ref<number | null>(null);
+const editOpen = computed({
+    get: () => editing.value !== null,
+    set: (open) => {
+        if (!open) {
+            editing.value = null;
+        }
+    },
+});
 
 // New steps get IDs above the saved ones, so the server can tell them apart.
 let nextId = Math.max(0, ...props.steps.map((step) => step.id)) + 1;
 
-function addStep(type: Step['type']) {
+function newStep(type: Step['type'], at: number): Step {
     const id = nextId++;
     if (type === 'email') {
-        form.value.steps.push({ id, type, subject: '', body: '', same_thread: !isFirstEmail(form.value.steps.length) });
-    } else if (type === 'wait') {
-        form.value.steps.push({ id, type, days: 2 });
-    } else {
-        form.value.steps.push({ id, type, task_type: 'call', title: '', note: '' });
+        return { id, type, subject: '', body: '', same_thread: !isFirstEmail(form.value.steps, at) };
     }
+    if (type === 'wait') {
+        return { id, type, days: 2 };
+    }
+
+    return { id, type, task_type: 'call', title: '', note: '' };
+}
+
+function addStep(type: Step['type'], at = form.value.steps.length) {
+    form.value.steps.splice(at, 0, newStep(type, at));
+    return at;
+}
+
+function insertFromCanvas(at: number, type: Step['type']) {
+    editing.value = addStep(type, at);
 }
 
 function move(index: number, offset: number) {
@@ -135,31 +131,23 @@ async function remove(index: number) {
     }
 }
 
+const editingTitle = computed(() => {
+    if (editing.value === null || !form.value.steps[editing.value]) {
+        return '';
+    }
+    const step = form.value.steps[editing.value];
+    if (step.type === 'wait') {
+        return 'Wait';
+    }
+
+    return `Step ${positions.value[editing.value].number}: ${stepMeta[step.type].label}`;
+});
+
 const addItems: DropdownMenuItem[] = [
     { label: 'Email', icon: stepMeta.email.icon, onSelect: () => addStep('email') },
     { label: 'Wait', icon: stepMeta.wait.icon, onSelect: () => addStep('wait') },
     { label: 'Task', icon: stepMeta.task.icon, onSelect: () => addStep('task') },
 ];
-
-const cursors = new Map<string, number>();
-
-function rememberCursor(step: EmailStep, field: TextField, event: FocusEvent) {
-    const target = event.target as HTMLInputElement | HTMLTextAreaElement;
-    cursors.set(`${step.id}:${field}`, target.selectionStart === null ? step[field].length : target.selectionStart);
-}
-
-function mergeItems(step: EmailStep, field: TextField): DropdownMenuItem[] {
-    return props.mergeFields.map((name) => ({
-        label: name,
-        onSelect: () => {
-            const token = `{{${name}}}`;
-            const key = `${step.id}:${field}`;
-            const at = cursors.has(key) ? (cursors.get(key) as number) : step[field].length;
-            step[field] = step[field].slice(0, at) + token + step[field].slice(at);
-            cursors.set(key, at + token.length);
-        },
-    }));
-}
 
 function validate(state: typeof form.value): FormError[] {
     const errors: FormError[] = [];
@@ -174,7 +162,7 @@ function validate(state: typeof form.value): FormError[] {
     }
     state.steps.forEach((step, index) => {
         if (step.type === 'email') {
-            if (ownsSubject(step, index) && step.subject.trim() === '') {
+            if ((isFirstEmail(state.steps, index) || !step.same_thread) && step.subject.trim() === '') {
                 errors.push({ name: `steps.${index}.subject`, message: 'Add a subject.' });
             }
             if (step.body.trim() === '') {
@@ -189,6 +177,13 @@ function validate(state: typeof form.value): FormError[] {
     return errors;
 }
 
+const problems = computed(() =>
+    validate(form.value).map((error) => {
+        const index = Number((error.name || '').split('.')[1]);
+        return Number.isNaN(index) ? error.message : `Step ${positions.value[index].number}: ${error.message}`;
+    }),
+);
+
 const activating = ref(false);
 const saving = ref(false);
 
@@ -200,6 +195,7 @@ const saved = ref(JSON.stringify(payload()));
 const dirty = computed(() => JSON.stringify(payload()) !== saved.value);
 
 function showErrors(response: Record<string, string>) {
+    showTabFor(Object.keys(response));
     formRef.value?.setErrors(Object.entries(response).map(([name, message]) => ({ name, message })));
 }
 
@@ -212,7 +208,9 @@ function activate() {
     });
 }
 
-function onError(event: FormErrorEvent) {
+async function onError(event: FormErrorEvent) {
+    showTabFor(event.errors.map((error) => error.name || ''));
+    await nextTick();
     const first = event.errors[0];
     if (first && first.id) {
         document.getElementById(first.id)?.focus();
@@ -283,266 +281,243 @@ function save() {
                 description="Changes apply to the next step each contact reaches. Steps that already went out aren't sent again."
             />
 
-            <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-                <section class="flex flex-col" aria-label="Steps">
-                    <UFormField name="steps" class="mb-3" />
+            <UTabs v-model="view" :items="views" :content="false" class="w-fit" />
 
-                    <div
-                        v-if="form.steps.length === 0"
-                        class="mb-4 flex flex-col items-center gap-3 rounded-md border border-dashed border-default px-6 py-10 text-center"
-                    >
-                        <p class="text-sm text-muted">No steps yet. Start with the first email.</p>
-                        <UButton label="Add the first email" icon="i-lucide-plus" size="sm" @click="addStep('email')" />
-                    </div>
+            <div
+                v-show="view === 'canvas'"
+                class="relative h-[calc(100dvh-16rem)] min-h-[520px] overflow-hidden rounded-lg border border-default"
+            >
+                <SequenceCanvas
+                    ref="canvas"
+                    :steps="form.steps"
+                    @edit="(index) => (editing = index)"
+                    @remove="remove"
+                    @add="insertFromCanvas"
+                />
+                <div
+                    class="absolute top-3 right-3 flex items-center gap-2 rounded-md border border-default bg-default p-1.5 px-3 shadow-sm"
+                >
+                    <UPopover v-if="problems.length > 0" :content="{ align: 'end' }">
+                        <UButton
+                            :label="problems.length === 1 ? '1 thing to fix' : `${problems.length} things to fix`"
+                            icon="i-lucide-circle-alert"
+                            size="sm"
+                            color="warning"
+                            variant="ghost"
+                        />
+                        <template #content>
+                            <ul class="flex w-72 flex-col gap-2 p-3 text-sm">
+                                <li v-for="problem in problems" :key="problem" class="flex items-start gap-2">
+                                    <UIcon name="i-lucide-circle-alert" class="mt-0.5 size-4 shrink-0 text-warning" />
+                                    <span class="text-highlighted">{{ problem }}</span>
+                                </li>
+                            </ul>
+                        </template>
+                    </UPopover>
+                    <span v-else class="flex items-center gap-1.5 text-sm text-highlighted">
+                        <UIcon name="i-lucide-circle-check" class="size-4 text-success" />
+                        {{ isDraft ? 'Ready to activate' : 'No problems' }}
+                    </span>
+                </div>
+            </div>
 
-                    <ol class="flex flex-col">
-                        <li v-for="(step, index) in form.steps" :key="step.id" class="relative flex gap-4">
-                            <template v-if="step.type === 'wait'">
-                                <div class="flex w-8 shrink-0 justify-center">
-                                    <span class="w-px border-l border-dashed border-accented" />
-                                </div>
-                                <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 py-2 text-sm text-muted">
-                                    <UIcon name="i-lucide-hourglass" class="size-4" />
-                                    <span aria-hidden="true">Wait</span>
-                                    <UInputNumber
-                                        v-model="step.days"
-                                        :min="1"
-                                        :max="60"
-                                        size="sm"
-                                        class="w-24"
-                                        aria-label="Business days to wait"
+            <section v-show="view === 'list'" class="flex max-w-3xl flex-col" aria-label="Steps">
+                <UFormField name="steps" class="mb-3" />
+
+                <div
+                    v-if="form.steps.length === 0"
+                    class="mb-4 flex flex-col items-center gap-3 rounded-md border border-dashed border-default px-6 py-10 text-center"
+                >
+                    <p class="text-sm text-muted">No steps yet. Start with the first email.</p>
+                    <UButton label="Add the first email" icon="i-lucide-plus" size="sm" @click="addStep('email')" />
+                </div>
+
+                <ol class="flex flex-col">
+                    <li v-for="(step, index) in form.steps" :key="step.id" class="relative flex gap-4">
+                        <template v-if="step.type === 'wait'">
+                            <div class="flex w-8 shrink-0 justify-center">
+                                <span class="w-px border-l border-dashed border-accented" />
+                            </div>
+                            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 py-2 text-sm text-muted">
+                                <UIcon name="i-lucide-hourglass" class="size-4" />
+                                <span aria-hidden="true">Wait</span>
+                                <UInputNumber
+                                    v-model="step.days"
+                                    :min="1"
+                                    :max="60"
+                                    size="sm"
+                                    class="w-24"
+                                    aria-label="Business days to wait"
+                                />
+                                <span aria-hidden="true">{{ step.days === 1 ? 'business day' : 'business days' }}</span>
+                                <div class="ml-auto flex items-center gap-0.5">
+                                    <UButton
+                                        icon="i-lucide-arrow-up"
+                                        color="neutral"
+                                        variant="ghost"
+                                        size="xs"
+                                        aria-label="Move wait up"
+                                        :disabled="index === 0"
+                                        @click="move(index, -1)"
                                     />
-                                    <span aria-hidden="true">{{
-                                        step.days === 1 ? 'business day' : 'business days'
-                                    }}</span>
-                                    <div class="ml-auto flex items-center gap-0.5">
-                                        <UButton
-                                            icon="i-lucide-arrow-up"
-                                            color="neutral"
-                                            variant="ghost"
-                                            size="xs"
-                                            aria-label="Move wait up"
-                                            :disabled="index === 0"
-                                            @click="move(index, -1)"
-                                        />
-                                        <UButton
-                                            icon="i-lucide-arrow-down"
-                                            color="neutral"
-                                            variant="ghost"
-                                            size="xs"
-                                            aria-label="Move wait down"
-                                            :disabled="index === form.steps.length - 1"
-                                            @click="move(index, 1)"
-                                        />
-                                        <UButton
-                                            icon="i-lucide-trash-2"
-                                            color="neutral"
-                                            variant="ghost"
-                                            size="xs"
-                                            aria-label="Delete wait"
-                                            @click="remove(index)"
-                                        />
-                                    </div>
+                                    <UButton
+                                        icon="i-lucide-arrow-down"
+                                        color="neutral"
+                                        variant="ghost"
+                                        size="xs"
+                                        aria-label="Move wait down"
+                                        :disabled="index === form.steps.length - 1"
+                                        @click="move(index, 1)"
+                                    />
+                                    <UButton
+                                        icon="i-lucide-trash-2"
+                                        color="neutral"
+                                        variant="ghost"
+                                        size="xs"
+                                        aria-label="Delete wait"
+                                        @click="remove(index)"
+                                    />
                                 </div>
-                            </template>
+                            </div>
+                        </template>
 
-                            <template v-else>
-                                <div class="flex flex-col items-center">
-                                    <span
-                                        class="flex size-8 shrink-0 items-center justify-center rounded-full border border-default bg-default text-sm font-medium text-highlighted tabular-nums"
-                                    >
-                                        {{ positions[index].number }}
-                                    </span>
-                                    <span class="mt-1 w-px flex-1 bg-(--ui-border)" />
-                                </div>
-
-                                <UCard
-                                    class="mb-2 min-w-0 flex-1"
-                                    :ui="{ header: 'px-4 py-3 sm:px-4', body: 'p-4 sm:p-4' }"
+                        <template v-else>
+                            <div class="flex flex-col items-center">
+                                <span
+                                    class="flex size-8 shrink-0 items-center justify-center rounded-full border border-default bg-default text-sm font-medium text-highlighted tabular-nums"
                                 >
-                                    <template #header>
-                                        <div class="flex items-center justify-between gap-3">
-                                            <div class="flex items-center gap-2">
-                                                <UIcon :name="stepMeta[step.type].icon" class="size-4 text-muted" />
-                                                <h2 class="text-sm font-semibold text-highlighted">
-                                                    Step {{ positions[index].number }}: {{ stepMeta[step.type].label }}
-                                                </h2>
-                                                <span class="text-xs text-muted">
-                                                    Business day {{ positions[index].day }}
-                                                </span>
-                                            </div>
-                                            <div class="flex items-center gap-0.5">
-                                                <UButton
-                                                    icon="i-lucide-arrow-up"
-                                                    color="neutral"
-                                                    variant="ghost"
-                                                    size="xs"
-                                                    :aria-label="`Move step ${positions[index].number} up`"
-                                                    :disabled="index === 0"
-                                                    @click="move(index, -1)"
-                                                />
-                                                <UButton
-                                                    icon="i-lucide-arrow-down"
-                                                    color="neutral"
-                                                    variant="ghost"
-                                                    size="xs"
-                                                    :aria-label="`Move step ${positions[index].number} down`"
-                                                    :disabled="index === form.steps.length - 1"
-                                                    @click="move(index, 1)"
-                                                />
-                                                <UButton
-                                                    icon="i-lucide-trash-2"
-                                                    color="neutral"
-                                                    variant="ghost"
-                                                    size="xs"
-                                                    :aria-label="`Delete step ${positions[index].number}`"
-                                                    @click="remove(index)"
-                                                />
-                                            </div>
+                                    {{ positions[index].number }}
+                                </span>
+                                <span class="mt-1 w-px flex-1 bg-(--ui-border)" />
+                            </div>
+
+                            <UCard
+                                class="mb-2 min-w-0 flex-1"
+                                :ui="{ header: 'px-4 py-3 sm:px-4', body: 'p-4 sm:p-4' }"
+                            >
+                                <template #header>
+                                    <div class="flex items-center justify-between gap-3">
+                                        <div class="flex items-center gap-2">
+                                            <UIcon :name="stepMeta[step.type].icon" class="size-4 text-muted" />
+                                            <h2 class="text-sm font-semibold text-highlighted">
+                                                Step {{ positions[index].number }}: {{ stepMeta[step.type].label }}
+                                            </h2>
+                                            <span class="text-xs text-muted">
+                                                Business day {{ positions[index].day }}
+                                            </span>
                                         </div>
-                                    </template>
-
-                                    <div v-if="step.type === 'email'" class="flex flex-col gap-3">
-                                        <USwitch
-                                            v-if="!isFirstEmail(index)"
-                                            v-model="step.same_thread"
-                                            label="Reply in the same thread"
-                                            :ui="{ label: 'text-sm font-normal' }"
-                                        />
-                                        <UFormField label="Subject" :name="`steps.${index}.subject`">
-                                            <template v-if="ownsSubject(step, index)" #hint>
-                                                <UDropdownMenu
-                                                    :items="mergeItems(step, 'subject')"
-                                                    :content="{ align: 'end' }"
-                                                >
-                                                    <UButton
-                                                        label="Insert merge field"
-                                                        trailing-icon="i-lucide-chevron-down"
-                                                        color="neutral"
-                                                        variant="link"
-                                                        size="xs"
-                                                        class="px-0"
-                                                    />
-                                                </UDropdownMenu>
-                                            </template>
-                                            <UInput
-                                                v-if="!ownsSubject(step, index)"
-                                                :model-value="`Re: ${previousSubject(index)}`"
-                                                disabled
-                                                class="w-full"
+                                        <div class="flex items-center gap-0.5">
+                                            <UButton
+                                                icon="i-lucide-arrow-up"
+                                                color="neutral"
+                                                variant="ghost"
+                                                size="xs"
+                                                :aria-label="`Move step ${positions[index].number} up`"
+                                                :disabled="index === 0"
+                                                @click="move(index, -1)"
                                             />
-                                            <UInput
-                                                v-else
-                                                v-model="step.subject"
-                                                class="w-full"
-                                                @blur="(event: FocusEvent) => rememberCursor(step, 'subject', event)"
+                                            <UButton
+                                                icon="i-lucide-arrow-down"
+                                                color="neutral"
+                                                variant="ghost"
+                                                size="xs"
+                                                :aria-label="`Move step ${positions[index].number} down`"
+                                                :disabled="index === form.steps.length - 1"
+                                                @click="move(index, 1)"
                                             />
-                                        </UFormField>
-                                        <UFormField label="Message" :name="`steps.${index}.body`">
-                                            <template #hint>
-                                                <UDropdownMenu
-                                                    :items="mergeItems(step, 'body')"
-                                                    :content="{ align: 'end' }"
-                                                >
-                                                    <UButton
-                                                        label="Insert merge field"
-                                                        trailing-icon="i-lucide-chevron-down"
-                                                        color="neutral"
-                                                        variant="link"
-                                                        size="xs"
-                                                        class="px-0"
-                                                    />
-                                                </UDropdownMenu>
-                                            </template>
-                                            <UTextarea
-                                                v-model="step.body"
-                                                :rows="5"
-                                                autoresize
-                                                class="w-full"
-                                                @blur="(event: FocusEvent) => rememberCursor(step, 'body', event)"
+                                            <UButton
+                                                icon="i-lucide-trash-2"
+                                                color="neutral"
+                                                variant="ghost"
+                                                size="xs"
+                                                :aria-label="`Delete step ${positions[index].number}`"
+                                                @click="remove(index)"
                                             />
-                                        </UFormField>
-                                    </div>
-
-                                    <div v-else class="flex flex-col gap-3">
-                                        <div class="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
-                                            <UFormField label="Type">
-                                                <USelect
-                                                    v-model="step.task_type"
-                                                    :items="taskTypeItems"
-                                                    value-key="value"
-                                                    class="w-full"
-                                                />
-                                            </UFormField>
-                                            <UFormField label="Title" :name="`steps.${index}.title`">
-                                                <UInput v-model="step.title" class="w-full" />
-                                            </UFormField>
                                         </div>
-                                        <UFormField label="Note">
-                                            <UTextarea v-model="step.note" :rows="2" autoresize class="w-full" />
-                                        </UFormField>
                                     </div>
-                                </UCard>
-                            </template>
-                        </li>
-                    </ol>
+                                </template>
 
-                    <div class="flex gap-4">
-                        <span class="w-8 shrink-0" />
-                        <UDropdownMenu :items="addItems">
-                            <UButton label="Add step" icon="i-lucide-plus" color="neutral" variant="outline" />
-                        </UDropdownMenu>
+                                <SequenceStepFields
+                                    v-model:step="form.steps[index]"
+                                    :steps="form.steps"
+                                    :index="index"
+                                    :merge-fields="mergeFields"
+                                />
+                            </UCard>
+                        </template>
+                    </li>
+                </ol>
+
+                <div class="flex gap-4">
+                    <span class="w-8 shrink-0" />
+                    <UDropdownMenu :items="addItems">
+                        <UButton label="Add step" icon="i-lucide-plus" color="neutral" variant="outline" />
+                    </UDropdownMenu>
+                </div>
+            </section>
+
+            <div v-show="view === 'settings'" class="grid max-w-3xl gap-6">
+                <UCard>
+                    <template #header>
+                        <h2 class="text-sm font-semibold text-highlighted">Sequence</h2>
+                    </template>
+                    <div class="flex flex-col gap-4">
+                        <UFormField label="Name" name="name">
+                            <UInput v-model="form.name" class="w-full" />
+                        </UFormField>
+                        <dl class="flex flex-col gap-3 text-sm">
+                            <div>
+                                <dt class="text-xs text-muted">Sends from</dt>
+                                <dd class="mt-0.5 text-highlighted">Each contact owner's mailbox</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-muted">Send times</dt>
+                                <dd class="mt-0.5 text-highlighted">
+                                    During each owner's business hours, set on their
+                                    <Link href="/account" class="text-primary hover:underline">account page</Link>
+                                </dd>
+                            </div>
+                        </dl>
                     </div>
-                </section>
+                </UCard>
 
-                <aside class="flex flex-col gap-6">
-                    <UCard>
-                        <template #header>
-                            <h2 class="text-sm font-semibold text-highlighted">Sequence</h2>
-                        </template>
-                        <div class="flex flex-col gap-4">
-                            <UFormField label="Name" name="name">
-                                <UInput v-model="form.name" class="w-full" />
-                            </UFormField>
-                            <dl class="flex flex-col gap-3 text-sm">
-                                <div>
-                                    <dt class="text-xs text-muted">Sends from</dt>
-                                    <dd class="mt-0.5 text-highlighted">Each contact owner's mailbox</dd>
-                                </div>
-                                <div>
-                                    <dt class="text-xs text-muted">Send times</dt>
-                                    <dd class="mt-0.5 text-highlighted">
-                                        During each owner's business hours, set on their
-                                        <Link href="/account" class="text-primary hover:underline">account page</Link>
-                                    </dd>
-                                </div>
-                            </dl>
-                        </div>
-                    </UCard>
+                <UCard :ui="{ body: 'flex flex-col gap-4' }">
+                    <template #header>
+                        <h2 class="text-sm font-semibold text-highlighted">Replies</h2>
+                    </template>
+                    <USwitch v-model="settings.stop_on_reply" label="Stop when the contact replies" />
+                    <USwitch
+                        v-model="settings.unenroll_company_on_reply"
+                        :disabled="!settings.stop_on_reply"
+                        label="Stop for everyone at the same company"
+                    />
+                </UCard>
 
-                    <UCard :ui="{ body: 'flex flex-col gap-4' }">
-                        <template #header>
-                            <h2 class="text-sm font-semibold text-highlighted">Replies</h2>
-                        </template>
-                        <USwitch v-model="settings.stop_on_reply" label="Stop when the contact replies" />
-                        <USwitch
-                            v-model="settings.unenroll_company_on_reply"
-                            :disabled="!settings.stop_on_reply"
-                            label="Stop for everyone at the same company"
-                        />
-                    </UCard>
-
-                    <UCard>
-                        <template #header>
-                            <h2 class="text-sm font-semibold text-highlighted">Unsubscribe link</h2>
-                        </template>
-                        <USwitch
-                            v-model="settings.include_unsubscribe_link"
-                            label="Add an unsubscribe link to each email"
-                        />
-                    </UCard>
-                </aside>
+                <UCard>
+                    <template #header>
+                        <h2 class="text-sm font-semibold text-highlighted">Unsubscribe link</h2>
+                    </template>
+                    <USwitch
+                        v-model="settings.include_unsubscribe_link"
+                        label="Add an unsubscribe link to each email"
+                    />
+                </UCard>
             </div>
         </div>
+
+        <USlideover v-model:open="editOpen" :title="editingTitle" :ui="{ footer: 'justify-end' }">
+            <template #body>
+                <SequenceStepFields
+                    v-if="editing !== null && form.steps[editing]"
+                    v-model:step="form.steps[editing]"
+                    :steps="form.steps"
+                    :index="editing"
+                    :merge-fields="mergeFields"
+                />
+            </template>
+            <template #footer>
+                <UButton label="Done" @click="editing = null" />
+            </template>
+        </USlideover>
     </UForm>
 </template>
