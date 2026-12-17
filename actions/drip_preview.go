@@ -43,6 +43,8 @@ type DripPath struct {
 	Past       []DripPathEmail              `json:"past"`
 	Upcoming   []DripPathEmail              `json:"upcoming"`
 	WaitingFor *string                      `json:"waiting_for"`
+	Group      *int                         `json:"group"`
+	StartsAt   *time.Time                   `json:"starts_at"`
 	CheckedAt  time.Time                    `json:"checked_at"`
 }
 
@@ -66,6 +68,7 @@ func PreviewDripPath(ctx context.Context, drip *models.DripCampaign, contact *mo
 		First(ctx)
 	switch {
 	case err == nil:
+		path.Group = enrollment.StaggerGroup
 		path.Status = &enrollment.Status
 		path.Basis = PathEnded
 		if enrollment.Status == models.DripActive {
@@ -80,10 +83,21 @@ func PreviewDripPath(ctx context.Context, drip *models.DripCampaign, contact *mo
 		path.Basis = PathClosed
 	default:
 		path.Basis = PathJoinsNow
+		start, group, err := joinStart(ctx, drip, now)
 		if drip.Status == models.DripDraft {
 			path.Basis = PathStarts
+			start, group, err = startingGroup(ctx, drip, contact.ID, now)
 		}
-		enrollment = models.DripEnrollment{DripCampaignID: drip.ID, ContactID: contact.ID, Status: models.DripActive, StartedAt: now}
+		if err != nil {
+			return path, err
+		}
+		path.Group = group
+		enrollment = models.DripEnrollment{
+			DripCampaignID: drip.ID, ContactID: contact.ID, Status: models.DripActive, StartedAt: start, StaggerGroup: group,
+		}
+	}
+	if path.Group != nil {
+		path.StartsAt = &enrollment.StartedAt
 	}
 	if path.Basis == PathEnded || path.Basis == PathClosed {
 		return path, nil
@@ -154,4 +168,47 @@ func pastDripEmails(ctx context.Context, enrollmentID int64, positions map[int64
 	}
 
 	return rows, nil
+}
+
+// startingGroup is the group a list member would be in if the drip campaign started now, and when that group starts.
+func startingGroup(ctx context.Context, drip *models.DripCampaign, contactID int64, now time.Time) (time.Time, *int, error) {
+	if !drip.Staggered() || drip.ListID == nil {
+		return now, nil, nil
+	}
+	members := func() *db.Query {
+		return db.Table("list_members").WhereEq("list_id", *drip.ListID)
+	}
+	joined, err := members().WhereEq("contact_id", contactID).Value[time.Time](ctx, "joined_at")
+	if db.IsNotFound(err) {
+		return now, nil, nil
+	}
+	if err != nil {
+		return now, nil, err
+	}
+	before, err := members().WhereGroup(func(q *db.Query) *db.Query {
+		return q.Where("joined_at", "<", joined).OrWhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereEq("joined_at", joined).Where("contact_id", "<", contactID)
+		})
+	}).Count(ctx)
+	if err != nil {
+		return now, nil, err
+	}
+	total, err := members().Count(ctx)
+	if err != nil {
+		return now, nil, err
+	}
+	group := staggerGroup(before, total, drip.StaggerGroups)
+
+	return now.Add(drip.StaggerOffset(&group)), &group, nil
+}
+
+// staggerGroup is the group of the member at index i, in join order, when n members split into groups. Earlier groups
+// take one extra member when n doesn't split evenly.
+func staggerGroup(i, n, groups int) int {
+	base, extra := n/groups, n%groups
+	if i < extra*(base+1) {
+		return i/(base+1) + 1
+	}
+
+	return extra + (i-extra*(base+1))/base + 1
 }

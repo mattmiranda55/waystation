@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"go.laravel.com/date"
@@ -97,7 +98,8 @@ func DripEmails(ctx context.Context, dripID int64) ([]models.DripEmail, error) {
 		Get(ctx)
 }
 
-// StartDrip starts sending and enrolls everyone on the list. Their clocks start now.
+// StartDrip starts sending and enrolls everyone on the list. Their clocks start now, or for a staggered drip campaign
+// when their group starts.
 func StartDrip(ctx context.Context, drip *models.DripCampaign) error {
 	now := date.Now(ctx)
 
@@ -107,9 +109,60 @@ func StartDrip(ctx context.Context, drip *models.DripCampaign) error {
 		if err != nil || claimed == 0 {
 			return err
 		}
+		if drip.Staggered() {
+			return enrollStaggered(ctx, drip, now)
+		}
 
 		return enrollMembers(ctx, drip, now)
 	})
+}
+
+// enrollStaggered splits the list into the drip campaign's groups, longest members first, and starts each group its
+// offset after now. Earlier groups take one extra contact when the list doesn't split evenly.
+func enrollStaggered(ctx context.Context, drip *models.DripCampaign, now time.Time) error {
+	ids, err := db.Table("list_members").WhereEq("list_id", *drip.ListID).
+		OrderBy("joined_at").OrderBy("contact_id").Pluck[int64](ctx, "contact_id")
+	if err != nil {
+		return err
+	}
+	groups := map[int][]int64{}
+	for i, id := range ids {
+		group := staggerGroup(i, len(ids), drip.StaggerGroups)
+		groups[group] = append(groups[group], id)
+	}
+	for group, members := range groups {
+		start := now.Add(drip.StaggerOffset(&group))
+		for chunk := range slices.Chunk(members, 500) {
+			if err := enroll(ctx, drip.ID, chunk, start, &group); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// joinStart is when someone joining the list now starts the drip campaign: with the next group still waiting to
+// start, or now once every group has started.
+func joinStart(ctx context.Context, drip *models.DripCampaign, now time.Time) (time.Time, *int, error) {
+	if !drip.Staggered() {
+		return now, nil, nil
+	}
+	next, err := model.Query[models.DripEnrollment]().
+		WhereEq("drip_campaign_id", drip.ID).
+		WhereEq("status", models.DripActive).
+		WhereNotNull("stagger_group").
+		Where("started_at", ">", now).
+		OrderBy("started_at").
+		First(ctx)
+	if db.IsNotFound(err) {
+		return now, nil, nil
+	}
+	if err != nil {
+		return now, nil, err
+	}
+
+	return next.StartedAt, next.StaggerGroup, nil
 }
 
 func PauseDrip(ctx context.Context, drip *models.DripCampaign) error {
@@ -215,8 +268,12 @@ func endValues(status models.DripEnrollmentStatus, now time.Time) db.Values {
 	return db.Values{"status": string(status), "ended_at": now, "next_send_at": nil, "updated_at": now}
 }
 
-// enrollMembers enrolls the list's members who were never in the drip campaign.
+// enrollMembers enrolls the list's members who were never in the drip campaign, as people joining now.
 func enrollMembers(ctx context.Context, drip *models.DripCampaign, now time.Time) error {
+	start, group, err := joinStart(ctx, drip, now)
+	if err != nil {
+		return err
+	}
 	members := db.Table("list_members").WhereEq("list_id", *drip.ListID)
 	type member struct {
 		ContactID int64 `db:"contact_id"`
@@ -229,7 +286,7 @@ func enrollMembers(ctx context.Context, drip *models.DripCampaign, now time.Time
 		for i, row := range rows {
 			ids[i] = row.ContactID
 		}
-		if err := enroll(ctx, drip.ID, ids, now); err != nil {
+		if err := enroll(ctx, drip.ID, ids, start, group); err != nil {
 			return err
 		}
 	}
@@ -239,15 +296,16 @@ func enrollMembers(ctx context.Context, drip *models.DripCampaign, now time.Time
 
 // enroll adds the contacts to the drip campaign. A contact who was ever enrolled keeps that enrollment, so leaving and
 // rejoining the list doesn't start the drip campaign over.
-func enroll(ctx context.Context, dripID int64, contactIDs []int64, now time.Time) error {
+func enroll(ctx context.Context, dripID int64, contactIDs []int64, start time.Time, group *int) error {
 	if len(contactIDs) == 0 {
 		return nil
 	}
+	now := date.Now(ctx)
 	rows := make([]db.Values, len(contactIDs))
 	for i, id := range contactIDs {
 		rows[i] = db.Values{
-			"drip_campaign_id": dripID, "contact_id": id, "status": string(models.DripActive),
-			"started_at": now, "next_send_at": now, "created_at": now, "updated_at": now,
+			"drip_campaign_id": dripID, "contact_id": id, "status": string(models.DripActive), "stagger_group": group,
+			"started_at": start, "next_send_at": start, "created_at": now, "updated_at": now,
 		}
 	}
 	_, err := db.Table("drip_enrollments").InsertOrIgnore(ctx, rows...)
@@ -257,13 +315,16 @@ func enroll(ctx context.Context, dripID int64, contactIDs []int64, now time.Time
 
 // enrollJoined enrolls contacts who joined the list in its running drip campaigns.
 func enrollJoined(ctx context.Context, listID int64, contactIDs []int64, now time.Time) error {
-	drips, err := db.Table("drip_campaigns").WhereEq("list_id", listID).WhereEq("status", models.DripRunning).
-		Pluck[int64](ctx, "id")
+	drips, err := model.Query[models.DripCampaign]().WhereEq("list_id", listID).WhereEq("status", models.DripRunning).Get(ctx)
 	if err != nil {
 		return err
 	}
-	for _, id := range drips {
-		if err := enroll(ctx, id, contactIDs, now); err != nil {
+	for _, drip := range drips {
+		start, group, err := joinStart(ctx, &drip, now)
+		if err != nil {
+			return err
+		}
+		if err := enroll(ctx, drip.ID, contactIDs, start, group); err != nil {
 			return err
 		}
 	}
@@ -316,8 +377,9 @@ func nextDripStep(drip *models.DripCampaign, emails []models.DripEmail, enrollme
 		return dripStep{Waiting: true}, true
 	}
 
+	offset := drip.StaggerOffset(enrollment.StaggerGroup)
 	if drip.StartType == models.OnDate {
-		anchor := time.Date(day.Year(), day.Month(), day.Day(), clock.Hour(), clock.Minute(), 0, 0, location)
+		anchor := time.Date(day.Year(), day.Month(), day.Day(), clock.Hour(), clock.Minute(), 0, 0, location).Add(offset)
 		for _, email := range pending(enrollment.SentThrough, enrollment.LastEmailID) {
 			if due := anchor.Add(delay(email)); !due.Before(enrollment.StartedAt) {
 				return dripStep{Email: &email, Due: due}, true
@@ -332,7 +394,7 @@ func nextDripStep(drip *models.DripCampaign, emails []models.DripEmail, enrollme
 		year, sentThrough, lastID = *enrollment.CycleYear, enrollment.SentThrough, enrollment.LastEmailID
 	}
 	for range 3 {
-		anchor := anniversary(day, year, clock, location)
+		anchor := anniversary(day, year, clock, location).Add(offset)
 		for _, email := range pending(sentThrough, lastID) {
 			if due := anchor.Add(delay(email)); !due.Before(enrollment.StartedAt) {
 				return dripStep{Email: &email, Due: due, Cycle: &year}, true

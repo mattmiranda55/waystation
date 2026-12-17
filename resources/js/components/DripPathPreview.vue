@@ -23,6 +23,8 @@ export interface DripPath {
     past: PathEmail[];
     upcoming: PathEmail[];
     waiting_for: string | null;
+    group: number | null;
+    starts_at: string | null;
     checked_at: string;
 }
 
@@ -141,6 +143,15 @@ function status(email: PathEmail) {
                         {{ dripEnrollmentStatuses[path.status].label }}
                     </StatusBadge>
                     <span v-if="basis" class="text-highlighted">{{ basis }}</span>
+                    <UBadge
+                        v-if="path.group !== null"
+                        :label="`Group ${path.group}`"
+                        color="neutral"
+                        variant="subtle"
+                    />
+                    <span v-if="path.starts_at && path.basis !== 'enrolled'" class="text-muted">
+                        Starts {{ formatDateTime(path.starts_at) }}
+                    </span>
                 </div>
                 <p v-if="rows.length" class="text-xs text-muted">
                     Variants and skips as of {{ formatDateTime(path.checked_at) }}

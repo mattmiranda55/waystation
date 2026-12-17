@@ -132,7 +132,7 @@ func TestPeopleBuildAndStartDripCampaigns(t *testing.T) {
 	client.AssertDatabaseCount("drip_enrollments", 2)
 	as.Get(path).AssertProp("enrollments.active", float64(2))
 
-	as.Patch(path, url.Values{"name": {"Welcome"}, "start_type": {"after_joining"}, "list_id": {itoa(segment.ID)}}).
+	as.Patch(path, url.Values{"name": {"Welcome"}, "start_type": {"after_joining"}, "list_id": {itoa(segment.ID)}, "stagger_groups": {"1"}, "stagger_days": {"7"}}).
 		AssertInvalid("list_id")
 	as.Delete(path).AssertFlash("toast.title", "Welcome wasn't deleted")
 }
@@ -146,13 +146,13 @@ func TestLockedDripCampaignsCantChange(t *testing.T) {
 	path := "/drip-campaigns/" + itoa(drip.ID)
 
 	as.Post(path+"/lock", nil).AssertFlash("toast.title", "Welcome locked")
-	as.Patch(path, url.Values{"name": {"Changed"}, "start_type": {"after_joining"}}).
+	as.Patch(path, url.Values{"name": {"Changed"}, "start_type": {"after_joining"}, "stagger_groups": {"1"}, "stagger_days": {"7"}}).
 		AssertInvalidMessage("name", "This drip campaign is locked. Unlock it to make changes.")
 	as.Post(path+"/emails", url.Values{"delay_amount": {"1"}, "delay_unit": {"days"}, "subject": {"More"}}).
 		AssertInvalid("subject")
 
 	as.Delete(path+"/lock").AssertFlash("toast.title", "Welcome unlocked")
-	as.Patch(path, url.Values{"name": {"Changed"}, "start_type": {"after_joining"}}).
+	as.Patch(path, url.Values{"name": {"Changed"}, "start_type": {"after_joining"}, "stagger_groups": {"1"}, "stagger_days": {"7"}}).
 		AssertFlash("toast.title", "Drip campaign saved")
 }
 
@@ -704,7 +704,7 @@ func TestArchivedDripCampaignsTakeNobodyNew(t *testing.T) {
 			}
 
 			as.Get(path + "/edit").AssertRedirect(path)
-			as.Patch(path, url.Values{"name": {"Changed"}, "start_type": {"after_joining"}}).
+			as.Patch(path, url.Values{"name": {"Changed"}, "start_type": {"after_joining"}, "stagger_groups": {"1"}, "stagger_days": {"7"}}).
 				AssertInvalidMessage("name", "This drip campaign is archived, so it can't be changed.")
 			as.Post(path+"/lock", nil).AssertInvalid("lock")
 		})

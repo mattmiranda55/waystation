@@ -8,11 +8,13 @@ import DripStatusBadge, { type DripStatus } from '@/components/DripStatusBadge.v
 import PageHeader from '@/components/PageHeader.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import TablePagination from '@/components/TablePagination.vue';
 import { deliveryStatuses, startTypes, timing, type DelayUnit, type DeliveryStatus, type StartType } from '@/lib/drips';
-import { formatDateTime, formatNumber, formatPercent, plural, ratio } from '@/lib/format';
+import { dripEnrollmentStatuses, formatDateTime, formatNumber, formatPercent, plural, ratio } from '@/lib/format';
 import { useCanManageMarketing } from '@/lib/roles';
 import { describeRules, type Field, type Rules } from '@/lib/rules';
-import type { Tone } from '@/types';
+import { useServerTable } from '@/lib/serverTable';
+import type { DripEnrollmentStatus, Paginated, Tone } from '@/types';
 
 interface Stats {
     sent: number;
@@ -32,6 +34,7 @@ interface EmailStats extends Stats {
     delay_minutes: number;
     condition: Rules | null;
     variants: (Stats & { variant: 'matched' | 'default'; subject: string })[];
+    groups: (Stats & { group: number | null })[];
 }
 
 type Row = Stats & {
@@ -40,7 +43,18 @@ type Row = Stats & {
     title: string;
     timing: string | null;
     variant: 'matched' | 'default' | null;
+    grouped: boolean;
 };
+
+interface ContactRow {
+    id: number;
+    contact: { id: number; name: string };
+    email: string;
+    status: DripEnrollmentStatus;
+    group: number | null;
+    started_at: string;
+    next_send_at: string | null;
+}
 
 interface Delivery {
     id: number;
@@ -59,6 +73,8 @@ const props = defineProps<{
         status: DripStatus;
         locked: boolean;
         start_type: StartType;
+        stagger_groups: number;
+        stagger_days: number;
         started_at: string | null;
         paused_at: string | null;
         list: { id: number; name: string } | null;
@@ -69,6 +85,8 @@ const props = defineProps<{
     enrollments: { active: number; finished: number; left: number; removed: number };
     recent: Delivery[];
     fields: Field[];
+    contacts: Paginated & { data: ContactRow[] };
+    filters: { status: 'all' | DripEnrollmentStatus; group: string; search: string };
     contactOptions?: { id: number; name: string; email: string }[];
     path?: DripPath | null;
 }>();
@@ -94,6 +112,7 @@ const rows = computed(() =>
             title: email.condition ? `If ${describeRules(email.condition, props.fields)}` : email.subject,
             timing: timing(props.drip.start_type, email.delay_amount, email.delay_unit, email.delay_minutes),
             variant: null,
+            grouped: false,
         },
         ...email.variants.map((variant) => ({
             ...variant,
@@ -101,9 +120,67 @@ const rows = computed(() =>
             position: null,
             title: variant.subject,
             timing: null,
+            grouped: false,
+        })),
+        ...email.groups.map((group) => ({
+            ...group,
+            key: `email-${email.id}-group-${group.group}`,
+            position: null,
+            title: groupName(group.group),
+            timing: null,
+            variant: null,
+            grouped: true,
         })),
     ]),
 );
+
+function groupName(group: number | null) {
+    return group === null ? 'Joined later' : `Group ${group}`;
+}
+
+const contactStatus = ref(props.filters.status);
+const contactGroup = ref(props.filters.group);
+const contactSearch = ref(props.filters.search);
+
+const { page, perPage } = useServerTable({
+    url: () => `/drip-campaigns/${props.drip.id}`,
+    page: props.contacts.page,
+    perPage: props.contacts.per_page,
+    sort: '',
+    filters: { status: contactStatus, group: contactGroup },
+    search: contactSearch,
+});
+
+const contactStatusItems = [
+    { value: 'all', label: 'All statuses' },
+    ...(Object.keys(dripEnrollmentStatuses) as DripEnrollmentStatus[]).map((value) => ({
+        value,
+        label: dripEnrollmentStatuses[value].label,
+    })),
+];
+
+const groupItems = computed(() => [
+    { value: 'all', label: 'All groups' },
+    ...Array.from({ length: props.drip.stagger_groups }, (_, index) => ({
+        value: String(index + 1),
+        label: `Group ${index + 1}`,
+    })),
+    { value: 'none', label: 'Joined later' },
+]);
+
+const contactColumns = computed(() => {
+    const columns: TableColumn<ContactRow>[] = [
+        { id: 'contact', header: 'Contact' },
+        { accessorKey: 'status', header: 'Status' },
+        { accessorKey: 'started_at', header: 'Started' },
+        { accessorKey: 'next_send_at', header: 'Next email' },
+    ];
+    if (props.drip.stagger_groups > 1) {
+        columns.splice(1, 0, { accessorKey: 'group', header: 'Group' });
+    }
+
+    return columns;
+});
 
 const emailColumns: TableColumn<Row>[] = [
     { id: 'position', header: '#' },
@@ -175,6 +252,9 @@ function resume() {
                     · <Link :href="`/lists/${drip.list.id}`" class="hover:underline">{{ drip.list.name }}</Link>
                 </template>
                 <template v-if="drip.subscription_type"> · {{ drip.subscription_type.name }}</template>
+                <template v-if="drip.stagger_groups > 1">
+                    · {{ drip.stagger_groups }} start groups, {{ plural(drip.stagger_days, 'day') }} apart
+                </template>
                 <template v-if="drip.started_at"> · Started {{ formatDateTime(drip.started_at) }}</template>
                 <template v-if="drip.paused_at"> · Paused {{ formatDateTime(drip.paused_at) }}</template>
             </p>
@@ -257,7 +337,13 @@ function resume() {
                     }}</span>
                 </template>
                 <template #subject-cell="{ row }">
-                    <div v-if="row.original.variant" class="flex items-center gap-3 border-l-2 border-default pl-3">
+                    <div v-if="row.original.grouped" class="border-l-2 border-default pl-3 text-muted">
+                        {{ row.original.title }}
+                    </div>
+                    <div
+                        v-else-if="row.original.variant"
+                        class="flex items-center gap-3 border-l-2 border-default pl-3"
+                    >
                         <UBadge
                             :label="row.original.variant === 'matched' ? 'Matches' : 'Default'"
                             :color="row.original.variant === 'matched' ? 'primary' : 'neutral'"
@@ -294,6 +380,70 @@ function resume() {
                     <p class="py-6 text-center text-sm text-muted">This drip campaign has no emails.</p>
                 </template>
             </UTable>
+        </div>
+    </section>
+
+    <section class="mb-6">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-highlighted">Contacts</h2>
+            <div class="flex flex-wrap items-center gap-2">
+                <USelect
+                    v-if="drip.stagger_groups > 1"
+                    v-model="contactGroup"
+                    :items="groupItems"
+                    value-key="value"
+                    aria-label="Filter by group"
+                    class="w-36"
+                />
+                <USelect
+                    v-model="contactStatus"
+                    :items="contactStatusItems"
+                    value-key="value"
+                    aria-label="Filter by status"
+                    class="w-36"
+                />
+                <UInput
+                    v-model="contactSearch"
+                    icon="i-lucide-search"
+                    placeholder="Search contacts…"
+                    aria-label="Search contacts in this drip campaign"
+                    class="w-full sm:w-56"
+                />
+            </div>
+        </div>
+        <div class="overflow-x-auto rounded-md border border-default bg-default">
+            <UTable :data="contacts.data" :columns="contactColumns">
+                <template #contact-cell="{ row }">
+                    <Link
+                        :href="`/contacts/${row.original.contact.id}`"
+                        class="font-medium text-highlighted hover:underline"
+                    >
+                        {{ row.original.contact.name }}
+                    </Link>
+                    <div class="text-xs text-muted">{{ row.original.email }}</div>
+                </template>
+                <template #group-cell="{ row }">
+                    <span class="text-muted">{{ groupName(row.original.group) }}</span>
+                </template>
+                <template #status-cell="{ row }">
+                    <StatusBadge :tone="dripEnrollmentStatuses[row.original.status].tone">
+                        {{ dripEnrollmentStatuses[row.original.status].label }}
+                    </StatusBadge>
+                </template>
+                <template #started_at-cell="{ row }">
+                    <span class="tabular-nums">{{ formatDateTime(row.original.started_at) }}</span>
+                </template>
+                <template #next_send_at-cell="{ row }">
+                    <span v-if="row.original.next_send_at" class="tabular-nums">{{
+                        formatDateTime(row.original.next_send_at)
+                    }}</span>
+                    <span v-else class="text-muted">None</span>
+                </template>
+                <template #empty>
+                    <p class="py-6 text-center text-sm text-muted">No contacts match these filters.</p>
+                </template>
+            </UTable>
+            <TablePagination v-model:page="page" v-model:per-page="perPage" :total="contacts.total" />
         </div>
     </section>
 

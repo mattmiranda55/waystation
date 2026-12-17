@@ -47,6 +47,8 @@ type DripCampaign struct {
 	TrackOpens         bool          `json:"track_opens"`
 	TrackClicks        bool          `json:"track_clicks"`
 	Locked             bool          `json:"locked" db:",default"`
+	StaggerGroups      int           `json:"stagger_groups" db:",default"`
+	StaggerDays        int           `json:"stagger_days" db:",default"`
 	StartedAt          *time.Time    `json:"started_at"`
 	PausedAt           *time.Time    `json:"paused_at"`
 	UpdatedByID        *int64        `json:"updated_by_id"`
@@ -61,6 +63,20 @@ type DripCampaign struct {
 
 func (c *DripCampaign) FromAddress() string {
 	return c.FromLocal + "@" + c.FromDomain
+}
+
+// Staggered says whether the starting members are split into groups that start some days apart.
+func (c *DripCampaign) Staggered() bool {
+	return c.StaggerGroups > 1
+}
+
+// StaggerOffset is how much later than group 1 the given group starts. Contacts in no group have none.
+func (c *DripCampaign) StaggerOffset(group *int) time.Duration {
+	if group == nil {
+		return 0
+	}
+
+	return time.Duration(*group-1) * time.Duration(c.StaggerDays) * 24 * time.Hour
 }
 
 type DelayUnit string
@@ -146,6 +162,7 @@ type DripEnrollment struct {
 	Status         DripEnrollmentStatus `json:"status"`
 	StartedAt      time.Time            `json:"started_at"`
 	CycleYear      *int                 `json:"cycle_year"`
+	StaggerGroup   *int                 `json:"stagger_group"`
 	SentThrough    *int                 `json:"sent_through"`
 	LastEmailID    *int64               `json:"last_email_id"`
 	NextSendAt     *time.Time           `json:"next_send_at"`

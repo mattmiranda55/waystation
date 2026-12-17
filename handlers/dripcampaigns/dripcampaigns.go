@@ -139,6 +139,21 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	filters := ContactFilters{Status: "all", Group: "all", PerPage: 25}
+	if err := r.QueryInto(&filters); err != nil {
+		return web.Fail(err)
+	}
+	contacts, err := contactPage(r, &drip, filters)
+	if err != nil {
+		return web.Fail(err)
+	}
+	ungrouped := false
+	if drip.Staggered() {
+		ungrouped, err = db.Table("drip_enrollments").WhereEq("drip_campaign_id", drip.ID).WhereNull("stagger_group").Exists(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
 
 	rows := make([]map[string]any, len(emails))
 	for i, email := range emails {
@@ -168,6 +183,12 @@ func Show(r *web.Request) *web.Response {
 				variants = append(variants, counts)
 			}
 			stats["variants"] = variants
+		}
+		stats["groups"] = []any{}
+		if drip.Staggered() {
+			if stats["groups"], err = groupStats(r, &drip, email.ID, ungrouped); err != nil {
+				return web.Fail(err)
+			}
 		}
 		rows[i] = stats
 	}
@@ -207,6 +228,8 @@ func Show(r *web.Request) *web.Response {
 		"enrollments": counts,
 		"recent":      recent,
 		"fields":      fields,
+		"contacts":    contacts,
+		"filters":     filters,
 	})
 
 	return inertia.Render("DripCampaigns/Show", page)
@@ -221,6 +244,8 @@ func dripProps(drip *models.DripCampaign) map[string]any {
 		"start_type":        drip.StartType,
 		"date_field":        drip.DateField,
 		"send_time":         drip.SendTime,
+		"stagger_groups":    drip.StaggerGroups,
+		"stagger_days":      drip.StaggerDays,
 		"started_at":        drip.StartedAt,
 		"paused_at":         drip.PausedAt,
 		"list":              nil,
@@ -390,6 +415,8 @@ func edit(r *web.Request, drip *models.DripCampaign) *web.Response {
 			"start_type":           drip.StartType,
 			"date_field":           drip.DateField,
 			"send_time":            drip.SendTime,
+			"stagger_groups":       drip.StaggerGroups,
+			"stagger_days":         drip.StaggerDays,
 			"subscription_type_id": drip.SubscriptionTypeID,
 			"from_name":            drip.FromName,
 			"from_local":           drip.FromLocal,
@@ -422,6 +449,8 @@ type DripForm struct {
 	StartType          models.DripStartType `json:"start_type"`
 	DateField          *string              `json:"date_field"`
 	SendTime           *string              `json:"send_time"`
+	StaggerGroups      int                  `json:"stagger_groups"`
+	StaggerDays        int                  `json:"stagger_days"`
 	SubscriptionTypeID *int64               `json:"subscription_type_id"`
 	FromName           *string              `json:"from_name"`
 	FromLocal          *string              `json:"from_local"`
@@ -438,6 +467,8 @@ func (f *DripForm) Rules() validation.Rules {
 		rule.Field(&f.StartType, rule.Required, rule.In(models.AfterJoining, models.OnDate, models.EveryYear)),
 		rule.Field(&f.DateField, rule.Exists("custom_fields", "key").Message("Choose a contact date field.")),
 		rule.Field(&f.SendTime, rule.Regex(`^([01]\d|2[0-3]):[0-5]\d$`).Message("Enter a time like 09:00.")),
+		rule.Field(&f.StaggerGroups, rule.Required, rule.Between(1, 12).Message("Use 1 to 12 groups.")),
+		rule.Field(&f.StaggerDays, rule.Required, rule.Between(1, 60).Message("Use 1 to 60 days.")),
 		rule.Field(&f.SubscriptionTypeID, rule.Exists("subscription_types", "id")),
 		rule.Field(&f.FromName, rule.Max(255)),
 		rule.Field(&f.FromLocal, rule.Regex(`^[A-Za-z0-9._%+-]+$`).Message("Use letters, numbers, dots or dashes."), rule.Max(64)),
@@ -471,6 +502,9 @@ func Update(r *web.Request) *web.Response {
 	if started && (!sameID(form.ListID, drip.ListID) || form.StartType != drip.StartType) {
 		return web.Invalid("list_id", "The list and start type can't change once the drip campaign has started.")
 	}
+	if started && (form.StaggerGroups != drip.StaggerGroups || form.StaggerDays != drip.StaggerDays) {
+		return web.Invalid("stagger_groups", "Groups can't change once the drip campaign has started.")
+	}
 	if form.StartType == models.AfterJoining {
 		form.DateField, form.SendTime = nil, nil
 	}
@@ -481,6 +515,8 @@ func Update(r *web.Request) *web.Response {
 		"start_type":           string(form.StartType),
 		"date_field":           form.DateField,
 		"send_time":            form.SendTime,
+		"stagger_groups":       form.StaggerGroups,
+		"stagger_days":         form.StaggerDays,
 		"subscription_type_id": form.SubscriptionTypeID,
 		"from_name":            text(form.FromName),
 		"from_local":           text(form.FromLocal),

@@ -46,6 +46,8 @@ const props = defineProps<{
         start_type: StartType;
         date_field: string | null;
         send_time: string | null;
+        stagger_groups: number;
+        stagger_days: number;
         subscription_type_id: number | null;
         from_name: string;
         from_local: string;
@@ -121,6 +123,8 @@ function payload() {
         start_type: form.value.start_type,
         date_field: dated ? form.value.date_field || null : null,
         send_time: dated ? form.value.send_time || null : null,
+        stagger_groups: form.value.stagger_groups,
+        stagger_days: form.value.stagger_days,
         subscription_type_id: form.value.subscription_type_id || null,
         from_name: form.value.from_name || null,
         from_local: form.value.from_local || null,
@@ -155,6 +159,9 @@ const startTypeItems = (Object.keys(startTypes) as StartType[]).map((value) => (
     label: startTypes[value].label,
 }));
 const list = computed(() => props.lists.find((item) => item.id === form.value.list_id));
+const groupSize = computed(() =>
+    list.value && form.value.stagger_groups > 1 ? Math.ceil(list.value.contacts / form.value.stagger_groups) : null,
+);
 
 const startText = computed(() => {
     const field = props.dateFields.find((item) => item.key === props.drip.date_field)?.label || 'a date field';
@@ -374,9 +381,14 @@ async function start() {
     if (!target) {
         return;
     }
+    const groups = props.drip.stagger_groups;
+    const description =
+        groups > 1
+            ? `${plural(target.contacts, 'contact')} in ${target.name} are enrolled in ${groups} groups, ${plural(props.drip.stagger_days, 'day')} apart. People who join later are enrolled too.`
+            : `${plural(target.contacts, 'contact')} in ${target.name} are enrolled now, and so is everyone who joins later.`;
     const ok = await confirm({
         title: `Start ${props.drip.name}?`,
-        description: `${plural(target.contacts, 'contact')} in ${target.name} are enrolled now, and so is everyone who joins later.`,
+        description,
         confirmLabel: 'Start drip campaign',
         color: 'primary',
     });
@@ -771,6 +783,36 @@ function setLocked(value: boolean) {
                             <UInput v-model="form.send_time" type="time" class="w-36" />
                             <span class="text-xs text-muted">{{ timezone }}</span>
                         </div>
+                    </UFormField>
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <UFormField
+                        label="Start groups"
+                        name="stagger_groups"
+                        :error="errors.stagger_groups"
+                        :help="groupSize === null ? undefined : `Up to ${plural(groupSize, 'contact')} each`"
+                    >
+                        <UInputNumber
+                            v-model="form.stagger_groups"
+                            :min="1"
+                            :max="12"
+                            :disabled="started || locked"
+                            class="w-32"
+                        />
+                    </UFormField>
+                    <UFormField
+                        v-if="form.stagger_groups > 1"
+                        label="Days between groups"
+                        name="stagger_days"
+                        :error="errors.stagger_days"
+                    >
+                        <UInputNumber
+                            v-model="form.stagger_days"
+                            :min="1"
+                            :max="60"
+                            :disabled="started || locked"
+                            class="w-32"
+                        />
                     </UFormField>
                 </div>
             </UCard>
