@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"strconv"
 	"time"
@@ -306,9 +307,13 @@ func sendToRecipient(ctx context.Context, broadcast *models.Broadcast, recipient
 		}
 		return skipRecipient(ctx, recipient, reason)
 	}
-	message := BroadcastMessage(ctx, broadcast, recipient)
-
 	now := date.Now(ctx)
+	location, err := installLocation(ctx)
+	if err != nil {
+		return err
+	}
+	message := BroadcastMessage(ctx, broadcast, recipient, now.In(location))
+
 	claimed, err := db.Table("broadcast_recipients").WhereEq("id", recipient.ID).
 		WhereEq("status", models.RecipientQueued).
 		Update(ctx, db.Values{"status": string(models.RecipientSending), "work_at": now, "detail": nil})
@@ -388,7 +393,7 @@ func BroadcastLinks(html string) []string {
 }
 
 func trackable(href string) bool {
-	if tag := mergeTag.FindStringSubmatch(href); tag != nil && (tag[1] == "unsubscribe_url" || tag[1] == "preferences_url") {
+	if tag := mergeTag.FindStringSubmatch(href); tag != nil && (tag[1] == "unsubscribe_url" || tag[1] == "preferences_url" || tag[1] == "webversion_url") {
 		return false
 	}
 
@@ -398,12 +403,16 @@ func trackable(href string) bool {
 var absoluteLink = regexp.MustCompile(`(?i)^(https?://|\{\{)`)
 
 // BroadcastMessage builds the email one recipient gets, with their merge values, tracking and unsubscribe headers.
-func BroadcastMessage(ctx context.Context, broadcast *models.Broadcast, recipient *models.BroadcastRecipient) mail.Message {
+// The date merge fields use sentAt as it is, so pass it in the install's timezone.
+func BroadcastMessage(ctx context.Context, broadcast *models.Broadcast, recipient *models.BroadcastRecipient, sentAt time.Time) mail.Message {
+	values := RecipientValues(ctx, broadcast, recipient)
+	maps.Copy(values, DateValues(sentAt))
+
 	return marketingMessage(ctx, marketingEmail{
 		From: mail.Addr(broadcast.FromAddress(), broadcast.FromName), ReplyTo: broadcast.ReplyTo,
 		Subject: broadcast.Subject, Preheader: broadcast.Preheader, HTML: *broadcast.HTML, Text: *broadcast.Text,
 		TrackOpens: broadcast.TrackOpens, TrackClicks: broadcast.TrackClicks,
-	}, recipient.Token, RecipientValues(ctx, broadcast, recipient))
+	}, recipient.Token, values)
 }
 
 type marketingEmail struct {
@@ -475,6 +484,7 @@ func marketingValues(ctx context.Context, contact *models.Contact, email, subjec
 	values["email.subject"] = subject
 	values["unsubscribe_url"] = urls.To(ctx, "/u/"+token)
 	values["preferences_url"] = urls.To(ctx, "/preferences/"+token)
+	values["webversion_url"] = urls.To(ctx, "/w/"+token)
 
 	return values
 }

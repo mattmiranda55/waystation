@@ -118,7 +118,7 @@ func TestAdminsImportFromSendy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if monthly.HTML != `<p>Hi {{contact.first_name}}</p><a href="{{unsubscribe_url}}">Leave</a> {{contact.email}}` {
+	if monthly.HTML != `<p>Hi {{contact.first_name|there}}</p><a href="{{unsubscribe_url}}">Leave</a> {{contact.email}}` {
 		t.Errorf("the template HTML is %s", monthly.HTML)
 	}
 

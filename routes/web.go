@@ -114,12 +114,14 @@ import (
 	"app/handlers/webhooksecrets"
 	"app/handlers/webhooksources"
 	"app/handlers/webhooktests"
+	"app/handlers/webversions"
 	"app/middleware"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/o/{token}", opens.Show)
 	route.Get("/c/{token}/{link}", clicks.Show)
+	route.Get("/w/{token}", webversions.Show)
 	route.Get("/u/{token}", unsubscribes.Show)
 	route.Post("/u/{token}", unsubscribes.Store).Without(laravelmiddleware.ValidateCSRFToken{})
 	route.Get("/webhooks/incoming/{source}", incomingwebhooks.Show)

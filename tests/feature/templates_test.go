@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
@@ -86,4 +87,31 @@ func TestTestSendsUseSampleData(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.ActingAs(&saved).Get("/templates/create").AssertProp("testRecipients", []any{"a@example.com", "b@example.com"})
+}
+
+func TestPastedSendyTagsBecomeMergeTags(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	user := client.Create(factories.User.State(factories.Marketing))
+	if err := model.Create(client.Context(), &models.CustomField{
+		Entity: models.ContactField, Key: "plan", Label: "Plan", Type: models.TextField,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&user).Post("/templates", url.Values{
+		"name":    {"From Stripo"},
+		"subject": {"News for [Name,fallback=you]"},
+		"html": {`<p>Hi [Name,fallback=there], you're on [Plan,fallback=the free plan]. Footnote [1].</p>` +
+			`<webversion>View online</webversion> <unsubscribe>Leave</unsubscribe> &copy; [currentyear] [Email]`},
+		"text": {"Hi [Name,fallback=]\nLeave: [unsubscribe]"},
+	}).AssertRedirectContains("/templates/").AssertFlash("toast.title", "Template saved")
+
+	client.AssertDatabaseHas("templates", db.Values{
+		"name":    "From Stripo",
+		"subject": "News for {{contact.first_name|you}}",
+		"html": `<p>Hi {{contact.first_name|there}}, you're on {{contact.custom.plan|the free plan}}. Footnote [1].</p>` +
+			`<a href="{{webversion_url}}">View online</a> <a href="{{unsubscribe_url}}">Leave</a> &copy; {{date.year}} {{contact.email}}`,
+		"text": "Hi {{contact.first_name}}\nLeave: {{unsubscribe_url}}",
+	})
 }

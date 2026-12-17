@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"html"
+	"maps"
 	"strings"
 	"time"
 
@@ -172,11 +173,13 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 	if err := throttle(ctx); err != nil {
 		return err
 	}
+	merge := marketingValues(ctx, contact, contact.Email, subject, delivery.Token)
+	maps.Copy(merge, DateValues(now.In(location)))
 	message := marketingMessage(ctx, marketingEmail{
 		From: mail.Addr(drip.FromAddress(), drip.FromName), ReplyTo: drip.ReplyTo,
 		Subject: subject, Preheader: preheader, HTML: body, Text: text,
 		TrackOpens: drip.TrackOpens, TrackClicks: drip.TrackClicks,
-	}, delivery.Token, marketingValues(ctx, contact, contact.Email, subject, delivery.Token))
+	}, delivery.Token, merge)
 
 	values := db.Values{"status": string(models.RecipientSent), "sent_at": now}
 	if err := mail.To(mail.Addr(contact.Email)).Send(ctx, message); err != nil {

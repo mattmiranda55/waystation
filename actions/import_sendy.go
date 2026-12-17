@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -242,19 +241,6 @@ func (run *importRun) sendySuppress(ctx context.Context, row sendySubscriber) er
 	return err
 }
 
-var (
-	sendyName        = regexp.MustCompile(`\[Name(,\s*fallback=[^\]]*)?\]`)
-	sendyUnsubscribe = regexp.MustCompile(`(?is)<unsubscribe>(.*?)</unsubscribe>`)
-)
-
-// sendyTemplate swaps Sendy's tags for the merge fields that match them.
-func sendyTemplate(html string) string {
-	html = sendyUnsubscribe.ReplaceAllString(html, `<a href="{{unsubscribe_url}}">$1</a>`)
-	html = sendyName.ReplaceAllString(html, "{{contact.first_name}}")
-
-	return strings.NewReplacer("[Email]", "{{contact.email}}", "[unsubscribe]", "{{unsubscribe_url}}").Replace(html)
-}
-
 func (run *importRun) sendyTemplates(ctx context.Context, conn *db.DB) error {
 	type template struct {
 		ID   int64  `db:"id"`
@@ -284,7 +270,10 @@ func (run *importRun) sendyTemplates(ctx context.Context, conn *db.DB) error {
 			continue
 		}
 
-		created := models.Template{Name: name, HTML: sendyTemplate(sendy.HTML), UpdatedByID: &run.imp.User.ID}
+		if err := SendyTags(ctx, &sendy.HTML); err != nil {
+			return err
+		}
+		created := models.Template{Name: name, HTML: sendy.HTML, UpdatedByID: &run.imp.User.ID}
 		if err := model.Create(ctx, &created); err != nil {
 			return err
 		}

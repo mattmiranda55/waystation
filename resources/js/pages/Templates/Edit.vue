@@ -79,14 +79,16 @@ function validateTest(): FormError[] {
 }
 
 function save() {
-    const submitted = JSON.stringify(form.value);
     const options = {
         preserveScroll: true,
         onStart: () => (saving.value = true),
         onFinish: () => (saving.value = false),
         onSuccess: () => {
             errors.value = {};
-            saved.value = submitted;
+            // The server rewrites pasted Sendy tags, so take back what it stored.
+            const { name, subject, html, text } = props.template;
+            form.value = { name, subject, html, text };
+            saved.value = JSON.stringify(form.value);
         },
         onError: (response: Record<string, string>) => (errors.value = response),
     };
@@ -196,11 +198,16 @@ function sections(source: string) {
     return keep ? output + source.slice(last) : output;
 }
 
+const mergeTag = /\{\{\s*([a-z0-9_.]+)\s*(?:\|([^{}]*))?\}\}/g;
+
 function withSamples(source: string) {
-    return props.mergeFields.reduce(
-        (output, field) => output.replaceAll(`{{${field.key}}}`, field.sample),
-        sections(source),
-    );
+    return sections(source).replace(mergeTag, (tag, key: string, fallback: string | undefined) => {
+        const field = props.mergeFields.find((candidate) => candidate.key === key);
+        if (!field) {
+            return tag;
+        }
+        return field.sample || fallback || '';
+    });
 }
 
 const previewDoc = computed(() => {

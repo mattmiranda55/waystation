@@ -6,8 +6,11 @@ import (
 	"html"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -22,7 +25,8 @@ type MergeField struct {
 	Sample string `json:"sample"`
 }
 
-var mergeTag = regexp.MustCompile(`\{\{\s*([a-z0-9_.]+)\s*\}\}`)
+// mergeTag matches {{contact.first_name}}, or {{contact.first_name|there}} with the text to use when the value is empty.
+var mergeTag = regexp.MustCompile(`\{\{\s*([a-z0-9_.]+)\s*(?:\|([^{}]*))?\}\}`)
 
 // MergeFields lists every merge field a template may use. Samples come from a recently active contact.
 func MergeFields(ctx context.Context) ([]MergeField, error) {
@@ -67,11 +71,34 @@ func MergeFields(ctx context.Context) ([]MergeField, error) {
 		}
 	}
 
+	location, err := installLocation(ctx)
+	if err != nil {
+		return nil, err
+	}
+	today := DateValues(date.Now(ctx).In(location))
+
 	return append(fields,
 		MergeField{Group: "Email", Key: "email.subject", Label: "Subject"},
+		MergeField{Group: "Date sent", Key: "date.day", Label: "Day of the month", Sample: today["date.day"]},
+		MergeField{Group: "Date sent", Key: "date.weekday", Label: "Day of the week", Sample: today["date.weekday"]},
+		MergeField{Group: "Date sent", Key: "date.month_number", Label: "Month number", Sample: today["date.month_number"]},
+		MergeField{Group: "Date sent", Key: "date.month", Label: "Month", Sample: today["date.month"]},
+		MergeField{Group: "Date sent", Key: "date.year", Label: "Year", Sample: today["date.year"]},
 		MergeField{Group: "Links", Key: "unsubscribe_url", Label: "Unsubscribe link", Sample: "#unsubscribe"},
 		MergeField{Group: "Links", Key: "preferences_url", Label: "Preferences link", Sample: "#preferences"},
+		MergeField{Group: "Links", Key: "webversion_url", Label: "Web version link", Sample: "#webversion"},
 	), nil
+}
+
+// DateValues fills the date merge fields for the given moment.
+func DateValues(at time.Time) map[string]string {
+	return map[string]string{
+		"date.day":          strconv.Itoa(at.Day()),
+		"date.weekday":      at.Weekday().String(),
+		"date.month_number": strconv.Itoa(int(at.Month())),
+		"date.month":        at.Month().String(),
+		"date.year":         strconv.Itoa(at.Year()),
+	}
 }
 
 // MergeValues maps the contact and company merge fields to their values.
@@ -114,10 +141,15 @@ func mergeText(value any) string {
 	}
 }
 
-// Merge replaces each merge tag with its value, escaped for HTML when the source is HTML. Unknown tags become empty.
+// Merge replaces each merge tag with its value, escaped for HTML when the source is HTML. An empty value uses the tag's
+// fallback, which is part of the source and so isn't escaped. Unknown tags become empty.
 func Merge(source string, values map[string]string, isHTML bool) string {
 	return mergeTag.ReplaceAllStringFunc(source, func(tag string) string {
-		value := values[mergeTag.FindStringSubmatch(tag)[1]]
+		parts := mergeTag.FindStringSubmatch(tag)
+		value := values[parts[1]]
+		if value == "" {
+			return parts[2]
+		}
 		if isHTML {
 			return html.EscapeString(value)
 		}

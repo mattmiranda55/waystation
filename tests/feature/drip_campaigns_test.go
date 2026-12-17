@@ -566,3 +566,44 @@ func TestConditionalSectionsSendTheBlocksForEachContact(t *testing.T) {
 	client.AssertDatabaseHas("drip_deliveries", db.Values{"contact_id": longtime.ID, "variant": string(models.MatchedVariant)})
 	client.AssertDatabaseHas("drip_deliveries", db.Values{"contact_id": undated.ID, "variant": string(models.DefaultVariant)})
 }
+
+func TestRecipientsOpenTheWebVersionOfADripEmail(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	emails := mailtest.New(client)
+	jobs := queuetest.New(client, queuetest.Only(actions.SendDripEmail{}))
+	client.TravelTo(time.Date(2026, time.December, 17, 15, 0, 0, 0, time.UTC))
+	contact := client.Create(factories.Contact, func(contact *models.Contact) { contact.Name = new("Dana Kim") })
+	drip, _ := readyDrip(t, client, []models.Contact{contact}, 0)
+	ctx := client.Context()
+
+	email, err := model.Query[models.DripEmail]().WhereEq("drip_campaign_id", drip.ID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := `<html><body><p>Hi {{contact.first_name}}, on {{contact.custom.plan|the free plan}} in {{date.year}}</p>` +
+		`<script>alert(1)</script><a href="{{webversion_url}}">View online</a> <a href="{{unsubscribe_url}}">Leave</a></body></html>`
+	if _, err := db.Table("templates").WhereEq("id", *email.TemplateID).Update(ctx, db.Values{"html": html}); err != nil {
+		t.Fatal(err)
+	}
+	if err := actions.StartDrip(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	handled := 0
+	sendDue(t, client, jobs, &handled)
+
+	delivery, err := model.Query[models.DripDelivery]().WhereEq("contact_id", contact.ID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := emails.Emails()
+	if len(sent) != 1 || !strings.Contains(sent[0].HTML, `href="http://localhost:8000/w/`+delivery.Token+`"`) {
+		t.Fatalf("the email doesn't link to its web version: %v", sent)
+	}
+
+	client.Get("/w/"+delivery.Token).AssertOK().
+		AssertSee("Hi Dana, on the free plan in 2026").
+		AssertHeaderContains("Content-Security-Policy", "sandbox").
+		AssertDontSee("/o/" + delivery.Token)
+	client.Get("/w/nothing").AssertNotFound()
+}

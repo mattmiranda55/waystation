@@ -183,6 +183,9 @@ func validate(r *web.Request) (TemplateForm, error) {
 		return form, err
 	}
 
+	if err := actions.SendyTags(r, form.Subject, form.HTML, form.Text); err != nil {
+		return form, err
+	}
 	fields, err := actions.MergeFields(r)
 	if err != nil {
 		return form, err

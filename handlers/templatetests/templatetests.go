@@ -42,6 +42,9 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if err := actions.SendyTags(r, form.Subject, form.HTML, form.Text); err != nil {
+		return web.Fail(err)
+	}
 	fields, err := actions.MergeFields(r)
 	if err != nil {
 		return web.Fail(err)
