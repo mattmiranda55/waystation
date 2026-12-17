@@ -219,23 +219,22 @@ const previewDoc = computed(() => {
     return withSamples(form.value.html);
 });
 
-const problems = computed(() => {
-    const missing: string[] = [];
-    const { html, text } = form.value;
+// Sendy's tags count too, since saving turns them into merge tags.
+const unsubscribeLink = /\{\{\s*(unsubscribe_url|preferences_url)\s*[|}]|\[unsubscribe\]|<unsubscribe>/i;
 
-    if (!html.includes('{{unsubscribe_url}}')) {
-        missing.push('Add an unsubscribe link to the HTML version.');
-    }
+const blocked = computed(() => !unsubscribeLink.test(form.value.html));
+
+const suggestions = computed(() => {
+    const { html, text } = form.value;
+    const missing: string[] = [];
+
     if (text.trim().length === 0) {
         missing.push('Add a plain-text version. Some mail apps and spam filters expect one.');
-    } else if (!text.includes('{{unsubscribe_url}}')) {
+    } else if (!unsubscribeLink.test(text)) {
         missing.push('Add an unsubscribe link to the plain-text version.');
     }
     if (sectionsIn(html) && text.trim().length > 0 && !sectionsIn(text)) {
         missing.push('Add the drip campaign sections to the plain-text version too.');
-    }
-    if (!html.includes('{{preferences_url}}')) {
-        missing.push('Add a link to the email preferences page so contacts can opt out of one type of email.');
     }
 
     return missing;
@@ -338,15 +337,16 @@ function returnToEditor(event: Event) {
     </UForm>
 
     <UAlert
-        v-if="problems.length"
+        v-if="blocked"
         color="warning"
         variant="subtle"
         icon="i-lucide-triangle-alert"
-        title="Broadcasts can't use this template until these are fixed"
-    >
+        title="Add an unsubscribe link to the HTML version. Broadcasts and drip campaigns can't use this template without one."
+    />
+    <UAlert v-if="suggestions.length" color="neutral" variant="subtle" icon="i-lucide-info" title="Before you send">
         <template #description>
             <ul class="list-disc pl-4">
-                <li v-for="problem in problems" :key="problem">{{ problem }}</li>
+                <li v-for="suggestion in suggestions" :key="suggestion">{{ suggestion }}</li>
             </ul>
         </template>
     </UAlert>
