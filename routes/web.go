@@ -35,6 +35,7 @@ import (
 	"app/handlers/domainchecks"
 	"app/handlers/driparchives"
 	"app/handlers/dripcampaigns"
+	"app/handlers/dripdeliveries"
 	"app/handlers/dripemails"
 	"app/handlers/dripenrollments"
 	"app/handlers/driplocks"
@@ -199,6 +200,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/broadcasts/{broadcast}/export", recipientexports.Show).Name("broadcasts.export")
 		route.Resource("broadcasts", routing.Resource{Index: broadcasts.Index, Show: broadcasts.Show})
 		route.Resource("drip-campaigns", routing.Resource{Index: dripcampaigns.Index, Show: dripcampaigns.Show})
+		route.Prefix("/drip-campaigns/{drip_campaign}").Name("drip-campaigns.").
+			Resource("deliveries", routing.Resource{Show: dripdeliveries.Show})
 		route.Resource("templates", routing.Resource{Index: templates.Index})
 		route.Get("/preferences/preview", preferences.Preview)
 		route.Get("/suppressions/export", suppressionexports.Show).Name("suppressions.export")

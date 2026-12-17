@@ -1,6 +1,6 @@
 # Drip campaign architecture
 
-Design for the [implementation roadmap](roadmap.md). Drip campaigns are built: start types, enrollment, sending, tracking, pause, lock, archive, removing a contact, conditional emails, the visual editor and the contact path preview. Storing each delivery's body is planned.
+Design for the [implementation roadmap](roadmap.md). Drip campaigns are built: start types, enrollment, sending, tracking, pause, lock, archive, removing a contact, conditional emails, the visual editor, the contact path preview and stored delivery bodies.
 
 ## Product boundary
 
@@ -85,6 +85,7 @@ Extract the shared marketing delivery path from [broadcast sending](../actions/b
 - Immediately before sending, check the actual recipient address against suppression and the chosen subscription type. Distinguish subscribed, unsubscribed and unspecified. An installation policy determines whether unspecified is eligible.
 - Require a verified sender, working unsubscribe destination and valid content. Share rate limiting, tracking, unsubscribe handling and bounce processing with broadcasts. Bind preference links to the address that received the message. Recheck after a retry or long wait.
 - Record a skipped delivery and the reason. Never retry a policy exclusion as a transport error.
+- Store the HTML and text each delivery was sent with, after sections are chosen and before merge tags are filled in. Deliveries with the same content share one stored body, found by its SHA-256 hash. The web version and the sent email view in the report use the stored body, so later template edits don't change them. The view in the report sends unsubscribe and preference links nowhere.
 - Reserve one delivery per enrollment and email before contacting the provider. Keep a stable correlation ID. Retry known transient failures with bounded backoff. If acceptance is uncertain after a timeout or crash, reconcile with delivery events or request operator review before resending.
 
 ## Operator experience

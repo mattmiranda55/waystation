@@ -10,7 +10,7 @@ import (
 )
 
 // The page shows template HTML on the app's own domain, so the sandbox keeps any script in it from running.
-const policy = "sandbox allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation; " +
+const Policy = "sandbox allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation; " +
 	"default-src 'none'; img-src * data:; style-src * 'unsafe-inline'; font-src * data:"
 
 func Show(r *web.Request) *web.Response {
@@ -23,7 +23,7 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return web.HTML(body).
-		WithHeader("Content-Security-Policy", policy).
+		WithHeader("Content-Security-Policy", Policy).
 		WithHeader("Referrer-Policy", "no-referrer").
 		WithHeader("X-Robots-Tag", "noindex")
 }

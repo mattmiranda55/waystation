@@ -43,4 +43,5 @@ var All = []db.Migration{
 	{Name: "2026_12_14_000004_add_sequence_recipient_email", Run: addSequenceRecipientEmail},
 	{Name: "2026_12_16_000001_create_drip_campaigns_tables", Run: createDripCampaignsTables},
 	{Name: "2026_12_16_000002_add_drip_campaign_to_suppressions_table", Run: addDripCampaignToSuppressionsTable},
+	{Name: "2026_12_17_000001_create_drip_bodies_table", Run: createDripBodiesTable},
 }

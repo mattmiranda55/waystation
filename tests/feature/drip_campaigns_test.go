@@ -811,3 +811,44 @@ func TestPeoplePreviewAContactsPathThroughADripCampaign(t *testing.T) {
 		AssertProp("contactOptions.0.id", float64(longtime.ID))
 	client.AssertDatabaseCount("drip_deliveries", 1)
 }
+
+func TestDripDeliveriesKeepTheBodyTheyWereSentWith(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	mailtest.New(client)
+	jobs := queuetest.New(client, queuetest.Only(actions.SendDripEmail{}))
+	user := client.Create(factories.User)
+	contacts := client.CreateMany(2, factories.Contact, func(contact *models.Contact) { contact.Name = new("Dana Kim") })
+	drip, _ := readyDrip(t, client, contacts, 0, 1)
+	ctx := client.Context()
+
+	if err := actions.StartDrip(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	handled := 0
+	sendDue(t, client, jobs, &handled)
+	client.AssertDatabaseCount("drip_bodies", 1)
+
+	first, err := model.Query[models.DripDelivery]().WhereEq("contact_id", contacts[0].ID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	used := db.Table("drip_emails").Select("template_id").WhereEq("drip_campaign_id", drip.ID)
+	if _, err := db.Table("templates").WhereIn("id", used).Update(ctx, db.Values{
+		"html": `<html><body><p>Changed for {{contact.first_name}}</p><a href="{{unsubscribe_url}}">Leave</a></body></html>`,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	client.Travel(24*time.Hour + time.Minute)
+	sendDue(t, client, jobs, &handled)
+	client.AssertDatabaseCount("drip_bodies", 2)
+
+	client.Get("/w/" + first.Token).AssertOK().AssertSee("Hi Dana").AssertDontSee("Changed")
+
+	path := "/drip-campaigns/" + itoa(drip.ID) + "/deliveries/" + itoa(first.ID)
+	client.ActingAs(&user).Get(path).AssertOK().
+		AssertSee("Hi Dana").
+		AssertHeaderContains("Content-Security-Policy", "sandbox").
+		AssertDontSee("/u/" + first.Token)
+	client.ActingAs(&user).Get("/drip-campaigns/" + itoa(drip.ID+1) + "/deliveries/" + itoa(first.ID)).AssertNotFound()
+}

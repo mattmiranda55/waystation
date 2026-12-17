@@ -170,6 +170,7 @@ type DripDelivery struct {
 	Variant            *DripVariant      `json:"variant"`
 	Subject            string            `json:"subject"`
 	Links              db.JSON[[]string] `json:"-"`
+	DripBodyID         *int64            `json:"drip_body_id"`
 	SubscriptionTypeID *int64            `json:"subscription_type_id"`
 	Detail             *string           `json:"detail"`
 	WorkAt             *time.Time        `json:"-"`
@@ -184,4 +185,15 @@ type DripDelivery struct {
 
 	DripCampaign *DripCampaign `json:"drip_campaign,omitzero" model:"belongs_to"`
 	Contact      *Contact      `json:"contact,omitzero" model:"belongs_to"`
+	DripBody     *DripBody     `json:"-" model:"belongs_to"`
+}
+
+// DripBody is the HTML and text a drip delivery was sent with, before merge tags were filled in. Deliveries that sent
+// the same content share one row, found by the SHA-256 hash of both parts.
+type DripBody struct {
+	ID        int64     `json:"id"`
+	Hash      string    `json:"-"`
+	HTML      string    `json:"-" db:"html"`
+	Text      string    `json:"-"`
+	CreatedAt time.Time `json:"created_at"`
 }

@@ -945,6 +945,7 @@ function setLocked(value: boolean) {
         :options="contactOptions"
         :path="path"
         :list-name="list?.name"
+        :drip-id="drip.id"
         :dirty="dirty"
     />
 </template>

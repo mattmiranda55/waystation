@@ -2,6 +2,8 @@ package actions
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"html"
 	"maps"
@@ -181,6 +183,13 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 			return err
 		}
 		claimed = true
+		if skip == "" {
+			id, err := storeDripBody(ctx, body, text, now)
+			if err != nil {
+				return err
+			}
+			delivery.DripBodyID = &id
+		}
 
 		return model.Create(ctx, &delivery)
 	})
@@ -212,6 +221,17 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 	_, err = db.Table("drip_deliveries").WhereEq("id", delivery.ID).
 		WhereEq("status", models.RecipientSending).Update(ctx, values)
 	return err
+}
+
+// storeDripBody keeps the body a delivery is sent with. Deliveries with the same body share it.
+func storeDripBody(ctx context.Context, html, text string, now time.Time) (int64, error) {
+	sum := sha256.Sum256([]byte(html + "\x00" + text))
+	hash := hex.EncodeToString(sum[:])
+	if _, err := db.Table("drip_bodies").InsertOrIgnore(ctx, db.Values{"hash": hash, "html": html, "text": text, "created_at": now}); err != nil {
+		return 0, err
+	}
+
+	return db.Table("drip_bodies").WhereEq("hash", hash).Value[int64](ctx, "id")
 }
 
 // samePlace limits an enrollment update to the place in the drip campaign the worker read, so a stale job does nothing.

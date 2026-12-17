@@ -49,6 +49,7 @@ interface Delivery {
     status: DeliveryStatus;
     detail: string | null;
     sent_at: string | null;
+    body_id: number | null;
 }
 
 const props = defineProps<{
@@ -301,7 +302,16 @@ function resume() {
         <div class="overflow-x-auto rounded-md border border-default bg-default">
             <UTable :data="recent" :columns="deliveryColumns">
                 <template #subject-cell="{ row }">
-                    <span class="text-muted">{{ row.original.subject }}</span>
+                    <a
+                        v-if="row.original.body_id && row.original.sent_at"
+                        :href="`/drip-campaigns/${drip.id}/deliveries/${row.original.id}`"
+                        target="_blank"
+                        rel="noopener"
+                        class="text-muted hover:text-highlighted hover:underline"
+                    >
+                        {{ row.original.subject }}
+                    </a>
+                    <span v-else class="text-muted">{{ row.original.subject }}</span>
                 </template>
                 <template #status-cell="{ row }">
                     <StatusBadge :tone="deliveryStatuses[row.original.status].tone">
@@ -321,7 +331,13 @@ function resume() {
         </div>
     </section>
 
-    <DripPathPreview v-model:open="previewOpen" :options="contactOptions" :path="path" :list-name="drip.list?.name" />
+    <DripPathPreview
+        v-model:open="previewOpen"
+        :options="contactOptions"
+        :path="path"
+        :list-name="drip.list?.name"
+        :drip-id="drip.id"
+    />
 
     <UModal v-model:open="archiveOpen" :title="`Archive ${drip.name}?`" :ui="{ footer: 'justify-end' }">
         <template #body>

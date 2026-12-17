@@ -26,12 +26,13 @@ const (
 // DripPathEmail is one email on a contact's path. Status is a delivery status for emails already handled, or
 // "upcoming" or "skip" for ones still to come.
 type DripPathEmail struct {
-	Position int                 `json:"position"`
-	Subject  string              `json:"subject"`
-	Variant  *models.DripVariant `json:"variant"`
-	Status   string              `json:"status"`
-	At       *time.Time          `json:"at"`
-	Detail   *string             `json:"detail"`
+	DeliveryID *int64              `json:"delivery_id"`
+	Position   int                 `json:"position"`
+	Subject    string              `json:"subject"`
+	Variant    *models.DripVariant `json:"variant"`
+	Status     string              `json:"status"`
+	At         *time.Time          `json:"at"`
+	Detail     *string             `json:"detail"`
 }
 
 // DripPath is a contact's way through a drip campaign. Upcoming emails use the contact's fields and subscriptions as
@@ -143,6 +144,9 @@ func pastDripEmails(ctx context.Context, enrollmentID int64, positions map[int64
 		rows[i] = DripPathEmail{
 			Subject: Merge(delivery.Subject, values, false), Variant: delivery.Variant,
 			Status: string(delivery.Status), At: delivery.SentAt, Detail: delivery.Detail,
+		}
+		if delivery.DripBodyID != nil && delivery.SentAt != nil {
+			rows[i].DeliveryID = &delivery.ID
 		}
 		if delivery.DripEmailID != nil {
 			rows[i].Position = positions[*delivery.DripEmailID]

@@ -187,9 +187,10 @@ func Show(r *web.Request) *web.Response {
 		Status  models.RecipientStatus `json:"status"`
 		Detail  *string                `json:"detail"`
 		SentAt  *time.Time             `json:"sent_at"`
+		BodyID  *int64                 `json:"body_id" db:"drip_body_id"`
 	}
 	recent, err := db.Table("drip_deliveries").WhereEq("drip_campaign_id", drip.ID).
-		Select("id", "email", "subject", "status", "detail", "sent_at").
+		Select("id", "email", "subject", "status", "detail", "sent_at", "drip_body_id").
 		OrderByDesc("id").Limit(25).Get[delivery](r)
 	if err != nil {
 		return web.Fail(err)

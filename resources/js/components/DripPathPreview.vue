@@ -8,6 +8,7 @@ import { dripEnrollmentStatuses, formatDateTime } from '@/lib/format';
 import type { DripEnrollmentStatus } from '@/types';
 
 export interface PathEmail {
+    delivery_id: number | null;
     position: number;
     subject: string;
     variant: 'matched' | 'default' | null;
@@ -29,6 +30,7 @@ const props = defineProps<{
     options: { id: number; name: string; email: string }[] | undefined;
     path: DripPath | null | undefined;
     listName: string | undefined;
+    dripId: number;
     dirty?: boolean;
 }>();
 
@@ -160,7 +162,16 @@ function status(email: PathEmail) {
                                 variant="subtle"
                                 size="sm"
                             />
-                            <span class="min-w-0 truncate text-highlighted">{{ email.subject }}</span>
+                            <a
+                                v-if="email.delivery_id"
+                                :href="`/drip-campaigns/${dripId}/deliveries/${email.delivery_id}`"
+                                target="_blank"
+                                rel="noopener"
+                                class="min-w-0 truncate text-highlighted hover:underline"
+                            >
+                                {{ email.subject }}
+                            </a>
+                            <span v-else class="min-w-0 truncate text-highlighted">{{ email.subject }}</span>
                         </div>
                         <div v-if="email.at" class="text-xs text-muted tabular-nums">
                             {{ formatDateTime(email.at) }}
