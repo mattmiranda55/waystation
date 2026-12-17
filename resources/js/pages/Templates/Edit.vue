@@ -173,7 +173,8 @@ const mergeMenu = computed<DropdownMenuItem[][]>(() => {
 });
 
 const sectionTag = /\{\{\s*([#/])(matches|default)\s*\}\}(?:\r?\n)?/g;
-const hasSections = computed(() => /\{\{\s*#(matches|default)\s*\}\}/.test(form.value.html + form.value.text));
+const sectionsIn = (source: string) => /\{\{\s*#(matches|default)\s*\}\}/.test(source);
+const hasSections = computed(() => sectionsIn(form.value.html + form.value.text));
 const audiences = [
     { value: 'default', label: 'Default' },
     { value: 'matches', label: 'Matches' },
@@ -223,6 +224,9 @@ const problems = computed(() => {
     } else if (!text.includes('{{unsubscribe_url}}')) {
         missing.push('Add an unsubscribe link to the plain-text version.');
     }
+    if (sectionsIn(html) && text.trim().length > 0 && !sectionsIn(text)) {
+        missing.push('Add the drip campaign sections to the plain-text version too.');
+    }
     if (!html.includes('{{preferences_url}}')) {
         missing.push('Add a link to the email preferences page so contacts can opt out of one type of email.');
     }
@@ -237,15 +241,23 @@ async function insert(token: string, closing = '') {
         return;
     }
 
-    const start = target.selectionStart;
-    const end = target.selectionEnd;
     const field = part.value;
     const source = form.value[field];
+    const start = target.selectionStart;
+    let end = target.selectionEnd;
+    if (closing && end > start && source[end - 1] === '\n') {
+        end--;
+    }
     form.value[field] = source.slice(0, start) + token + source.slice(start, end) + closing + source.slice(end);
 
     await nextTick();
-    target.focus();
     target.setSelectionRange(start + token.length, end + token.length);
+}
+
+// The menu would otherwise move focus back to its button, away from the inserted text.
+function returnToEditor(event: Event) {
+    event.preventDefault();
+    editor.value?.focus();
 }
 </script>
 
@@ -342,7 +354,7 @@ async function insert(token: string, closing = '') {
                 <UTabs v-model="part" :items="parts" :content="false" size="xs" />
                 <UDropdownMenu
                     :items="mergeMenu"
-                    :content="{ align: 'end' }"
+                    :content="{ align: 'end', onCloseAutoFocus: returnToEditor }"
                     :ui="{ content: 'w-72', itemDescription: 'font-mono text-[11px]' }"
                 >
                     <UButton
