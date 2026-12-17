@@ -1,6 +1,6 @@
 # Drip campaign architecture
 
-Design for the [implementation roadmap](roadmap.md). Drip campaigns are built: start types, enrollment, sending, tracking, pause, lock, archive, removing a contact, conditional emails and the visual editor. Storing each delivery's body is planned.
+Design for the [implementation roadmap](roadmap.md). Drip campaigns are built: start types, enrollment, sending, tracking, pause, lock, archive, removing a contact, conditional emails, the visual editor and the contact path preview. Storing each delivery's body is planned.
 
 ## Product boundary
 
@@ -89,7 +89,7 @@ Extract the shared marketing delivery path from [broadcast sending](../actions/b
 
 ## Operator experience
 
-Show each drip campaign's list, start type, status, lock state, enrollment counts, current waits and blocked work. Preview a selected contact's path without sending mail, and label the preview with the current time because later evaluations may differ.
+Show each drip campaign's list, start type, status, lock state, enrollment counts, current waits and blocked work. Preview a selected contact's path without sending mail, from the report or the editor. The preview lists emails already handled and the ones still to come, with the variant and any skip reason as of the current time, and labels that time because later evaluations may differ. For a contact who isn't enrolled, upcoming emails count from now, as if the drip campaign started or they joined the list now.
 
 From a contact, show their drip campaigns, emails sent so far, next email and when it's due, or the date field they're waiting on. From a list, show the drip campaigns that use it. Respect the viewer's existing access on every linked screen.
 

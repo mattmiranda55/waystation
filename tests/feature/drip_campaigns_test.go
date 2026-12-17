@@ -739,3 +739,75 @@ func TestArchivingAPausedDripKeepsTheRemainingWaits(t *testing.T) {
 		t.Errorf("the clock moved %s", moved)
 	}
 }
+
+func TestPeoplePreviewAContactsPathThroughADripCampaign(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	mailtest.New(client)
+	jobs := queuetest.New(client, queuetest.Only(actions.SendDripEmail{}))
+	user := client.Create(factories.User.State(factories.Marketing))
+	ctx := client.Context()
+	if err := model.Create(ctx, &models.CustomField{
+		Entity: models.ContactField, Key: "funded_date", Label: "Funded date", Type: models.DateField,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	longtime := client.Create(factories.Contact, func(contact *models.Contact) {
+		name := "Ada Lovelace"
+		contact.Name = &name
+		contact.CustomFields = db.NewJSON(map[string]any{"funded_date": "2020-03-01"})
+	})
+	outsider := client.Create(factories.Contact)
+
+	drip, _ := readyDrip(t, client, []models.Contact{longtime}, 0, 2)
+	second, err := model.Query[models.DripEmail]().WhereEq("drip_campaign_id", drip.ID).WhereEq("delay_minutes", 2*24*60).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(ctx, &second, db.Values{
+		"condition":           db.NewJSON(models.SegmentRules{Match: models.MatchAll, Groups: []models.ConditionGroup{{Match: models.MatchAll, Conditions: []models.Condition{{Field: "custom.funded_date", Operator: "not_within", Value: 1095}}}}}),
+		"variant_subject":     "Thanks for three years, {{contact.first_name}}",
+		"variant_template_id": second.TemplateID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	as := client.ActingAs(&user)
+	path := "/drip-campaigns/" + itoa(drip.ID)
+	preview := func(contact models.Contact) string {
+		return path + "?preview_contact=" + itoa(contact.ID)
+	}
+
+	as.Get(path).AssertOK().AssertPropMissing("path").AssertPropMissing("contactOptions")
+	as.Get(path+"/edit?preview_contact="+itoa(longtime.ID)).ReloadOnly("path").
+		AssertProp("path.basis", "starts_now").
+		AssertProp("path.upcoming.1.subject", "Thanks for three years, Ada").
+		AssertProp("path.upcoming.1.variant", "matched")
+
+	if err := actions.StartDrip(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	handled := 0
+	sendDue(t, client, jobs, &handled)
+
+	as.Get(preview(longtime)).ReloadOnly("path").
+		AssertProp("path.basis", "enrolled").
+		AssertProp("path.status", "active").
+		AssertProp("path.past.0.position", float64(1)).
+		AssertProp("path.past.0.status", "sent").
+		AssertProp("path.upcoming.0.position", float64(2)).
+		AssertProp("path.upcoming.0.status", "upcoming")
+	as.Get(preview(outsider)).ReloadOnly("path").
+		AssertProp("path.basis", "joins_now").
+		AssertProp("path.upcoming.1.variant", "default").
+		AssertProp("path.upcoming.1.subject", "Email 2")
+
+	if err := actions.SetSubscription(ctx, outsider.ID, *drip.SubscriptionTypeID, false, "Preference center"); err != nil {
+		t.Fatal(err)
+	}
+	as.Get(preview(outsider)).ReloadOnly("path").
+		AssertProp("path.upcoming.0.status", "skip").
+		AssertProp("path.upcoming.0.detail", "The contact opted out of this email type.")
+	as.Get(path+"?contact_search=ada").ReloadOnly("contactOptions").
+		AssertProp("contactOptions.0.id", float64(longtime.ID))
+	client.AssertDatabaseCount("drip_deliveries", 1)
+}

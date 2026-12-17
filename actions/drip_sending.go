@@ -95,45 +95,63 @@ func (j SendDripEmail) Handle(ctx context.Context) error {
 	return sendDripStep(ctx, &enrollment, emails, step, location, now)
 }
 
-func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails []models.DripEmail, step dripStep, location *time.Location, now time.Time) error {
-	drip, contact, email := enrollment.DripCampaign, enrollment.Contact, step.Email
-	subject, preheader, template := email.Subject, email.Preheader, email.Template
+// dripChoice is what one contact gets from one drip email: the variant, its content, or why it's skipped.
+type dripChoice struct {
+	Variant   *models.DripVariant
+	Matched   bool
+	Subject   string
+	Preheader string
+	Template  *models.Template
+	Skip      string
+}
 
-	var variant *models.DripVariant
-	matched, skip := false, ""
+// chooseDripEmail checks the email's condition and the contact's eligibility as they are at now.
+func chooseDripEmail(ctx context.Context, drip *models.DripCampaign, contact *models.Contact, email *models.DripEmail, now time.Time) (dripChoice, error) {
+	choice := dripChoice{Subject: email.Subject, Preheader: email.Preheader, Template: email.Template}
 	if email.Condition != nil {
 		picked, reason, err := pickDripVariant(ctx, email, contact.ID, now)
 		if err != nil {
-			return err
+			return choice, err
 		}
 		if reason == "" {
-			variant = &picked
+			choice.Variant = &picked
 		}
-		skip = reason
-		matched = picked == models.MatchedVariant
-		if matched && email.VariantKind == models.WholeEmailVariant {
-			subject, preheader, template = email.VariantSubject, email.VariantPreheader, email.VariantTemplate
+		choice.Skip = reason
+		choice.Matched = picked == models.MatchedVariant
+		if choice.Matched && email.VariantKind == models.WholeEmailVariant {
+			choice.Subject, choice.Preheader, choice.Template = email.VariantSubject, email.VariantPreheader, email.VariantTemplate
 		}
 	}
 
 	switch {
-	case skip != "":
+	case choice.Skip != "":
 	case drip.SubscriptionTypeID == nil:
-		skip = "The subscription type was removed."
-	case template == nil:
-		skip = "The email has no template."
+		choice.Skip = "The drip campaign has no subscription type."
+	case choice.Template == nil:
+		choice.Skip = "The email has no template."
 	default:
 		eligible, err := db.Table("contacts").WhereEq("id", contact.ID).
 			Scope(MarketingAudience(*drip.SubscriptionTypeID)).Exists(ctx)
 		if err != nil {
-			return err
+			return choice, err
 		}
 		if !eligible {
-			if skip, err = marketingSkipReason(ctx, contact.ID, contact.Email, *drip.SubscriptionTypeID); err != nil {
-				return err
+			if choice.Skip, err = marketingSkipReason(ctx, contact.ID, contact.Email, *drip.SubscriptionTypeID); err != nil {
+				return choice, err
 			}
 		}
 	}
+
+	return choice, nil
+}
+
+func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails []models.DripEmail, step dripStep, location *time.Location, now time.Time) error {
+	drip, contact, email := enrollment.DripCampaign, enrollment.Contact, step.Email
+	choice, err := chooseDripEmail(ctx, drip, contact, email, now)
+	if err != nil {
+		return err
+	}
+	subject, preheader, template, variant, matched, skip := choice.Subject, choice.Preheader, choice.Template, choice.Variant, choice.Matched, choice.Skip
 
 	sent := *enrollment
 	sent.CycleYear, sent.SentThrough, sent.LastEmailID = step.Cycle, &email.DelayMinutes, &email.ID
@@ -153,7 +171,7 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 	}
 
 	claimed := false
-	err := db.Transaction(ctx, func(ctx context.Context) error {
+	err = db.Transaction(ctx, func(ctx context.Context) error {
 		values := dripStepValues(following, more, now)
 		values["cycle_year"], values["sent_through"], values["last_email_id"] = step.Cycle, email.DelayMinutes, email.ID
 		values["updated_at"] = now

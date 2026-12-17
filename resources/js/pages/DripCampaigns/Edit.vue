@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 
 import DripCanvas from '@/components/DripCanvas.vue';
+import DripPathPreview, { type DripPath } from '@/components/DripPathPreview.vue';
 import DripReadiness from '@/components/DripReadiness.vue';
 import DripStatusBadge, { type DripStatus } from '@/components/DripStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -66,9 +67,12 @@ const props = defineProps<{
     templates: Template[];
     dateFields: { key: string; label: string }[];
     fields: Field[];
+    contactOptions?: { id: number; name: string; email: string }[];
+    path?: DripPath | null;
 }>();
 
 const confirm = useConfirm();
+const previewOpen = ref(false);
 
 type View = 'canvas' | 'list' | 'settings';
 const views = [
@@ -475,7 +479,16 @@ function setLocked(value: boolean) {
         description="Unlock it to change its settings or emails."
     />
 
-    <UTabs v-model="view" :items="views" :content="false" class="mb-4 w-fit" />
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <UTabs v-model="view" :items="views" :content="false" class="w-fit" />
+        <UButton
+            label="Preview a contact"
+            icon="i-lucide-user-search"
+            color="neutral"
+            variant="outline"
+            @click="previewOpen = true"
+        />
+    </div>
 
     <div
         v-show="view === 'canvas'"
@@ -926,4 +939,12 @@ function setLocked(value: boolean) {
             />
         </template>
     </UModal>
+
+    <DripPathPreview
+        v-model:open="previewOpen"
+        :options="contactOptions"
+        :path="path"
+        :list-name="list?.name"
+        :dirty="dirty"
+    />
 </template>

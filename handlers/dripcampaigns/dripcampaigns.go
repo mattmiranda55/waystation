@@ -4,6 +4,7 @@ package dripcampaigns
 import (
 	"context"
 	"fmt"
+	"maps"
 	"time"
 
 	"go.laravel.com/db"
@@ -194,7 +195,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("DripCampaigns/Show", inertia.Props{
+	page, err := previewProps(r, &drip)
+	if err != nil {
+		return web.Fail(err)
+	}
+	maps.Copy(page, inertia.Props{
 		"drip":        dripProps(&drip),
 		"emails":      rows,
 		"total":       total,
@@ -202,6 +207,8 @@ func Show(r *web.Request) *web.Response {
 		"recent":      recent,
 		"fields":      fields,
 	})
+
+	return inertia.Render("DripCampaigns/Show", page)
 }
 
 func dripProps(drip *models.DripCampaign) map[string]any {
@@ -368,7 +375,11 @@ func edit(r *web.Request, drip *models.DripCampaign) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("DripCampaigns/Edit", inertia.Props{
+	page, err := previewProps(r, drip)
+	if err != nil {
+		return web.Fail(err)
+	}
+	maps.Copy(page, inertia.Props{
 		"drip": map[string]any{
 			"id":                   drip.ID,
 			"name":                 drip.Name,
@@ -400,6 +411,8 @@ func edit(r *web.Request, drip *models.DripCampaign) *web.Response {
 		"dateFields":        fieldOptions,
 		"fields":            fields,
 	})
+
+	return inertia.Render("DripCampaigns/Edit", page)
 }
 
 type DripForm struct {

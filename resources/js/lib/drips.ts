@@ -1,3 +1,5 @@
+import type { Tone } from '@/types';
+
 export type StartType = 'after_joining' | 'on_date' | 'yearly';
 export type DelayUnit = 'hours' | 'days' | 'weeks';
 
@@ -24,3 +26,26 @@ export function timing(startType: StartType, amount: number, unit: DelayUnit, mi
 
     return `${span} ${minutes < 0 ? 'before' : 'after'} the date`;
 }
+
+export type DeliveryStatus =
+    | 'sending'
+    | 'review'
+    | 'unknown'
+    | 'skipped'
+    | 'sent'
+    | 'delivered'
+    | 'bounced'
+    | 'soft_bounced'
+    | 'failed';
+
+export const deliveryStatuses: Record<DeliveryStatus, { label: string; tone: Tone }> = {
+    sending: { label: 'Sending', tone: 'neutral' },
+    review: { label: 'Needs review', tone: 'warn' },
+    unknown: { label: 'Unknown', tone: 'warn' },
+    skipped: { label: 'Skipped', tone: 'neutral' },
+    sent: { label: 'Sent', tone: 'neutral' },
+    delivered: { label: 'Delivered', tone: 'ok' },
+    bounced: { label: 'Bounced', tone: 'danger' },
+    soft_bounced: { label: 'Soft bounce', tone: 'warn' },
+    failed: { label: 'Failed', tone: 'danger' },
+};

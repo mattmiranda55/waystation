@@ -3,11 +3,12 @@ import type { TableColumn } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import DripPathPreview, { type DripPath } from '@/components/DripPathPreview.vue';
 import DripStatusBadge, { type DripStatus } from '@/components/DripStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
-import { startTypes, timing, type DelayUnit, type StartType } from '@/lib/drips';
+import { deliveryStatuses, startTypes, timing, type DelayUnit, type DeliveryStatus, type StartType } from '@/lib/drips';
 import { formatDateTime, formatNumber, formatPercent, plural, ratio } from '@/lib/format';
 import { useCanManageMarketing } from '@/lib/roles';
 import { describeRules, type Field, type Rules } from '@/lib/rules';
@@ -41,17 +42,6 @@ type Row = Stats & {
     variant: 'matched' | 'default' | null;
 };
 
-type DeliveryStatus =
-    | 'sending'
-    | 'review'
-    | 'unknown'
-    | 'skipped'
-    | 'sent'
-    | 'delivered'
-    | 'bounced'
-    | 'soft_bounced'
-    | 'failed';
-
 interface Delivery {
     id: number;
     email: string;
@@ -78,22 +68,14 @@ const props = defineProps<{
     enrollments: { active: number; finished: number; left: number; removed: number };
     recent: Delivery[];
     fields: Field[];
+    contactOptions?: { id: number; name: string; email: string }[];
+    path?: DripPath | null;
 }>();
+
+const previewOpen = ref(false);
 
 const canManage = useCanManageMarketing();
 const errors = ref<Record<string, string>>({});
-
-const deliveryStatuses: Record<DeliveryStatus, { label: string; tone: Tone }> = {
-    sending: { label: 'Sending', tone: 'neutral' },
-    review: { label: 'Needs review', tone: 'warn' },
-    unknown: { label: 'Unknown', tone: 'warn' },
-    skipped: { label: 'Skipped', tone: 'neutral' },
-    sent: { label: 'Sent', tone: 'neutral' },
-    delivered: { label: 'Delivered', tone: 'ok' },
-    bounced: { label: 'Bounced', tone: 'danger' },
-    soft_bounced: { label: 'Soft bounce', tone: 'warn' },
-    failed: { label: 'Failed', tone: 'danger' },
-};
 
 function rate(part: number, whole: number) {
     const value = ratio(part, whole);
@@ -196,37 +178,46 @@ function resume() {
                 <template v-if="drip.paused_at"> · Paused {{ formatDateTime(drip.paused_at) }}</template>
             </p>
         </template>
-        <template v-if="canManage" #actions>
+        <template #actions>
             <UButton
-                v-if="drip.status === 'running'"
-                label="Pause"
-                icon="i-lucide-pause"
+                label="Preview a contact"
+                icon="i-lucide-user-search"
                 color="neutral"
                 variant="outline"
-                @click="pause"
+                @click="previewOpen = true"
             />
-            <UButton
-                v-if="drip.status === 'paused'"
-                label="Resume"
-                icon="i-lucide-play"
-                color="neutral"
-                variant="outline"
-                @click="resume"
-            />
-            <UButton
-                v-if="drip.status === 'running' || drip.status === 'paused'"
-                label="Archive"
-                icon="i-lucide-archive"
-                color="neutral"
-                variant="outline"
-                @click="archiveOpen = true"
-            />
-            <UButton
-                v-if="drip.status !== 'archived'"
-                :to="`/drip-campaigns/${drip.id}/edit`"
-                label="Edit"
-                icon="i-lucide-pencil"
-            />
+            <template v-if="canManage">
+                <UButton
+                    v-if="drip.status === 'running'"
+                    label="Pause"
+                    icon="i-lucide-pause"
+                    color="neutral"
+                    variant="outline"
+                    @click="pause"
+                />
+                <UButton
+                    v-if="drip.status === 'paused'"
+                    label="Resume"
+                    icon="i-lucide-play"
+                    color="neutral"
+                    variant="outline"
+                    @click="resume"
+                />
+                <UButton
+                    v-if="drip.status === 'running' || drip.status === 'paused'"
+                    label="Archive"
+                    icon="i-lucide-archive"
+                    color="neutral"
+                    variant="outline"
+                    @click="archiveOpen = true"
+                />
+                <UButton
+                    v-if="drip.status !== 'archived'"
+                    :to="`/drip-campaigns/${drip.id}/edit`"
+                    label="Edit"
+                    icon="i-lucide-pencil"
+                />
+            </template>
         </template>
     </PageHeader>
 
@@ -329,6 +320,8 @@ function resume() {
             </UTable>
         </div>
     </section>
+
+    <DripPathPreview v-model:open="previewOpen" :options="contactOptions" :path="path" :list-name="drip.list?.name" />
 
     <UModal v-model:open="archiveOpen" :title="`Archive ${drip.name}?`" :ui="{ footer: 'justify-end' }">
         <template #body>
