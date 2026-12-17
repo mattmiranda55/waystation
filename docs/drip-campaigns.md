@@ -1,6 +1,6 @@
 # Drip campaign architecture
 
-Design for the [implementation roadmap](roadmap.md). Drip campaigns are built: start types, enrollment, sending, tracking, pause, lock, and conditional emails. Storing each delivery's body and the visual editor are planned.
+Design for the [implementation roadmap](roadmap.md). Drip campaigns are built: start types, enrollment, sending, tracking, pause, lock, conditional emails and the visual editor. Storing each delivery's body is planned.
 
 ## Product boundary
 
@@ -53,7 +53,7 @@ The condition is checked when the email sends. If someone's funded date changes 
 
 - Edits to emails, delays and conditions apply to contacts already partway through the drip campaign.
 - Locking a drip campaign freezes it. Nothing in it can be edited. Anyone who can edit it can unlock it.
-- The drip campaign editor has a Sendy-style list of emails and a visual editor, with a switch between them. Both edit the same drip campaign. The list view shows a conditional email's condition with its Matches and Default variants indented underneath.
+- The drip campaign editor has Canvas, List and Settings tabs. Canvas is the visual editor: a flow you can pan and zoom, built from the email order, where a conditional email splits into Matches and Default lanes and a + on any connector adds an email there. List is the Sendy-style list of emails. Both edit the same drip campaign, and the editor remembers the last tab. The list view shows a conditional email's condition with its Matches and Default variants indented underneath.
 
 ## Execution
 

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { FormError } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 
+import DripCanvas from '@/components/DripCanvas.vue';
+import DripReadiness from '@/components/DripReadiness.vue';
 import DripStatusBadge, { type DripStatus } from '@/components/DripStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import RuleGroups from '@/components/RuleGroups.vue';
@@ -68,6 +70,31 @@ const props = defineProps<{
 
 const confirm = useConfirm();
 
+type View = 'canvas' | 'list' | 'settings';
+const views = [
+    { label: 'Canvas', value: 'canvas', icon: 'i-lucide-workflow' },
+    { label: 'List', value: 'list', icon: 'i-lucide-list' },
+    { label: 'Settings', value: 'settings', icon: 'i-lucide-settings' },
+];
+const view = ref<View>('canvas');
+const canvas = useTemplateRef('canvas');
+
+onMounted(() => {
+    const remembered = localStorage.getItem('drip-editor-view');
+    if (remembered === 'canvas' || remembered === 'list' || remembered === 'settings') {
+        view.value = remembered;
+    }
+});
+
+watch(view, async (value) => {
+    localStorage.setItem('drip-editor-view', value);
+    if (value === 'canvas') {
+        // The canvas measures itself, which it can't do while hidden.
+        await nextTick();
+        canvas.value?.fit();
+    }
+});
+
 function initialForm() {
     return {
         ...props.drip,
@@ -125,6 +152,20 @@ const startTypeItems = (Object.keys(startTypes) as StartType[]).map((value) => (
 }));
 const list = computed(() => props.lists.find((item) => item.id === form.value.list_id));
 
+const startText = computed(() => {
+    const field = props.dateFields.find((item) => item.key === props.drip.date_field)?.label || 'a date field';
+    const at = props.drip.send_time ? ` at ${props.drip.send_time}` : '';
+    if (props.drip.start_type === 'on_date') {
+        return `On each contact's ${field}${at}`;
+    }
+    if (props.drip.start_type === 'yearly') {
+        return `Every year on ${field}${at}`;
+    }
+    const joined = props.lists.find((item) => item.id === props.drip.list_id);
+
+    return joined ? `Joins ${joined.name}` : 'Joins the list';
+});
+
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validate(state: Partial<typeof form.value>): FormError[] {
@@ -164,7 +205,7 @@ const emailForm = ref(blankEmail());
 const emailErrors = ref<Record<string, string>>({});
 const emailSaving = ref(false);
 
-function blankEmail() {
+function blankEmail(after: Email | null = props.emails[props.emails.length - 1] || null) {
     const email = {
         delay_amount: 0,
         delay_unit: 'days' as DelayUnit,
@@ -177,10 +218,11 @@ function blankEmail() {
         variant_preheader: '',
         variant_template_id: undefined as number | undefined,
     };
-    const last = props.emails[props.emails.length - 1];
-    if (last) {
-        email.delay_amount = last.delay_amount + 1;
-        email.delay_unit = last.delay_unit;
+    if (after) {
+        const before = after.delay_minutes < 0;
+        email.delay_amount = before ? after.delay_amount - 1 : after.delay_amount + 1;
+        email.delay_unit = after.delay_unit;
+        email.before = before && email.delay_amount > 0;
     }
 
     return email;
@@ -236,9 +278,9 @@ function addCondition() {
     });
 }
 
-function addEmail() {
+function addEmail(after: Email | null) {
     editing.value = null;
-    emailForm.value = blankEmail();
+    emailForm.value = after ? blankEmail(after) : blankEmail();
     setCondition(null);
     emailErrors.value = {};
     emailOpen.value = true;
@@ -433,8 +475,193 @@ function setLocked(value: boolean) {
         description="Unlock it to change its settings or emails."
     />
 
-    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <UTabs v-model="view" :items="views" :content="false" class="mb-4 w-fit" />
+
+    <div
+        v-show="view === 'canvas'"
+        class="relative h-[calc(100dvh-16rem)] min-h-[520px] overflow-hidden rounded-lg border border-default"
+    >
+        <DripCanvas
+            ref="canvas"
+            :emails="emails"
+            :start-type="drip.start_type"
+            :start="startText"
+            :fields="fields"
+            :templates="templates"
+            :locked="locked"
+            @edit="(email) => editEmail(email as Email)"
+            @remove="(email, position) => removeEmail(email as Email, position)"
+            @add="(after) => addEmail(after as Email | null)"
+        />
+        <div
+            class="absolute top-3 right-3 flex items-center gap-2 rounded-md border border-default bg-default p-1.5 pl-3 shadow-sm"
+        >
+            <template v-if="started">
+                <span class="text-sm text-highlighted tabular-nums">
+                    {{ formatNumber(enrollments.active) }} in progress
+                </span>
+                <UButton
+                    :to="`/drip-campaigns/${drip.id}`"
+                    label="View report"
+                    size="sm"
+                    color="neutral"
+                    variant="outline"
+                />
+            </template>
+            <template v-else>
+                <UPopover v-if="problems.length > 0 || dirty || startErrors.start" :content="{ align: 'end' }">
+                    <UButton
+                        :label="problems.length > 0 ? plural(problems.length, 'thing') + ' to fix' : 'Not ready'"
+                        icon="i-lucide-circle-alert"
+                        size="sm"
+                        color="warning"
+                        variant="ghost"
+                    />
+                    <template #content>
+                        <ul class="flex w-72 flex-col gap-2 p-3 text-sm">
+                            <li v-for="problem in problems" :key="problem" class="flex items-start gap-2">
+                                <UIcon name="i-lucide-circle-alert" class="mt-0.5 size-4 shrink-0 text-warning" />
+                                <span class="text-highlighted">{{ problem }}</span>
+                            </li>
+                            <li v-if="dirty" class="text-muted">Save your changes before starting.</li>
+                            <li v-if="startErrors.start" class="text-error">{{ startErrors.start }}</li>
+                        </ul>
+                    </template>
+                </UPopover>
+                <span v-else class="flex items-center gap-1.5 text-sm text-highlighted">
+                    <UIcon name="i-lucide-circle-check" class="size-4 text-success" />
+                    Ready to start
+                </span>
+                <UButton label="Start drip campaign" size="sm" :disabled="!ready" @click="start" />
+            </template>
+        </div>
+    </div>
+
+    <div v-show="view !== 'canvas'" class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div v-show="view === 'list'">
+            <UCard :ui="{ body: 'p-0 sm:p-0' }">
+                <template #header>
+                    <div class="flex items-center justify-between gap-3">
+                        <h2 class="text-sm font-semibold text-highlighted">Emails</h2>
+                        <UButton
+                            label="Add email"
+                            icon="i-lucide-plus"
+                            size="sm"
+                            color="neutral"
+                            variant="outline"
+                            :disabled="locked"
+                            @click="addEmail(null)"
+                        />
+                    </div>
+                </template>
+                <ol v-if="emails.length > 0" class="divide-y divide-default">
+                    <li v-for="(email, index) in emails" :key="email.id" class="px-4 py-3 sm:px-6">
+                        <div class="flex items-center gap-4">
+                            <span
+                                class="flex size-7 shrink-0 items-center justify-center rounded-full bg-elevated text-xs font-semibold text-highlighted tabular-nums"
+                            >
+                                {{ index + 1 }}
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <template v-if="email.condition">
+                                    <div class="font-medium text-pretty text-highlighted">
+                                        If {{ describeRules(email.condition, fields) }}
+                                    </div>
+                                    <div class="text-xs text-muted">
+                                        {{
+                                            timing(
+                                                drip.start_type,
+                                                email.delay_amount,
+                                                email.delay_unit,
+                                                email.delay_minutes,
+                                            )
+                                        }}
+                                    </div>
+                                </template>
+                                <template v-else>
+                                    <div class="truncate font-medium text-highlighted">{{ email.subject }}</div>
+                                    <div class="text-xs text-muted">
+                                        {{
+                                            timing(
+                                                drip.start_type,
+                                                email.delay_amount,
+                                                email.delay_unit,
+                                                email.delay_minutes,
+                                            )
+                                        }}
+                                        <template v-if="templateName(email.template_id)">
+                                            · {{ templateName(email.template_id) }}
+                                        </template>
+                                        <span v-else class="text-warning"> · No template</span>
+                                    </div>
+                                </template>
+                            </div>
+                            <UButton
+                                icon="i-lucide-pencil"
+                                color="neutral"
+                                variant="ghost"
+                                size="sm"
+                                :aria-label="`Edit email ${index + 1}`"
+                                :disabled="locked"
+                                @click="editEmail(email)"
+                            />
+                            <UButton
+                                icon="i-lucide-trash-2"
+                                color="neutral"
+                                variant="ghost"
+                                size="sm"
+                                :aria-label="`Remove email ${index + 1}`"
+                                :disabled="locked"
+                                @click="removeEmail(email, index + 1)"
+                            />
+                        </div>
+                        <ul
+                            v-if="email.condition"
+                            class="mt-2 ml-11 flex flex-col gap-2 border-l-2 border-default pl-3"
+                        >
+                            <li
+                                v-for="variant in variantRows(email)"
+                                :key="variant.label"
+                                class="flex items-center gap-3"
+                            >
+                                <UBadge
+                                    :label="variant.label"
+                                    :color="variant.color"
+                                    variant="subtle"
+                                    size="sm"
+                                    class="w-18 shrink-0 justify-center"
+                                />
+                                <div class="min-w-0">
+                                    <div class="truncate text-sm text-highlighted">{{ variant.subject }}</div>
+                                    <div class="text-xs text-muted">
+                                        <template v-if="variant.name">
+                                            {{ variant.name
+                                            }}<span v-if="variant.detail" class="font-mono">
+                                                · {{ variant.detail }}</span
+                                            >
+                                        </template>
+                                        <span v-else class="text-warning">No template</span>
+                                    </div>
+                                </div>
+                            </li>
+                        </ul>
+                    </li>
+                </ol>
+                <div v-else class="flex flex-col items-center gap-3 px-4 py-8">
+                    <p class="text-sm text-muted">No emails yet.</p>
+                    <UButton
+                        label="Add email"
+                        icon="i-lucide-plus"
+                        size="sm"
+                        :disabled="locked"
+                        @click="addEmail(null)"
+                    />
+                </div>
+            </UCard>
+        </div>
+
         <UForm
+            v-show="view === 'settings'"
             id="drip-form"
             :state="form"
             :validate="validate"
@@ -535,120 +762,6 @@ function setLocked(value: boolean) {
                 </div>
             </UCard>
 
-            <UCard :ui="{ body: 'p-0 sm:p-0' }">
-                <template #header>
-                    <div class="flex items-center justify-between gap-3">
-                        <h2 class="text-sm font-semibold text-highlighted">Emails</h2>
-                        <UButton
-                            label="Add email"
-                            icon="i-lucide-plus"
-                            size="sm"
-                            color="neutral"
-                            variant="outline"
-                            :disabled="locked"
-                            @click="addEmail"
-                        />
-                    </div>
-                </template>
-                <ol v-if="emails.length > 0" class="divide-y divide-default">
-                    <li v-for="(email, index) in emails" :key="email.id" class="px-4 py-3 sm:px-6">
-                        <div class="flex items-center gap-4">
-                            <span
-                                class="flex size-7 shrink-0 items-center justify-center rounded-full bg-elevated text-xs font-semibold text-highlighted tabular-nums"
-                            >
-                                {{ index + 1 }}
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <template v-if="email.condition">
-                                    <div class="font-medium text-pretty text-highlighted">
-                                        If {{ describeRules(email.condition, fields) }}
-                                    </div>
-                                    <div class="text-xs text-muted">
-                                        {{
-                                            timing(
-                                                drip.start_type,
-                                                email.delay_amount,
-                                                email.delay_unit,
-                                                email.delay_minutes,
-                                            )
-                                        }}
-                                    </div>
-                                </template>
-                                <template v-else>
-                                    <div class="truncate font-medium text-highlighted">{{ email.subject }}</div>
-                                    <div class="text-xs text-muted">
-                                        {{
-                                            timing(
-                                                drip.start_type,
-                                                email.delay_amount,
-                                                email.delay_unit,
-                                                email.delay_minutes,
-                                            )
-                                        }}
-                                        <template v-if="templateName(email.template_id)">
-                                            · {{ templateName(email.template_id) }}
-                                        </template>
-                                        <span v-else class="text-warning"> · No template</span>
-                                    </div>
-                                </template>
-                            </div>
-                            <UButton
-                                icon="i-lucide-pencil"
-                                color="neutral"
-                                variant="ghost"
-                                size="sm"
-                                :aria-label="`Edit email ${index + 1}`"
-                                :disabled="locked"
-                                @click="editEmail(email)"
-                            />
-                            <UButton
-                                icon="i-lucide-trash-2"
-                                color="neutral"
-                                variant="ghost"
-                                size="sm"
-                                :aria-label="`Remove email ${index + 1}`"
-                                :disabled="locked"
-                                @click="removeEmail(email, index + 1)"
-                            />
-                        </div>
-                        <ul
-                            v-if="email.condition"
-                            class="mt-2 ml-11 flex flex-col gap-2 border-l-2 border-default pl-3"
-                        >
-                            <li
-                                v-for="variant in variantRows(email)"
-                                :key="variant.label"
-                                class="flex items-center gap-3"
-                            >
-                                <UBadge
-                                    :label="variant.label"
-                                    :color="variant.color"
-                                    variant="subtle"
-                                    size="sm"
-                                    class="w-18 shrink-0 justify-center"
-                                />
-                                <div class="min-w-0">
-                                    <div class="truncate text-sm text-highlighted">{{ variant.subject }}</div>
-                                    <div class="text-xs text-muted">
-                                        <template v-if="variant.name">
-                                            {{ variant.name
-                                            }}<span v-if="variant.detail" class="font-mono">
-                                                · {{ variant.detail }}</span
-                                            >
-                                        </template>
-                                        <span v-else class="text-warning">No template</span>
-                                    </div>
-                                </div>
-                            </li>
-                        </ul>
-                    </li>
-                </ol>
-                <div v-else class="flex flex-col items-center gap-3 px-4 py-8">
-                    <p class="text-sm text-muted">No emails yet.</p>
-                    <UButton label="Add email" icon="i-lucide-plus" size="sm" :disabled="locked" @click="addEmail" />
-                </div>
-            </UCard>
-
             <UCard :ui="{ body: 'flex flex-col gap-4' }">
                 <template #header>
                     <h2 class="text-sm font-semibold text-highlighted">Tracking</h2>
@@ -659,51 +772,17 @@ function setLocked(value: boolean) {
         </UForm>
 
         <aside class="flex flex-col gap-4 lg:sticky lg:top-4">
-            <UCard v-if="started" :ui="{ body: 'flex flex-col gap-3' }">
-                <div>
-                    <div class="text-xs text-muted">In progress</div>
-                    <div class="text-3xl font-semibold text-highlighted tabular-nums">
-                        {{ formatNumber(enrollments.active) }}
-                    </div>
-                </div>
-                <p class="text-sm text-muted">Saved changes apply to contacts already partway through.</p>
-                <UButton
-                    :to="`/drip-campaigns/${drip.id}`"
-                    label="View report"
-                    color="neutral"
-                    variant="outline"
-                    block
-                />
-            </UCard>
-
-            <UCard v-else :ui="{ body: 'flex flex-col gap-2.5' }">
-                <template #header>
-                    <h2 class="text-sm font-semibold text-highlighted">Before you start</h2>
-                </template>
-                <div v-if="list" class="mb-1">
-                    <div class="text-3xl font-semibold text-highlighted tabular-nums">
-                        {{ formatNumber(list.contacts) }}
-                    </div>
-                    <div class="text-xs text-muted">contacts in {{ list.name }} enroll when it starts</div>
-                </div>
-                <div v-for="problem in problems" :key="problem" class="flex items-start gap-2 text-sm">
-                    <UIcon name="i-lucide-circle-alert" class="mt-0.5 size-4 shrink-0 text-warning" />
-                    <span class="text-highlighted">{{ problem }}</span>
-                </div>
-                <div v-if="problems.length === 0" class="flex items-start gap-2 text-sm">
-                    <UIcon name="i-lucide-circle-check" class="mt-0.5 size-4 shrink-0 text-success" />
-                    <span>Ready to start</span>
-                </div>
-                <p v-if="dirty" class="text-xs text-muted">Save your changes before starting.</p>
-                <UAlert
-                    v-if="startErrors.start"
-                    color="error"
-                    variant="subtle"
-                    icon="i-lucide-circle-x"
-                    :title="startErrors.start"
-                />
-                <UButton label="Start drip campaign" block class="mt-2" :disabled="!ready" @click="start" />
-            </UCard>
+            <DripReadiness
+                :drip-id="drip.id"
+                :started="started"
+                :active="enrollments.active"
+                :list="list"
+                :problems="problems"
+                :dirty="dirty"
+                :ready="ready"
+                :start-error="startErrors.start"
+                @start="start"
+            />
         </aside>
     </div>
 
