@@ -117,15 +117,15 @@ function describeCondition(condition: Condition, fields: Field[]) {
             return `${field.label} ${comparison} ${values.join(', ')}`;
         }
         case 'days':
-            return `${field.label} ${comparison} ${condition.value} days`;
+            return `${field.label} ${comparison} ${String(condition.value)} days`;
         case 'flag':
             return `${field.label} is ${comparison}`;
         case 'text':
             return condition.operator === 'empty'
                 ? `${field.label} ${comparison}`
-                : `${field.label} ${comparison} “${condition.value}”`;
+                : `${field.label} ${comparison} “${String(condition.value)}”`;
         default:
-            return `${field.label} ${comparison} ${condition.value}`;
+            return `${field.label} ${comparison} ${String(condition.value)}`;
     }
 }
 
