@@ -234,6 +234,10 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	drips, err := contactDrips(r, &contact)
+	if err != nil {
+		return web.Fail(err)
+	}
 	sequences, err := enrollableSequences(r)
 	if err != nil {
 		return web.Fail(err)
@@ -336,6 +340,8 @@ func Show(r *web.Request) *web.Response {
 		"memberships":   memberships,
 		"lists":         lists,
 		"enrollments":   enrollments,
+		"drips":         drips,
+		"can_market":    models.CurrentUser(r).CanManageMarketing(),
 		"sequences":     sequences,
 		"today":         startDay,
 		"tasks":         open,

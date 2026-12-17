@@ -71,7 +71,7 @@ func MergeFields(ctx context.Context) ([]MergeField, error) {
 		}
 	}
 
-	location, err := installLocation(ctx)
+	location, err := InstallLocation(ctx)
 	if err != nil {
 		return nil, err
 	}

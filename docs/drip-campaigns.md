@@ -1,6 +1,6 @@
 # Drip campaign architecture
 
-Design for the [implementation roadmap](roadmap.md). Drip campaigns are built: start types, enrollment, sending, tracking, pause, lock, conditional emails and the visual editor. Storing each delivery's body is planned.
+Design for the [implementation roadmap](roadmap.md). Drip campaigns are built: start types, enrollment, sending, tracking, pause, lock, archive, removing a contact, conditional emails and the visual editor. Storing each delivery's body is planned.
 
 ## Product boundary
 
@@ -74,8 +74,8 @@ Use Waystation's existing scheduler and queue workers. Keep enrollment progress 
 | Pause | Stop new sends. Hold remaining waits. Show already submitted email separately. |
 | Resume | Restore remaining waits, then check eligibility before continuing. |
 | Lock | Freeze emails, delays and conditions. |
-| Remove a contact | End their enrollment and invalidate outstanding work. Rejoining doesn't restart it. |
-| Archive | Stop new enrollments. Require a choice to let current contacts finish or end their enrollments. Keep history. |
+| Remove a contact | From the contact's page. End their enrollment and invalidate outstanding work. Rejoining doesn't restart it. |
+| Archive | Stop new enrollments. Require a choice to let current contacts finish or end their enrollments. A paused drip campaign's waits carry on from where they stopped. An archived drip campaign can't be edited, locked or restarted. Keep history. |
 | Block | Record the reason and allow a reviewed retry or removal. A deleted contact ends the enrollment. |
 
 ## Delivery
@@ -91,7 +91,7 @@ Extract the shared marketing delivery path from [broadcast sending](../actions/b
 
 Show each drip campaign's list, start type, status, lock state, enrollment counts, current waits and blocked work. Preview a selected contact's path without sending mail, and label the preview with the current time because later evaluations may differ.
 
-From a contact, show their drip campaigns, next email and timeline. From a list, show the drip campaigns that use it. Respect the viewer's existing access on every linked screen.
+From a contact, show their drip campaigns, emails sent so far, next email and when it's due, or the date field they're waiting on. From a list, show the drip campaigns that use it. Respect the viewer's existing access on every linked screen.
 
 For each email show attempts, skips, failures, accepted mail and delivery outcomes, per variant and in total. Count unique opens and clicks once per delivery, preserve machine-open indicators and name each rate's denominator.
 

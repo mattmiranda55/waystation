@@ -51,5 +51,6 @@ declare module '@inertiajs/core' {
 export type SequenceStatus = 'active' | 'paused' | 'draft';
 
 export type EnrollmentStatus = 'active' | 'replied' | 'finished' | 'paused' | 'bounced' | 'unsubscribed';
+export type DripEnrollmentStatus = 'active' | 'finished' | 'left' | 'removed';
 
 export type TaskType = 'call' | 'email' | 'todo';

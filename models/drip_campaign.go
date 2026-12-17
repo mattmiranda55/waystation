@@ -12,9 +12,16 @@ const (
 	DripDraft   DripStatus = "draft"
 	DripRunning DripStatus = "running"
 	DripPaused  DripStatus = "paused"
+	// DripArchived takes no new contacts. Contacts still in progress keep getting its emails.
+	DripArchived DripStatus = "archived"
 )
 
-var DripStatuses = []DripStatus{DripDraft, DripRunning, DripPaused}
+var DripStatuses = []DripStatus{DripDraft, DripRunning, DripPaused, DripArchived}
+
+// Sends says whether contacts in progress get the drip campaign's emails.
+func (s DripStatus) Sends() bool {
+	return s == DripRunning || s == DripArchived
+}
 
 type DripStartType string
 
@@ -125,7 +132,10 @@ const (
 	DripActive   DripEnrollmentStatus = "active"
 	DripFinished DripEnrollmentStatus = "finished"
 	DripLeft     DripEnrollmentStatus = "left"
+	DripRemoved  DripEnrollmentStatus = "removed"
 )
+
+var DripEnrollmentStatuses = []DripEnrollmentStatus{DripActive, DripFinished, DripLeft, DripRemoved}
 
 // DripEnrollment is one contact's place in a drip campaign. SentThrough and LastEmailID mark the last email sent,
 // so an email added later with an earlier delay is passed over. Yearly drips start over each CycleYear.

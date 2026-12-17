@@ -1,4 +1,12 @@
-import type { EnrollmentStatus, LifecycleStage, SequenceStatus, SuppressionReason, TaskType, Tone } from '@/types';
+import type {
+    DripEnrollmentStatus,
+    EnrollmentStatus,
+    LifecycleStage,
+    SequenceStatus,
+    SuppressionReason,
+    TaskType,
+    Tone,
+} from '@/types';
 
 const number = new Intl.NumberFormat('en-US');
 const dateTime = new Intl.DateTimeFormat('en-US', {
@@ -55,6 +63,13 @@ export const enrollmentStatuses: Record<EnrollmentStatus, { label: string; tone:
     paused: { label: 'Paused', tone: 'warn' },
     bounced: { label: 'Bounced', tone: 'danger' },
     unsubscribed: { label: 'Unsubscribed', tone: 'neutral' },
+};
+
+export const dripEnrollmentStatuses: Record<DripEnrollmentStatus, { label: string; tone: Tone }> = {
+    active: { label: 'In progress', tone: 'info' },
+    finished: { label: 'Finished', tone: 'neutral' },
+    left: { label: 'Left the list', tone: 'neutral' },
+    removed: { label: 'Removed', tone: 'neutral' },
 };
 
 export const taskTypes: Record<TaskType, { label: string; icon: string }> = {

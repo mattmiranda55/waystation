@@ -8,7 +8,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { startTypes, timing, type DelayUnit, type StartType } from '@/lib/drips';
-import { formatDateTime, formatNumber, formatPercent, ratio } from '@/lib/format';
+import { formatDateTime, formatNumber, formatPercent, plural, ratio } from '@/lib/format';
 import { useCanManageMarketing } from '@/lib/roles';
 import { describeRules, type Field, type Rules } from '@/lib/rules';
 import type { Tone } from '@/types';
@@ -75,7 +75,7 @@ const props = defineProps<{
     };
     emails: EmailStats[];
     total: Stats;
-    enrollments: { active: number; finished: number; left: number };
+    enrollments: { active: number; finished: number; left: number; removed: number };
     recent: Delivery[];
     fields: Field[];
 }>();
@@ -148,6 +148,28 @@ function pause() {
     );
 }
 
+const archiveOpen = ref(false);
+const archiving = ref(false);
+const inProgress = ref<'finish' | 'end' | undefined>(undefined);
+const inProgressChoices = [
+    { label: 'Let them finish', value: 'finish' },
+    { label: 'Stop their emails now', value: 'end' },
+];
+
+function archive() {
+    router.post(
+        `/drip-campaigns/${props.drip.id}/archive`,
+        { in_progress: props.enrollments.active === 0 ? 'finish' : inProgress.value },
+        {
+            preserveScroll: true,
+            onStart: () => (archiving.value = true),
+            onFinish: () => (archiving.value = false),
+            onSuccess: () => (archiveOpen.value = false),
+            onError: (e) => (errors.value = e),
+        },
+    );
+}
+
 function resume() {
     router.delete(`/drip-campaigns/${props.drip.id}/pause`, {
         preserveScroll: true,
@@ -191,7 +213,20 @@ function resume() {
                 variant="outline"
                 @click="resume"
             />
-            <UButton :to="`/drip-campaigns/${drip.id}/edit`" label="Edit" icon="i-lucide-pencil" />
+            <UButton
+                v-if="drip.status === 'running' || drip.status === 'paused'"
+                label="Archive"
+                icon="i-lucide-archive"
+                color="neutral"
+                variant="outline"
+                @click="archiveOpen = true"
+            />
+            <UButton
+                v-if="drip.status !== 'archived'"
+                :to="`/drip-campaigns/${drip.id}/edit`"
+                label="Edit"
+                icon="i-lucide-pencil"
+            />
         </template>
     </PageHeader>
 
@@ -207,7 +242,11 @@ function resume() {
     <div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard label="In progress" :value="formatNumber(enrollments.active)" />
         <StatCard label="Finished" :value="formatNumber(enrollments.finished)" />
-        <StatCard label="Left the list" :value="formatNumber(enrollments.left)" />
+        <StatCard
+            label="Left the list"
+            :value="formatNumber(enrollments.left)"
+            :hint="enrollments.removed ? `${formatNumber(enrollments.removed)} removed` : undefined"
+        />
         <StatCard label="Emails sent" :value="formatNumber(total.sent)" />
         <StatCard
             label="Open rate"
@@ -290,4 +329,28 @@ function resume() {
             </UTable>
         </div>
     </section>
+
+    <UModal v-model:open="archiveOpen" :title="`Archive ${drip.name}?`" :ui="{ footer: 'justify-end' }">
+        <template #body>
+            <div class="flex flex-col gap-3">
+                <p class="text-sm text-muted">
+                    Nobody new joins it, and it can't be changed after this. Its reports stay.
+                </p>
+                <URadioGroup
+                    v-if="enrollments.active > 0"
+                    v-model="inProgress"
+                    :items="inProgressChoices"
+                    value-key="value"
+                    variant="card"
+                    :legend="`${plural(enrollments.active, 'contact')} in progress`"
+                    :ui="{ legend: 'mb-2 text-sm font-medium text-highlighted' }"
+                />
+                <p v-if="errors.in_progress" class="text-sm text-error">{{ errors.in_progress }}</p>
+            </div>
+        </template>
+        <template #footer>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="archiveOpen = false" />
+            <UButton label="Archive drip campaign" :loading="archiving" @click="archive" />
+        </template>
+    </UModal>
 </template>

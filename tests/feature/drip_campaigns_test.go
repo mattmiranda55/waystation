@@ -607,3 +607,135 @@ func TestRecipientsOpenTheWebVersionOfADripEmail(t *testing.T) {
 		AssertDontSee("/o/" + delivery.Token)
 	client.Get("/w/nothing").AssertNotFound()
 }
+
+func TestPeopleRemoveAContactFromADripCampaign(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	mailtest.New(client)
+	jobs := queuetest.New(client, queuetest.Only(actions.SendDripEmail{}))
+	user := client.Create(factories.User.State(factories.Marketing))
+	member := client.Create(factories.User)
+	contacts := client.CreateMany(2, factories.Contact)
+	drip, list := readyDrip(t, client, contacts, 0, 2)
+	ctx := client.Context()
+	handled := 0
+
+	if err := actions.StartDrip(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	sendDue(t, client, jobs, &handled)
+
+	contactPath := "/contacts/" + itoa(contacts[0].ID)
+	client.ActingAs(&user).Get(contactPath).AssertOK().
+		AssertProp("drips.0.drip.name", "Welcome").
+		AssertProp("drips.0.sent", float64(1)).
+		AssertProp("drips.0.next.label", "Email 2: Email 2")
+
+	removed := enrollment(t, client, drip.ID, contacts[0].ID)
+	path := "/drip-campaigns/" + itoa(drip.ID) + "/enrollments/" + itoa(removed.ID)
+	client.ActingAs(&member).Delete(path).AssertForbidden()
+	client.ActingAs(&user).From(contactPath).Delete(path).AssertRedirectBack()
+	if status := enrollment(t, client, drip.ID, contacts[0].ID).Status; status != models.DripRemoved {
+		t.Fatalf("the enrollment is %s", status)
+	}
+	client.ActingAs(&user).Delete(path).AssertConflict()
+
+	client.Travel(2*24*time.Hour + time.Minute)
+	sendDue(t, client, jobs, &handled)
+	client.AssertDatabaseCount("drip_deliveries", 3)
+	client.AssertDatabaseMissing("drip_deliveries", db.Values{"contact_id": contacts[0].ID, "subject": "Email 2"})
+
+	if _, err := actions.RemoveFromList(ctx, &list, []int64{contacts[0].ID}, &user); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := actions.AddToList(ctx, &list, []int64{contacts[0].ID}, &user); err != nil {
+		t.Fatal(err)
+	}
+	if status := enrollment(t, client, drip.ID, contacts[0].ID).Status; status != models.DripRemoved {
+		t.Errorf("rejoining the list brought the contact back: %s", status)
+	}
+}
+
+func TestArchivedDripCampaignsTakeNobodyNew(t *testing.T) {
+	for _, tc := range []struct {
+		inProgress string
+		status     models.DripEnrollmentStatus
+		deliveries int
+	}{
+		{"finish", models.DripFinished, 2},
+		{"end", models.DripRemoved, 1},
+	} {
+		t.Run(tc.inProgress, func(t *testing.T) {
+			client := tests.New(t)
+			setUp(client)
+			mailtest.New(client)
+			jobs := queuetest.New(client, queuetest.Only(actions.SendDripEmail{}))
+			user := client.Create(factories.User.State(factories.Marketing))
+			contacts := client.CreateMany(2, factories.Contact)
+			drip, list := readyDrip(t, client, contacts[:1], 0, 2)
+			ctx := client.Context()
+			handled := 0
+			as := client.ActingAs(&user)
+			path := "/drip-campaigns/" + itoa(drip.ID)
+
+			as.Post(path+"/archive", url.Values{"in_progress": {tc.inProgress}}).
+				AssertInvalidMessage("in_progress", "Only a running or paused drip campaign can be archived.")
+			if err := actions.StartDrip(ctx, &drip); err != nil {
+				t.Fatal(err)
+			}
+			sendDue(t, client, jobs, &handled)
+
+			as.Post(path+"/archive", url.Values{}).
+				AssertInvalidMessage("in_progress", "Choose what happens to contacts in progress.")
+			as.Post(path+"/archive", url.Values{"in_progress": {tc.inProgress}}).
+				AssertFlash("toast.title", "Welcome archived")
+			client.AssertDatabaseHas("drip_campaigns", db.Values{"id": drip.ID, "status": string(models.DripArchived)})
+
+			if _, err := actions.AddToList(ctx, &list, []int64{contacts[1].ID}, &user); err != nil {
+				t.Fatal(err)
+			}
+			client.AssertDatabaseMissing("drip_enrollments", db.Values{"contact_id": contacts[1].ID})
+
+			client.Travel(2*24*time.Hour + time.Minute)
+			sendDue(t, client, jobs, &handled)
+			client.AssertDatabaseCount("drip_deliveries", tc.deliveries)
+			if status := enrollment(t, client, drip.ID, contacts[0].ID).Status; status != tc.status {
+				t.Errorf("the enrollment is %s", status)
+			}
+
+			as.Get(path + "/edit").AssertRedirect(path)
+			as.Patch(path, url.Values{"name": {"Changed"}, "start_type": {"after_joining"}}).
+				AssertInvalidMessage("name", "This drip campaign is archived, so it can't be changed.")
+			as.Post(path+"/lock", nil).AssertInvalid("lock")
+		})
+	}
+}
+
+func TestArchivingAPausedDripKeepsTheRemainingWaits(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	contacts := client.CreateMany(1, factories.Contact)
+	drip, _ := readyDrip(t, client, contacts, 2)
+	ctx := client.Context()
+
+	if err := actions.StartDrip(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	if err := actions.PauseDrip(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	before := enrollment(t, client, drip.ID, contacts[0].ID)
+	client.Travel(24 * time.Hour)
+	paused, err := model.Find[models.DripCampaign](ctx, drip.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := actions.ArchiveDrip(ctx, &paused, true); err != nil {
+		t.Fatal(err)
+	}
+
+	after := enrollment(t, client, drip.ID, contacts[0].ID)
+	if moved := after.StartedAt.Sub(before.StartedAt); moved < 24*time.Hour-time.Minute || moved > 24*time.Hour+time.Minute {
+		t.Errorf("the clock moved %s", moved)
+	}
+}

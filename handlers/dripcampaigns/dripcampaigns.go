@@ -230,7 +230,7 @@ func dripProps(drip *models.DripCampaign) map[string]any {
 
 func enrollmentCounts(ctx context.Context, dripID int64) (map[models.DripEnrollmentStatus]int, error) {
 	counts := map[models.DripEnrollmentStatus]int{}
-	for _, status := range []models.DripEnrollmentStatus{models.DripActive, models.DripFinished, models.DripLeft} {
+	for _, status := range models.DripEnrollmentStatuses {
 		count, err := db.Table("drip_enrollments").WhereEq("drip_campaign_id", dripID).WhereEq("status", status).Count(ctx)
 		if err != nil {
 			return nil, err
@@ -274,6 +274,9 @@ func Edit(r *web.Request) *web.Response {
 	drip, err := model.Query[models.DripCampaign]().With("updated_by").FromRoute(r, "drip_campaign")
 	if err != nil {
 		return web.Fail(err)
+	}
+	if drip.Status == models.DripArchived {
+		return web.Redirect(fmt.Sprintf("/drip-campaigns/%d", drip.ID))
 	}
 
 	return edit(r, &drip)
@@ -433,6 +436,9 @@ func Update(r *web.Request) *web.Response {
 	drip, err := model.FromRoute[models.DripCampaign](r, "drip_campaign")
 	if err != nil {
 		return web.Fail(err)
+	}
+	if drip.Status == models.DripArchived {
+		return web.Invalid("name", "This drip campaign is archived, so it can't be changed.")
 	}
 	if drip.Locked {
 		return web.Invalid("name", "This drip campaign is locked. Unlock it to make changes.")

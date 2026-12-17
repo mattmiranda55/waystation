@@ -127,7 +127,6 @@ func ResumeDrip(ctx context.Context, drip *models.DripCampaign) error {
 		return errors.New("the drip campaign isn't paused")
 	}
 	now := date.Now(ctx)
-	paused := now.Sub(*drip.PausedAt)
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		claimed, err := db.Table("drip_campaigns").WhereEq("id", drip.ID).WhereEq("status", models.DripPaused).
@@ -135,34 +134,85 @@ func ResumeDrip(ctx context.Context, drip *models.DripCampaign) error {
 		if err != nil || claimed == 0 {
 			return err
 		}
-
-		active := model.Query[models.DripEnrollment]().
-			WhereEq("drip_campaign_id", drip.ID).
-			WhereEq("status", models.DripActive)
-		for enrollments, err := range active.ChunkByID(ctx, 500) {
-			if err != nil {
-				return err
-			}
-			for _, enrollment := range enrollments {
-				values := db.Values{"started_at": enrollment.StartedAt.Add(paused)}
-				if enrollment.NextSendAt != nil {
-					values["next_send_at"] = enrollment.NextSendAt.Add(paused)
-				}
-				if err := model.Update(ctx, &enrollment, values); err != nil {
-					return err
-				}
-			}
+		if err := keepWaits(ctx, drip.ID, now.Sub(*drip.PausedAt)); err != nil {
+			return err
 		}
-
 		if err := enrollMembers(ctx, drip, now); err != nil {
 			return err
 		}
 
-		return db.AfterCommit(ctx, func(ctx context.Context) error {
-			_, err := queue.Dispatch(ctx, RescheduleDrip{DripCampaignID: drip.ID})
-			return err
-		})
+		return rescheduleAfterCommit(ctx, drip.ID)
 	})
+}
+
+// keepWaits pushes the active enrollments' clocks back by the time the drip campaign was paused.
+func keepWaits(ctx context.Context, dripID int64, paused time.Duration) error {
+	active := model.Query[models.DripEnrollment]().
+		WhereEq("drip_campaign_id", dripID).
+		WhereEq("status", models.DripActive)
+	for enrollments, err := range active.ChunkByID(ctx, 500) {
+		if err != nil {
+			return err
+		}
+		for _, enrollment := range enrollments {
+			values := db.Values{"started_at": enrollment.StartedAt.Add(paused)}
+			if enrollment.NextSendAt != nil {
+				values["next_send_at"] = enrollment.NextSendAt.Add(paused)
+			}
+			if err := model.Update(ctx, &enrollment, values); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+func rescheduleAfterCommit(ctx context.Context, dripID int64) error {
+	return db.AfterCommit(ctx, func(ctx context.Context) error {
+		_, err := queue.Dispatch(ctx, RescheduleDrip{DripCampaignID: dripID})
+		return err
+	})
+}
+
+// ArchiveDrip stops new contacts joining the drip campaign. With finish, contacts in progress keep getting its emails,
+// and a paused drip campaign's waits carry on from where they stopped. Without it their enrollments end now.
+func ArchiveDrip(ctx context.Context, drip *models.DripCampaign, finish bool) error {
+	now := date.Now(ctx)
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		claimed, err := db.Table("drip_campaigns").WhereEq("id", drip.ID).
+			WhereIn("status", []models.DripStatus{models.DripRunning, models.DripPaused}).
+			Update(ctx, db.Values{"status": string(models.DripArchived), "paused_at": nil, "updated_at": now})
+		if err != nil || claimed == 0 {
+			return err
+		}
+		if !finish {
+			_, err := db.Table("drip_enrollments").WhereEq("drip_campaign_id", drip.ID).WhereEq("status", models.DripActive).
+				Update(ctx, endValues(models.DripRemoved, now))
+			return err
+		}
+		if drip.PausedAt == nil {
+			return nil
+		}
+		if err := keepWaits(ctx, drip.ID, now.Sub(*drip.PausedAt)); err != nil {
+			return err
+		}
+
+		return rescheduleAfterCommit(ctx, drip.ID)
+	})
+}
+
+// RemoveFromDrip ends one contact's enrollment. Rejoining the list doesn't bring them back.
+func RemoveFromDrip(ctx context.Context, enrollment *models.DripEnrollment) error {
+	_, err := db.Table("drip_enrollments").WhereEq("id", enrollment.ID).WhereEq("status", models.DripActive).
+		Update(ctx, endValues(models.DripRemoved, date.Now(ctx)))
+
+	return err
+}
+
+func endValues(status models.DripEnrollmentStatus, now time.Time) db.Values {
+	return db.Values{"status": string(status), "ended_at": now, "next_send_at": nil, "updated_at": now}
 }
 
 // enrollMembers enrolls the list's members who were never in the drip campaign.
@@ -227,7 +277,7 @@ func endLeaving(ctx context.Context, listID int64, contactIDs []int64, now time.
 		WhereIn("drip_campaign_id", db.Table("drip_campaigns").Select("id").WhereEq("list_id", listID)).
 		WhereIn("contact_id", contactIDs).
 		WhereEq("status", models.DripActive).
-		Update(ctx, db.Values{"status": string(models.DripLeft), "ended_at": now, "next_send_at": nil, "updated_at": now})
+		Update(ctx, endValues(models.DripLeft, now))
 
 	return err
 }
@@ -295,6 +345,30 @@ func nextDripStep(drip *models.DripCampaign, emails []models.DripEmail, enrollme
 	return dripStep{}, false
 }
 
+// DripNext is an enrollment's next email, its place in the drip campaign and when it's due. A nil Email means the
+// contact has no date to count from yet.
+type DripNext struct {
+	Email    *models.DripEmail
+	Position int
+	Due      time.Time
+}
+
+// NextDripEmail works out the enrollment's next email. ok is false once nothing is left. The enrollment needs its contact.
+func NextDripEmail(drip *models.DripCampaign, emails []models.DripEmail, enrollment *models.DripEnrollment, location *time.Location) (next DripNext, ok bool) {
+	step, ok := nextDripStep(drip, emails, enrollment, location)
+	if !ok || step.Waiting {
+		return DripNext{}, ok
+	}
+	for i, email := range emails {
+		if email.ID == step.Email.ID {
+			next.Position = i + 1
+		}
+	}
+	next.Email, next.Due = step.Email, step.Due
+
+	return next, true
+}
+
 // anniversary is the date's month and day in the given year. February 29 falls on February 28 in other years.
 func anniversary(day time.Time, year int, clock time.Time, location *time.Location) time.Time {
 	month, dayOfMonth := day.Month(), day.Day()
@@ -326,7 +400,7 @@ func sendClock(value *string) (time.Time, error) {
 	return time.Parse("15:04", *value)
 }
 
-func installLocation(ctx context.Context) (*time.Location, error) {
+func InstallLocation(ctx context.Context) (*time.Location, error) {
 	settings, err := models.CurrentSettings(ctx)
 	if err != nil {
 		return nil, err
@@ -371,7 +445,7 @@ func (j RescheduleDrip) Handle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	location, err := installLocation(ctx)
+	location, err := InstallLocation(ctx)
 	if err != nil {
 		return err
 	}
@@ -412,7 +486,7 @@ func sameTime(current *time.Time, next any) bool {
 
 // RescheduleDateDrips catches date field changes for every running date-based drip campaign. It runs hourly.
 func RescheduleDateDrips(ctx context.Context) error {
-	ids, err := db.Table("drip_campaigns").WhereEq("status", models.DripRunning).
+	ids, err := db.Table("drip_campaigns").WhereIn("status", []models.DripStatus{models.DripRunning, models.DripArchived}).
 		WhereNe("start_type", models.AfterJoining).Pluck[int64](ctx, "id")
 	if err != nil {
 		return err

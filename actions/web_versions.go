@@ -14,7 +14,7 @@ import (
 // false when the token matches nothing that was sent. A drip email is rebuilt from its current template, since
 // deliveries don't keep their body.
 func WebVersion(ctx context.Context, token string) (body string, ok bool, err error) {
-	location, err := installLocation(ctx)
+	location, err := InstallLocation(ctx)
 	if err != nil {
 		return "", false, err
 	}

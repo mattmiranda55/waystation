@@ -23,6 +23,9 @@ func setLocked(r *web.Request, locked bool, verb string) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if drip.Status == models.DripArchived {
+		return web.Invalid("lock", "This drip campaign is archived, so it can't be changed.")
+	}
 	if err := model.Update(r, &drip, db.Values{"locked": locked, "updated_by_id": models.CurrentUser(r).ID}); err != nil {
 		return web.Fail(err)
 	}

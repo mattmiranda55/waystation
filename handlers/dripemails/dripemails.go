@@ -121,6 +121,9 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if drip.Status == models.DripArchived {
+		return web.Invalid("email", "This drip campaign is archived, so it can't be changed.")
+	}
 	if drip.Locked {
 		return web.Invalid("email", "This drip campaign is locked. Unlock it to make changes.")
 	}
@@ -138,6 +141,9 @@ func load(r *web.Request) (models.DripCampaign, *EmailForm, *web.Response) {
 	drip, err := model.FromRoute[models.DripCampaign](r, "drip_campaign")
 	if err != nil {
 		return drip, nil, web.Fail(err)
+	}
+	if drip.Status == models.DripArchived {
+		return drip, nil, web.Invalid("subject", "This drip campaign is archived, so it can't be changed.")
 	}
 	if drip.Locked {
 		return drip, nil, web.Invalid("subject", "This drip campaign is locked. Unlock it to make changes.")

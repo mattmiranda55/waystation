@@ -2,10 +2,12 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
+import type { DripStatus } from '@/components/DripStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { useConfirm } from '@/lib/confirm';
 import {
+    dripEnrollmentStatuses,
     enrollmentStatuses,
     formatDate,
     formatDateTime,
@@ -13,7 +15,7 @@ import {
     suppressionReasons,
     taskTypes,
 } from '@/lib/format';
-import type { EnrollmentStatus, LifecycleStage, SuppressionReason, TaskType } from '@/types';
+import type { DripEnrollmentStatus, EnrollmentStatus, LifecycleStage, SuppressionReason, TaskType } from '@/types';
 
 type ActivityType =
     | 'suppression'
@@ -35,6 +37,18 @@ interface Enrollment {
     steps: number;
     next: { label: string; at: string } | null;
     enrolled_at: string;
+    ended_at: string | null;
+}
+
+interface DripEnrollment {
+    id: number;
+    drip: { id: number; name: string };
+    drip_status: DripStatus;
+    status: DripEnrollmentStatus;
+    sent: number;
+    next: { label: string; at: string } | null;
+    waiting_for: string | null;
+    started_at: string;
     ended_at: string | null;
 }
 
@@ -104,6 +118,8 @@ const props = defineProps<{
     }[];
     lists: { id: number; name: string }[];
     enrollments: Enrollment[];
+    drips: DripEnrollment[];
+    can_market: boolean;
     sequences: { id: number; name: string }[];
     today: string;
     tasks: Task[];
@@ -361,6 +377,17 @@ async function unenroll(enrollment: Enrollment) {
     });
     if (confirmed) {
         router.delete(`/sequences/${enrollment.sequence.id}/enrollments/${enrollment.id}`, { preserveScroll: true });
+    }
+}
+
+async function removeFromDrip(enrollment: DripEnrollment) {
+    const confirmed = await confirm({
+        title: `Remove from ${enrollment.drip.name}?`,
+        description: 'No more emails from this drip campaign. Joining the list again won’t restart it.',
+        confirmLabel: 'Remove',
+    });
+    if (confirmed) {
+        router.delete(`/drip-campaigns/${enrollment.drip.id}/enrollments/${enrollment.id}`, { preserveScroll: true });
     }
 }
 
@@ -637,6 +664,55 @@ function completeTask(task: Task) {
                         <StatusBadge :tone="enrollmentStatuses[enrollment.status].tone">
                             {{ enrollmentStatuses[enrollment.status].label }}
                         </StatusBadge>
+                    </li>
+                </ul>
+            </UCard>
+
+            <UCard v-if="drips.length" :ui="{ body: 'p-0 sm:p-0' }">
+                <template #header>
+                    <h2 class="text-sm font-semibold text-highlighted">Drip campaigns</h2>
+                </template>
+                <ul class="divide-y divide-default text-sm">
+                    <li v-for="enrollment in drips" :key="enrollment.id" class="flex flex-col gap-1 px-4 py-2.5">
+                        <div class="flex items-start justify-between gap-3">
+                            <Link
+                                :href="`/drip-campaigns/${enrollment.drip.id}`"
+                                class="min-w-0 truncate font-medium text-highlighted hover:underline"
+                            >
+                                {{ enrollment.drip.name }}
+                            </Link>
+                            <StatusBadge
+                                v-if="enrollment.status === 'active' && enrollment.drip_status === 'paused'"
+                                tone="warn"
+                            >
+                                Paused
+                            </StatusBadge>
+                            <StatusBadge v-else :tone="dripEnrollmentStatuses[enrollment.status].tone">
+                                {{ dripEnrollmentStatuses[enrollment.status].label }}
+                            </StatusBadge>
+                        </div>
+                        <div class="text-xs text-muted">
+                            {{ enrollment.sent === 1 ? '1 email sent' : `${enrollment.sent} emails sent` }}
+                            <template v-if="enrollment.ended_at">
+                                · Ended {{ formatDate(enrollment.ended_at) }}
+                            </template>
+                        </div>
+                        <div v-if="enrollment.next" class="text-xs text-muted">
+                            Next: {{ enrollment.next.label }}, {{ formatDateTime(enrollment.next.at) }}
+                        </div>
+                        <div v-else-if="enrollment.waiting_for" class="text-xs text-muted">
+                            Waiting for {{ enrollment.waiting_for }}
+                        </div>
+                        <div v-if="enrollment.status === 'active' && can_market">
+                            <UButton
+                                label="Remove"
+                                color="neutral"
+                                variant="ghost"
+                                size="xs"
+                                class="-ml-2"
+                                @click="removeFromDrip(enrollment)"
+                            />
+                        </div>
                     </li>
                 </ul>
             </UCard>

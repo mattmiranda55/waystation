@@ -33,8 +33,10 @@ import (
 	"app/handlers/csvimports"
 	"app/handlers/deliveryreviews"
 	"app/handlers/domainchecks"
+	"app/handlers/driparchives"
 	"app/handlers/dripcampaigns"
 	"app/handlers/dripemails"
+	"app/handlers/dripenrollments"
 	"app/handlers/driplocks"
 	"app/handlers/drippauses"
 	"app/handlers/dripstarts"
@@ -240,6 +242,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 				route.Singleton("start", routing.Singleton{Store: dripstarts.Store})
 				route.Singleton("pause", routing.Singleton{Store: drippauses.Store, Destroy: drippauses.Destroy})
 				route.Singleton("lock", routing.Singleton{Store: driplocks.Store, Destroy: driplocks.Destroy})
+				route.Singleton("archive", routing.Singleton{Store: driparchives.Store})
+				route.Resource("enrollments", routing.Resource{Destroy: dripenrollments.Destroy})
 			})
 
 			route.Resource("templates", routing.Resource{

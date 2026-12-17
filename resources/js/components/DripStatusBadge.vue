@@ -2,7 +2,7 @@
 import StatusBadge from '@/components/StatusBadge.vue';
 import type { Tone } from '@/types';
 
-export type DripStatus = 'draft' | 'running' | 'paused';
+export type DripStatus = 'draft' | 'running' | 'paused' | 'archived';
 
 defineProps<{ status: DripStatus; locked?: boolean }>();
 
@@ -10,6 +10,7 @@ const statuses: Record<DripStatus, { label: string; tone: Tone }> = {
     draft: { label: 'Draft', tone: 'neutral' },
     running: { label: 'Running', tone: 'ok' },
     paused: { label: 'Paused', tone: 'warn' },
+    archived: { label: 'Archived', tone: 'neutral' },
 };
 </script>
 

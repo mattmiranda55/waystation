@@ -308,7 +308,7 @@ func sendToRecipient(ctx context.Context, broadcast *models.Broadcast, recipient
 		return skipRecipient(ctx, recipient, reason)
 	}
 	now := date.Now(ctx)
-	location, err := installLocation(ctx)
+	location, err := InstallLocation(ctx)
 	if err != nil {
 		return err
 	}

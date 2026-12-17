@@ -31,7 +31,7 @@ func SendDueDripEmails(ctx context.Context) error {
 	ids, err := db.Table("drip_enrollments").
 		WhereEq("status", models.DripActive).
 		Where("next_send_at", "<=", now).
-		WhereIn("drip_campaign_id", db.Table("drip_campaigns").Select("id").WhereEq("status", models.DripRunning)).
+		WhereIn("drip_campaign_id", db.Table("drip_campaigns").Select("id").WhereIn("status", []models.DripStatus{models.DripRunning, models.DripArchived})).
 		OrderBy("next_send_at").
 		Limit(1000).
 		Pluck[int64](ctx, "id")
@@ -70,7 +70,7 @@ func (j SendDripEmail) Handle(ctx context.Context) error {
 		return err
 	}
 	drip := enrollment.DripCampaign
-	if enrollment.Status != models.DripActive || drip.Status != models.DripRunning {
+	if enrollment.Status != models.DripActive || !drip.Status.Sends() {
 		return nil
 	}
 
@@ -78,7 +78,7 @@ func (j SendDripEmail) Handle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	location, err := installLocation(ctx)
+	location, err := InstallLocation(ctx)
 	if err != nil {
 		return err
 	}
