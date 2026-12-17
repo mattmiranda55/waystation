@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/database/factories"
 	"app/models"
@@ -114,4 +115,23 @@ func TestPastedSendyTagsBecomeMergeTags(t *testing.T) {
 			`<a href="{{webversion_url}}">View online</a> <a href="{{unsubscribe_url}}">Leave</a> &copy; {{date.year}} {{contact.email}}`,
 		"text": "Hi {{contact.first_name}}\nLeave: {{unsubscribe_url}}",
 	})
+}
+
+func TestSectionsMustWrapWholeElements(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	user := client.Create(factories.User.State(factories.Marketing))
+	as := client.ActingAs(&user)
+	save := func(html string) *webtest.Response {
+		return as.Post("/templates", url.Values{"name": {"Stripo"}, "html": {html}})
+	}
+
+	save("<table>\n<tr><td>{{#matches}}Thanks</td></tr>\n<tr><td>for three years{{/matches}}</td></tr></table>").
+		AssertInvalidMessage("html", "The {{#matches}} section on line 2 cuts through the HTML. Move {{#matches}} and {{/matches}} so they wrap whole elements, such as a full table row.")
+	save("<table>{{#default}}<tr><td>Getting started</td>{{/default}}</tr></table>").
+		AssertInvalidMessage("html", "The {{#default}} section on line 1 cuts through the HTML. Move {{#default}} and {{/default}} so they wrap whole elements, such as a full table row.")
+
+	save(`<table>{{#matches}}<tr><td><p>Thanks<br><img src="x.png"/><!-- </td> --></td></tr>{{/matches}}`+
+		`<tr><td>{{#default}}<p>Getting started{{/default}}</td></tr></table>`).
+		AssertFlash("toast.title", "Template saved")
 }

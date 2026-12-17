@@ -196,6 +196,9 @@ func validate(r *web.Request) (TemplateForm, error) {
 	if problem := actions.SectionProblem(text(form.HTML)); problem != "" {
 		return form, actions.Invalid("html", problem)
 	}
+	if problem := actions.SectionHTMLProblem(text(form.HTML)); problem != "" {
+		return form, actions.Invalid("html", problem)
+	}
 	if problem := actions.SectionProblem(text(form.Text)); problem != "" {
 		return form, actions.Invalid("html", "In the plain-text version: "+problem)
 	}
