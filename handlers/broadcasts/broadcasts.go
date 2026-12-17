@@ -295,7 +295,7 @@ func Edit(r *web.Request) *web.Response {
 			"id":                   template.ID,
 			"name":                 template.Name,
 			"has_unsubscribe_link": actions.HasUnsubscribeLink(template.HTML),
-			"html":                 actions.Merge(template.HTML, actions.SampleValues(fields, broadcast.Subject), true),
+			"html":                 actions.Merge(actions.Sections(template.HTML, false), actions.SampleValues(fields, broadcast.Subject), true),
 		}
 	}
 

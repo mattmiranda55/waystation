@@ -38,6 +38,7 @@ const form = ref({
 });
 const part = ref<'html' | 'text'>('html');
 const device = ref<'desktop' | 'mobile'>('desktop');
+const audience = ref<'default' | 'matches'>('default');
 const editor = useTemplateRef<HTMLTextAreaElement>('editor');
 const testOpen = ref(false);
 const testRecipients = ref([...props.testRecipients]);
@@ -144,20 +145,61 @@ const devices = [
 const mergeMenu = computed<DropdownMenuItem[][]>(() => {
     const groups = [...new Set(props.mergeFields.map((field) => field.group))];
 
-    return groups.map((group) => [
-        { label: group, type: 'label' as const },
-        ...props.mergeFields
-            .filter((field) => field.group === group)
-            .map((field) => ({
-                label: field.label,
-                description: `{{${field.key}}}`,
-                onSelect: () => insert(field.key),
-            })),
-    ]);
+    return [
+        ...groups.map((group) => [
+            { label: group, type: 'label' as const },
+            ...props.mergeFields
+                .filter((field) => field.group === group)
+                .map((field) => ({
+                    label: field.label,
+                    description: `{{${field.key}}}`,
+                    onSelect: () => insert(`{{${field.key}}}`),
+                })),
+        ]),
+        [
+            { label: 'Drip campaign sections', type: 'label' as const },
+            {
+                label: 'Only for contacts who match',
+                description: '{{#matches}}…{{/matches}}',
+                onSelect: () => insert('{{#matches}}', '{{/matches}}'),
+            },
+            {
+                label: 'Only for everyone else',
+                description: '{{#default}}…{{/default}}',
+                onSelect: () => insert('{{#default}}', '{{/default}}'),
+            },
+        ],
+    ];
 });
 
+const sectionTag = /\{\{\s*([#/])(matches|default)\s*\}\}(?:\r?\n)?/g;
+const hasSections = computed(() => /\{\{\s*#(matches|default)\s*\}\}/.test(form.value.html + form.value.text));
+const audiences = [
+    { value: 'default', label: 'Default' },
+    { value: 'matches', label: 'Matches' },
+];
+
+// Mirrors actions.Sections: keeps the blocks for the audience and drops the tags.
+function sections(source: string) {
+    let keep = true;
+    let last = 0;
+    let output = '';
+    for (const match of source.matchAll(sectionTag)) {
+        if (keep) {
+            output += source.slice(last, match.index);
+        }
+        keep = match[1] === '/' || (match[2] === 'matches') === (audience.value === 'matches');
+        last = match.index + match[0].length;
+    }
+
+    return keep ? output + source.slice(last) : output;
+}
+
 function withSamples(source: string) {
-    return props.mergeFields.reduce((output, field) => output.replaceAll(`{{${field.key}}}`, field.sample), source);
+    return props.mergeFields.reduce(
+        (output, field) => output.replaceAll(`{{${field.key}}}`, field.sample),
+        sections(source),
+    );
 }
 
 const previewDoc = computed(() => {
@@ -188,21 +230,22 @@ const problems = computed(() => {
     return missing;
 });
 
-async function insert(key: string) {
+// Inserts the token at the cursor, or wraps the selection when there's a closing token.
+async function insert(token: string, closing = '') {
     const target = editor.value;
     if (!target) {
         return;
     }
 
-    const token = `{{${key}}}`;
     const start = target.selectionStart;
     const end = target.selectionEnd;
     const field = part.value;
-    form.value[field] = form.value[field].slice(0, start) + token + form.value[field].slice(end);
+    const source = form.value[field];
+    form.value[field] = source.slice(0, start) + token + source.slice(start, end) + closing + source.slice(end);
 
     await nextTick();
     target.focus();
-    target.setSelectionRange(start + token.length, start + token.length);
+    target.setSelectionRange(start + token.length, end + token.length);
 }
 </script>
 
@@ -332,7 +375,10 @@ async function insert(key: string) {
         <section class="flex min-w-0 flex-col overflow-hidden rounded-md border border-default bg-default">
             <div class="flex items-center justify-between gap-2 border-b border-default px-3 py-2">
                 <span class="text-sm text-muted">Preview with sample data for {{ sampleName }}</span>
-                <UTabs v-model="device" :items="devices" :content="false" size="xs" />
+                <div class="flex items-center gap-2">
+                    <UTabs v-if="hasSections" v-model="audience" :items="audiences" :content="false" size="xs" />
+                    <UTabs v-model="device" :items="devices" :content="false" size="xs" />
+                </div>
             </div>
             <div class="flex h-[600px] justify-center overflow-auto bg-elevated/60 p-4">
                 <iframe

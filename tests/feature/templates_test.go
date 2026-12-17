@@ -40,6 +40,12 @@ func TestPeopleCreateAndEditTemplates(t *testing.T) {
 	as.Patch(path, url.Values{"name": {"Newsletter"}, "html": {"Hi {{contact.nickname}}"}}).
 		AssertInvalidMessage("html", "{{contact.nickname}} isn't a merge field. Pick one from Insert merge field.")
 	as.Patch(path, url.Values{"name": {""}}).AssertInvalidMessage("name", "Give the template a name.")
+	as.Patch(path, url.Values{"name": {"Newsletter"}, "html": {"{{#matches}}Hi"}}).
+		AssertInvalidMessage("html", "Close {{#matches}} with {{/matches}}.")
+	as.Patch(path, url.Values{"name": {"Newsletter"}, "html": {"{{#matches}}{{#default}}Hi{{/default}}{{/matches}}"}}).
+		AssertInvalidMessage("html", "Close {{#matches}} before starting {{#default}}.")
+	as.Patch(path, url.Values{"name": {"Newsletter"}, "text": {"Hi{{/default}}"}}).
+		AssertInvalidMessage("html", "In the plain-text version: {{/default}} has no {{#default}} before it.")
 
 	as.Post(path+"/duplicate", nil).AssertFlash("toast.title", "Created Copy of Newsletter")
 	as.Get("/templates").AssertProp("templates.0.name", "Copy of Newsletter").AssertProp("templates.1.has_text_part", false)

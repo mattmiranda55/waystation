@@ -24,10 +24,11 @@ type EmailForm struct {
 	Preheader   string           `json:"preheader"`
 	TemplateID  *int64           `json:"template_id"`
 
-	Condition         *models.SegmentRules `json:"condition"`
-	VariantSubject    string               `json:"variant_subject"`
-	VariantPreheader  string               `json:"variant_preheader"`
-	VariantTemplateID *int64               `json:"variant_template_id"`
+	Condition         *models.SegmentRules   `json:"condition"`
+	VariantKind       models.DripVariantKind `json:"variant_kind"`
+	VariantSubject    string                 `json:"variant_subject"`
+	VariantPreheader  string                 `json:"variant_preheader"`
+	VariantTemplateID *int64                 `json:"variant_template_id"`
 }
 
 func (f *EmailForm) Rules() validation.Rules {
@@ -37,6 +38,7 @@ func (f *EmailForm) Rules() validation.Rules {
 		rule.Field(&f.Subject, rule.Message(rule.Required, "Add a subject line."), rule.Max(255)),
 		rule.Field(&f.Preheader, rule.Max(255)),
 		rule.Field(&f.TemplateID, rule.Exists("templates", "id").Message("Choose a template.")),
+		rule.Field(&f.VariantKind, rule.In(models.WholeEmailVariant, models.SectionsVariant)),
 		rule.Field(&f.VariantSubject, rule.Max(255)),
 		rule.Field(&f.VariantPreheader, rule.Max(255)),
 		rule.Field(&f.VariantTemplateID, rule.Exists("templates", "id").Message("Choose a template.")),
@@ -65,6 +67,7 @@ func (f *EmailForm) values(drip *models.DripCampaign) db.Values {
 		"preheader":           f.Preheader,
 		"template_id":         f.TemplateID,
 		"condition":           f.condition(),
+		"variant_kind":        string(f.VariantKind),
 		"variant_subject":     f.VariantSubject,
 		"variant_preheader":   f.VariantPreheader,
 		"variant_template_id": f.VariantTemplateID,
@@ -87,6 +90,7 @@ func Store(r *web.Request) *web.Response {
 		Preheader:         form.Preheader,
 		TemplateID:        form.TemplateID,
 		Condition:         form.condition(),
+		VariantKind:       form.VariantKind,
 		VariantSubject:    form.VariantSubject,
 		VariantPreheader:  form.VariantPreheader,
 		VariantTemplateID: form.VariantTemplateID,
@@ -143,8 +147,12 @@ func load(r *web.Request) (models.DripCampaign, *EmailForm, *web.Response) {
 		return drip, nil, web.Fail(err)
 	}
 	if form.Condition == nil {
+		form.VariantKind = models.WholeEmailVariant
+	}
+	if form.Condition == nil || form.VariantKind == models.SectionsVariant {
 		form.VariantSubject, form.VariantPreheader, form.VariantTemplateID = "", "", nil
-	} else {
+	}
+	if form.Condition != nil {
 		fields, err := actions.SegmentFields(r)
 		if err != nil {
 			return drip, nil, web.Fail(err)
@@ -152,7 +160,10 @@ func load(r *web.Request) (models.DripCampaign, *EmailForm, *web.Response) {
 		if err := actions.CheckDripCondition(*form.Condition, fields); err != nil {
 			return drip, nil, web.Fail(err)
 		}
-		if form.VariantSubject == "" {
+		if form.VariantKind == "" {
+			return drip, nil, web.Invalid("variant_kind", "Choose what contacts who match get.")
+		}
+		if form.VariantKind == models.WholeEmailVariant && form.VariantSubject == "" {
 			return drip, nil, web.Invalid("variant_subject", "Add a subject line.")
 		}
 	}

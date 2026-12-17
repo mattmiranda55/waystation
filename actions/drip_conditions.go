@@ -91,6 +91,12 @@ func conditionProblems(email models.DripEmail, position int, fields []SegmentFie
 	if CheckDripCondition(email.Condition.V, fields) != nil {
 		problems = append(problems, fmt.Sprintf("Fix the condition on email %d.", position))
 	}
+	if email.VariantKind == models.SectionsVariant {
+		if email.Template != nil && !HasSections(email.Template.HTML) {
+			problems = append(problems, fmt.Sprintf("Add {{#matches}} or {{#default}} sections to the template for email %d.", position))
+		}
+		return problems
+	}
 	if email.VariantSubject == "" {
 		problems = append(problems, fmt.Sprintf("Add a subject for contacts who match in email %d.", position))
 	}

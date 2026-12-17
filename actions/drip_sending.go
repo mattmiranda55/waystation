@@ -99,7 +99,7 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 	subject, preheader, template := email.Subject, email.Preheader, email.Template
 
 	var variant *models.DripVariant
-	skip := ""
+	matched, skip := false, ""
 	if email.Condition != nil {
 		picked, reason, err := pickDripVariant(ctx, email, contact.ID, now)
 		if err != nil {
@@ -109,7 +109,8 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 			variant = &picked
 		}
 		skip = reason
-		if picked == models.MatchedVariant {
+		matched = picked == models.MatchedVariant
+		if matched && email.VariantKind == models.WholeEmailVariant {
 			subject, preheader, template = email.VariantSubject, email.VariantPreheader, email.VariantTemplate
 		}
 	}
@@ -142,10 +143,12 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 		Email: contact.Email, Token: recipientToken(), Status: models.RecipientSending, Subject: subject, Variant: variant,
 		Links: db.NewJSON([]string{}), SubscriptionTypeID: drip.SubscriptionTypeID, WorkAt: &now,
 	}
+	var body, text string
 	if skip != "" {
 		delivery.Status, delivery.Detail, delivery.WorkAt = models.RecipientSkipped, &skip, nil
 	} else {
-		delivery.Links = db.NewJSON(BroadcastLinks(template.HTML))
+		body, text = Sections(template.HTML, matched), Sections(template.Text, matched)
+		delivery.Links = db.NewJSON(BroadcastLinks(body))
 	}
 
 	claimed := false
@@ -171,7 +174,7 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 	}
 	message := marketingMessage(ctx, marketingEmail{
 		From: mail.Addr(drip.FromAddress(), drip.FromName), ReplyTo: drip.ReplyTo,
-		Subject: subject, Preheader: preheader, HTML: template.HTML, Text: template.Text,
+		Subject: subject, Preheader: preheader, HTML: body, Text: text,
 		TrackOpens: drip.TrackOpens, TrackClicks: drip.TrackClicks,
 	}, delivery.Token, marketingValues(ctx, contact, contact.Email, subject, delivery.Token))
 

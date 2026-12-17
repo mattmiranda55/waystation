@@ -21,6 +21,7 @@ interface Email {
     preheader: string;
     template_id: number | null;
     condition: Rules | null;
+    variant_kind: 'email' | 'sections';
     variant_subject: string;
     variant_preheader: string;
     variant_template_id: number | null;
@@ -171,6 +172,7 @@ function blankEmail() {
         subject: '',
         preheader: '',
         template_id: undefined as number | undefined,
+        variant_kind: 'email' as Email['variant_kind'],
         variant_subject: '',
         variant_preheader: '',
         variant_template_id: undefined as number | undefined,
@@ -182,6 +184,39 @@ function blankEmail() {
     }
 
     return email;
+}
+
+const variantKinds = [
+    { value: 'email', label: 'A different email' },
+    { value: 'sections', label: 'Their sections of the template' },
+];
+const wholeEmail = computed(() => hasCondition.value && emailForm.value.variant_kind === 'email');
+
+function variantRows(email: Email) {
+    if (email.variant_kind === 'sections') {
+        const name = templateName(email.template_id);
+        return [
+            { label: 'Matches', color: 'primary' as const, subject: email.subject, detail: '{{#matches}}', name },
+            { label: 'Default', color: 'neutral' as const, subject: email.subject, detail: '{{#default}}', name },
+        ];
+    }
+
+    return [
+        {
+            label: 'Matches',
+            color: 'primary' as const,
+            subject: email.variant_subject,
+            detail: null,
+            name: templateName(email.variant_template_id),
+        },
+        {
+            label: 'Default',
+            color: 'neutral' as const,
+            subject: email.subject,
+            detail: null,
+            name: templateName(email.template_id),
+        },
+    ];
 }
 
 const hasCondition = ref(false);
@@ -218,6 +253,7 @@ function editEmail(email: Email) {
         subject: email.subject,
         preheader: email.preheader,
         template_id: email.template_id || undefined,
+        variant_kind: email.variant_kind,
         variant_subject: email.variant_subject,
         variant_preheader: email.variant_preheader,
         variant_template_id: email.variant_template_id || undefined,
@@ -235,7 +271,8 @@ function validateEmail(state: Partial<typeof emailForm.value>): FormError[] {
     if (!state.subject || state.subject.trim() === '') {
         problems.push({ name: 'subject', message: 'Add a subject line.' });
     }
-    if (hasCondition.value && (!state.variant_subject || state.variant_subject.trim() === '')) {
+    const whole = hasCondition.value && state.variant_kind === 'email';
+    if (whole && (!state.variant_subject || state.variant_subject.trim() === '')) {
         problems.push({ name: 'variant_subject', message: 'Add a subject line.' });
     }
 
@@ -579,20 +616,7 @@ function setLocked(value: boolean) {
                             class="mt-2 ml-11 flex flex-col gap-2 border-l-2 border-default pl-3"
                         >
                             <li
-                                v-for="variant in [
-                                    {
-                                        label: 'Matches',
-                                        color: 'primary' as const,
-                                        subject: email.variant_subject,
-                                        template: email.variant_template_id,
-                                    },
-                                    {
-                                        label: 'Default',
-                                        color: 'neutral' as const,
-                                        subject: email.subject,
-                                        template: email.template_id,
-                                    },
-                                ]"
+                                v-for="variant in variantRows(email)"
                                 :key="variant.label"
                                 class="flex items-center gap-3"
                             >
@@ -606,8 +630,11 @@ function setLocked(value: boolean) {
                                 <div class="min-w-0">
                                     <div class="truncate text-sm text-highlighted">{{ variant.subject }}</div>
                                     <div class="text-xs text-muted">
-                                        <template v-if="templateName(variant.template)">
-                                            {{ templateName(variant.template) }}
+                                        <template v-if="variant.name">
+                                            {{ variant.name
+                                            }}<span v-if="variant.detail" class="font-mono">
+                                                · {{ variant.detail }}</span
+                                            >
                                         </template>
                                         <span v-else class="text-warning">No template</span>
                                     </div>
@@ -739,7 +766,18 @@ function setLocked(value: boolean) {
                     />
                     <p v-if="emailErrors.condition" class="text-sm text-error">{{ emailErrors.condition }}</p>
 
-                    <div class="flex flex-col gap-4 rounded-md border border-default p-4">
+                    <URadioGroup
+                        v-model="emailForm.variant_kind"
+                        :items="variantKinds"
+                        value-key="value"
+                        variant="card"
+                        orientation="horizontal"
+                        legend="Contacts who match get"
+                        :ui="{ legend: 'mb-2 text-sm font-medium text-highlighted' }"
+                    />
+                    <p v-if="emailErrors.variant_kind" class="text-sm text-error">{{ emailErrors.variant_kind }}</p>
+
+                    <div v-if="wholeEmail" class="flex flex-col gap-4 rounded-md border border-default p-4">
                         <UBadge label="Matches" color="primary" variant="subtle" size="sm" class="self-start" />
                         <UFormField label="Subject" name="variant_subject" :error="emailErrors.variant_subject">
                             <UInput v-model="emailForm.variant_subject" class="w-full" />
@@ -762,9 +800,9 @@ function setLocked(value: boolean) {
                     </div>
                 </template>
 
-                <div :class="hasCondition ? 'flex flex-col gap-4 rounded-md border border-default p-4' : 'contents'">
+                <div :class="wholeEmail ? 'flex flex-col gap-4 rounded-md border border-default p-4' : 'contents'">
                     <UBadge
-                        v-if="hasCondition"
+                        v-if="wholeEmail"
                         label="Default"
                         color="neutral"
                         variant="subtle"

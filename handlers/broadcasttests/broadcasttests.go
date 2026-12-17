@@ -60,8 +60,8 @@ func Store(r *web.Request) *web.Response {
 	message := mail.Message{
 		From:    mail.Addr(broadcast.FromAddress(), broadcast.FromName),
 		Subject: "[Test] " + actions.Merge(broadcast.Subject, values, false),
-		HTML:    actions.Merge(actions.WithPreheader(broadcast.Template.HTML, broadcast.Preheader), values, true),
-		Text:    actions.Merge(broadcast.Template.Text, values, false),
+		HTML:    actions.Merge(actions.WithPreheader(actions.Sections(broadcast.Template.HTML, false), broadcast.Preheader), values, true),
+		Text:    actions.Merge(actions.Sections(broadcast.Template.Text, false), values, false),
 	}
 	if broadcast.ReplyTo != nil {
 		message.ReplyTo = []mail.Address{mail.Addr(*broadcast.ReplyTo)}

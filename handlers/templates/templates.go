@@ -190,6 +190,12 @@ func validate(r *web.Request) (TemplateForm, error) {
 	if unknown := actions.UnknownMergeTags(fields, text(form.Subject), text(form.HTML), text(form.Text)); len(unknown) > 0 {
 		return form, actions.Invalid("html", fmt.Sprintf("{{%s}} isn't a merge field. Pick one from Insert merge field.", unknown[0]))
 	}
+	if problem := actions.SectionProblem(text(form.HTML)); problem != "" {
+		return form, actions.Invalid("html", problem)
+	}
+	if problem := actions.SectionProblem(text(form.Text)); problem != "" {
+		return form, actions.Invalid("html", "In the plain-text version: "+problem)
+	}
 
 	return form, nil
 }

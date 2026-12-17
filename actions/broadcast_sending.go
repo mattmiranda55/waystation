@@ -124,8 +124,8 @@ func StartBroadcast(ctx context.Context, broadcast *models.Broadcast) error {
 		if err != nil {
 			return err
 		}
-		changes["html"] = template.HTML
-		changes["text"] = template.Text
+		changes["html"] = Sections(template.HTML, false)
+		changes["text"] = Sections(template.Text, false)
 	} else {
 		if broadcast.ScheduledAt.After(now) {
 			return nil

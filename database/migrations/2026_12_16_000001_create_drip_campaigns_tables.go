@@ -44,6 +44,7 @@ func createDripCampaignsTables(ctx context.Context) error {
 		table.String("preheader").Default("")
 		table.ForeignID("template_id").Nullable().Constrained().RestrictOnDelete()
 		table.JSON("condition").Nullable()
+		table.String("variant_kind").Default("email")
 		table.String("variant_subject").Default("")
 		table.String("variant_preheader").Default("")
 		table.ForeignID("variant_template_id").Nullable().References("templates").RestrictOnDelete()

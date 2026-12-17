@@ -366,6 +366,8 @@ func TestPeopleAddConditionsToDripEmails(t *testing.T) {
 		"condition": fundedCondition(1095),
 	}
 
+	as.PostJSON(path+"/emails", email).AssertInvalidMessage("variant_kind", "Choose what contacts who match get.")
+	email["variant_kind"] = "email"
 	as.PostJSON(path+"/emails", email).AssertInvalidMessage("variant_subject", "Add a subject line.")
 	email["variant_subject"] = "Thanks for three years"
 	email["condition"] = map[string]any{"match": "all", "groups": []any{}}
@@ -498,4 +500,69 @@ func TestDripEmailsSkipWhenTheConditionFieldIsDeleted(t *testing.T) {
 		"contact_id": contacts[0].ID, "status": string(models.RecipientSkipped), "variant": nil,
 		"detail": "The condition uses a field that was deleted.",
 	})
+}
+
+func TestConditionalSectionsSendTheBlocksForEachContact(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	emails := mailtest.New(client)
+	jobs := queuetest.New(client, queuetest.Only(actions.SendDripEmail{}))
+	ctx := client.Context()
+	if err := model.Create(ctx, &models.CustomField{
+		Entity: models.ContactField, Key: "funded_date", Label: "Funded date", Type: models.DateField,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	longtime := client.Create(factories.Contact, func(contact *models.Contact) {
+		contact.CustomFields = db.NewJSON(map[string]any{"funded_date": "2020-03-01"})
+	})
+	undated := client.Create(factories.Contact)
+	drip, _ := readyDrip(t, client, []models.Contact{longtime, undated}, 0)
+
+	email, err := model.Query[models.DripEmail]().WhereEq("drip_campaign_id", drip.ID).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := client.Create(factories.User.State(factories.Marketing))
+	as := client.ActingAs(&user)
+	path := "/drip-campaigns/" + itoa(drip.ID)
+	form := map[string]any{
+		"delay_amount": 0, "delay_unit": "days", "subject": "Checking in", "template_id": *email.TemplateID,
+		"condition": fundedCondition(1095), "variant_kind": "sections", "variant_subject": "Ignored",
+	}
+	as.PatchJSON(path+"/emails/"+itoa(email.ID), form).AssertFlash("toast.title", "Email saved")
+	client.AssertDatabaseHas("drip_emails", db.Values{"id": email.ID, "variant_kind": "sections", "variant_subject": ""})
+	as.Get(path+"/edit").AssertProp("problems.0", "Add {{#matches}} or {{#default}} sections to the template for email 1.")
+
+	html := "<html><body>{{#matches}}<p>Thanks for three years</p>{{/matches}}{{#default}}<p>Getting started</p>{{/default}}" +
+		`<a href="{{unsubscribe_url}}">Unsubscribe</a></body></html>`
+	if _, err := db.Table("templates").WhereEq("id", *email.TemplateID).Update(ctx, db.Values{
+		"html": html, "text": "{{#matches}}\nThanks for three years\n{{/matches}}\nBye",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	as.Get(path + "/edit").AssertPropMissing("problems.0")
+
+	if err := actions.StartDrip(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	handled := 0
+	sendDue(t, client, jobs, &handled)
+
+	sent := emails.Emails()
+	if len(sent) != 2 {
+		t.Fatalf("sent %d emails", len(sent))
+	}
+	for _, message := range sent {
+		matched := message.HasTo(longtime.Email)
+		if message.Subject != "Checking in" || strings.Contains(message.HTML, "{{") ||
+			strings.Contains(message.HTML, "Thanks for three years") != matched || strings.Contains(message.HTML, "Getting started") == matched {
+			t.Errorf("sent %q with %s", message.Subject, message.HTML)
+		}
+		if want := map[bool]string{true: "Thanks for three years\nBye", false: "Bye"}[matched]; message.Text != want {
+			t.Errorf("sent text %q", message.Text)
+		}
+	}
+	client.AssertDatabaseHas("drip_deliveries", db.Values{"contact_id": longtime.ID, "variant": string(models.MatchedVariant)})
+	client.AssertDatabaseHas("drip_deliveries", db.Values{"contact_id": undated.ID, "variant": string(models.DefaultVariant)})
 }

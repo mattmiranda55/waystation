@@ -161,7 +161,7 @@ func Show(r *web.Request) *web.Response {
 				}
 				counts["variant"] = variant
 				counts["subject"] = email.Subject
-				if variant == models.MatchedVariant {
+				if variant == models.MatchedVariant && email.VariantKind == models.WholeEmailVariant {
 					counts["subject"] = email.VariantSubject
 				}
 				variants = append(variants, counts)
@@ -354,6 +354,7 @@ func edit(r *web.Request, drip *models.DripCampaign) *web.Response {
 			"template_id":   email.TemplateID,
 
 			"condition":           email.Condition,
+			"variant_kind":        email.VariantKind,
 			"variant_subject":     email.VariantSubject,
 			"variant_preheader":   email.VariantPreheader,
 			"variant_template_id": email.VariantTemplateID,

@@ -92,6 +92,7 @@ type DripEmail struct {
 
 	// Condition picks the variant at send time. Contacts who match get the variant, everyone else the email above.
 	Condition         *db.JSON[SegmentRules] `json:"condition"`
+	VariantKind       DripVariantKind        `json:"variant_kind" db:",default"`
 	VariantSubject    string                 `json:"variant_subject" db:",default"`
 	VariantPreheader  string                 `json:"variant_preheader" db:",default"`
 	VariantTemplateID *int64                 `json:"variant_template_id"`
@@ -102,6 +103,14 @@ type DripEmail struct {
 	Template        *Template `json:"template,omitzero" model:"belongs_to"`
 	VariantTemplate *Template `json:"variant_template,omitzero" model:"belongs_to"`
 }
+
+// DripVariantKind says whether contacts who match get a whole different email or the matching sections of one template.
+type DripVariantKind string
+
+const (
+	WholeEmailVariant DripVariantKind = "email"
+	SectionsVariant   DripVariantKind = "sections"
+)
 
 type DripVariant string
 

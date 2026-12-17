@@ -50,8 +50,8 @@ func Store(r *web.Request) *web.Response {
 
 	message := mail.Message{
 		Subject: "[Test] " + actions.Merge(deref(form.Subject), values, false),
-		HTML:    actions.Merge(deref(form.HTML), values, true),
-		Text:    actions.Merge(deref(form.Text), values, false),
+		HTML:    actions.Merge(actions.Sections(deref(form.HTML), false), values, true),
+		Text:    actions.Merge(actions.Sections(deref(form.Text), false), values, false),
 	}
 	for _, recipient := range form.Recipients {
 		if err := mail.To(mail.Addr(recipient)).Queue(r, message); err != nil {
