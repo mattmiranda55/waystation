@@ -317,6 +317,12 @@ Sendy-style email series through SES. Each drip campaign uses one static list, a
 
 - Start types: a delay after joining the list, once from a contact date field, and every year from a contact date field
 - Starting a drip campaign adds every current member of its list. People who join later are added as they join.
+- Staggered starts: a drip campaign can split its starting members into a number of groups, a set number of days apart, so a large list doesn't get each email on the same day. Group 1 starts when the drip campaign starts, group 2 that many days later, and so on. Every email after the first keeps the same spacing, since each contact's delays count from their own start.
+  - Starting members are ordered by when they joined the list, longest first, and split into equal groups.
+  - People who join while groups are still waiting are held and start with the next group, counted in it. Once the last group has started, joiners start when they join.
+  - Date-based drip campaigns (once or every year) can stagger too: each group's sends move later by its offset.
+  - Each contact's group and start date show in the drip campaign's contact list, with a group filter. Email reports break down by group as well as by variant.
+  - Stagger settings can't change once the drip campaign starts *(proposed)*
 - An email can have a condition with two variants: a whole different email, or sections inside one email. Conditions use contact fields and tags, checked at send. An empty field gets the default.
 - Edits apply to contacts partway through. Locking a drip campaign freezes it against edits.
 - A Sendy-style email list editor and a visual editor, with a switch between them
@@ -529,7 +535,7 @@ erDiagram
 | Sign-in | Microsoft OAuth and email/password, both in production from v0.1. Entra app needed only for Microsoft sign-in and sequences. |
 | Unsubscribes | Preference center with subscription types, HubSpot-style |
 | Email terms | Broadcast: one email sent once to a list or segment. Drip campaign: a Sendy-style series on one static list. Sequence: a HubSpot-style series a rep sends to their own contacts. |
-| Drip campaigns | One static list each. Start after joining, on a date or every year. Edits reach contacts partway through unless the drip campaign is locked. |
+| Drip campaigns | One static list each. Start after joining, on a date or every year. Edits reach contacts partway through unless the drip campaign is locked. Starting members can be staggered into groups a set number of days apart. |
 | Sequence ownership | A sequence belongs to its author. Only the author's contacts are enrolled, by the author or their manager. |
 | Sales templates | A versioned bank separate from marketing templates. Reps fill fillable steps per contact from the bank. |
 | Suppression | Check before every broadcast, drip campaign and sequence email. Permanent until removed in Waystation. Outside services can add but never remove. |
