@@ -42,6 +42,12 @@ const sections: NavSection[] = [
         links: [
             { label: 'Leads', to: '/leads', icon: 'i-lucide-inbox', matches: ['/leads'] },
             { label: 'Sequences', to: '/sequences', icon: 'i-lucide-route', matches: ['/sequences'] },
+            {
+                label: 'Sales templates',
+                to: '/sales-templates',
+                icon: 'i-lucide-library',
+                matches: ['/sales-templates'],
+            },
             { label: 'Tasks', to: '/tasks', icon: 'i-lucide-list-checks', matches: ['/tasks'] },
             { label: 'Forms', to: '/forms', icon: 'i-lucide-clipboard-list', matches: ['/forms'] },
         ],

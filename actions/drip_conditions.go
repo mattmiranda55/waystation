@@ -19,6 +19,11 @@ func CheckDripCondition(rules models.SegmentRules, fields []SegmentField) error 
 	if len(rules.Groups) == 0 {
 		return invalid("condition", "Add a condition.")
 	}
+
+	return checkRulesUnder("condition", rules, fields)
+}
+
+func checkRulesUnder(key string, rules models.SegmentRules, fields []SegmentField) error {
 	err := CheckRules(rules, fields)
 	input, ok := err.(*web.InputError)
 	if !ok {
@@ -26,7 +31,7 @@ func CheckDripCondition(rules models.SegmentRules, fields []SegmentField) error 
 	}
 	keyed := validation.Errors{}
 	for _, field := range input.Fields {
-		field.Field = "condition." + field.Field
+		field.Field = key + "." + field.Field
 		keyed = append(keyed, field)
 	}
 

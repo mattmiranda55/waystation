@@ -76,6 +76,10 @@ import (
 	"app/handlers/publicforms"
 	"app/handlers/routingrulepauses"
 	"app/handlers/routingrules"
+	"app/handlers/salestemplatecopies"
+	"app/handlers/salestemplatepublications"
+	"app/handlers/salestemplates"
+	"app/handlers/salestemplateshares"
 	"app/handlers/segmentpreviews"
 	"app/handlers/segments"
 	"app/handlers/sendingdomains"
@@ -263,6 +267,20 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 			route.Resource("suppressions", routing.Resource{Store: suppressions.Store, Destroy: suppressions.Destroy})
 			route.Singleton("suppression-removal", routing.Singleton{Store: suppressionremovals.Store})
+		})
+
+		route.Resource("sales-templates", routing.Resource{
+			Index:   salestemplates.Index,
+			Store:   salestemplates.Store,
+			Show:    salestemplates.Show,
+			Edit:    salestemplates.Edit,
+			Update:  salestemplates.Update,
+			Destroy: salestemplates.Destroy,
+		})
+		route.Prefix("/sales-templates/{sales_template}").Name("sales-templates.").Group(func(route *routing.Router) {
+			route.Singleton("publication", routing.Singleton{Store: salestemplatepublications.Store})
+			route.Singleton("share", routing.Singleton{Store: salestemplateshares.Store})
+			route.Singleton("copy", routing.Singleton{Store: salestemplatecopies.Store})
 		})
 
 		route.Resource("sequences", routing.Resource{

@@ -215,6 +215,10 @@ Keeps the suppression list identical across every service that sends mail for th
 - Templates are versioned. Stats roll up across every sequence and contact that used a template, overall and per version.
 - Tags on a template are matched against a contact's tags and field values to recommend templates for that contact.
 - A rep can copy any template and edit the copy. Copies are private to the rep until they share them to the bank.
+- Members add to the bank by sharing a private template. Managers and admins can also create templates in the bank directly.
+- A shared template can be edited by its owner, managers and admins. Everyone else copies it to change it.
+- Edits are saved as a draft. Publishing the draft makes it the next version. Sequences keep sending the published version until then.
+- A template has plain tags, matched to the contact's tags, and optional field rules built with the drip campaign condition builder.
 
 **Fillable steps**
 
@@ -459,8 +463,8 @@ erDiagram
 | Event | message_id, type (open, click, bounce, complaint, reply), machine-open flag, payload, at |
 | Mailbox | user_id, provider, encrypted refresh token, daily limit, status (connected, disconnected) |
 | Sequence / Step | owner_id, tracking flag; steps ordered: email, wait, task. Email steps are fixed or fillable and use a sales template version or their own subject and body. |
-| Sales template *(proposed)* | owner_id, name, shared, tags (contact tags and field matches), current version |
-| Sales template version *(proposed)* | sales_template_id, number, subject, body |
+| Sales template | owner_id, name, shared, tags, field rules, draft subject and body, current version |
+| Sales template version | sales_template_id, number, subject, body, published by, published at |
 | Enrollment step *(proposed)* | enrollment_id, position, sales_template_id, locked version (optional), added or removed |
 | Enrollment | contact_id, sequence_id, next step position, next step at, thread message and owner, open task, state (active, paused, replied, finished, bounced, unsubscribed, unenrolled) |
 | Task | assignee_id, contact_id, enrollment_id (optional), type (call, email, to-do), due_at, completed_at |
@@ -547,5 +551,4 @@ erDiagram
 - What happens to a rejected inbound lead: deleted, kept but hidden, or suppressed?
 - Can an admin turn off either sign-in method (Microsoft or password)?
 - A sequence holds only its author's contacts. What happens to an enrollment when the contact's owner changes or the rep leaves?
-- Who can add templates to the sales template bank directly, without sharing a private copy?
 - The drip campaign open questions are listed in the [architecture proposal](drip-campaigns.md#open-questions).
