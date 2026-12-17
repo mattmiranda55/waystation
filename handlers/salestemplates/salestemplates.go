@@ -384,6 +384,8 @@ type versionRow struct {
 	Body        string     `json:"body"`
 	PublishedBy *props.Ref `json:"published_by"`
 	CreatedAt   time.Time  `json:"created_at"`
+	Sent        int        `json:"sent"`
+	Replied     int        `json:"replied"`
 }
 
 func versionRows(ctx context.Context, templateID int64) ([]versionRow, error) {
@@ -400,6 +402,15 @@ func versionRows(ctx context.Context, templateID int64) ([]versionRow, error) {
 			Body:        version.Body,
 			PublishedBy: props.UserRef(version.PublishedBy),
 			CreatedAt:   version.CreatedAt,
+		}
+		sent := func() *db.Query {
+			return db.Table("sequence_messages").WhereEq("sales_template_id", templateID).WhereEq("template_version", version.Number)
+		}
+		if rows[i].Sent, err = sent().Count(ctx); err != nil {
+			return nil, err
+		}
+		if rows[i].Replied, err = sent().WhereNotNull("replied_at").Count(ctx); err != nil {
+			return nil, err
 		}
 	}
 

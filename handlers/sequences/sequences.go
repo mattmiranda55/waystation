@@ -1,6 +1,7 @@
 package sequences
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -117,6 +118,15 @@ type stepSummary struct {
 	Opened      *int            `json:"opened"`
 	Replied     *int            `json:"replied"`
 	Completed   *int            `json:"completed"`
+	Fillable    bool            `json:"fillable"`
+	Templates   []templateCount `json:"templates"`
+}
+
+// templateCount is how one template did on a fillable step.
+type templateCount struct {
+	Name    string `json:"name"`
+	Sent    int    `json:"sent"`
+	Replied int    `json:"replied"`
 }
 
 var ExportColumns = []props.ExportColumn{
@@ -157,11 +167,23 @@ func Show(r *web.Request) *web.Response {
 			continue
 		}
 		number++
-		summary := stepSummary{Number: number, Type: step.Type, Label: step.Title, BusinessDay: day}
+		summary := stepSummary{Number: number, Type: step.Type, Label: step.Title, BusinessDay: day, Fillable: step.Fillable}
 		if step.Type == models.EmailStep {
 			summary.Label = step.Subject
+			if step.SalesTemplateID != nil {
+				name, err := db.Table("sales_templates").WhereEq("id", *step.SalesTemplateID).Value[string](r, "name")
+				if err != nil {
+					return web.Fail(err)
+				}
+				summary.Label = name
+			}
 			if summary.Label == "" {
 				summary.Label = "Reply in the same thread"
+			}
+			if step.Fillable {
+				if summary.Templates, err = templateCounts(r, step.ID); err != nil {
+					return web.Fail(err)
+				}
 			}
 			sent := db.Table("sequence_messages").WhereEq("sequence_step_id", step.ID)
 			if summary.Sent, err = sent.Count(r); err != nil {
@@ -245,6 +267,9 @@ func Show(r *web.Request) *web.Response {
 		"reps":               repRefs,
 		"exportColumns":      ExportColumns,
 		"timezone":           user.Timezone,
+		"plan": inertia.Optional(func(ctx context.Context) (map[string]any, error) {
+			return planProps(r, sequence.ID, filters.Plan)
+		}),
 	})
 }
 
@@ -254,6 +279,7 @@ type EnrollmentFilters struct {
 	Sort          string `json:"sort"`
 	PerPage       int    `json:"per_page"`
 	ContactSearch string `json:"contact_search"`
+	Plan          int64  `json:"plan"`
 }
 
 func (f *EnrollmentFilters) Rules() validation.Rules {
@@ -427,8 +453,13 @@ func Edit(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	templates, err := actions.BankOptions(r, 0, time.Now())
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Sequences/Edit", inertia.Props{
+		"templates": templates,
 		"sequence": map[string]any{
 			"id":                 sequence.ID,
 			"name":               sequence.Name,
@@ -478,4 +509,61 @@ func displayName(name string) string {
 	}
 
 	return name
+}
+
+func templateCounts(ctx context.Context, stepID int64) ([]templateCount, error) {
+	sent := func() *db.Query {
+		return db.Table("sequence_messages").WhereEq("sequence_step_id", stepID)
+	}
+	ids, err := sent().WhereNotNull("sales_template_id").Distinct().Pluck[int64](ctx, "sales_template_id")
+	if err != nil {
+		return nil, err
+	}
+	templates, err := model.Query[models.SalesTemplate]().WhereIn("id", ids).OrderBy("name").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	counts := make([]templateCount, len(templates))
+	for i, template := range templates {
+		counts[i].Name = template.Name
+		if counts[i].Sent, err = sent().WhereEq("sales_template_id", template.ID).Count(ctx); err != nil {
+			return nil, err
+		}
+		if counts[i].Replied, err = sent().WhereEq("sales_template_id", template.ID).WhereNotNull("replied_at").Count(ctx); err != nil {
+			return nil, err
+		}
+	}
+
+	return counts, nil
+}
+
+// planProps is one contact's steps in this sequence, for the rep to change their fillable steps.
+func planProps(r *web.Request, sequenceID, enrollmentID int64) (map[string]any, error) {
+	if enrollmentID == 0 {
+		return nil, nil
+	}
+	enrollment, err := model.Query[models.Enrollment]().With("contact").WhereEq("sequence_id", sequenceID).Find(r, enrollmentID)
+	if err != nil {
+		return nil, err
+	}
+	canChange, err := auth.Allows(r, models.CurrentUser(r), models.UpdateContact(enrollment.Contact))
+	if err != nil {
+		return nil, err
+	}
+	rows, err := actions.EnrollmentPlan(r, &enrollment)
+	if err != nil {
+		return nil, err
+	}
+	templates, err := actions.BankOptions(r, enrollment.ContactID, time.Now())
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{
+		"enrollment_id": enrollment.ID,
+		"contact":       props.Ref{ID: enrollment.Contact.ID, Name: enrollment.Contact.DisplayName()},
+		"can_change":    canChange,
+		"steps":         rows,
+		"templates":     templates,
+	}, nil
 }

@@ -10,7 +10,7 @@ import UnsavedChanges from '@/components/UnsavedChanges.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { useConfirm } from '@/lib/confirm';
 import { sequenceStatuses } from '@/lib/format';
-import { isFirstEmail, stepMeta, stepPositions, type Step } from '@/lib/sequences';
+import { isFirstEmail, stepMeta, stepPositions, usesTemplate, type BankTemplate, type Step } from '@/lib/sequences';
 import type { SequenceStatus } from '@/types';
 
 const props = defineProps<{
@@ -28,6 +28,7 @@ const props = defineProps<{
         include_unsubscribe_link: boolean;
     };
     mergeFields: string[];
+    templates: BankTemplate[];
 }>();
 
 const confirm = useConfirm();
@@ -93,7 +94,16 @@ let nextId = Math.max(0, ...props.steps.map((step) => step.id)) + 1;
 function newStep(type: Step['type'], at: number): Step {
     const id = nextId++;
     if (type === 'email') {
-        return { id, type, subject: '', body: '', same_thread: !isFirstEmail(form.value.steps, at) };
+        return {
+            id,
+            type,
+            subject: '',
+            body: '',
+            same_thread: !isFirstEmail(form.value.steps, at),
+            fillable: false,
+            sales_template_id: null,
+            template_version: null,
+        };
     }
     if (type === 'wait') {
         return { id, type, days: 2 };
@@ -161,7 +171,16 @@ function validate(state: typeof form.value): FormError[] {
         errors.push({ name: 'steps', message: "A sequence can't end with a wait." });
     }
     state.steps.forEach((step, index) => {
-        if (step.type === 'email') {
+        if (step.type === 'email' && usesTemplate(step)) {
+            if (step.sales_template_id === null) {
+                const message = step.fillable
+                    ? 'Pick a default template from the bank.'
+                    : 'Pick a template from the bank.';
+                errors.push({ name: `steps.${index}.sales_template_id`, message });
+            } else if (step.template_version === null) {
+                errors.push({ name: `steps.${index}.template_version`, message: 'Pick a published version.' });
+            }
+        } else if (step.type === 'email') {
             if ((isFirstEmail(state.steps, index) || !step.same_thread) && step.subject.trim() === '') {
                 errors.push({ name: `steps.${index}.subject`, message: 'Add a subject.' });
             }
@@ -290,6 +309,7 @@ function save() {
                 <SequenceCanvas
                     ref="canvas"
                     :steps="form.steps"
+                    :templates="templates"
                     @edit="(index) => (editing = index)"
                     @remove="remove"
                     @add="insertFromCanvas"
@@ -402,6 +422,13 @@ function save() {
                                             <h2 class="text-sm font-semibold text-highlighted">
                                                 Step {{ positions[index].number }}: {{ stepMeta[step.type].label }}
                                             </h2>
+                                            <UBadge
+                                                v-if="step.type === 'email' && step.fillable"
+                                                label="Fillable"
+                                                color="neutral"
+                                                variant="subtle"
+                                                size="sm"
+                                            />
                                             <span class="text-xs text-muted">
                                                 Business day {{ positions[index].day }}
                                             </span>
@@ -442,6 +469,7 @@ function save() {
                                     :steps="form.steps"
                                     :index="index"
                                     :merge-fields="mergeFields"
+                                    :templates="templates"
                                 />
                             </UCard>
                         </template>
@@ -513,6 +541,7 @@ function save() {
                     :steps="form.steps"
                     :index="editing"
                     :merge-fields="mergeFields"
+                    :templates="templates"
                 />
             </template>
             <template #footer>

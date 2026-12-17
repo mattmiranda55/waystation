@@ -49,19 +49,24 @@ const (
 )
 
 type SequenceStep struct {
-	ID         int64     `json:"id"`
-	SequenceID int64     `json:"sequence_id"`
-	Position   int       `json:"position"`
-	Type       StepType  `json:"type"`
-	Subject    string    `json:"subject" db:",default"`
-	Body       *string   `json:"body"`
-	SameThread bool      `json:"same_thread"`
-	Days       int       `json:"days" db:",default"`
-	TaskType   TaskType  `json:"task_type" db:",default"`
-	Title      string    `json:"title" db:",default"`
-	Note       *string   `json:"note"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	ID         int64    `json:"id"`
+	SequenceID int64    `json:"sequence_id"`
+	Position   int      `json:"position"`
+	Type       StepType `json:"type"`
+	Subject    string   `json:"subject" db:",default"`
+	Body       *string  `json:"body"`
+	SameThread bool     `json:"same_thread"`
+	Days       int      `json:"days" db:",default"`
+	TaskType   TaskType `json:"task_type" db:",default"`
+	Title      string   `json:"title" db:",default"`
+	Note       *string  `json:"note"`
+	// Fillable email steps can be swapped or removed for one contact. Both kinds may send a bank template's
+	// TemplateVersion instead of their own subject and body.
+	Fillable        bool      `json:"fillable"`
+	SalesTemplateID *int64    `json:"sales_template_id"`
+	TemplateVersion *int      `json:"template_version"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 type EnrollmentStatus string
@@ -130,6 +135,9 @@ type SequenceMessage struct {
 	ConversationID    string     `json:"-"`
 	InternetMessageID string     `json:"-"`
 	Subject           string     `json:"subject"`
+	EnrollmentStepID  *int64     `json:"enrollment_step_id"`
+	SalesTemplateID   *int64     `json:"sales_template_id"`
+	TemplateVersion   *int       `json:"template_version"`
 	SentAt            time.Time  `json:"sent_at"`
 	RepliedAt         *time.Time `json:"replied_at"`
 	CreatedAt         time.Time  `json:"-"`
@@ -138,4 +146,30 @@ type SequenceMessage struct {
 	Enrollment *Enrollment `json:"-" model:"belongs_to"`
 	Contact    *Contact    `json:"-" model:"belongs_to"`
 	User       *User       `json:"-" model:"belongs_to"`
+}
+
+type EnrollmentStepKind string
+
+const (
+	SwapStep   EnrollmentStepKind = "swap"
+	RemoveStep EnrollmentStepKind = "remove"
+	AddStep    EnrollmentStepKind = "add"
+)
+
+// EnrollmentStep changes one contact's way through a sequence. A swap or remove applies to the fillable step
+// SequenceStepID. An add sends Days business days after SequenceStepID and always replies in the thread.
+type EnrollmentStep struct {
+	ID              int64              `json:"id"`
+	EnrollmentID    int64              `json:"enrollment_id"`
+	Kind            EnrollmentStepKind `json:"kind"`
+	SequenceStepID  int64              `json:"sequence_step_id"`
+	Days            int                `json:"days"`
+	SalesTemplateID *int64             `json:"sales_template_id"`
+	LockedVersion   *int               `json:"locked_version"`
+	WaitedAt        *time.Time         `json:"waited_at"`
+	SentAt          *time.Time         `json:"sent_at"`
+	CreatedAt       time.Time          `json:"created_at"`
+	UpdatedAt       time.Time          `json:"updated_at"`
+
+	SalesTemplate *SalesTemplate `json:"-" model:"belongs_to"`
 }

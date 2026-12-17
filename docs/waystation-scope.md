@@ -230,6 +230,9 @@ A general sequence can carry one email aimed at the contact's industry. The rep 
 - Recommended templates for the contact appear first when picking.
 - Each step the author sets uses the template version the author picked. When the author changes that version, contacts already enrolled get the new one.
 - A template the rep picks for a fillable step sends the version that's current at send time, unless the rep locks a version.
+- An added step follows a step the rep picks and sends a set number of business days after it. The rest of the sequence waits for it. Added steps always reply in the contact's thread.
+- Removing a fillable step for one contact also skips the wait right before it.
+- Reps change a contact's fillable steps from the contact's row in the sequence report.
 
 ### v0.3 — Leads, integrations and reporting
 
@@ -465,7 +468,7 @@ erDiagram
 | Sequence / Step | owner_id, tracking flag; steps ordered: email, wait, task. Email steps are fixed or fillable and use a sales template version or their own subject and body. |
 | Sales template | owner_id, name, shared, tags, field rules, draft subject and body, current version |
 | Sales template version | sales_template_id, number, subject, body, published by, published at |
-| Enrollment step *(proposed)* | enrollment_id, position, sales_template_id, locked version (optional), added or removed |
+| Enrollment step | enrollment_id, kind (swap, remove, add), sequence step (swapped or removed, or the step an added one follows), business days (added), sales_template_id, locked version (optional), sent |
 | Enrollment | contact_id, sequence_id, next step position, next step at, thread message and owner, open task, state (active, paused, replied, finished, bounced, unsubscribed, unenrolled) |
 | Task | assignee_id, contact_id, enrollment_id (optional), type (call, email, to-do), due_at, completed_at |
 | Suppression | email (unique), domain (indexed), reason (unsubscribe, hard bounce, complaint, manual), source (ses, webhook, unsubscribe, import, manual), webhook_source_id (set when source is webhook), message_id (triggering message, optional), detail, at. One row per currently suppressed email. |

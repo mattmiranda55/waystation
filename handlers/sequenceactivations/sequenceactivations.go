@@ -31,7 +31,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if problems := actions.SequenceProblems(form.Name, form.Steps); len(problems) > 0 {
+	problems, err := actions.SequenceProblems(r, form.Name, form.Steps)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(problems) > 0 {
 		return web.InvalidErrors(problems)
 	}
 

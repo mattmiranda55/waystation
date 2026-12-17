@@ -7,7 +7,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import RuleGroups from '@/components/RuleGroups.vue';
 import UnsavedChanges from '@/components/UnsavedChanges.vue';
 import { useConfirm } from '@/lib/confirm';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, replyStats } from '@/lib/format';
 import { keyed, plainGroups, type Field, type KeyedGroup, type Match, type Rules } from '@/lib/rules';
 
 interface Version {
@@ -16,6 +16,8 @@ interface Version {
     body: string;
     published_by: { id: number; name: string } | null;
     created_at: string;
+    sent: number;
+    replied: number;
 }
 
 const props = defineProps<{
@@ -357,6 +359,9 @@ function useVersion(version: Version) {
                                 {{ formatDateTime(version.created_at) }}
                                 <template v-if="version.published_by"> by {{ version.published_by.name }}</template>
                             </span>
+                            <span class="text-xs text-muted tabular-nums">{{
+                                replyStats(version.sent, version.replied)
+                            }}</span>
                         </button>
                     </li>
                 </ul>

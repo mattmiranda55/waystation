@@ -4,10 +4,20 @@ import { computed, useTemplateRef } from 'vue';
 import FlowCanvas from '@/components/FlowCanvas.vue';
 import { taskTypes } from '@/lib/format';
 import { place, type Box } from '@/lib/flow';
-import { ownsSubject, previousSubject, stepMeta, stepPositions, type Step } from '@/lib/sequences';
+import {
+    ownsSubject,
+    pickedVersion,
+    previousSubject,
+    stepMeta,
+    stepPositions,
+    usesTemplate,
+    type BankTemplate,
+    type Step,
+} from '@/lib/sequences';
 
 const props = defineProps<{
     steps: Step[];
+    templates: BankTemplate[];
 }>();
 
 const emit = defineEmits<{
@@ -72,19 +82,28 @@ const layout = computed(() => {
 
         let title = '';
         let missing = false;
-        if (step.type === 'email') {
-            title = ownsSubject(props.steps, step, index) ? step.subject : `Re: ${previousSubject(props.steps, index)}`;
+        if (step.type === 'email' && usesTemplate(step)) {
+            const picked = pickedVersion(step, props.templates);
+            title = picked ? `${picked.template.name}, version ${picked.version.number}` : 'No template';
+            missing = picked === null;
+        } else if (step.type === 'email') {
+            title = ownsSubject(props.steps, step, index)
+                ? step.subject
+                : `Re: ${previousSubject(props.steps, index, props.templates)}`;
             missing = ownsSubject(props.steps, step, index) && step.subject.trim() === '';
         } else {
             title = step.title;
             missing = step.title.trim() === '';
         }
-        const kind = step.type === 'email' ? 'Email' : taskTypes[step.task_type].label;
+        let kind = step.type === 'email' ? 'Email' : taskTypes[step.task_type].label;
+        if (step.type === 'email' && step.fillable) {
+            kind = 'Fillable email';
+        }
         nodes.push({
             step,
             index,
             box: { x: 0, y: cursor, w: nodeWidth, h: stepHeight },
-            title: missing ? (step.type === 'email' ? 'No subject' : 'No title') : title,
+            title: missing && title.trim() === '' ? (step.type === 'email' ? 'No subject' : 'No title') : title,
             detail: `Step ${number} · ${kind} · Business day ${day}`,
             missing,
         });

@@ -75,17 +75,20 @@ func (j AdvanceEnrollment) Handle(ctx context.Context) error {
 		return nil
 	}
 
-	step, err := model.Query[models.SequenceStep]().
-		WhereEq("sequence_id", enrollment.SequenceID).
-		Where("position", ">=", enrollment.NextPosition).
-		OrderBy("position").
-		OrderBy("id").
-		First(ctx)
-	if db.IsNotFound(err) {
-		return endEnrollment(ctx, &enrollment, models.EnrollmentFinished)
-	}
+	steps, err := SequenceSteps(ctx, enrollment.SequenceID)
 	if err != nil {
 		return err
+	}
+	changes, err := loadEnrollmentSteps(ctx, enrollment.ID)
+	if err != nil {
+		return err
+	}
+	next, done := nextUpcoming(steps, changes, enrollment.NextPosition)
+	if done {
+		if err := markSkipped(ctx, next.skipped, date.Now(ctx)); err != nil {
+			return err
+		}
+		return endEnrollment(ctx, &enrollment, models.EnrollmentFinished)
 	}
 
 	owner := enrollment.Contact.Owner
@@ -100,7 +103,31 @@ func (j AdvanceEnrollment) Handle(ctx context.Context) error {
 		return err
 	}
 	now := date.Now(ctx)
+	if err := markSkipped(ctx, next.skipped, now); err != nil {
+		return err
+	}
 
+	if added := next.added; added != nil {
+		if added.WaitedAt == nil {
+			return db.Transaction(ctx, func(tx context.Context) error {
+				if err := model.Update(tx, added, db.Values{"waited_at": now}); err != nil {
+					return err
+				}
+				return model.Update(tx, &enrollment, db.Values{
+					"next_position": next.position,
+					"next_step_at":  open.AddDays(now, added.Days),
+				})
+			})
+		}
+		content, err := templateContent(ctx, *added.SalesTemplateID, added.LockedVersion)
+		if err != nil {
+			return err
+		}
+		content.SameThread = true
+		return sendStepEmail(ctx, &enrollment, outgoing{content: content, change: added, nextPosition: next.position}, owner, open, now)
+	}
+
+	step := next.step
 	switch step.Type {
 	case models.WaitStep:
 		return model.Update(ctx, &enrollment, db.Values{
@@ -108,10 +135,24 @@ func (j AdvanceEnrollment) Handle(ctx context.Context) error {
 			"next_step_at":  open.AddDays(now, step.Days),
 		})
 	case models.TaskStep:
-		return createStepTask(ctx, &enrollment, &step, owner, open.Next(now))
+		return createStepTask(ctx, &enrollment, step, owner, open.Next(now))
 	default:
-		return sendStepEmail(ctx, &enrollment, &step, owner, open, now)
+		content, err := stepContent(ctx, step, next.swap)
+		if err != nil {
+			return err
+		}
+		send := outgoing{content: content, stepID: &step.ID, change: next.swap, nextPosition: step.Position + 1, countsStep: true}
+		return sendStepEmail(ctx, &enrollment, send, owner, open, now)
 	}
+}
+
+// outgoing is one email an enrollment is about to send. Steps the rep added don't count toward the sequence's steps.
+type outgoing struct {
+	content      emailContent
+	stepID       *int64
+	change       *models.EnrollmentStep
+	nextPosition int
+	countsStep   bool
 }
 
 func createStepTask(ctx context.Context, enrollment *models.Enrollment, step *models.SequenceStep, owner *models.User, due time.Time) error {
@@ -152,7 +193,7 @@ func ContinueAfterTask(ctx context.Context, task *models.Task) error {
 	return err
 }
 
-func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, step *models.SequenceStep, owner *models.User, open hours.Hours, now time.Time) error {
+func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, send outgoing, owner *models.User, open hours.Hours, now time.Time) error {
 	contact := enrollment.Contact
 	suppression, err := FindSuppression(ctx, contact.Email)
 	if err != nil {
@@ -201,15 +242,15 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, step *mod
 	values["owner.name"] = owner.Name
 	values["owner.signature"] = owner.Signature
 	values["unsubscribe_url"] = urls.To(ctx, "/u/"+messageToken)
-	body := SequenceHTML(*step.Body, values, enrollment.Sequence.IncludeUnsubscribeLink)
+	body := SequenceHTML(send.content.Body, values, enrollment.Sequence.IncludeUnsubscribeLink)
 	to := microsoft.Recipient{Name: contact.DisplayName(), Address: contact.Email}
 
 	var sent microsoft.Sent
-	if step.SameThread && enrollment.ThreadMessageID != nil && enrollment.ThreadUserID != nil && *enrollment.ThreadUserID == owner.ID {
+	if send.content.SameThread && enrollment.ThreadMessageID != nil && enrollment.ThreadUserID != nil && *enrollment.ThreadUserID == owner.ID {
 		sent, err = microsoft.SendReply(ctx, token, *enrollment.ThreadMessageID, to, body)
 	} else {
 		var subject string
-		subject, err = stepSubject(ctx, enrollment, step, values)
+		subject, err = stepSubject(ctx, enrollment, send.content, values)
 		if err != nil {
 			return err
 		}
@@ -223,9 +264,19 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, step *mod
 	}
 
 	return db.Transaction(ctx, func(tx context.Context) error {
+		var changeID *int64
+		if send.change != nil {
+			changeID = &send.change.ID
+			if err := model.Update(tx, send.change, db.Values{"sent_at": now}); err != nil {
+				return err
+			}
+		}
 		err := model.Create(tx, &models.SequenceMessage{
 			EnrollmentID:      enrollment.ID,
-			SequenceStepID:    &step.ID,
+			SequenceStepID:    send.stepID,
+			EnrollmentStepID:  changeID,
+			SalesTemplateID:   send.content.TemplateID,
+			TemplateVersion:   send.content.Version,
 			ContactID:         contact.ID,
 			UserID:            &owner.ID,
 			Token:             messageToken,
@@ -240,31 +291,42 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, step *mod
 			return err
 		}
 
+		done := enrollment.StepsDone
+		if send.countsStep {
+			done++
+		}
 		return model.Update(tx, enrollment, db.Values{
 			"thread_message_id": sent.ID,
 			"thread_user_id":    owner.ID,
-			"next_position":     step.Position + 1,
-			"steps_done":        enrollment.StepsDone + 1,
+			"next_position":     send.nextPosition,
+			"steps_done":        done,
 			"next_step_at":      now,
 		})
 	})
 }
 
-// stepSubject is the step's subject, or for a same-thread step that has to start a new thread, the last subject this contact got.
-func stepSubject(ctx context.Context, enrollment *models.Enrollment, step *models.SequenceStep, values map[string]string) (string, error) {
-	if step.Subject != "" {
-		return Merge(step.Subject, values, false), nil
+// stepSubject is the email's subject, or for a same-thread email that has to start a new thread, the last subject
+// this contact got.
+func stepSubject(ctx context.Context, enrollment *models.Enrollment, content emailContent, values map[string]string) (string, error) {
+	if !content.SameThread && content.Subject != "" {
+		return Merge(content.Subject, values, false), nil
 	}
 	subject, err := db.Table("sequence_messages").WhereEq("enrollment_id", enrollment.ID).OrderByDesc("id").Value[string](ctx, "subject")
+	if db.IsNotFound(err) && content.Subject != "" {
+		return Merge(content.Subject, values, false), nil
+	}
 	if db.IsNotFound(err) {
-		first, err := db.Table("sequence_steps").
+		first, err := model.Query[models.SequenceStep]().
 			WhereEq("sequence_id", enrollment.SequenceID).
 			WhereEq("type", models.EmailStep).
-			WhereNe("subject", "").
 			OrderBy("position").
-			Value[string](ctx, "subject")
+			First(ctx)
+		if err != nil {
+			return "", err
+		}
+		opening, err := stepContent(ctx, &first, nil)
 
-		return Merge(first, values, false), err
+		return Merge(opening.Subject, values, false), err
 	}
 
 	return subject, err

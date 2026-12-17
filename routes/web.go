@@ -44,6 +44,7 @@ import (
 	"app/handlers/emailsending"
 	"app/handlers/enrollmentreassignments"
 	"app/handlers/enrollments"
+	"app/handlers/enrollmentsteps"
 	"app/handlers/fields"
 	"app/handlers/formembeds"
 	"app/handlers/formexports"
@@ -295,6 +296,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Singleton("activation", routing.Singleton{Store: sequenceactivations.Store})
 			route.Singleton("pause", routing.Singleton{Store: sequencepauses.Store, Destroy: sequencepauses.Destroy})
 			route.Resource("enrollments", routing.Resource{Store: enrollments.Store, Destroy: enrollments.Destroy})
+			route.Prefix("/enrollments/{enrollment}").Name("enrollments.").
+				Resource("steps", routing.Resource{Store: enrollmentsteps.Store, Destroy: enrollmentsteps.Destroy})
 			route.Singleton("reassignment", routing.Singleton{Store: enrollmentreassignments.Store})
 		})
 

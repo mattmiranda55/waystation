@@ -231,3 +231,65 @@ func MatchSalesTemplates(ctx context.Context, templates []models.SalesTemplate, 
 
 	return matches, nil
 }
+
+// BankOption is a bank template offered for a sequence step, with its published versions, newest first.
+type BankOption struct {
+	ID       int64               `json:"id"`
+	Name     string              `json:"name"`
+	Versions []BankOptionVersion `json:"versions"`
+	Match    *SalesTemplateMatch `json:"match"`
+}
+
+type BankOptionVersion struct {
+	Number  int    `json:"number"`
+	Subject string `json:"subject"`
+}
+
+// BankOptions lists the published templates in the bank. With a contact, the ones that suit them come first.
+func BankOptions(ctx context.Context, contactID int64, now time.Time) ([]BankOption, error) {
+	templates, err := model.Query[models.SalesTemplate]().With("tags").
+		WhereEq("shared", true).
+		WhereExists(db.Table("sales_template_versions").WhereColumn("sales_template_versions.sales_template_id", "=", "sales_templates.id")).
+		OrderBy("name").
+		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, len(templates))
+	for i, template := range templates {
+		ids[i] = template.ID
+	}
+	versions, err := model.Query[models.SalesTemplateVersion]().WhereIn("sales_template_id", ids).OrderByDesc("number").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byTemplate := map[int64][]BankOptionVersion{}
+	for _, version := range versions {
+		byTemplate[version.SalesTemplateID] = append(byTemplate[version.SalesTemplateID], BankOptionVersion{Number: version.Number, Subject: version.Subject})
+	}
+
+	matches := map[int64]SalesTemplateMatch{}
+	if contactID != 0 {
+		if matches, err = MatchSalesTemplates(ctx, templates, contactID, now); err != nil {
+			return nil, err
+		}
+	}
+	options := make([]BankOption, len(templates))
+	for i, template := range templates {
+		options[i] = BankOption{ID: template.ID, Name: template.Name, Versions: byTemplate[template.ID]}
+		if match, ok := matches[template.ID]; ok {
+			options[i].Match = &match
+		}
+	}
+	slices.SortStableFunc(options, func(a, b BankOption) int {
+		score := func(option BankOption) int {
+			if option.Match == nil {
+				return 0
+			}
+			return option.Match.Score()
+		}
+		return score(b) - score(a)
+	})
+
+	return options, nil
+}

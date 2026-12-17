@@ -4,6 +4,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { today } from '@internationalized/date';
 import { computed, ref, shallowRef, watch } from 'vue';
 
+import EnrollmentPlan, { type Plan } from '@/components/EnrollmentPlan.vue';
 import ExportDialog, { type ExportColumn } from '@/components/ExportDialog.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatCard from '@/components/StatCard.vue';
@@ -32,6 +33,8 @@ interface StepSummary {
     opened: number | null;
     replied: number | null;
     completed: number | null;
+    fillable: boolean;
+    templates: { name: string; sent: number; replied: number }[] | null;
 }
 
 interface Enrollment {
@@ -77,6 +80,7 @@ const props = defineProps<{
     reps: { id: number; name: string }[];
     exportColumns: ExportColumn[];
     timezone: string;
+    plan?: Plan | null;
 }>();
 
 const confirm = useConfirm();
@@ -293,6 +297,32 @@ function reassign() {
     );
 }
 
+const planOpen = ref(false);
+const planFor = ref<number>();
+const loadedPlan = shallowRef<Plan | null>(null);
+
+watch(
+    () => props.plan,
+    (plan) => {
+        if (plan) {
+            loadedPlan.value = plan;
+        }
+    },
+    { immediate: true },
+);
+
+const shownPlan = computed(() => {
+    const plan = props.plan || loadedPlan.value;
+
+    return plan && plan.enrollment_id === planFor.value ? plan : null;
+});
+
+function openPlan(enrollment: Enrollment) {
+    planFor.value = enrollment.id;
+    planOpen.value = true;
+    router.reload({ only: ['plan'], data: { plan: enrollment.id }, preserveUrl: true });
+}
+
 function clearFilters() {
     status.value = 'all';
     search.value = '';
@@ -376,7 +406,24 @@ function clearFilters() {
                         />
                         <span class="sr-only">{{ row.original.type === 'email' ? 'Email:' : 'Task:' }}</span>
                         <span class="text-highlighted">{{ row.original.label }}</span>
+                        <UBadge
+                            v-if="row.original.fillable"
+                            label="Fillable"
+                            color="neutral"
+                            variant="subtle"
+                            size="sm"
+                        />
                     </div>
+                    <ul
+                        v-if="row.original.templates && row.original.templates.length > 0"
+                        class="mt-1 ml-13 flex flex-col"
+                    >
+                        <li v-for="template in row.original.templates" :key="template.name" class="text-xs text-muted">
+                            {{ template.name }}: {{ formatNumber(template.sent) }} sent,
+                            {{ formatNumber(template.replied) }} replied
+                            <span class="tabular-nums">{{ rate(template.replied, template.sent) }}</span>
+                        </li>
+                    </ul>
                 </template>
                 <template #business_day-cell="{ row }">
                     <span class="text-muted">Business day {{ row.original.business_day }}</span>
@@ -483,7 +530,15 @@ function clearFilters() {
                     <span v-else class="text-muted">None</span>
                 </template>
                 <template #actions-cell="{ row }">
-                    <div class="flex justify-end">
+                    <div class="flex justify-end gap-1">
+                        <UButton
+                            label="Steps"
+                            color="neutral"
+                            variant="ghost"
+                            size="xs"
+                            :aria-label="`Steps for ${row.original.contact.name}`"
+                            @click="openPlan(row.original)"
+                        />
                         <UButton
                             v-if="row.original.status === 'paused' && !row.original.owner.active"
                             label="Reassign"
@@ -609,6 +664,8 @@ function clearFilters() {
             />
         </template>
     </UModal>
+
+    <EnrollmentPlan v-model:open="planOpen" :sequence-id="sequence.id" :plan="shownPlan" />
 
     <UModal
         v-model:open="reassignOpen"

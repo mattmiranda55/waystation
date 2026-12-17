@@ -6,6 +6,16 @@ export interface EmailStep {
     subject: string;
     body: string;
     same_thread: boolean;
+    fillable: boolean;
+    sales_template_id: number | null;
+    template_version: number | null;
+}
+
+export interface BankTemplate {
+    id: number;
+    name: string;
+    versions: { number: number; subject: string }[];
+    match: { tags: string[] | null; rules: boolean } | null;
 }
 
 export interface WaitStep {
@@ -53,9 +63,29 @@ export function ownsSubject(steps: Step[], step: EmailStep, index: number) {
     return isFirstEmail(steps, index) || !step.same_thread;
 }
 
-export function previousSubject(steps: Step[], index: number) {
-    const earlier = steps.slice(0, index).filter((step): step is EmailStep => step.type === 'email');
-    const threadStart = earlier.findLast((step) => !step.same_thread);
+export function usesTemplate(step: EmailStep) {
+    return step.fillable || step.sales_template_id !== null;
+}
 
-    return threadStart ? threadStart.subject : '';
+export function previousSubject(steps: Step[], index: number, templates: BankTemplate[]) {
+    const earlier = steps.slice(0, index).filter((step): step is EmailStep => step.type === 'email');
+    const threadStart = earlier.findLast((step, at) => at === 0 || !step.same_thread);
+
+    return threadStart ? emailSubject(threadStart, templates) : '';
+}
+
+export function pickedVersion(step: EmailStep, templates: BankTemplate[]) {
+    const template = templates.find((candidate) => candidate.id === step.sales_template_id);
+    const version = template?.versions.find((candidate) => candidate.number === step.template_version);
+
+    return template && version ? { template, version } : null;
+}
+
+export function emailSubject(step: EmailStep, templates: BankTemplate[]) {
+    if (!usesTemplate(step)) {
+        return step.subject;
+    }
+    const picked = pickedVersion(step, templates);
+
+    return picked ? picked.version.subject : '';
 }

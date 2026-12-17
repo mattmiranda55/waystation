@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"go.laravel.com/date"
@@ -25,6 +26,9 @@ type SequenceStepInput struct {
 	TaskType   models.TaskType `json:"task_type"`
 	Title      string          `json:"title"`
 	Note       string          `json:"note"`
+	Fillable   bool            `json:"fillable"`
+	TemplateID *int64          `json:"sales_template_id"`
+	Version    *int            `json:"template_version"`
 }
 
 func (s *SequenceStepInput) Rules() validation.Rules {
@@ -55,21 +59,44 @@ func (f *SequenceChanges) Rules() validation.Rules {
 }
 
 // SequenceProblems lists what keeps the sequence from sending, keyed by the field to show each one on.
-func SequenceProblems(name string, steps []SequenceStepInput) validation.Errors {
+func SequenceProblems(ctx context.Context, name string, steps []SequenceStepInput) (validation.Errors, error) {
 	var problems validation.Errors
 	if strings.TrimSpace(name) == "" {
 		problems.Add("name", "Give the sequence a name.")
+	}
+	ids := []int64{}
+	for _, step := range steps {
+		if step.Type == models.EmailStep && step.TemplateID != nil {
+			ids = append(ids, *step.TemplateID)
+		}
+	}
+	bank, err := BankVersions(ctx, ids)
+	if err != nil {
+		return nil, err
 	}
 
 	emails := 0
 	for i, step := range steps {
 		switch step.Type {
 		case models.EmailStep:
-			if (emails == 0 || !step.SameThread) && strings.TrimSpace(step.Subject) == "" {
-				problems.Add(fmt.Sprintf("steps.%d.subject", i), "Add a subject.")
-			}
-			if strings.TrimSpace(step.Body) == "" {
-				problems.Add(fmt.Sprintf("steps.%d.body", i), "Write the message.")
+			key := fmt.Sprintf("steps.%d.", i)
+			switch {
+			case step.TemplateID != nil:
+				versions, ok := bank[*step.TemplateID]
+				if !ok {
+					problems.Add(key+"sales_template_id", "Pick a template from the bank.")
+				} else if step.Version == nil || !slices.Contains(versions, *step.Version) {
+					problems.Add(key+"template_version", "Pick a published version.")
+				}
+			case step.Fillable:
+				problems.Add(key+"sales_template_id", "Pick a default template from the bank.")
+			default:
+				if (emails == 0 || !step.SameThread) && strings.TrimSpace(step.Subject) == "" {
+					problems.Add(key+"subject", "Add a subject.")
+				}
+				if strings.TrimSpace(step.Body) == "" {
+					problems.Add(key+"body", "Write the message.")
+				}
 			}
 			emails++
 		case models.TaskStep:
@@ -85,13 +112,38 @@ func SequenceProblems(name string, steps []SequenceStepInput) validation.Errors 
 		problems.Add("steps", "A sequence can't end with a wait.")
 	}
 
-	return problems
+	return problems, nil
+}
+
+// BankVersions lists the published version numbers of each of these templates that's in the bank.
+func BankVersions(ctx context.Context, templateIDs []int64) (map[int64][]int, error) {
+	bank := map[int64][]int{}
+	if len(templateIDs) == 0 {
+		return bank, nil
+	}
+	versions, err := model.Query[models.SalesTemplateVersion]().
+		WhereIn("sales_template_id", templateIDs).
+		WhereIn("sales_template_id", db.Table("sales_templates").Select("id").WhereEq("shared", true)).
+		OrderBy("number").
+		Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, version := range versions {
+		bank[version.SalesTemplateID] = append(bank[version.SalesTemplateID], version.Number)
+	}
+
+	return bank, nil
 }
 
 // SaveSequence writes the name, settings and steps. Steps keep their row when the form sends back their ID.
 func SaveSequence(ctx context.Context, sequence *models.Sequence, changes SequenceChanges) error {
 	if sequence.Status != models.SequenceDraft {
-		if problems := SequenceProblems(changes.Name, changes.Steps); len(problems) > 0 {
+		problems, err := SequenceProblems(ctx, changes.Name, changes.Steps)
+		if err != nil {
+			return err
+		}
+		if len(problems) > 0 {
 			return &web.InputError{Fields: problems}
 		}
 	}
@@ -144,12 +196,19 @@ func stepValues(input SequenceStepInput, position int) db.Values {
 	values := db.Values{
 		"position": position, "type": string(input.Type),
 		"subject": "", "body": nil, "same_thread": false, "days": 0, "task_type": string(models.TodoTask), "title": "", "note": nil,
+		"fillable": false, "sales_template_id": nil, "template_version": nil,
 	}
 	switch input.Type {
 	case models.EmailStep:
-		values["subject"] = strings.TrimSpace(input.Subject)
-		values["body"] = input.Body
 		values["same_thread"] = input.SameThread
+		values["fillable"] = input.Fillable
+		if input.TemplateID != nil || input.Fillable {
+			values["sales_template_id"] = input.TemplateID
+			values["template_version"] = input.Version
+		} else {
+			values["subject"] = strings.TrimSpace(input.Subject)
+			values["body"] = input.Body
+		}
 	case models.WaitStep:
 		values["days"] = input.Days
 	case models.TaskStep:
@@ -177,6 +236,7 @@ func StepInputs(steps []models.SequenceStep) []SequenceStepInput {
 		inputs[i] = SequenceStepInput{
 			ID: step.ID, Type: step.Type, Subject: step.Subject, SameThread: step.SameThread,
 			Days: step.Days, TaskType: step.TaskType, Title: step.Title,
+			Fillable: step.Fillable, TemplateID: step.SalesTemplateID, Version: step.TemplateVersion,
 		}
 		if step.Body != nil {
 			inputs[i].Body = *step.Body

@@ -3,7 +3,7 @@ import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, replyStats } from '@/lib/format';
 
 interface Version {
     number: number;
@@ -11,6 +11,8 @@ interface Version {
     body: string;
     published_by: { id: number; name: string } | null;
     created_at: string;
+    sent: number;
+    replied: number;
 }
 
 const props = defineProps<{
@@ -97,7 +99,7 @@ const version = computed(() => props.versions.find((item) => item.number === sel
                 </div>
             </UCard>
 
-            <UCard v-if="versions.length > 1" :ui="{ body: 'p-0 sm:p-0' }">
+            <UCard v-if="versions.length > 0" :ui="{ body: 'p-0 sm:p-0' }">
                 <template #header>
                     <h2 class="text-sm font-semibold text-highlighted">Versions</h2>
                 </template>
@@ -114,6 +116,9 @@ const version = computed(() => props.versions.find((item) => item.number === sel
                                 {{ formatDateTime(item.created_at) }}
                                 <template v-if="item.published_by"> by {{ item.published_by.name }}</template>
                             </span>
+                            <span class="text-xs text-muted tabular-nums">{{
+                                replyStats(item.sent, item.replied)
+                            }}</span>
                         </button>
                     </li>
                 </ul>

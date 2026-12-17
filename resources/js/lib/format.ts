@@ -85,3 +85,11 @@ export function plural(count: number, singular: string, pluralForm = `${singular
 export function ratio(part: number, whole: number) {
     return whole === 0 ? null : part / whole;
 }
+
+export function replyStats(sent: number, replied: number) {
+    if (sent === 0) {
+        return 'Not sent yet';
+    }
+
+    return `${formatNumber(sent)} sent, ${formatNumber(replied)} replied (${formatPercent(replied / sent)})`;
+}
