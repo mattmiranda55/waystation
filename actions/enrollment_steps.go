@@ -28,8 +28,27 @@ func loadEnrollmentSteps(ctx context.Context, enrollmentID int64) ([]models.Enro
 	return model.Query[models.EnrollmentStep]().WhereEq("enrollment_id", enrollmentID).OrderBy("id").Get(ctx)
 }
 
+// finishedSteps is the steps the enrollment already sent an email or created a task for. After a reorder these can
+// sit ahead of the enrollment's position, and they're skipped so a contact never gets the same step twice.
+func finishedSteps(ctx context.Context, enrollmentID int64) (map[int64]bool, error) {
+	sent, err := db.Table("sequence_messages").WhereEq("enrollment_id", enrollmentID).WhereNotNull("sequence_step_id").Pluck[int64](ctx, "sequence_step_id")
+	if err != nil {
+		return nil, err
+	}
+	tasks, err := db.Table("tasks").WhereEq("enrollment_id", enrollmentID).WhereNotNull("sequence_step_id").Pluck[int64](ctx, "sequence_step_id")
+	if err != nil {
+		return nil, err
+	}
+	finished := map[int64]bool{}
+	for _, id := range append(sent, tasks...) {
+		finished[id] = true
+	}
+
+	return finished, nil
+}
+
 // nextUpcoming finds the enrollment's next step. done is true when nothing is left.
-func nextUpcoming(steps []models.SequenceStep, changes []models.EnrollmentStep, from int) (next upcoming, done bool) {
+func nextUpcoming(steps []models.SequenceStep, changes []models.EnrollmentStep, from int, finished map[int64]bool) (next upcoming, done bool) {
 	positions := map[int64]int{}
 	for _, step := range steps {
 		positions[step.ID] = step.Position
@@ -73,10 +92,19 @@ func nextUpcoming(steps []models.SequenceStep, changes []models.EnrollmentStep, 
 			next.position = step.Position + 1
 			continue
 		}
+		if finished[step.ID] {
+			next.position = step.Position + 1
+			continue
+		}
 		if step.Type == models.WaitStep && index+1 < len(steps) {
-			if change, ok := removed[steps[index+1].ID]; ok {
+			following := steps[index+1]
+			if change, ok := removed[following.ID]; ok {
 				next.skipped = append(next.skipped, change)
-				next.position = steps[index+1].Position + 1
+				next.position = following.Position + 1
+				continue
+			}
+			if finished[following.ID] {
+				next.position = following.Position + 1
 				continue
 			}
 		}
@@ -161,6 +189,10 @@ func ChangeEnrollmentStep(ctx context.Context, enrollment *models.Enrollment, ch
 	if err != nil {
 		return err
 	}
+	finished, err := finishedSteps(ctx, enrollment.ID)
+	if err != nil {
+		return err
+	}
 
 	if change.Kind == models.AddStep {
 		if step.Position < enrollment.NextPosition-1 {
@@ -170,7 +202,7 @@ func ChangeEnrollmentStep(ctx context.Context, enrollment *models.Enrollment, ch
 		if step.Type != models.EmailStep || !step.Fillable {
 			return invalid("step_id", "Only fillable steps can be changed for one contact.")
 		}
-		if step.Position < enrollment.NextPosition {
+		if step.Position < enrollment.NextPosition || finished[step.ID] {
 			return invalid("step_id", "This step already went out.")
 		}
 	}
@@ -285,11 +317,15 @@ func EnrollmentPlan(ctx context.Context, enrollment *models.Enrollment) ([]PlanR
 		names[template.ID] = template.Name
 	}
 	open := slices.Contains(openStatuses, enrollment.Status)
+	finished, err := finishedSteps(ctx, enrollment.ID)
+	if err != nil {
+		return nil, err
+	}
 
 	rows := []PlanRow{}
 	number := 0
 	for _, step := range steps {
-		row := PlanRow{StepID: step.ID, Type: step.Type, Days: step.Days, Fillable: step.Fillable, Done: step.Position < enrollment.NextPosition}
+		row := PlanRow{StepID: step.ID, Type: step.Type, Days: step.Days, Fillable: step.Fillable, Done: step.Position < enrollment.NextPosition || finished[step.ID]}
 		if step.Type != models.WaitStep {
 			number++
 			row.Number = number

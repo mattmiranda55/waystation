@@ -85,7 +85,11 @@ func (j AdvanceEnrollment) Handle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	next, done := nextUpcoming(steps, changes, enrollment.NextPosition)
+	finished, err := finishedSteps(ctx, enrollment.ID)
+	if err != nil {
+		return err
+	}
+	next, done := nextUpcoming(steps, changes, enrollment.NextPosition, finished)
 	if done {
 		if err := markSkipped(ctx, next.skipped, date.Now(ctx)); err != nil {
 			return err
