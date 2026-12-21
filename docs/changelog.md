@@ -36,7 +36,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Design mockups are complete for v0.1 and v0.2, which closes the first design phase
 - Mockups for the v0.3 screens: the lead inbox and lead routing rules, the form builder with its submissions page and hosted form, Slack notifications and commands, embedding for host apps, API tokens and the OAuth consent screen for MCP clients, managers and teams with org charts, analytics, and dashboards
 - CSV export from contacts, companies, lists, suppressions, campaigns, sequences, tasks, leads and form submissions, with a choice of columns
-- Branding settings tab: brand color and logo, applied to the app, hosted forms and emails
+- Branding settings save a brand color and PNG logos for light and dark mode. The app, public pages and Waystation's own emails use them, and campaign templates can use the `{{brand.logo_url}}` and `{{brand.color}}` merge tags.
 - Leads and Forms in the Sales section of the sidebar, and a new Reports section with Analytics and Dashboards
 - REST API under `/api/v1` for contacts, companies, notes and tasks, with read-only users, tags and custom field definitions. It isn't connected to the app's screens yet. See [the API docs](api.md).
 - Personal access tokens with scopes, a rate limit of 120 requests a minute per user, and cursor pagination on every list

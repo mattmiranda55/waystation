@@ -1,6 +1,9 @@
 package bootstrap
 
 import (
+	"context"
+	"html/template"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -11,6 +14,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
@@ -44,6 +48,9 @@ func Options() laravel.Options {
 			})
 		},
 		Views: resources.Views,
+		ViewFuncs: func(ctx context.Context) template.FuncMap {
+			return template.FuncMap{"brand": func() (actions.Brand, error) { return actions.CurrentBrand(ctx) }}
+		},
 
 		Drivers:    []db.Driver{postgres.Driver, mysql.Driver, sqlite.Driver},
 		Migrations: migrations.All,
@@ -62,9 +69,15 @@ func Options() laravel.Options {
 }
 
 func share(r *web.Request) (inertia.Props, error) {
+	brand, err := actions.CurrentBrand(r)
+	if err != nil {
+		return nil, err
+	}
+
 	return inertia.Props{
 		"name":   config.From(r).App.Name,
 		"status": r.Session().Get("status"),
 		"auth":   inertia.Props{"user": models.CurrentUser(r)},
+		"brand":  brand,
 	}, nil
 }

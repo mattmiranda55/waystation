@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import AppLogo from '@/components/AppLogo.vue';
+import BrandLogo from '@/components/BrandLogo.vue';
 
 interface PreferenceType {
     id: number;
@@ -88,7 +89,9 @@ function resubscribe() {
 
     <div class="flex min-h-screen flex-col items-center bg-canvas px-4 py-12 sm:py-20">
         <main class="w-full max-w-xl">
-            <p class="text-sm font-medium text-muted">{{ organization.name }}</p>
+            <BrandLogo :size="28" :class="$page.props.brand.logo_url && 'mb-3'">
+                <p class="text-sm font-medium text-muted">{{ organization.name }}</p>
+            </BrandLogo>
             <h1 class="mt-1 text-2xl font-semibold tracking-tight text-highlighted">Email preferences</h1>
             <p class="mt-2 text-sm text-muted">
                 Choose which emails {{ organization.name }} sends to

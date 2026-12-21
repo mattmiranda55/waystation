@@ -112,7 +112,11 @@ func RecordClick(ctx context.Context, recipient *models.BroadcastRecipient, posi
 	if position < 1 || position > len(links) {
 		return "", false, nil
 	}
-	target = Merge(html.UnescapeString(links[position-1]), RecipientValues(ctx, recipient.Broadcast, recipient), false)
+	values, err := RecipientValues(ctx, recipient.Broadcast, recipient)
+	if err != nil {
+		return "", false, err
+	}
+	target = Merge(html.UnescapeString(links[position-1]), values, false)
 	if !strings.HasPrefix(target, "https://") && !strings.HasPrefix(target, "http://") {
 		return "", false, nil
 	}

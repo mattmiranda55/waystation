@@ -27,6 +27,9 @@ type Settings struct {
 	MicrosoftConsentBy     *User                       `json:"-" model:"belongs_to,foreign_key=microsoft_consent_by_id"`
 	LeadFallbackOwnerID    *int64                      `json:"-"`
 	SlackActions           db.JSON[[]string]           `json:"-" db:",default"`
+	BrandColor             *string                     `json:"-"`
+	BrandLogo              *string                     `json:"-"`
+	BrandLogoDark          *string                     `json:"-"`
 	CreatedAt              time.Time                   `json:"-"`
 	UpdatedAt              time.Time                   `json:"-"`
 }

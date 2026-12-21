@@ -200,7 +200,10 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 	if err := throttle(ctx); err != nil {
 		return err
 	}
-	merge := marketingValues(ctx, contact, contact.Email, subject, delivery.Token)
+	merge, err := marketingValues(ctx, contact, contact.Email, subject, delivery.Token)
+	if err != nil {
+		return err
+	}
 	maps.Copy(merge, DateValues(now.In(location)))
 	message := marketingMessage(ctx, marketingEmail{
 		From: mail.Addr(drip.FromAddress(), drip.FromName), ReplyTo: drip.ReplyTo,
@@ -289,7 +292,10 @@ func RecordDripClick(ctx context.Context, delivery *models.DripDelivery, positio
 	if position < 1 || position > len(links) {
 		return "", false, nil
 	}
-	values := marketingValues(ctx, delivery.Contact, delivery.Email, delivery.Subject, delivery.Token)
+	values, err := marketingValues(ctx, delivery.Contact, delivery.Email, delivery.Subject, delivery.Token)
+	if err != nil {
+		return "", false, err
+	}
 	target = Merge(html.UnescapeString(links[position-1]), values, false)
 	if !strings.HasPrefix(target, "https://") && !strings.HasPrefix(target, "http://") {
 		return "", false, nil

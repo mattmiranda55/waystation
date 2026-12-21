@@ -27,6 +27,13 @@ export interface Paginated {
     per_page: number;
 }
 
+export interface Brand {
+    name: string;
+    color: string | null;
+    logo_url: string | null;
+    logo_dark_url: string | null;
+}
+
 export interface Toast {
     title: string;
     description?: string;
@@ -39,6 +46,7 @@ declare module '@inertiajs/core' {
             name: string;
             status: string | null;
             auth: { user: User | null };
+            brand: Brand;
         };
         flashDataType: {
             toast?: Toast;

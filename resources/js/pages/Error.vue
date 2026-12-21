@@ -2,7 +2,7 @@
 import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
-import AppLogo from '@/components/AppLogo.vue';
+import BrandLogo from '@/components/BrandLogo.vue';
 
 const props = defineProps<{ error: { status: number; message: string } }>();
 
@@ -42,7 +42,7 @@ const back = () => window.history.back();
     <Head :title="page.title" />
 
     <div class="flex min-h-screen flex-col bg-canvas px-6 py-8">
-        <a href="/contacts" class="self-start" aria-label="Waystation home"><AppLogo :size="28" /></a>
+        <a href="/contacts" class="self-start" aria-label="Home"><BrandLogo :size="28" /></a>
 
         <main class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-16">
             <p class="font-mono text-sm text-muted">Error {{ error.status }}</p>

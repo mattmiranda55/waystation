@@ -4,6 +4,7 @@ import { Head } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 
 import AppLogo from '@/components/AppLogo.vue';
+import BrandLogo from '@/components/BrandLogo.vue';
 
 type FieldType = 'email' | 'text' | 'dropdown' | 'number' | 'date' | 'checkbox';
 
@@ -152,7 +153,9 @@ onBeforeUnmount(() => observer?.disconnect());
         :class="embedded ? 'p-1' : 'min-h-screen bg-canvas px-4 py-12 sm:py-20'"
     >
         <main class="w-full max-w-lg">
-            <p v-if="!embedded" class="text-sm font-medium text-muted">{{ organization.name }}</p>
+            <BrandLogo v-if="!embedded" :size="28" :class="$page.props.brand.logo_url && 'mb-3'">
+                <p class="text-sm font-medium text-muted">{{ organization.name }}</p>
+            </BrandLogo>
             <h1 v-if="form.heading" class="mt-1 text-2xl font-semibold tracking-tight text-highlighted">
                 {{ form.heading }}
             </h1>

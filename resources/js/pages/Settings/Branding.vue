@@ -1,19 +1,18 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { useColorMode } from '@vueuse/core';
 import { computed, ref } from 'vue';
 
 import AppLogo from '@/components/AppLogo.vue';
 import SettingsLayout from '@/components/SettingsLayout.vue';
 import SettingsSection from '@/components/SettingsSection.vue';
-import { applyBrand, brandVariables, isHex } from '@/lib/brand';
+import { brandVariables, isHex } from '@/lib/brand';
 
 const props = defineProps<{
     organization: string;
     brand: { color: string | null; logo_url: string | null; logo_dark_url: string | null };
 }>();
 
-const toast = useToast();
 const { state } = useColorMode();
 const dark = computed(() => state.value === 'dark');
 
@@ -28,22 +27,32 @@ const presets = [
     { label: 'Slate', value: '#475569', swatch: '#475569' },
 ];
 
-const savedColor = ref(props.brand.color);
 const color = ref(props.brand.color);
-const customHex = ref(
-    props.brand.color && !presets.some((preset) => preset.value === props.brand.color) ? props.brand.color : '',
-);
+const customFor = (value: string | null) => (value && !presets.some((preset) => preset.value === value) ? value : '');
+const customHex = ref(customFor(props.brand.color));
 const logo = ref<File | null>(null);
 const logoDark = ref<File | null>(null);
+const removeLogo = ref(false);
+const removeLogoDark = ref(false);
 const saving = ref(false);
+const errors = ref<Record<string, string>>({});
 
-const dirty = computed(() => color.value !== savedColor.value || logo.value !== null || logoDark.value !== null);
+const dirty = computed(
+    () =>
+        color.value !== props.brand.color ||
+        logo.value !== null ||
+        logoDark.value !== null ||
+        removeLogo.value ||
+        removeLogoDark.value,
+);
 const customError = computed(() =>
     customHex.value && !isHex(customHex.value) ? 'Enter a hex color like #1f5c45.' : undefined,
 );
 
-const logoUrl = computed(() => (logo.value ? URL.createObjectURL(logo.value) : props.brand.logo_url));
-const logoDarkUrl = computed(() => (logoDark.value ? URL.createObjectURL(logoDark.value) : props.brand.logo_dark_url));
+const storedLogo = computed(() => (removeLogo.value ? null : props.brand.logo_url));
+const storedLogoDark = computed(() => (removeLogoDark.value ? null : props.brand.logo_dark_url));
+const logoUrl = computed(() => (logo.value ? URL.createObjectURL(logo.value) : storedLogo.value));
+const logoDarkUrl = computed(() => (logoDark.value ? URL.createObjectURL(logoDark.value) : storedLogoDark.value));
 const previewLogo = computed(() => (dark.value && logoDarkUrl.value ? logoDarkUrl.value : logoUrl.value));
 
 const previewStyle = computed(() => (color.value ? brandVariables(color.value, dark.value) : {}));
@@ -61,22 +70,34 @@ function useCustom(value: string) {
 }
 
 function discard() {
-    color.value = savedColor.value;
-    customHex.value = '';
+    color.value = props.brand.color;
+    customHex.value = customFor(props.brand.color);
     logo.value = null;
     logoDark.value = null;
+    removeLogo.value = false;
+    removeLogoDark.value = false;
+    errors.value = {};
 }
 
 function save() {
-    saving.value = true;
-    setTimeout(() => {
-        savedColor.value = color.value;
-        logo.value = null;
-        logoDark.value = null;
-        applyBrand(color.value);
-        saving.value = false;
-        toast.add({ title: 'Branding saved', color: 'success', icon: 'i-lucide-check' });
-    }, 400);
+    router.put(
+        '/settings/branding',
+        {
+            color: color.value || '',
+            logo: logo.value,
+            logo_dark: logoDark.value,
+            remove_logo: removeLogo.value ? '1' : '0',
+            remove_logo_dark: removeLogoDark.value ? '1' : '0',
+        },
+        {
+            forceFormData: true,
+            preserveScroll: true,
+            onStart: () => (saving.value = true),
+            onError: (fieldErrors) => (errors.value = fieldErrors),
+            onSuccess: () => discard(),
+            onFinish: () => (saving.value = false),
+        },
+    );
 }
 </script>
 
@@ -108,7 +129,7 @@ function save() {
                                 </button>
                             </UTooltip>
                         </div>
-                        <UFormField label="Custom color" :error="customError" class="max-w-56">
+                        <UFormField label="Custom color" :error="customError || errors.color" class="max-w-56">
                             <UInput
                                 :model-value="customHex"
                                 placeholder="#1f5c45"
@@ -134,19 +155,47 @@ function save() {
 
                 <SettingsSection title="Logo">
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <UFormField label="Logo" help="SVG or PNG, at least 64 pixels tall.">
+                        <UFormField label="Logo" :error="errors.logo">
+                            <div
+                                v-if="storedLogo && !logo"
+                                class="flex min-h-28 flex-col items-start justify-between gap-3 rounded-md border border-default p-3"
+                            >
+                                <img :src="storedLogo" :alt="organization" class="max-h-10 max-w-full" />
+                                <UButton
+                                    label="Remove logo"
+                                    color="neutral"
+                                    variant="outline"
+                                    size="xs"
+                                    @click="removeLogo = true"
+                                />
+                            </div>
                             <UFileUpload
+                                v-else
                                 v-model="logo"
-                                accept="image/svg+xml,image/png"
-                                label="Drop a logo here"
+                                accept="image/png"
+                                label="Drop a PNG logo here"
                                 class="min-h-28 w-full"
                             />
                         </UFormField>
-                        <UFormField label="Logo for dark mode" hint="Optional">
+                        <UFormField label="Logo for dark mode" hint="Optional" :error="errors.logo_dark">
+                            <div
+                                v-if="storedLogoDark && !logoDark"
+                                class="flex min-h-28 flex-col items-start justify-between gap-3 rounded-md border border-default bg-neutral-900 p-3"
+                            >
+                                <img :src="storedLogoDark" :alt="organization" class="max-h-10 max-w-full" />
+                                <UButton
+                                    label="Remove logo"
+                                    color="neutral"
+                                    variant="outline"
+                                    size="xs"
+                                    @click="removeLogoDark = true"
+                                />
+                            </div>
                             <UFileUpload
+                                v-else
                                 v-model="logoDark"
-                                accept="image/svg+xml,image/png"
-                                label="Drop a logo here"
+                                accept="image/png"
+                                label="Drop a PNG logo here"
                                 class="min-h-28 w-full"
                             />
                         </UFormField>
@@ -216,7 +265,7 @@ function save() {
                     <p class="text-sm font-semibold">You're invited to {{ organization }}</p>
                     <span
                         class="mt-3 inline-block rounded px-3 py-1.5 text-xs font-medium text-white"
-                        :style="{ backgroundColor: color ? `var(--ui-color-primary-700)` : '#1f5c45' }"
+                        :style="{ backgroundColor: color || '#09090b' }"
                     >
                         Accept invite
                     </span>

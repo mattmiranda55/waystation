@@ -3,7 +3,7 @@ import type { NavigationMenuItem } from '@nuxt/ui';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
-import AppLogo from '@/components/AppLogo.vue';
+import BrandLogo from '@/components/BrandLogo.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 
 interface NavLink {
@@ -126,8 +126,8 @@ const collapsedItems = computed<NavigationMenuItem[][]>(() => [
         >
             <template #header="{ collapsed }">
                 <div class="flex min-w-0 flex-1 items-center justify-between gap-2">
-                    <Link href="/contacts" class="inline-flex px-1" aria-label="Waystation home">
-                        <AppLogo :size="26" :wordmark="!collapsed" />
+                    <Link href="/contacts" class="inline-flex px-1" aria-label="Home">
+                        <BrandLogo :size="26" :wordmark="!collapsed" />
                     </Link>
                     <ThemeToggle v-if="!collapsed" />
                 </div>
@@ -181,7 +181,7 @@ const collapsedItems = computed<NavigationMenuItem[][]>(() => [
         <UDashboardPanel>
             <template #header>
                 <UDashboardNavbar class="lg:hidden">
-                    <template #title><AppLogo :size="24" /></template>
+                    <template #title><BrandLogo :size="24" /></template>
                 </UDashboardNavbar>
             </template>
             <template #body>

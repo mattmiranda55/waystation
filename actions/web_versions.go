@@ -23,7 +23,10 @@ func WebVersion(ctx context.Context, token string) (body string, ok bool, err er
 		if recipient.Broadcast.HTML == nil || recipient.SentAt == nil {
 			return "", false, nil
 		}
-		values := RecipientValues(ctx, recipient.Broadcast, &recipient)
+		values, err := RecipientValues(ctx, recipient.Broadcast, &recipient)
+		if err != nil {
+			return "", false, err
+		}
 		maps.Copy(values, DateValues(recipient.SentAt.In(location)))
 
 		return Merge(*recipient.Broadcast.HTML, values, true), true, nil
@@ -39,7 +42,10 @@ func WebVersion(ctx context.Context, token string) (body string, ok bool, err er
 	if err != nil || delivery.DripBody == nil || delivery.SentAt == nil {
 		return "", false, err
 	}
-	values := marketingValues(ctx, delivery.Contact, delivery.Email, delivery.Subject, delivery.Token)
+	values, err := marketingValues(ctx, delivery.Contact, delivery.Email, delivery.Subject, delivery.Token)
+	if err != nil {
+		return "", false, err
+	}
 	maps.Copy(values, DateValues(delivery.SentAt.In(location)))
 
 	return Merge(delivery.DripBody.HTML, values, true), true, nil
@@ -52,7 +58,10 @@ func SentDripEmail(ctx context.Context, delivery *models.DripDelivery) (string, 
 	if err != nil {
 		return "", err
 	}
-	values := marketingValues(ctx, delivery.Contact, delivery.Email, delivery.Subject, delivery.Token)
+	values, err := marketingValues(ctx, delivery.Contact, delivery.Email, delivery.Subject, delivery.Token)
+	if err != nil {
+		return "", err
+	}
 	for _, key := range []string{"unsubscribe_url", "preferences_url", "webversion_url"} {
 		values[key] = "#"
 	}

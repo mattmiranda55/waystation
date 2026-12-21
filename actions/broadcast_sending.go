@@ -312,7 +312,10 @@ func sendToRecipient(ctx context.Context, broadcast *models.Broadcast, recipient
 	if err != nil {
 		return err
 	}
-	message := BroadcastMessage(ctx, broadcast, recipient, now.In(location))
+	message, err := BroadcastMessage(ctx, broadcast, recipient, now.In(location))
+	if err != nil {
+		return err
+	}
 
 	claimed, err := db.Table("broadcast_recipients").WhereEq("id", recipient.ID).
 		WhereEq("status", models.RecipientQueued).
@@ -404,15 +407,18 @@ var absoluteLink = regexp.MustCompile(`(?i)^(https?://|\{\{)`)
 
 // BroadcastMessage builds the email one recipient gets, with their merge values, tracking and unsubscribe headers.
 // The date merge fields use sentAt as it is, so pass it in the install's timezone.
-func BroadcastMessage(ctx context.Context, broadcast *models.Broadcast, recipient *models.BroadcastRecipient, sentAt time.Time) mail.Message {
-	values := RecipientValues(ctx, broadcast, recipient)
+func BroadcastMessage(ctx context.Context, broadcast *models.Broadcast, recipient *models.BroadcastRecipient, sentAt time.Time) (mail.Message, error) {
+	values, err := RecipientValues(ctx, broadcast, recipient)
+	if err != nil {
+		return mail.Message{}, err
+	}
 	maps.Copy(values, DateValues(sentAt))
 
 	return marketingMessage(ctx, marketingEmail{
 		From: mail.Addr(broadcast.FromAddress(), broadcast.FromName), ReplyTo: broadcast.ReplyTo,
 		Subject: broadcast.Subject, Preheader: broadcast.Preheader, HTML: *broadcast.HTML, Text: *broadcast.Text,
 		TrackOpens: broadcast.TrackOpens, TrackClicks: broadcast.TrackClicks,
-	}, recipient.Token, values)
+	}, recipient.Token, values), nil
 }
 
 type marketingEmail struct {
@@ -472,11 +478,16 @@ func marketingMessage(ctx context.Context, email marketingEmail, token string, v
 var closingBody = regexp.MustCompile(`(?i)</body>`)
 
 // RecipientValues fills every merge field for one recipient. A recipient whose contact was deleted only has an email.
-func RecipientValues(ctx context.Context, broadcast *models.Broadcast, recipient *models.BroadcastRecipient) map[string]string {
+func RecipientValues(ctx context.Context, broadcast *models.Broadcast, recipient *models.BroadcastRecipient) (map[string]string, error) {
 	return marketingValues(ctx, recipient.Contact, recipient.Email, broadcast.Subject, recipient.Token)
 }
 
-func marketingValues(ctx context.Context, contact *models.Contact, email, subject, token string) map[string]string {
+func marketingValues(ctx context.Context, contact *models.Contact, email, subject, token string) (map[string]string, error) {
+	brand, err := CurrentBrand(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	values := map[string]string{"contact.email": email}
 	if contact != nil {
 		values = MergeValues(contact, contact.Company)
@@ -485,8 +496,9 @@ func marketingValues(ctx context.Context, contact *models.Contact, email, subjec
 	values["unsubscribe_url"] = urls.To(ctx, "/u/"+token)
 	values["preferences_url"] = urls.To(ctx, "/preferences/"+token)
 	values["webversion_url"] = urls.To(ctx, "/w/"+token)
+	maps.Copy(values, BrandValues(brand))
 
-	return values
+	return values, nil
 }
 
 // finishBroadcast marks the broadcast sent once no recipient is waiting.

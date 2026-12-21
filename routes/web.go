@@ -20,6 +20,8 @@ import (
 
 	"app/handlers/account"
 	"app/handlers/accountpasswords"
+	"app/handlers/branding"
+	"app/handlers/brandlogos"
 	"app/handlers/broadcastduplicates"
 	"app/handlers/broadcasts"
 	"app/handlers/broadcastschedules"
@@ -130,6 +132,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/o/{token}", opens.Show)
 	route.Get("/c/{token}/{link}", clicks.Show)
 	route.Get("/w/{token}", webversions.Show)
+	route.Get("/brand/{logo}", brandlogos.Show)
 	route.Get("/u/{token}", unsubscribes.Show)
 	route.Post("/u/{token}", unsubscribes.Store).Without(laravelmiddleware.ValidateCSRFToken{})
 	route.Get("/webhooks/incoming/{source}", incomingwebhooks.Show)
@@ -338,6 +341,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 				})
 				route.Resource("tags", routing.Resource{Update: tags.Update, Destroy: tags.Destroy})
 				route.Singleton("email-sending", routing.Singleton{Show: emailsending.Show})
+				route.Singleton("branding", routing.Singleton{Show: branding.Show, Update: branding.Update})
 				route.Resource("sending-domains", routing.Resource{
 					Store:   sendingdomains.Store,
 					Destroy: sendingdomains.Destroy,
@@ -456,7 +460,6 @@ var MockupPages = map[string]string{
 	"/analytics":                    "Analytics/Index",
 	"/dashboards":                   "Dashboards/Index",
 	"/dashboards/{dashboard}":       "Dashboards/Show",
-	"/settings/branding":            "Settings/Branding",
 	"/settings/embedding":           "Settings/Embedding",
 	"/oauth/authorize":              "Auth/Authorize",
 	"/embed/contacts/{contact}":     "Embed/Contact",

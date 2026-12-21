@@ -76,6 +76,11 @@ func MergeFields(ctx context.Context) ([]MergeField, error) {
 		return nil, err
 	}
 	today := DateValues(date.Now(ctx).In(location))
+	brand, err := CurrentBrand(ctx)
+	if err != nil {
+		return nil, err
+	}
+	brandValues := BrandValues(brand)
 
 	return append(fields,
 		MergeField{Group: "Email", Key: "email.subject", Label: "Subject"},
@@ -87,6 +92,8 @@ func MergeFields(ctx context.Context) ([]MergeField, error) {
 		MergeField{Group: "Links", Key: "unsubscribe_url", Label: "Unsubscribe link", Sample: "#unsubscribe"},
 		MergeField{Group: "Links", Key: "preferences_url", Label: "Preferences link", Sample: "#preferences"},
 		MergeField{Group: "Links", Key: "webversion_url", Label: "Web version link", Sample: "#webversion"},
+		MergeField{Group: "Brand", Key: "brand.logo_url", Label: "Logo link", Sample: brandValues["brand.logo_url"]},
+		MergeField{Group: "Brand", Key: "brand.color", Label: "Brand color", Sample: brandValues["brand.color"]},
 	), nil
 }
 
