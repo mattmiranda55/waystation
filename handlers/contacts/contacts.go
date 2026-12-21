@@ -158,17 +158,17 @@ func Store(r *web.Request) *web.Response {
 	return web.Redirect(fmt.Sprintf("/contacts/%d", contact.ID))
 }
 
-type activity struct {
+type Activity struct {
 	ID     string    `json:"id"`
 	Type   string    `json:"type"`
 	Title  string    `json:"title"`
 	Detail *string   `json:"detail"`
-	Link   *link     `json:"link"`
+	Link   *Link     `json:"link"`
 	At     time.Time `json:"at"`
 	Actor  *string   `json:"actor"`
 }
 
-type link struct {
+type Link struct {
 	Label string `json:"label"`
 	Href  string `json:"href"`
 }
@@ -264,7 +264,7 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 
-	timeline, err := contactActivity(r, &contact)
+	timeline, err := Timeline(r, &contact)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -423,8 +423,8 @@ func Destroy(r *web.Request) *web.Response {
 	return web.Redirect("/contacts")
 }
 
-// contactActivity merges the contact's notes and lifecycle changes into one timeline, newest first.
-func contactActivity(r *web.Request, contact *models.Contact) ([]activity, error) {
+// Timeline merges the contact's notes and lifecycle changes into one timeline, newest first.
+func Timeline(r *web.Request, contact *models.Contact) ([]Activity, error) {
 	notes, err := model.Query[models.Note]().With("user").WhereEq("contact_id", contact.ID).Get(r)
 	if err != nil {
 		return nil, err
@@ -450,13 +450,13 @@ func contactActivity(r *web.Request, contact *models.Contact) ([]activity, error
 		names[user.ID] = user.Name
 	}
 
-	items := []activity{{ID: "created", Type: "created", Title: "Contact created", At: contact.CreatedAt}}
+	items := []Activity{{ID: "created", Type: "created", Title: "Contact created", At: contact.CreatedAt}}
 	if contact.Source != nil {
 		items[0].Detail = new("Source: " + *contact.Source)
 	}
 
 	for _, note := range notes {
-		item := activity{ID: fmt.Sprintf("note-%d", note.ID), Type: "note", Title: "Note", Detail: &note.Body, At: note.CreatedAt}
+		item := Activity{ID: fmt.Sprintf("note-%d", note.ID), Type: "note", Title: "Note", Detail: &note.Body, At: note.CreatedAt}
 		if note.User != nil {
 			item.Actor = &note.User.Name
 		}
@@ -467,7 +467,7 @@ func contactActivity(r *web.Request, contact *models.Contact) ([]activity, error
 		if change.FromStage == nil {
 			continue
 		}
-		item := activity{
+		item := Activity{
 			ID:    fmt.Sprintf("lifecycle-%d", change.ID),
 			Type:  "lifecycle",
 			Title: fmt.Sprintf("Lifecycle stage changed from %s to %s", change.FromStage.Label(), change.ToStage.Label()),
@@ -485,7 +485,7 @@ func contactActivity(r *web.Request, contact *models.Contact) ([]activity, error
 	}
 	items = append(items, mail...)
 
-	slices.SortStableFunc(items, func(a, b activity) int {
+	slices.SortStableFunc(items, func(a, b Activity) int {
 		return b.At.Compare(a.At)
 	})
 
@@ -493,7 +493,7 @@ func contactActivity(r *web.Request, contact *models.Contact) ([]activity, error
 }
 
 // contactMail is the sequence email sent to the contact and the mail they sent back.
-func contactMail(r *web.Request, contact *models.Contact) ([]activity, error) {
+func contactMail(r *web.Request, contact *models.Contact) ([]Activity, error) {
 	sent, err := model.Query[models.SequenceMessage]().With("enrollment.sequence", "user").WhereEq("contact_id", contact.ID).Get(r)
 	if err != nil {
 		return nil, err
@@ -503,29 +503,29 @@ func contactMail(r *web.Request, contact *models.Contact) ([]activity, error) {
 		return nil, err
 	}
 
-	items := []activity{}
+	items := []Activity{}
 	for _, message := range sent {
-		item := activity{
+		item := Activity{
 			ID:    fmt.Sprintf("sent-%d", message.ID),
 			Type:  "sent",
 			Title: "Sequence email sent: " + message.Subject,
 			At:    message.SentAt,
 		}
 		if sequence := message.Enrollment.Sequence; sequence != nil {
-			item.Link = &link{Label: sequence.Name, Href: fmt.Sprintf("/sequences/%d", sequence.ID)}
+			item.Link = &Link{Label: sequence.Name, Href: fmt.Sprintf("/sequences/%d", sequence.ID)}
 		}
 		if message.User != nil {
 			item.Actor = &message.User.Name
 		}
 		items = append(items, item)
 		if message.OpenedAt != nil && !message.MachineOpen {
-			items = append(items, activity{
+			items = append(items, Activity{
 				ID: fmt.Sprintf("opened-%d", message.ID), Type: "open", Title: "Opened sequence email: " + message.Subject,
 				Link: item.Link, At: *message.OpenedAt,
 			})
 		}
 		if message.ClickedAt != nil {
-			items = append(items, activity{
+			items = append(items, Activity{
 				ID: fmt.Sprintf("clicked-%d", message.ID), Type: "click", Title: "Clicked a link in sequence email: " + message.Subject,
 				Link: item.Link, At: *message.ClickedAt,
 			})
@@ -536,7 +536,7 @@ func contactMail(r *web.Request, contact *models.Contact) ([]activity, error) {
 		if message.AutoReply {
 			title = "Automatic reply received: "
 		}
-		items = append(items, activity{
+		items = append(items, Activity{
 			ID:     fmt.Sprintf("received-%d", message.ID),
 			Type:   "received",
 			Title:  title + message.Subject,

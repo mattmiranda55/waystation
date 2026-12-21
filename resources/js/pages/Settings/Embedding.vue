@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FormError } from '@nuxt/ui';
-import { Head } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { Head, router, usePage } from '@inertiajs/vue3';
+import { computed, ref, useTemplateRef } from 'vue';
 
 import CopyTextButton from '@/components/CopyTextButton.vue';
 import SecretField from '@/components/SecretField.vue';
@@ -21,7 +21,7 @@ interface HostApp {
     origins: string[];
     access: Access;
     created_at: string;
-    created_by: string;
+    created_by: string | null;
     secret_rotated_at: string | null;
     last_used_at: string | null;
 }
@@ -39,14 +39,11 @@ interface EmbedView {
 const props = defineProps<{
     baseUrl: string;
     apps: HostApp[];
-    newApp: { app_id: string; secret: string };
     views: EmbedView[];
 }>();
 
-const toast = useToast();
+const page = usePage();
 const confirm = useConfirm();
-
-const apps = ref(props.apps.map((app) => ({ ...app, origins: [...app.origins] })));
 
 const accessLabels: Record<Access, string> = {
     user: 'User and read-only tokens',
@@ -67,6 +64,9 @@ function openForm(app?: HostApp) {
     formOpen.value = true;
 }
 
+// Local http origins let a host app's developers try embedding before they deploy.
+const originPattern = /^(https:\/\/[a-z0-9.-]+(:\d+)?|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/i;
+
 function validateForm(state: typeof form.value): FormError[] {
     const errors: FormError[] = [];
     if (!state.name.trim()) {
@@ -74,7 +74,7 @@ function validateForm(state: typeof form.value): FormError[] {
     }
     if (!state.origins.length) {
         errors.push({ name: 'origins', message: 'Add at least one origin.' });
-    } else if (state.origins.some((origin) => !/^https:\/\/[^/\s]+$/.test(origin))) {
+    } else if (state.origins.some((origin) => !originPattern.test(origin))) {
         errors.push({
             name: 'origins',
             message: 'Use https:// origins with no path, such as https://app.example.com.',
@@ -84,34 +84,41 @@ function validateForm(state: typeof form.value): FormError[] {
     return errors;
 }
 
+const formRef = useTemplateRef('formRef');
 const secretOpen = ref(false);
-const secretView = ref({ title: '', app_id: '' });
+const secretView = ref({ title: '', app_id: '', secret: '' });
+
+function showSecret() {
+    const flashed = page.flash.embedSecret;
+    if (!flashed) {
+        throw new Error('The signing secret was not flashed');
+    }
+    secretView.value = flashed;
+    secretOpen.value = true;
+}
 
 function saveForm() {
-    saving.value = true;
-    setTimeout(() => {
-        saving.value = false;
-        formOpen.value = false;
-        const existing = apps.value.find((app) => app.id === editingId.value);
-        if (existing) {
-            Object.assign(existing, form.value);
-            toast.add({ title: `${existing.name} saved`, color: 'success', icon: 'i-lucide-check' });
-
-            return;
-        }
-        apps.value.push({
-            id: Date.now(),
-            ...form.value,
-            app_id: props.newApp.app_id,
-            secret_hint: props.newApp.secret.slice(-4),
-            created_at: new Date().toISOString(),
-            created_by: 'Matt Miranda',
-            secret_rotated_at: null,
-            last_used_at: null,
-        });
-        secretView.value = { title: `${form.value.name} added`, app_id: props.newApp.app_id };
-        secretOpen.value = true;
-    }, 400);
+    const editing = editingId.value;
+    const options = {
+        preserveScroll: true,
+        onStart: () => (saving.value = true),
+        onFinish: () => (saving.value = false),
+        onSuccess: () => {
+            formOpen.value = false;
+            if (editing === null) {
+                showSecret();
+            }
+        },
+        onError: (errors: Record<string, string>) =>
+            formRef.value?.setErrors(
+                Object.entries(errors).map(([name, message]) => ({ name: name.split('.')[0], message })),
+            ),
+    };
+    if (editing === null) {
+        router.post('/settings/embedding/apps', form.value, options);
+    } else {
+        router.put(`/settings/embedding/apps/${editing}`, form.value, options);
+    }
 }
 
 async function rotate(app: HostApp) {
@@ -121,13 +128,9 @@ async function rotate(app: HostApp) {
         confirmLabel: 'Rotate secret',
         color: 'warning',
     });
-    if (!approved) {
-        return;
+    if (approved) {
+        router.put(`/settings/embedding/apps/${app.id}/secret`, {}, { preserveScroll: true, onSuccess: showSecret });
     }
-    app.secret_hint = props.newApp.secret.slice(-4);
-    app.secret_rotated_at = new Date().toISOString();
-    secretView.value = { title: `New secret for ${app.name}`, app_id: app.app_id };
-    secretOpen.value = true;
 }
 
 async function remove(app: HostApp) {
@@ -137,8 +140,7 @@ async function remove(app: HostApp) {
         confirmLabel: 'Remove host app',
     });
     if (approved) {
-        apps.value = apps.value.filter((item) => item.id !== app.id);
-        toast.add({ title: `${app.name} removed`, icon: 'i-lucide-trash-2' });
+        router.delete(`/settings/embedding/apps/${app.id}`, { preserveScroll: true });
     }
 }
 
@@ -172,7 +174,7 @@ export function embedToken(email) {
         iss: process.env.WAYSTATION_EMBED_APP_ID,
         sub: email,
         iat: now,
-        exp: now + 300, // 10 minutes at most
+        exp: now + 600, // 10 minutes at most
     });
     const signature = createHmac('sha256', process.env.WAYSTATION_EMBED_SECRET)
         .update(\`\${header}.\${payload}\`)
@@ -272,7 +274,10 @@ export function embedToken(email) {
                         <dl class="grid grid-cols-1 gap-3 border-t border-default pt-4 text-sm sm:grid-cols-2">
                             <div>
                                 <dt class="text-xs text-muted">Created</dt>
-                                <dd class="mt-0.5">{{ formatDate(app.created_at) }} by {{ app.created_by }}</dd>
+                                <dd class="mt-0.5">
+                                    {{ formatDate(app.created_at) }}
+                                    <template v-if="app.created_by">by {{ app.created_by }}</template>
+                                </dd>
                             </div>
                             <div>
                                 <dt class="text-xs text-muted">Last used</dt>
@@ -383,7 +388,14 @@ export function embedToken(email) {
         :ui="{ footer: 'justify-end' }"
     >
         <template #body>
-            <UForm id="app-form" :state="form" :validate="validateForm" class="flex flex-col gap-5" @submit="saveForm">
+            <UForm
+                id="app-form"
+                ref="formRef"
+                :state="form"
+                :validate="validateForm"
+                class="flex flex-col gap-5"
+                @submit="saveForm"
+            >
                 <UFormField label="Name" name="name" required>
                     <UInput
                         v-model="form.name"
@@ -436,7 +448,7 @@ export function embedToken(email) {
                 </div>
                 <div>
                     <div class="text-xs text-muted">Signing secret</div>
-                    <SecretField :value="newApp.secret" label="Signing secret" class="mt-1" />
+                    <SecretField :value="secretView.secret" label="Signing secret" class="mt-1" />
                 </div>
             </div>
         </template>

@@ -50,6 +50,14 @@ import (
 	"app/handlers/drippauses"
 	"app/handlers/dripstarts"
 	"app/handlers/emailsending"
+	"app/handlers/embedapps"
+	"app/handlers/embedcompanies"
+	"app/handlers/embedcontacts"
+	"app/handlers/embeddashboards"
+	"app/handlers/embedding"
+	"app/handlers/embednotes"
+	"app/handlers/embedsecrets"
+	"app/handlers/embedwidgets"
 	"app/handlers/enrollmentreassignments"
 	"app/handlers/enrollments"
 	"app/handlers/enrollmentsteps"
@@ -132,6 +140,7 @@ import (
 	"app/handlers/webhooktests"
 	"app/handlers/webversions"
 	"app/middleware"
+	"app/models"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -148,6 +157,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Post("/slack/commands", slackcommands.Store).Without(laravelmiddleware.ValidateCSRFToken{})
 	route.Handle("POST /slack/interactions", slack.Interactions{}).Without(laravelmiddleware.ValidateCSRFToken{})
 	route.Middleware(laravelmiddleware.ThrottlePerMinute(30)).Post("/f/{form}", publicforms.Store).Without(laravelmiddleware.ValidateCSRFToken{})
+	route.Prefix("/embed").Name("embed.").
+		Without(laravelmiddleware.StartSession{}, auth.Session[models.User]{}, laravelmiddleware.ValidateCSRFToken{}).
+		Middleware(middleware.Embed{}).
+		Group(func(route *routing.Router) {
+			route.Resource("contacts", routing.Resource{Index: embedcontacts.Index, Show: embedcontacts.Show})
+			route.Prefix("/contacts/{contact}").Name("contacts.").Resource("notes", routing.Resource{Store: embednotes.Store})
+			route.Resource("companies", routing.Resource{Index: embedcompanies.Index, Show: embedcompanies.Show})
+			route.Resource("dashboards", routing.Resource{Show: embeddashboards.Show})
+			route.Prefix("/dashboards/{dashboard}").Name("dashboards.").Resource("widgets", routing.Resource{Show: embedwidgets.Show})
+		})
 	route.Get("/preferences/{token}", preferences.Show)
 	route.Patch("/preferences/{token}", preferences.Update)
 	route.Post("/preferences/{token}/suppression", preferencesuppressions.Store)
@@ -419,6 +438,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 					route.Singleton("people", routing.Singleton{Store: slackpeople.Store})
 					route.Singleton("buttons", routing.Singleton{Update: slackbuttons.Update})
 				})
+				route.Singleton("embedding", routing.Singleton{Show: embedding.Show})
+				route.Prefix("/embedding").Name("embedding.").Group(func(route *routing.Router) {
+					route.Resource("apps", routing.Resource{Store: embedapps.Store, Update: embedapps.Update, Destroy: embedapps.Destroy})
+					route.Prefix("/apps/{app}").Name("apps.").Singleton("secret", routing.Singleton{Update: embedsecrets.Update})
+				})
 				route.Singleton("webhooks", routing.Singleton{Show: webhooks.Show})
 				route.Prefix("/webhooks").Name("webhooks.").Group(func(route *routing.Router) {
 					route.Resource("sources", routing.Resource{Store: webhooksources.Store, Update: webhooksources.Update})
@@ -473,13 +497,9 @@ var MockupMails = map[string]string{
 }
 
 var MockupPages = map[string]string{
-	"/errors/403":                   "Error:403",
-	"/errors/404":                   "Error:404",
-	"/errors/500":                   "Error:500",
-	"/errors/503":                   "Error:503",
-	"/settings/embedding":           "Settings/Embedding",
-	"/oauth/authorize":              "Auth/Authorize",
-	"/embed/contacts/{contact}":     "Embed/Contact",
-	"/embed/companies/{company}":    "Embed/Company",
-	"/embed/dashboards/{dashboard}": "Embed/Dashboard",
+	"/errors/403":      "Error:403",
+	"/errors/404":      "Error:404",
+	"/errors/500":      "Error:500",
+	"/errors/503":      "Error:503",
+	"/oauth/authorize": "Auth/Authorize",
 }

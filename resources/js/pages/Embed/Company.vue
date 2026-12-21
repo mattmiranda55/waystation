@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
-import AppLogo from '@/components/AppLogo.vue';
+import BrandLogo from '@/components/BrandLogo.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatNumber, lifecycleStages } from '@/lib/format';
 import type { LifecycleStage } from '@/types';
@@ -20,18 +20,20 @@ interface CompanyContact {
 type Guide = 'line' | 'none' | 'branch' | 'last';
 
 const props = defineProps<{
-    readOnly: boolean;
     appUrl: string;
     company: {
         id: number;
         name: string;
-        domain: string;
+        domain: string | null;
         owner: { id: number; name: string } | null;
         contacts_count: number;
         properties: Record<string, string>;
     };
     contacts: CompanyContact[];
 }>();
+
+const page = usePage();
+const readOnly = computed(() => page.props.embed?.read_only === true);
 
 function reportsOf(id: number) {
     return props.contacts.filter((contact) => contact.reports_to === id);
@@ -214,7 +216,7 @@ const tabs = [
         </section>
 
         <footer class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-default pt-3 text-xs">
-            <AppLogo :size="16" class="text-[0.7rem]" />
+            <BrandLogo :size="16" />
             <a :href="appUrl" target="_blank" class="text-primary hover:underline">
                 View all {{ formatNumber(company.contacts_count) }} contacts in Waystation
             </a>

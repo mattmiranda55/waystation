@@ -373,6 +373,7 @@ func ShareableTeams(ctx context.Context, user *models.User) ([]ChartTeam, error)
 }
 
 type WidgetForm struct {
+	ID            *int64 `json:"id"`
 	Metric        string `json:"metric"`
 	Visualization string `json:"visualization"`
 	Size          string `json:"size"`
@@ -422,21 +423,38 @@ func AddWidget(ctx context.Context, dashboard *models.Dashboard, widget WidgetFo
 
 // SaveLayout replaces the dashboard's widgets with the given ones, in order.
 func SaveLayout(ctx context.Context, dashboard *models.Dashboard, widgets []WidgetForm) error {
-	rows := []db.Values{}
-	for i, widget := range widgets {
-		values, err := widgetValues(dashboard.ID, i, widget)
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		existing, err := db.Table("dashboard_widgets").WhereEq("dashboard_id", dashboard.ID).Pluck[int64](ctx, "id")
 		if err != nil {
 			return err
 		}
-		rows = append(rows, values)
-	}
 
-	return db.Transaction(ctx, func(ctx context.Context) error {
-		if _, err := db.Table("dashboard_widgets").WhereEq("dashboard_id", dashboard.ID).Delete(ctx); err != nil {
+		// Widgets keep their IDs so embedded widget URLs keep working.
+		kept := []int64{}
+		for _, widget := range widgets {
+			if widget.ID != nil && slices.Contains(existing, *widget.ID) {
+				kept = append(kept, *widget.ID)
+			}
+		}
+		removed := db.Table("dashboard_widgets").WhereEq("dashboard_id", dashboard.ID)
+		if len(kept) > 0 {
+			removed = removed.WhereNotIn("id", kept)
+		}
+		if _, err := removed.Delete(ctx); err != nil {
 			return err
 		}
-		if len(rows) > 0 {
-			if err := db.Table("dashboard_widgets").Insert(ctx, rows...); err != nil {
+
+		for i, widget := range widgets {
+			values, err := widgetValues(dashboard.ID, i, widget)
+			if err != nil {
+				return err
+			}
+			if widget.ID != nil && slices.Contains(kept, *widget.ID) {
+				_, err = db.Table("dashboard_widgets").WhereEq("id", *widget.ID).Update(ctx, values)
+			} else {
+				err = db.Table("dashboard_widgets").Insert(ctx, values)
+			}
+			if err != nil {
 				return err
 			}
 		}

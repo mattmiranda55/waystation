@@ -9,6 +9,7 @@ import DashboardWidget, {
     type Widget,
     type WidgetSize,
 } from '@/components/DashboardWidget.vue';
+import CopyTextButton from '@/components/CopyTextButton.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDate } from '@/lib/format';
@@ -31,6 +32,7 @@ const props = defineProps<{
     teams: { id: number; name: string }[];
     widgets: Widget[];
     metrics: Metric[];
+    embedUrl: string;
 }>();
 
 const page = usePage();
@@ -89,6 +91,7 @@ function saveLayout() {
         `/dashboards/${props.dashboard.id}/layout`,
         {
             widgets: widgets.value.map((widget) => ({
+                id: widget.id,
                 metric: widget.metric,
                 visualization: widget.visualization,
                 size: widget.size,
@@ -123,7 +126,31 @@ function duplicate() {
     router.post(`/dashboards/${props.dashboard.id}/copies`);
 }
 
-const widgetMenu: DropdownMenuItem[] = [{ label: 'Open in Analytics', icon: 'i-lucide-chart-line', to: '/analytics' }];
+function widgetMenu(widget: Widget): DropdownMenuItem[] {
+    return [
+        { label: 'Embed widget', icon: 'i-lucide-code', onSelect: () => openEmbed(widget) },
+        { label: 'Open in Analytics', icon: 'i-lucide-chart-line', to: '/analytics' },
+    ];
+}
+
+const embedOpen = ref(false);
+const embedWidget = ref<Widget | null>(null);
+
+function openEmbed(widget: Widget | null) {
+    embedWidget.value = widget;
+    embedOpen.value = true;
+}
+
+const embedSnippet = computed(() => {
+    const widget = embedWidget.value;
+    const src = widget
+        ? `${props.embedUrl}/widgets/${widget.id}?token=EMBED_TOKEN`
+        : `${props.embedUrl}?token=EMBED_TOKEN`;
+    const title = widget ? metricsByKey[widget.metric].label : props.dashboard.name;
+    const height = widget ? 360 : 800;
+
+    return `<iframe src="${src}" title="${title}" width="100%" height="${height}" style="border: 0"></iframe>`;
+});
 
 const visualizationLabels: Record<Visualization, string> = {
     stat: 'Number',
@@ -280,6 +307,13 @@ function saveSharing() {
                     variant="outline"
                     @click="openShare"
                 />
+                <UButton
+                    label="Embed"
+                    icon="i-lucide-code"
+                    color="neutral"
+                    variant="outline"
+                    @click="openEmbed(null)"
+                />
                 <UButton label="Duplicate" icon="i-lucide-copy" color="neutral" variant="outline" @click="duplicate" />
             </template>
         </template>
@@ -351,7 +385,7 @@ function saveSharing() {
                             />
                         </UTooltip>
                     </template>
-                    <UDropdownMenu v-else :items="widgetMenu" :content="{ align: 'end' }">
+                    <UDropdownMenu v-else :items="widgetMenu(widget)" :content="{ align: 'end' }">
                         <UButton
                             icon="i-lucide-ellipsis"
                             color="neutral"
@@ -431,6 +465,36 @@ function saveSharing() {
                 :loading="sharingSaving"
                 @click="saveSharing"
             />
+        </template>
+    </UModal>
+
+    <UModal
+        v-model:open="embedOpen"
+        :title="embedWidget ? `Embed ${metricsByKey[embedWidget.metric].label}` : 'Embed dashboard'"
+        :ui="{ footer: 'justify-between', content: 'sm:max-w-xl' }"
+    >
+        <template #body>
+            <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-medium text-default">Embed code</span>
+                    <CopyTextButton :value="embedSnippet" label="Copy embed code" />
+                </div>
+                <pre
+                    class="overflow-x-auto rounded-md border border-default bg-elevated/50 px-3 py-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all text-toned"
+                    translate="no"
+                    >{{ embedSnippet }}</pre>
+            </div>
+        </template>
+        <template #footer>
+            <UButton
+                v-if="page.props.auth.user?.role === 'admin'"
+                label="Manage host apps"
+                icon="i-lucide-settings"
+                color="neutral"
+                variant="outline"
+                to="/settings/embedding"
+            />
+            <UButton label="Done" class="ms-auto" @click="embedOpen = false" />
         </template>
     </UModal>
 </template>

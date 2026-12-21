@@ -261,8 +261,10 @@ A general sequence can carry one email aimed at the contact's industry. The rep 
   - Contact card and timeline, looked up by email or ID
   - Company view: details, its contacts and the contact org chart
   - A shared dashboard or a single widget
-- Embedded views authenticate with signed embed tokens. The host app's backend signs a short-lived token with a shared secret, scoped to a Waystation user (whose permissions apply) or to read-only.
-- Admins register each host app with its own signing secret and allowed origins. Origins are enforced with CSP `frame-ancestors` *(proposed)*.
+- Embedded views authenticate with signed embed tokens. The host app's backend signs a JWT (HS256, at most 10 minutes from iat to exp) with a shared secret, scoped to a Waystation user (whose permissions apply) or to read-only. Each token opens one view.
+- After the first load, the view sends a session ID in a header. Browsers block cookies in iframes from other sites, so embeds use no cookies. The session ends after the normal session lifetime without use, when the secret is rotated, or when the app is removed.
+- User views can add notes and see what the user can see. Read-only views show any contact or company and only dashboards shared with everyone.
+- Admins register each host app with its own signing secret and allowed origins. Origins are enforced with CSP `frame-ancestors`.
 
 **Slack**
 - One Slack workspace per install. Slack users are matched to Waystation users by email.
@@ -312,7 +314,7 @@ A general sequence can carry one email aimed at the contact's industry. The rep 
 - Each user builds their own dashboards. Managers and admins can also publish shared dashboards.
 - Shared dashboards and single widgets are embeddable (see Embedding).
 - A team is a manager and their direct reports, named by the Team field on the manager's user, or "Name's team" when it's blank.
-- Only the owner edits a dashboard. Managers share with their own team, and admins with any team or everyone. Embed menus wait for signed embedding.
+- Only the owner edits a dashboard. Managers share with their own team, and admins with any team or everyone.
 
 ### Drip campaigns before stable
 

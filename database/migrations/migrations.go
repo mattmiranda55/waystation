@@ -52,4 +52,5 @@ var All = []db.Migration{
 	{Name: "2026_12_21_000003_add_brand_to_settings", Run: addBrandToSettings},
 	{Name: "2026_12_21_000004_create_contact_deletions", Run: createContactDeletions},
 	{Name: "2026_12_21_000005_create_dashboards", Run: createDashboards},
+	{Name: "2026_12_21_000006_create_embed_apps", Run: createEmbedApps},
 }

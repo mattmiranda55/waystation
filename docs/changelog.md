@@ -38,6 +38,9 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - CSV export from contacts, companies, lists, suppressions, campaigns, sequences, tasks, leads and form submissions, with a choice of columns
 - Analytics shows email trends for broadcasts and drip campaigns, audience growth, rep activity by team and the lifecycle funnel over the last 30 days, 90 days or 12 months. Deleted contacts count in past totals until the day they were deleted.
 - Dashboards hold analytics widgets. The owner edits the layout. Managers can share a dashboard with their team and admins with everyone, and anyone who can see one can duplicate it.
+- Other apps can embed a contact, a company with its org chart, a dashboard or a single widget. Admins register each host app with its allowed origins and get a signing secret shown once. The host app's server signs a JWT (HS256, 10 minutes at most) that names a Waystation user or none for read-only, and each token loads one view. User views can add notes. Read-only views show any contact or company and only dashboards shared with everyone.
+- `embed:token` signs a 10 minute token for a host app, for trying embedded views locally.
+- Saving a dashboard layout keeps each widget's ID, so embedded widget URLs keep working.
 - Branding settings save a brand color and PNG logos for light and dark mode. The app, public pages and Waystation's own emails use them, and campaign templates can use the `{{brand.logo_url}}` and `{{brand.color}}` merge tags.
 - Leads and Forms in the Sales section of the sidebar, and a new Reports section with Analytics and Dashboards
 - REST API under `/api/v1` for contacts, companies, notes and tasks, with read-only users, tags and custom field definitions. It isn't connected to the app's screens yet. See [the API docs](api.md).

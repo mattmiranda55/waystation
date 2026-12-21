@@ -1,33 +1,22 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Head, router, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
-import AppLogo from '@/components/AppLogo.vue';
+import BrandLogo from '@/components/BrandLogo.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDate, formatDateTime, lifecycleStages, suppressionReasons } from '@/lib/format';
 import type { LifecycleStage, SuppressionReason } from '@/types';
 
-type ActivityType =
-    | 'suppression'
-    | 'click'
-    | 'open'
-    | 'sent'
-    | 'received'
-    | 'sequence'
-    | 'note'
-    | 'lifecycle'
-    | 'company'
-    | 'created';
+type ActivityType = 'created' | 'note' | 'lifecycle' | 'sent' | 'open' | 'click' | 'received';
 
-defineProps<{
-    readOnly: boolean;
+const props = defineProps<{
     appUrl: string;
     contact: {
         id: number;
         name: string;
         email: string;
         job_title: string | null;
-        company: { id: number; name: string; domain: string } | null;
+        company: { id: number; name: string; domain: string | null } | null;
         owner: { id: number; name: string } | null;
         lifecycle_stage: LifecycleStage;
         tags: string[];
@@ -35,37 +24,52 @@ defineProps<{
     };
     suppression: { reason: SuppressionReason; source: string; suppressed_at: string } | null;
     activity: {
-        id: number;
+        id: string;
         type: ActivityType;
         title: string;
         detail: string | null;
+        link: { label: string; href: string } | null;
         at: string;
         actor: string | null;
     }[];
 }>();
 
+const page = usePage();
 const toast = useToast();
 
+const readOnly = computed(() => page.props.embed?.read_only === true);
+
 const icons: Record<ActivityType, { icon: string; class: string }> = {
-    suppression: { icon: 'i-lucide-shield-ban', class: 'bg-error/10 text-error' },
     click: { icon: 'i-lucide-mouse-pointer-click', class: 'bg-primary/10 text-primary' },
     open: { icon: 'i-lucide-mail-open', class: 'bg-primary/10 text-primary' },
     sent: { icon: 'i-lucide-send', class: 'bg-elevated text-muted' },
     received: { icon: 'i-lucide-mail', class: 'bg-info/10 text-info' },
-    sequence: { icon: 'i-lucide-route', class: 'bg-elevated text-muted' },
     note: { icon: 'i-lucide-sticky-note', class: 'bg-warning/10 text-warning' },
     lifecycle: { icon: 'i-lucide-milestone', class: 'bg-info/10 text-info' },
-    company: { icon: 'i-lucide-building-2', class: 'bg-elevated text-muted' },
     created: { icon: 'i-lucide-user-plus', class: 'bg-elevated text-muted' },
 };
 
+const appLink = (href: string) => new URL(href, props.appUrl).toString();
+
 const noteOpen = ref(false);
 const note = ref('');
+const savingNote = ref(false);
 
 function saveNote() {
-    toast.add({ title: 'Note saved', icon: 'i-lucide-check', color: 'success' });
-    note.value = '';
-    noteOpen.value = false;
+    router.post(
+        `/embed/contacts/${props.contact.id}/notes`,
+        { body: note.value },
+        {
+            preserveScroll: true,
+            onStart: () => (savingNote.value = true),
+            onFinish: () => (savingNote.value = false),
+            onSuccess: () => {
+                toast.add({ title: 'Note saved', icon: 'i-lucide-check', color: 'success' });
+                note.value = '';
+                noteOpen.value = false;
+            },
+        },
+    );
 }
 </script>
 
@@ -83,8 +87,7 @@ function saveNote() {
                     </StatusBadge>
                 </div>
                 <p v-if="contact.job_title || contact.company" class="text-muted">
-                    {{ contact.job_title }}
-                    <template v-if="contact.job_title && contact.company">at</template>
+                    {{ contact.job_title && contact.company ? `${contact.job_title} at ` : contact.job_title }}
                     <span v-if="contact.company" class="text-highlighted">{{ contact.company.name }}</span>
                 </p>
                 <p class="truncate font-mono text-xs text-muted" translate="no">{{ contact.email }}</p>
@@ -110,7 +113,7 @@ function saveNote() {
             icon="i-lucide-shield-ban"
             class="mt-4"
             :title="`${suppressionReasons[suppression.reason].label} from ${suppression.source} on ${formatDate(suppression.suppressed_at)}`"
-            description="No broadcast or sequence email goes to this address."
+            description="No broadcast, drip or sequence email goes to this address."
         />
 
         <dl class="mt-4 grid grid-cols-1 gap-x-6 gap-y-2.5 rounded-md border border-default p-3 sm:grid-cols-2">
@@ -171,7 +174,13 @@ function saveNote() {
                 />
                 <div class="flex justify-end gap-2">
                     <UButton label="Cancel" color="neutral" variant="ghost" size="sm" @click="noteOpen = false" />
-                    <UButton label="Save note" size="sm" :disabled="!note.trim()" @click="saveNote" />
+                    <UButton
+                        label="Save note"
+                        size="sm"
+                        :disabled="!note.trim()"
+                        :loading="savingNote"
+                        @click="saveNote"
+                    />
                 </div>
             </div>
 
@@ -208,6 +217,14 @@ function saveNote() {
                         >
                             {{ item.detail }}
                         </p>
+                        <a
+                            v-if="item.link"
+                            :href="appLink(item.link.href)"
+                            target="_blank"
+                            class="mt-1 inline-block text-xs text-primary hover:underline"
+                        >
+                            {{ item.link.label }}
+                        </a>
                         <p v-if="item.actor" class="mt-1 text-xs text-muted">By {{ item.actor }}</p>
                     </div>
                 </li>
@@ -215,7 +232,7 @@ function saveNote() {
         </section>
 
         <footer class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-default pt-3 text-xs">
-            <AppLogo :size="16" class="text-[0.7rem]" />
+            <BrandLogo :size="16" />
             <a :href="appUrl" target="_blank" class="text-primary hover:underline">View all activity in Waystation</a>
         </footer>
     </div>

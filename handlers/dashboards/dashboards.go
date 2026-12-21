@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/urls"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -98,10 +99,11 @@ func Show(r *web.Request) *web.Response {
 			"id": summary.ID, "name": summary.Name, "owner": summary.Owner, "sharing": summary.Sharing, "team": summary.Team,
 			"updated_at": summary.UpdatedAt, "can_edit": dashboard.OwnerID == user.ID, "can_share": canShare,
 		},
-		"filters": map[string]string{"range": filters.Range},
-		"teams":   teams,
-		"widgets": dashboard.Widgets,
-		"metrics": metrics,
+		"filters":  map[string]string{"range": filters.Range},
+		"teams":    teams,
+		"widgets":  dashboard.Widgets,
+		"metrics":  metrics,
+		"embedUrl": urls.To(r, fmt.Sprintf("/embed/dashboards/%d", dashboard.ID)),
 	})
 }
 

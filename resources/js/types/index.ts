@@ -47,11 +47,13 @@ declare module '@inertiajs/core' {
             status: string | null;
             auth: { user: User | null };
             brand: Brand;
+            embed?: { session: string; read_only: boolean };
         };
         flashDataType: {
             toast?: Toast;
             token?: string;
             leadKey?: { source: string; key: string };
+            embedSecret?: { title: string; app_id: string; secret: string };
         };
     }
 }
