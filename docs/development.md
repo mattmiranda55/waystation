@@ -122,7 +122,7 @@ Coverage has gaps:
 
 ## Design mockups
 
-The remaining mockups use fake data and are registered only when `APP_ENV` is `local` or `testing`. See `MockupPages` in [routes/web.go](../routes/web.go) for the current list. Examples include `/dashboards/1`, `/analytics`, `/settings/branding` and `/oauth/authorize`. Contacts, lead intake and signup forms use application data.
+The remaining mockups use fake data and are registered only when `APP_ENV` is `local` or `testing`. See `MockupPages` in [routes/web.go](../routes/web.go) for the current list. Contacts, lead intake and signup forms use application data.
 
 Emails preview in the browser at `/mail/invite`, `/mail/reset-password`, `/mail/mailbox-disconnected` and `/mail/import-finished`. Their views live in `resources/views/mails/`, except the password reset email, which overrides the framework's view in `resources/views/vendor/auth/`. Set `APP_NAME=Waystation` so the email header shows the product name.
 

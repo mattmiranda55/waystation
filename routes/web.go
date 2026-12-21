@@ -30,6 +30,7 @@ import (
 	"app/handlers/businesshours"
 	"app/handlers/clicks"
 	"app/handlers/companies"
+	"app/handlers/connectedapps"
 	"app/handlers/contactnotes"
 	"app/handlers/contactowners"
 	"app/handlers/contacts"
@@ -86,6 +87,11 @@ import (
 	"app/handlers/microsoftconsents"
 	"app/handlers/microsoftinvites"
 	"app/handlers/mockups"
+	"app/handlers/oauthauthorizations"
+	"app/handlers/oauthclients"
+	"app/handlers/oauthmetadata"
+	"app/handlers/oauthrevocations"
+	"app/handlers/oauthtokens"
 	"app/handlers/opens"
 	"app/handlers/passwords"
 	"app/handlers/preferences"
@@ -167,6 +173,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Resource("dashboards", routing.Resource{Show: embeddashboards.Show})
 			route.Prefix("/dashboards/{dashboard}").Name("dashboards.").Resource("widgets", routing.Resource{Show: embedwidgets.Show})
 		})
+	route.Without(laravelmiddleware.StartSession{}, auth.Session[models.User]{}, laravelmiddleware.ValidateCSRFToken{}).
+		Group(func(route *routing.Router) {
+			route.Get("/.well-known/oauth-authorization-server", oauthmetadata.Server)
+			route.Get("/.well-known/oauth-protected-resource", oauthmetadata.Resource)
+			route.Get("/.well-known/oauth-protected-resource/{resource...}", oauthmetadata.Resource)
+			route.Middleware(laravelmiddleware.ThrottlePerMinute(60)).Group(func(route *routing.Router) {
+				route.Handle("POST /oauth/token", http.HandlerFunc(oauthtokens.Store))
+				route.Handle("POST /oauth/revoke", http.HandlerFunc(oauthrevocations.Store))
+			})
+			route.Middleware(laravelmiddleware.ThrottlePerMinute(10)).Handle("POST /oauth/register", http.HandlerFunc(oauthclients.Store))
+		})
 	route.Get("/preferences/{token}", preferences.Show)
 	route.Patch("/preferences/{token}", preferences.Update)
 	route.Post("/preferences/{token}/suppression", preferencesuppressions.Store)
@@ -195,6 +212,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 			return web.Redirect("/contacts")
 		}).Name("home")
 		route.Post("/logout", sessions.Destroy).Name("logout")
+		route.Get("/oauth/authorize", oauthauthorizations.Show).Name("oauth.authorize")
+		route.Post("/oauth/authorize", oauthauthorizations.Store)
+		route.Delete("/oauth/authorize", oauthauthorizations.Destroy)
 
 		route.Singleton("contact-owner", routing.Singleton{Update: contactowners.Update})
 		route.Get("/contacts/export", contactexports.Show).Name("contacts.export")
@@ -350,6 +370,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Singleton("business-hours", routing.Singleton{Update: businesshours.Update})
 			route.Singleton("mailbox", routing.Singleton{Store: mailboxes.Store, Destroy: mailboxes.Destroy})
 			route.Resource("tokens", routing.Resource{Store: tokens.Store, Destroy: tokens.Destroy})
+			route.Resource("connected-apps", routing.Resource{Destroy: connectedapps.Destroy})
 		})
 
 		route.Middleware(middleware.Admin{}).Group(func(route *routing.Router) {
@@ -497,9 +518,8 @@ var MockupMails = map[string]string{
 }
 
 var MockupPages = map[string]string{
-	"/errors/403":      "Error:403",
-	"/errors/404":      "Error:404",
-	"/errors/500":      "Error:500",
-	"/errors/503":      "Error:503",
-	"/oauth/authorize": "Auth/Authorize",
+	"/errors/403": "Error:403",
+	"/errors/404": "Error:404",
+	"/errors/500": "Error:500",
+	"/errors/503": "Error:503",
 }

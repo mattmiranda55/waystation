@@ -6,6 +6,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 
 ### Development setup
 
+- MCP clients can now sign in with OAuth. The `/oauth/authorize` mockup is gone.
 - Run the pending migrations and restart the queue worker and [scheduler](development.md#background-work-and-recovery). Campaigns need a saved test copy before scheduling. Cancel and retest any development schedules that lack one.
 - Sequence messages now store the recipient email. Older development messages without a recorded address cannot open the preference center.
 
@@ -40,6 +41,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Dashboards hold analytics widgets. The owner edits the layout. Managers can share a dashboard with their team and admins with everyone, and anyone who can see one can duplicate it.
 - Other apps can embed a contact, a company with its org chart, a dashboard or a single widget. Admins register each host app with its allowed origins and get a signing secret shown once. The host app's server signs a JWT (HS256, 10 minutes at most) that names a Waystation user or none for read-only, and each token loads one view. User views can add notes. Read-only views show any contact or company and only dashboards shared with everyone.
 - `embed:token` signs a 10 minute token for a host app, for trying embedded views locally.
+- MCP clients connect with OAuth. They find the authorization server from the MCP server's 401, identify themselves with a client metadata document or register themselves, and send the user to a consent screen that lists what they can and can't do. Access tokens last 1 hour and refresh tokens rotate and last 90 days. Connected apps on the Account page lists each connection and can revoke it.
 - Saving a dashboard layout keeps each widget's ID, so embedded widget URLs keep working.
 - Branding settings save a brand color and PNG logos for light and dark mode. The app, public pages and Waystation's own emails use them, and campaign templates can use the `{{brand.logo_url}}` and `{{brand.color}}` merge tags.
 - Leads and Forms in the Sales section of the sidebar, and a new Reports section with Analytics and Dashboards

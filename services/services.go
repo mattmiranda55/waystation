@@ -34,6 +34,9 @@ type Services struct {
 	// HTTP makes outbound requests, such as webhook deliveries and SNS certificate fetches.
 	HTTP *http.Client
 
+	// ClientMetadata fetches OAuth client metadata documents. It only reaches public addresses.
+	ClientMetadata *http.Client
+
 	// HubSpotURL is where HubSpot imports call the HubSpot API. Tests and local emulators point it elsewhere.
 	HubSpotURL string
 
@@ -53,6 +56,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		LookupTXT:         net.DefaultResolver.LookupTXT,
 		SESTopicARN:       env.String("SES_SNS_TOPIC_ARN", ""),
 		HTTP:              outbound.Client(),
+		ClientMetadata:    outbound.PublicOnly(),
 		HubSpotURL:        env.String("HUBSPOT_URL", "https://api.hubapi.com"),
 		GraphURL:          env.String("MICROSOFT_GRAPH_URL", "https://graph.microsoft.com/v1.0"),
 		MicrosoftLoginURL: env.String("MICROSOFT_LOGIN_URL", "https://login.microsoftonline.com"),

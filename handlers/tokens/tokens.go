@@ -1,4 +1,4 @@
-// Package tokens creates and revokes the signed-in user's API tokens, including ones apps got through OAuth.
+// Package tokens creates and revokes the signed-in user's personal API tokens.
 package tokens
 
 import (
@@ -65,6 +65,7 @@ func Store(r *web.Request) *web.Response {
 func Destroy(r *web.Request) *web.Response {
 	token, err := model.Query[models.APIToken]().
 		WhereEq("user_id", models.CurrentUser(r).ID).
+		WhereEq("kind", models.PersonalToken).
 		WhereNull("revoked_at").
 		FromRoute(r, "token")
 	if err != nil {
@@ -75,11 +76,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	title := "Token revoked"
-	if token.Kind == models.OAuthToken {
-		title = token.Name + " disconnected"
-	}
-	inertia.Flash(r, "toast", map[string]string{"title": title, "color": "success"})
+	inertia.Flash(r, "toast", map[string]string{"title": "Token revoked", "color": "success"})
 
 	return web.Back()
 }

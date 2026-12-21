@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/inertia"
+	laravelmiddleware "go.laravel.com/middleware"
 	"go.laravel.com/web"
 
 	"app/actions"
@@ -39,6 +40,12 @@ func Options() laravel.Options {
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			// The proxies in deploy/ run on the same server as Waystation.
 			m.Proxies = []string{"127.0.0.1/32", "::1/128"}
+
+			// MCP clients that run in a browser discover and sign in to the OAuth server from other origins.
+			m.Replace(laravelmiddleware.HandleCORS{
+				Paths:          []string{"api/*", ".well-known/oauth-*", "oauth/token", "oauth/register", "oauth/revoke"},
+				ExposedHeaders: []string{"WWW-Authenticate"},
+			})
 
 			m.Web.Append(auth.Session[models.User]{})
 

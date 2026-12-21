@@ -2,13 +2,16 @@ package middleware
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -23,7 +26,7 @@ func (Authenticate) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	if token == nil {
-		return web.Fail(auth.ErrUnauthenticated)
+		return unauthenticated(r)
 	}
 
 	if err := markUsed(r, token); err != nil {
@@ -35,6 +38,17 @@ func (Authenticate) Handle(r *web.Request, next web.Next) *web.Response {
 	return auth.Via(func(*web.Request) (*models.User, error) {
 		return token.User, nil
 	}).Handle(r, next)
+}
+
+// unauthenticated points OAuth clients at the metadata that says where to sign in (RFC 9728).
+func unauthenticated(r *web.Request) *web.Response {
+	metadata := urls.To(r, "/.well-known/oauth-protected-resource")
+	if mcp, err := urls.Route(r, "api.mcp"); err == nil && strings.TrimSuffix(urls.To(r, r.URL.Path), "/") == mcp {
+		metadata += r.URL.Path
+	}
+
+	return web.Fail(auth.ErrUnauthenticated).
+		WithHeader("WWW-Authenticate", fmt.Sprintf(`Bearer resource_metadata="%s", scope="%s"`, metadata, strings.Join(models.Scopes, " ")))
 }
 
 // LeadSourceKey lets in the API lead source whose key the request carries as its bearer token.
@@ -80,7 +94,8 @@ func (m RequireScope) Handle(r *web.Request, next web.Next) *web.Response {
 
 	for _, scope := range m.Scopes {
 		if !token.HasScope(scope) {
-			return web.Abortf(http.StatusForbidden, "This token doesn't have the %s scope.", scope)
+			return web.Abortf(http.StatusForbidden, "This token doesn't have the %s scope.", scope).
+				WithHeader("WWW-Authenticate", fmt.Sprintf(`Bearer error="insufficient_scope", scope="%s"`, strings.Join(m.Scopes, " ")))
 		}
 	}
 
@@ -126,9 +141,14 @@ func markUsed(ctx context.Context, token *models.APIToken) error {
 		return nil
 	}
 
-	_, err := model.Query[models.APIToken]().
-		WhereEq("id", token.ID).
-		Update(ctx, db.Values{"last_used_at": now})
+	if _, err := model.Query[models.APIToken]().WhereEq("id", token.ID).Update(ctx, db.Values{"last_used_at": now}); err != nil {
+		return err
+	}
+	if token.OAuthGrantID == nil {
+		return nil
+	}
+
+	_, err := model.Query[models.OAuthGrant]().WhereEq("id", *token.OAuthGrantID).Update(ctx, db.Values{"last_used_at": now})
 
 	return err
 }

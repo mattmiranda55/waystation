@@ -4,33 +4,24 @@ import { computed, ref } from 'vue';
 
 import AuthShell from '@/components/AuthShell.vue';
 
-const props = defineProps<{
+defineProps<{
     organization: string;
-    client: { name: string; redirect_host: string };
+    client: { name: string; redirect_host: string; local_only: boolean };
     can: string[];
     cannot: string[];
 }>();
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
-const toast = useToast();
 
-const allowing = ref(false);
+const deciding = ref<'allow' | 'deny' | null>(null);
 
 function allow() {
-    allowing.value = true;
-    setTimeout(() => {
-        allowing.value = false;
-        toast.add({
-            title: `${props.client.name} connected`,
-            description: `Sending you back to ${props.client.redirect_host}.`,
-            color: 'success',
-        });
-    }, 400);
+    router.post(page.url, {}, { onStart: () => (deciding.value = 'allow'), onFinish: () => (deciding.value = null) });
 }
 
 function deny() {
-    toast.add({ title: 'Access denied', description: `Sending you back to ${props.client.redirect_host}.` });
+    router.delete(page.url, { onStart: () => (deciding.value = 'deny'), onFinish: () => (deciding.value = null) });
 }
 </script>
 
@@ -57,7 +48,15 @@ function deny() {
             </div>
         </div>
 
-        <div>
+        <UAlert
+            v-if="client.local_only"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-triangle-alert"
+            title="This app returns you to a program on this computer. Allow access only if you started connecting it."
+        />
+
+        <div v-if="can.length">
             <h2 class="text-sm font-medium text-highlighted">{{ client.name }} can</h2>
             <ul class="mt-2 flex flex-col gap-2 text-sm">
                 <li v-for="item in can" :key="item" class="flex gap-2">
@@ -84,8 +83,24 @@ function deny() {
         </p>
 
         <div class="flex flex-col gap-2">
-            <UButton label="Allow access" size="lg" block :loading="allowing" @click="allow" />
-            <UButton label="Deny" color="neutral" variant="outline" size="lg" block @click="deny" />
+            <UButton
+                label="Allow access"
+                size="lg"
+                block
+                :loading="deciding === 'allow'"
+                :disabled="deciding !== null"
+                @click="allow"
+            />
+            <UButton
+                label="Deny"
+                color="neutral"
+                variant="outline"
+                size="lg"
+                block
+                :loading="deciding === 'deny'"
+                :disabled="deciding !== null"
+                @click="deny"
+            />
         </div>
     </AuthShell>
 </template>

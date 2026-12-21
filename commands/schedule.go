@@ -22,4 +22,5 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Call("renew-mail-subscriptions", actions.RenewMailSubscriptions).Hourly().WithoutOverlapping()
 	s.Call("post-overdue-tasks", actions.PostOverdueTasks).EveryFiveMinutes().WithoutOverlapping()
 	s.Call("prune-embed-sessions", actions.PruneEmbedSessions).Hourly().WithoutOverlapping()
+	s.Call("prune-oauth", actions.PruneOAuth).Hourly().WithoutOverlapping()
 }

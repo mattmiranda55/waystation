@@ -208,7 +208,7 @@ async function revokeApp(app: ConnectedApp) {
         confirmLabel: 'Revoke access',
     });
     if (confirmed) {
-        router.delete(`/account/tokens/${app.id}`, visit);
+        router.delete(`/account/connected-apps/${app.id}`, visit);
     }
 }
 

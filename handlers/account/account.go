@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -18,25 +19,12 @@ import (
 	"app/support/microsoft"
 )
 
-var scopeLabels = map[string]string{
-	"contacts:read":   "Read contacts",
-	"contacts:write":  "Create and update contacts",
-	"companies:read":  "Read companies",
-	"companies:write": "Create and update companies",
-	"lists:read":      "Read lists and segments",
-	"broadcasts:read": "Read broadcasts",
-	"sequences:read":  "Read sequences",
-	"reports:read":    "Read reports",
-	"notes:write":     "Add notes",
-	"tasks:read":      "Read tasks",
-	"tasks:write":     "Create and update tasks",
-}
-
 func Show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 
 	tokens, err := model.Query[models.APIToken]().
 		WhereEq("user_id", user.ID).
+		WhereEq("kind", models.PersonalToken).
 		WhereNull("revoked_at").
 		OrderByDesc("created_at").
 		Get(r)
@@ -44,19 +32,29 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	personal := []map[string]any{}
-	apps := []map[string]any{}
-	for _, token := range tokens {
-		if token.Kind == models.OAuthToken {
-			apps = append(apps, map[string]any{
-				"id":           token.ID,
-				"name":         token.Name,
-				"connected_at": token.CreatedAt,
-				"last_used_at": token.LastUsedAt,
-			})
-			continue
-		}
+	grants, err := model.Query[models.OAuthGrant]().
+		With("client").
+		WhereEq("user_id", user.ID).
+		WhereNull("revoked_at").
+		WhereGt("expires_at", date.Now(r)).
+		OrderByDesc("created_at").
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 
+	apps := []map[string]any{}
+	for _, grant := range grants {
+		apps = append(apps, map[string]any{
+			"id":           grant.ID,
+			"name":         grant.Client.Name,
+			"connected_at": grant.CreatedAt,
+			"last_used_at": grant.LastUsedAt,
+		})
+	}
+
+	personal := []map[string]any{}
+	for _, token := range tokens {
 		var scopes []string
 		if token.Scopes != nil {
 			scopes = token.Scopes.V
@@ -73,7 +71,7 @@ func Show(r *web.Request) *web.Response {
 
 	scopes := make([]map[string]string, len(models.Scopes))
 	for i, scope := range models.Scopes {
-		scopes[i] = map[string]string{"value": scope, "label": scopeLabels[scope]}
+		scopes[i] = map[string]string{"value": scope, "label": models.ScopeLabels[scope]}
 	}
 
 	mcpURL, err := urls.Route(r, "api.mcp")

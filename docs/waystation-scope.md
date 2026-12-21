@@ -292,16 +292,16 @@ A general sequence can carry one email aimed at the contact's industry. The rep 
 - Personal access tokens, for scripts and headless agents: users create and revoke them on a settings page. Only a SHA-256 hash of each token is stored. Tokens start with `wst_` so secret scanners can spot leaked ones.
 - Scopes are enforced per route. A token with no scopes stored has all of them. The scope list adds `tasks:read` to the ones in the Account mockup.
 - Rate limit: 120 requests a minute per user.
-- OAuth 2.1, for interactive MCP clients such as Claude and IDEs. Waystation runs its own authorization server, compiled into the binary:
-  - Metadata endpoints under `/.well-known/` that tell clients where to sign in
-  - Client self-registration, so MCP clients need no manual setup
-  - Authorize page using the normal Waystation login (Microsoft or password), then a consent screen
-  - Token endpoint that exchanges the one-time code for an access token and refresh token. PKCE is required.
-  - The flow ends by issuing a token in the same token table as personal access tokens
+- OAuth 2.1, for interactive MCP clients such as Claude and IDEs. Waystation runs its own authorization server, compiled into the binary and built on `ory/fosite`. It follows the MCP authorization spec of 2026-07-28:
+  - Metadata endpoints under `/.well-known/` that tell clients where to sign in, and a `WWW-Authenticate` challenge on 401s that points at them
+  - Clients identify themselves with a client metadata document URL, which Waystation fetches, or register themselves (RFC 7591). Both need no manual setup.
+  - Redirect URIs can be https, http on localhost, or a desktop app's custom scheme such as `cursor://`
+  - Authorize page using the normal Waystation login (Microsoft or password), then a consent screen. The client gets the scopes it asks for, or every scope when it names none.
+  - Token endpoint that exchanges the one-time code for an access token and refresh token. PKCE (S256) is required. Access tokens last 1 hour. Refresh tokens rotate on every use and last 90 days, so a client unused for 90 days signs in again. A reused refresh token ends the connection.
+  - Access tokens go in the same table as personal access tokens, so the API and MCP server check both the same way
 - Connected OAuth apps are listed next to personal access tokens; users can revoke either.
 - Lead intake uses one API key per source, not OAuth.
 - Ruled out: Entra as the authorization server (password users have no Entra account, and Entra doesn't support client self-registration); Keycloak or Authentik (an extra service breaks the single-binary goal).
-- Writing the OAuth server by hand vs using `ory/fosite` is decided when v0.3 starts, after checking the current MCP auth spec and the official Go MCP SDK.
 
 **Analytics**
 - Email trends across all broadcasts and drip campaigns over time: sends, opens, clicks, bounces, unsubscribes. Likely machine opens can be excluded.
@@ -451,7 +451,9 @@ erDiagram
     CONTACT ||--o{ CONTACT : "reports to"
     CONTACT ||--o{ LIFECYCLE_CHANGE : history
     USER ||--o{ API_TOKEN : owns
-    OAUTH_CLIENT ||--o{ API_TOKEN : "issued to"
+    OAUTH_CLIENT ||--o{ OAUTH_GRANT : "connected as"
+    USER ||--o{ OAUTH_GRANT : connects
+    OAUTH_GRANT ||--o{ API_TOKEN : "issues"
     LEAD_SOURCE ||--o{ CONTACT : brings
     ROUTING_RULE }o--o| USER : "assigns to"
     USER ||--o{ DASHBOARD : owns
@@ -487,8 +489,10 @@ erDiagram
 | Webhook source | name, format (generic, mandrill), encrypted signing secret, registered URL (mandrill only), active |
 | Webhook endpoint | url, events, encrypted signing secret, active |
 | Webhook delivery | webhook_endpoint_id, event, payload, attempts, last response status, delivered_at |
-| API token (v0.3) | user_id, kind (personal, oauth), name, token hash (SHA-256), refresh token hash (oauth only), oauth_client_id (oauth only), scopes, expires_at, last_used_at, revoked_at |
-| OAuth client (v0.3) | client_id, name, redirect URIs, registered_at |
+| API token (v0.3) | user_id, kind (personal, oauth), name, token hash (SHA-256), oauth_grant_id (oauth only), scopes, expires_at, last_used_at, revoked_at |
+| OAuth client (v0.3) | client_id (an ID it registered, or its metadata document URL), name, redirect URIs, metadata_document, fetched_at |
+| OAuth grant (v0.3) | One user's connection to a client: client, user, scopes, expires_at (the refresh token's), last_used_at, revoked_at |
+| OAuth secret (v0.3) | Hashed authorization codes, PKCE challenges and refresh tokens, with the request each belongs to |
 | Lead source (v0.3) | name, kind (form, api), form fields (form only), API key hash (api only), target static list (optional), subscription types |
 | Routing rule (v0.3) | name, order, conditions, method (round robin, fixed), target user or team manager |
 | Embed app (v0.3) | name, encrypted signing secret, allowed origins |
@@ -506,7 +510,7 @@ erDiagram
 | No contact limits means very large lists | Chunked queries, batched sends, streaming CSV import/export; no full-table loads in memory |
 | Graph subscriptions need a public HTTPS URL | Polling fallback for self-hosters behind firewalls |
 | Password login means storing credentials | Hashed passwords, throttled logins, reset by email. Google sign-in stays Later; Google Workspace teams use password login meanwhile. |
-| Laravel Go has no OAuth server, so Waystation builds its own | Narrow scope: one sign-in flow, MCP clients only, tokens shared with personal access tokens. Decide hand-written vs `ory/fosite` when v0.3 starts. |
+| Laravel Go has no OAuth server, so Waystation builds its own | Narrow scope on `ory/fosite`: one sign-in flow, MCP clients only, tokens shared with personal access tokens |
 | Embedded views expose CRM data inside other apps | Short-lived signed embed tokens, a secret per host app, allowed origins via `frame-ancestors` |
 | Small, price-sensitive self-host market | HubSpot/Sendy importers lower switching cost; being an early flagship Laravel Go app brings visibility |
 | Twenty adds sequences | Lead with SES broadcasts and drip campaigns + no per-contact pricing, not sequences alone |
