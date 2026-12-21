@@ -3,7 +3,7 @@ import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
-import { formatDateTime, replyStats } from '@/lib/format';
+import { formatDateTime, messageStats } from '@/lib/format';
 
 interface Version {
     number: number;
@@ -12,6 +12,8 @@ interface Version {
     published_by: { id: number; name: string } | null;
     created_at: string;
     sent: number;
+    opened: number;
+    clicked: number;
     replied: number;
 }
 
@@ -116,9 +118,7 @@ const version = computed(() => props.versions.find((item) => item.number === sel
                                 {{ formatDateTime(item.created_at) }}
                                 <template v-if="item.published_by"> by {{ item.published_by.name }}</template>
                             </span>
-                            <span class="text-xs text-muted tabular-nums">{{
-                                replyStats(item.sent, item.replied)
-                            }}</span>
+                            <span class="text-xs text-muted tabular-nums">{{ messageStats(item) }}</span>
                         </button>
                     </li>
                 </ul>

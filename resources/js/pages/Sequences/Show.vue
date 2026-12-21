@@ -31,10 +31,11 @@ interface StepSummary {
     business_day: number;
     sent: number;
     opened: number | null;
+    clicked: number | null;
     replied: number | null;
     completed: number | null;
     fillable: boolean;
-    templates: { name: string; sent: number; replied: number }[] | null;
+    templates: { name: string; sent: number; opened: number; clicked: number; replied: number }[] | null;
 }
 
 interface Enrollment {
@@ -121,10 +122,11 @@ const columns: TableColumn<Enrollment>[] = [
 const right = { class: { th: 'text-right', td: 'text-right' } };
 
 const stepColumns: TableColumn<StepSummary>[] = [
-    { id: 'step', header: 'Step' },
+    { id: 'step', header: 'Step', meta: { class: { td: 'whitespace-normal' } } },
     { accessorKey: 'business_day', header: 'When' },
     { accessorKey: 'sent', header: 'Sent or created', meta: right },
     { id: 'opened', header: 'Opened or completed', meta: right },
+    { accessorKey: 'clicked', header: 'Clicked', meta: right },
     { accessorKey: 'replied', header: 'Replied', meta: right },
 ];
 
@@ -402,7 +404,7 @@ function clearFilters() {
                         <span class="w-5 text-muted tabular-nums">{{ row.original.number }}</span>
                         <UIcon
                             :name="row.original.type === 'email' ? 'i-lucide-mail' : 'i-lucide-list-checks'"
-                            class="size-4 text-muted"
+                            class="size-4 shrink-0 text-muted"
                         />
                         <span class="sr-only">{{ row.original.type === 'email' ? 'Email:' : 'Task:' }}</span>
                         <span class="text-highlighted">{{ row.original.label }}</span>
@@ -420,6 +422,14 @@ function clearFilters() {
                     >
                         <li v-for="template in row.original.templates" :key="template.name" class="text-xs text-muted">
                             {{ template.name }}: {{ formatNumber(template.sent) }} sent,
+                            <template v-if="row.original.opened !== null">
+                                {{ formatNumber(template.opened) }} opened
+                                <span class="tabular-nums">{{ rate(template.opened, template.sent) }}</span>,
+                            </template>
+                            <template v-if="row.original.clicked !== null">
+                                {{ formatNumber(template.clicked) }} clicked
+                                <span class="tabular-nums">{{ rate(template.clicked, template.sent) }}</span>,
+                            </template>
                             {{ formatNumber(template.replied) }} replied
                             <span class="tabular-nums">{{ rate(template.replied, template.sent) }}</span>
                         </li>
@@ -442,6 +452,15 @@ function clearFilters() {
                         <span class="tabular-nums">{{ formatNumber(row.original.completed) }}</span>
                         <span class="ml-1 text-xs text-muted">completed</span>
                     </template>
+                </template>
+                <template #clicked-cell="{ row }">
+                    <template v-if="row.original.clicked !== null">
+                        <span class="tabular-nums">{{ formatNumber(row.original.clicked) }}</span>
+                        <span class="ml-1 text-xs text-muted tabular-nums">{{
+                            rate(row.original.clicked, row.original.sent)
+                        }}</span>
+                    </template>
+                    <span v-else class="sr-only">Not tracked</span>
                 </template>
                 <template #replied-cell="{ row }">
                     <template v-if="row.original.replied !== null">

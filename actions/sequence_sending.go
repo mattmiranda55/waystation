@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"html"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -242,7 +244,7 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, send outg
 	values["owner.name"] = owner.Name
 	values["owner.signature"] = owner.Signature
 	values["unsubscribe_url"] = urls.To(ctx, "/u/"+messageToken)
-	body := SequenceHTML(send.content.Body, values, enrollment.Sequence.IncludeUnsubscribeLink)
+	body, links := SequenceHTML(ctx, send.content.Body, values, enrollment.Sequence, messageToken)
 	to := microsoft.Recipient{Name: contact.DisplayName(), Address: contact.Email}
 
 	var sent microsoft.Sent
@@ -286,6 +288,7 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, send outg
 			InternetMessageID: sent.InternetMessageID,
 			Subject:           sent.Subject,
 			SentAt:            now,
+			Links:             new(db.NewJSON(links)),
 		})
 		if err != nil {
 			return err
@@ -332,15 +335,32 @@ func stepSubject(ctx context.Context, enrollment *models.Enrollment, content ema
 	return subject, err
 }
 
-// SequenceHTML turns a step's plain text body into the HTML that's sent, with an unsubscribe link when the sequence adds one.
-func SequenceHTML(body string, values map[string]string, unsubscribe bool) string {
-	content := strings.ReplaceAll(Merge(html.EscapeString(body), values, true), "\n", "<br>")
-	if unsubscribe {
+// SequenceHTML turns a step's plain text body into the HTML that's sent, with the sequence's tracking and
+// unsubscribe link. It returns the tracked links in order, which click URLs point at by position.
+func SequenceHTML(ctx context.Context, body string, values map[string]string, sequence *models.Sequence, token string) (string, []string) {
+	content := Merge(html.EscapeString(body), values, true)
+	links := []string{}
+	if sequence.TrackClicks {
+		content = bareURL.ReplaceAllStringFunc(content, func(found string) string {
+			link := strings.TrimRight(found, ".,;:!?)'")
+			links = append(links, html.UnescapeString(link))
+			tracked := urls.To(ctx, "/c/"+token+"/"+strconv.Itoa(len(links)))
+
+			return `<a href="` + html.EscapeString(tracked) + `">` + link + `</a>` + found[len(link):]
+		})
+	}
+	content = strings.ReplaceAll(content, "\n", "<br>")
+	if sequence.IncludeUnsubscribeLink {
 		content += `<p style="font-size:12px;color:#6b7280"><a href="` + html.EscapeString(values["unsubscribe_url"]) + `">Unsubscribe</a></p>`
 	}
+	if sequence.TrackOpens {
+		content += `<img src="` + urls.To(ctx, "/o/"+token) + `" width="1" height="1" alt="" style="display:block;border:0">`
+	}
 
-	return `<div>` + content + `</div>`
+	return `<div>` + content + `</div>`, links
 }
+
+var bareURL = regexp.MustCompile(`https?://[^\s<>"]+`)
 
 func pauseEnrollment(ctx context.Context, enrollment *models.Enrollment, note string) error {
 	return db.Transaction(ctx, func(tx context.Context) error {

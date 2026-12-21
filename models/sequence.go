@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 )
 
 type SequenceStatus string
@@ -25,6 +26,8 @@ type Sequence struct {
 	StopOnReply            bool           `json:"stop_on_reply"`
 	UnenrollCompanyOnReply bool           `json:"unenroll_company_on_reply"`
 	IncludeUnsubscribeLink bool           `json:"include_unsubscribe_link"`
+	TrackOpens             bool           `json:"track_opens"`
+	TrackClicks            bool           `json:"track_clicks"`
 	EnrolledCount          int            `json:"-" db:",default"`
 	ActiveCount            int            `json:"-" db:",default"`
 	RepliedCount           int            `json:"-" db:",default"`
@@ -124,24 +127,29 @@ func UpdateSequence(sequence *Sequence) auth.Ability[User] {
 
 // SequenceMessage is one email a sequence sent from a rep's mailbox.
 type SequenceMessage struct {
-	ID                int64      `json:"id"`
-	EnrollmentID      int64      `json:"enrollment_id"`
-	SequenceStepID    *int64     `json:"sequence_step_id"`
-	ContactID         int64      `json:"contact_id"`
-	UserID            *int64     `json:"user_id"`
-	Token             string     `json:"-"`
-	RecipientEmail    *string    `json:"-"`
-	GraphMessageID    string     `json:"-"`
-	ConversationID    string     `json:"-"`
-	InternetMessageID string     `json:"-"`
-	Subject           string     `json:"subject"`
-	EnrollmentStepID  *int64     `json:"enrollment_step_id"`
-	SalesTemplateID   *int64     `json:"sales_template_id"`
-	TemplateVersion   *int       `json:"template_version"`
-	SentAt            time.Time  `json:"sent_at"`
-	RepliedAt         *time.Time `json:"replied_at"`
-	CreatedAt         time.Time  `json:"-"`
-	UpdatedAt         time.Time  `json:"-"`
+	ID                int64              `json:"id"`
+	EnrollmentID      int64              `json:"enrollment_id"`
+	SequenceStepID    *int64             `json:"sequence_step_id"`
+	ContactID         int64              `json:"contact_id"`
+	UserID            *int64             `json:"user_id"`
+	Token             string             `json:"-"`
+	RecipientEmail    *string            `json:"-"`
+	GraphMessageID    string             `json:"-"`
+	ConversationID    string             `json:"-"`
+	InternetMessageID string             `json:"-"`
+	Subject           string             `json:"subject"`
+	EnrollmentStepID  *int64             `json:"enrollment_step_id"`
+	SalesTemplateID   *int64             `json:"sales_template_id"`
+	TemplateVersion   *int               `json:"template_version"`
+	SentAt            time.Time          `json:"sent_at"`
+	RepliedAt         *time.Time         `json:"replied_at"`
+	Links             *db.JSON[[]string] `json:"-"`
+	OpenedAt          *time.Time         `json:"opened_at"`
+	MachineOpen       bool               `json:"machine_open" db:",default"`
+	ClickedAt         *time.Time         `json:"clicked_at"`
+	Clicks            int                `json:"clicks" db:",default"`
+	CreatedAt         time.Time          `json:"-"`
+	UpdatedAt         time.Time          `json:"-"`
 
 	Enrollment *Enrollment `json:"-" model:"belongs_to"`
 	Contact    *Contact    `json:"-" model:"belongs_to"`

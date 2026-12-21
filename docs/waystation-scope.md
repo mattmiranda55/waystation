@@ -200,7 +200,8 @@ Keeps the suppression list identical across every service that sends mail for th
 - Send from the contact owner's mailbox, threaded as replies. Tasks go to the owner too.
 - Every send checks the suppression list
 - Unsubscribe link is optional on sequence emails, as in HubSpot
-- Open and click tracking on sequence emails, turned on or off per sequence. On by default *(proposed)*.
+- Open and click tracking on sequence emails, with separate open and click switches per sequence. New sequences start from the tracking defaults in Settings. Click tracking wraps each bare URL in the plain-text body in a tracked link that still shows the URL. Likely machine opens are left out of open rates, as for broadcasts.
+- Opens and clicks show per step in the sequence report, per template on fillable steps and in sales template version stats, and on the contact page.
 - Reply detection (Graph change notifications, polling fallback) → auto-unenroll
 - Per-sequence option to also unenroll other contacts at the same company when one replies; off by default *(proposed)*
 - Auto-replies (out-of-office) are detected by their headers and do not unenroll *(proposed)*

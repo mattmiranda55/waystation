@@ -49,6 +49,8 @@ type SequenceChanges struct {
 	StopOnReply            bool                `json:"stop_on_reply"`
 	UnenrollCompanyOnReply bool                `json:"unenroll_company_on_reply"`
 	IncludeUnsubscribeLink bool                `json:"include_unsubscribe_link"`
+	TrackOpens             bool                `json:"track_opens"`
+	TrackClicks            bool                `json:"track_clicks"`
 }
 
 func (f *SequenceChanges) Rules() validation.Rules {
@@ -154,6 +156,8 @@ func SaveSequence(ctx context.Context, sequence *models.Sequence, changes Sequen
 			"stop_on_reply":             changes.StopOnReply,
 			"unenroll_company_on_reply": changes.StopOnReply && changes.UnenrollCompanyOnReply,
 			"include_unsubscribe_link":  changes.IncludeUnsubscribeLink,
+			"track_opens":               changes.TrackOpens,
+			"track_clicks":              changes.TrackClicks,
 		})
 		if err != nil {
 			return err

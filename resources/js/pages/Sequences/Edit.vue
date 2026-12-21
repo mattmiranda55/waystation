@@ -26,6 +26,8 @@ const props = defineProps<{
         stop_on_reply: boolean;
         unenroll_company_on_reply: boolean;
         include_unsubscribe_link: boolean;
+        track_opens: boolean;
+        track_clicks: boolean;
     };
     mergeFields: string[];
     templates: BankTemplate[];
@@ -529,6 +531,14 @@ function save() {
                         v-model="settings.include_unsubscribe_link"
                         label="Add an unsubscribe link to each email"
                     />
+                </UCard>
+
+                <UCard :ui="{ body: 'flex flex-col gap-4' }">
+                    <template #header>
+                        <h2 class="text-sm font-semibold text-highlighted">Tracking</h2>
+                    </template>
+                    <USwitch v-model="settings.track_opens" label="Track opens" />
+                    <USwitch v-model="settings.track_clicks" label="Track clicks" />
                 </UCard>
             </div>
         </div>

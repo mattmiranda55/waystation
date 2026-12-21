@@ -1,4 +1,4 @@
-// Package clicks counts a click on a broadcast or drip email link and sends the reader on to it.
+// Package clicks counts a click on a broadcast, drip or sequence email link and sends the reader on to it.
 package clicks
 
 import (
@@ -28,6 +28,12 @@ func Show(r *web.Request) *web.Response {
 		var delivery models.DripDelivery
 		if delivery, err = actions.DeliveryByToken(r, token); err == nil {
 			target, ok, err = actions.RecordDripClick(r, &delivery, position)
+		}
+	}
+	if db.IsNotFound(err) {
+		var message models.SequenceMessage
+		if message, err = actions.SequenceMessageByToken(r, token); err == nil {
+			target, ok, err = actions.RecordSequenceClick(r, &message, position)
 		}
 	}
 	if err != nil {

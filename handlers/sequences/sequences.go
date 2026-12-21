@@ -101,7 +101,14 @@ func Index(r *web.Request) *web.Response {
 
 // Store starts an empty draft and opens the builder.
 func Store(r *web.Request) *web.Response {
-	sequence := models.Sequence{Status: models.SequenceDraft, OwnerID: models.CurrentUser(r).ID, StopOnReply: true}
+	settings, err := models.CurrentSettings(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	sequence := models.Sequence{
+		Status: models.SequenceDraft, OwnerID: models.CurrentUser(r).ID, StopOnReply: true,
+		TrackOpens: settings.TrackOpens, TrackClicks: settings.TrackClicks,
+	}
 	if err := model.Create(r, &sequence); err != nil {
 		return web.Fail(err)
 	}
@@ -116,6 +123,7 @@ type stepSummary struct {
 	BusinessDay int             `json:"business_day"`
 	Sent        int             `json:"sent"`
 	Opened      *int            `json:"opened"`
+	Clicked     *int            `json:"clicked"`
 	Replied     *int            `json:"replied"`
 	Completed   *int            `json:"completed"`
 	Fillable    bool            `json:"fillable"`
@@ -124,9 +132,8 @@ type stepSummary struct {
 
 // templateCount is how one template did on a fillable step.
 type templateCount struct {
-	Name    string `json:"name"`
-	Sent    int    `json:"sent"`
-	Replied int    `json:"replied"`
+	Name string `json:"name"`
+	actions.MessageCounts
 }
 
 var ExportColumns = []props.ExportColumn{
@@ -185,15 +192,17 @@ func Show(r *web.Request) *web.Response {
 					return web.Fail(err)
 				}
 			}
-			sent := db.Table("sequence_messages").WhereEq("sequence_step_id", step.ID)
-			if summary.Sent, err = sent.Count(r); err != nil {
-				return web.Fail(err)
-			}
-			replied, err := sent.WhereNotNull("replied_at").Count(r)
+			counts, err := actions.CountMessages(r, db.Table("sequence_messages").WhereEq("sequence_step_id", step.ID))
 			if err != nil {
 				return web.Fail(err)
 			}
-			summary.Replied = &replied
+			summary.Sent, summary.Replied = counts.Sent, &counts.Replied
+			if sequence.TrackOpens || counts.Opened > 0 {
+				summary.Opened = &counts.Opened
+			}
+			if sequence.TrackClicks || counts.Clicked > 0 {
+				summary.Clicked = &counts.Clicked
+			}
 		} else {
 			created := db.Table("tasks").WhereEq("sequence_step_id", step.ID)
 			if summary.Sent, err = created.Count(r); err != nil {
@@ -472,6 +481,8 @@ func Edit(r *web.Request) *web.Response {
 			"stop_on_reply":             sequence.StopOnReply,
 			"unenroll_company_on_reply": sequence.UnenrollCompanyOnReply,
 			"include_unsubscribe_link":  sequence.IncludeUnsubscribeLink,
+			"track_opens":               sequence.TrackOpens,
+			"track_clicks":              sequence.TrackClicks,
 		},
 		"mergeFields": fields,
 	})
@@ -512,10 +523,8 @@ func displayName(name string) string {
 }
 
 func templateCounts(ctx context.Context, stepID int64) ([]templateCount, error) {
-	sent := func() *db.Query {
-		return db.Table("sequence_messages").WhereEq("sequence_step_id", stepID)
-	}
-	ids, err := sent().WhereNotNull("sales_template_id").Distinct().Pluck[int64](ctx, "sales_template_id")
+	sent := db.Table("sequence_messages").WhereEq("sequence_step_id", stepID)
+	ids, err := sent.WhereNotNull("sales_template_id").Distinct().Pluck[int64](ctx, "sales_template_id")
 	if err != nil {
 		return nil, err
 	}
@@ -526,10 +535,7 @@ func templateCounts(ctx context.Context, stepID int64) ([]templateCount, error) 
 	counts := make([]templateCount, len(templates))
 	for i, template := range templates {
 		counts[i].Name = template.Name
-		if counts[i].Sent, err = sent().WhereEq("sales_template_id", template.ID).Count(ctx); err != nil {
-			return nil, err
-		}
-		if counts[i].Replied, err = sent().WhereEq("sales_template_id", template.ID).WhereNotNull("replied_at").Count(ctx); err != nil {
+		if counts[i].MessageCounts, err = actions.CountMessages(ctx, sent.WhereEq("sales_template_id", template.ID)); err != nil {
 			return nil, err
 		}
 	}

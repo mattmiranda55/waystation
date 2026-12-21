@@ -7,7 +7,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import RuleGroups from '@/components/RuleGroups.vue';
 import UnsavedChanges from '@/components/UnsavedChanges.vue';
 import { useConfirm } from '@/lib/confirm';
-import { formatDateTime, replyStats } from '@/lib/format';
+import { formatDateTime, messageStats } from '@/lib/format';
 import { keyed, plainGroups, type Field, type KeyedGroup, type Match, type Rules } from '@/lib/rules';
 
 interface Version {
@@ -17,6 +17,8 @@ interface Version {
     published_by: { id: number; name: string } | null;
     created_at: string;
     sent: number;
+    opened: number;
+    clicked: number;
     replied: number;
 }
 
@@ -359,9 +361,7 @@ function useVersion(version: Version) {
                                 {{ formatDateTime(version.created_at) }}
                                 <template v-if="version.published_by"> by {{ version.published_by.name }}</template>
                             </span>
-                            <span class="text-xs text-muted tabular-nums">{{
-                                replyStats(version.sent, version.replied)
-                            }}</span>
+                            <span class="text-xs text-muted tabular-nums">{{ messageStats(version) }}</span>
                         </button>
                     </li>
                 </ul>

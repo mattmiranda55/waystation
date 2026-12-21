@@ -1,4 +1,4 @@
-// Package opens serves the tracking pixel in broadcast and drip emails.
+// Package opens serves the tracking pixel in broadcast, drip and sequence emails.
 package opens
 
 import (
@@ -21,6 +21,12 @@ func Show(r *web.Request) *web.Response {
 		var delivery models.DripDelivery
 		if delivery, err = actions.DeliveryByToken(r, token); err == nil {
 			err = actions.RecordDripOpen(r, &delivery, r.UserAgent())
+		}
+	}
+	if db.IsNotFound(err) {
+		var message models.SequenceMessage
+		if message, err = actions.SequenceMessageByToken(r, token); err == nil {
+			err = actions.RecordSequenceOpen(r, &message, r.UserAgent())
 		}
 	}
 	if err != nil {

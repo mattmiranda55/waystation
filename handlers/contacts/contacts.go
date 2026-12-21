@@ -2,6 +2,7 @@ package contacts
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -317,6 +318,11 @@ func Show(r *web.Request) *web.Response {
 		company = map[string]any{"id": contact.Company.ID, "name": contact.Company.Name, "domain": contact.Company.Domain}
 	}
 
+	engagement, err := contactEngagement(r, contact.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Contacts/Show", inertia.Props{
 		"contact": map[string]any{
 			"id":              contact.ID,
@@ -331,7 +337,7 @@ func Show(r *web.Request) *web.Response {
 			"tags":            tagNames(contact.Tags),
 			"created_at":      contact.CreatedAt,
 			"custom":          custom,
-			"engagement":      map[string]any{"last_sent_at": nil, "last_opened_at": nil, "last_clicked_at": nil},
+			"engagement":      engagement,
 		},
 		"suppression":   suppressed,
 		"owners":        owners,
@@ -512,6 +518,18 @@ func contactMail(r *web.Request, contact *models.Contact) ([]activity, error) {
 			item.Actor = &message.User.Name
 		}
 		items = append(items, item)
+		if message.OpenedAt != nil && !message.MachineOpen {
+			items = append(items, activity{
+				ID: fmt.Sprintf("opened-%d", message.ID), Type: "open", Title: "Opened sequence email: " + message.Subject,
+				Link: item.Link, At: *message.OpenedAt,
+			})
+		}
+		if message.ClickedAt != nil {
+			items = append(items, activity{
+				ID: fmt.Sprintf("clicked-%d", message.ID), Type: "click", Title: "Clicked a link in sequence email: " + message.Subject,
+				Link: item.Link, At: *message.ClickedAt,
+			})
+		}
 	}
 	for _, message := range received {
 		title := "Email received: "
@@ -528,6 +546,33 @@ func contactMail(r *web.Request, contact *models.Contact) ([]activity, error) {
 	}
 
 	return items, nil
+}
+
+// contactEngagement is when the contact was last sent, opened and clicked any broadcast, drip or sequence email.
+func contactEngagement(ctx context.Context, contactID int64) (map[string]*time.Time, error) {
+	engagement := map[string]*time.Time{"last_sent_at": nil, "last_opened_at": nil, "last_clicked_at": nil}
+	for _, table := range []string{"broadcast_recipients", "drip_deliveries", "sequence_messages"} {
+		mail := db.Table(table).WhereEq("contact_id", contactID)
+		latest := map[string]struct {
+			query  *db.Query
+			column string
+		}{
+			"last_sent_at":    {mail, "sent_at"},
+			"last_opened_at":  {mail.WhereEq("machine_open", false), "opened_at"},
+			"last_clicked_at": {mail, "clicked_at"},
+		}
+		for key, find := range latest {
+			at, err := find.query.Max[*time.Time](ctx, find.column)
+			if err != nil {
+				return nil, err
+			}
+			if at != nil && (engagement[key] == nil || at.After(*engagement[key])) {
+				engagement[key] = at
+			}
+		}
+	}
+
+	return engagement, nil
 }
 
 func Filtered(filters Filters) *model.Builder[models.Contact] {

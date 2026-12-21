@@ -86,10 +86,17 @@ export function ratio(part: number, whole: number) {
     return whole === 0 ? null : part / whole;
 }
 
-export function replyStats(sent: number, replied: number) {
+export function messageStats(counts: { sent: number; opened: number; clicked: number; replied: number }) {
+    const { sent } = counts;
     if (sent === 0) {
         return 'Not sent yet';
     }
+    const parts = [`${formatNumber(sent)} sent`];
+    for (const key of ['opened', 'clicked', 'replied'] as const) {
+        if (key === 'replied' || counts[key] > 0) {
+            parts.push(`${formatPercent(counts[key] / sent)} ${key}`);
+        }
+    }
 
-    return `${formatNumber(sent)} sent, ${formatNumber(replied)} replied (${formatPercent(replied / sent)})`;
+    return parts.join(', ');
 }
