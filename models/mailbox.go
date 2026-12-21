@@ -16,13 +16,16 @@ const (
 )
 
 type Mailbox struct {
-	ID          int64                         `json:"id"`
-	UserID      int64                         `json:"user_id"`
-	Address     string                        `json:"address"`
-	Token       crypt.Encrypted[social.Token] `json:"-"`
-	Status      MailboxStatus                 `json:"status" db:",default"`
-	DailyLimit  int                           `json:"daily_limit" db:",default"`
-	ConnectedAt time.Time                     `json:"connected_at"`
+	ID         int64                         `json:"id"`
+	UserID     int64                         `json:"user_id"`
+	Address    string                        `json:"address"`
+	Token      crypt.Encrypted[social.Token] `json:"-"`
+	Status     MailboxStatus                 `json:"status" db:",default"`
+	DailyLimit int                           `json:"daily_limit" db:",default"`
+	// SentOn is the owner's local date (YYYY-MM-DD) that SentToday counts sends for.
+	SentOn      *string   `json:"-"`
+	SentToday   int       `json:"-" db:",default"`
+	ConnectedAt time.Time `json:"connected_at"`
 	// InboxCheckedAt is when the inbox was last read for replies.
 	InboxCheckedAt        *time.Time               `json:"-"`
 	SubscriptionID        *string                  `json:"-"`
@@ -35,6 +38,15 @@ type Mailbox struct {
 
 func (Mailbox) TableName() string {
 	return "mailboxes"
+}
+
+// SentOnDay is how many sequence emails the mailbox sent on day, a YYYY-MM-DD date in the owner's timezone.
+func (m *Mailbox) SentOnDay(day string) int {
+	if m.SentOn == nil || *m.SentOn != day {
+		return 0
+	}
+
+	return m.SentToday
 }
 
 // InboundMessage is mail a contact sent to a rep's mailbox. Mail from addresses that aren't contacts isn't kept.

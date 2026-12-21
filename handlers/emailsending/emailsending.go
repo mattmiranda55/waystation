@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 	"app/support/microsoft"
 )
@@ -73,6 +74,9 @@ func microsoftTenant(r *web.Request) (map[string]any, error) {
 		if user.Mailbox != nil {
 			row["email"] = user.Mailbox.Address
 			row["daily_limit"] = user.Mailbox.DailyLimit
+			if row["sent_today"], err = actions.SentToday(r, &user, user.Mailbox); err != nil {
+				return nil, err
+			}
 			row["status"] = "connected"
 			if user.Mailbox.Status == models.MailboxDisconnected {
 				row["status"] = "needs_reconnect"

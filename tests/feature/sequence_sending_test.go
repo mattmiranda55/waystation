@@ -38,6 +38,8 @@ type fakeGraph struct {
 	refusing bool
 	inbox    []map[string]any
 	expired  bool
+	// sending runs while Microsoft is still handling a send, like a second worker overlapping the first.
+	sending func()
 }
 
 func (g *fakeGraph) record(r *http.Request) graphCall {
@@ -109,6 +111,10 @@ func sendingClient(t *testing.T, env ...map[string]string) (*laraveltest.Client,
 		case strings.HasSuffix(call.Path, "/send"):
 			w.WriteHeader(http.StatusAccepted)
 		case call.Path == "/me/messages" || strings.HasSuffix(call.Path, "/createReply"):
+			if sending := graph.sending; sending != nil {
+				graph.sending = nil
+				sending()
+			}
 			graph.mu.Lock()
 			graph.sent++
 			id := fmt.Sprintf("msg-%d", graph.sent)

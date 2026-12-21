@@ -48,4 +48,5 @@ var All = []db.Migration{
 	{Name: "2026_12_17_000003_create_enrollment_steps_table", Run: createEnrollmentStepsTable},
 	{Name: "2026_12_17_000004_add_stagger_to_drip_campaigns", Run: addStaggerToDripCampaigns},
 	{Name: "2026_12_21_000001_add_tracking_to_sequences", Run: addTrackingToSequences},
+	{Name: "2026_12_21_000002_add_send_count_to_mailboxes", Run: addSendCountToMailboxes},
 }

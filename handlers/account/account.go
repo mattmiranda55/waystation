@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 	"app/support/microsoft"
 )
@@ -83,12 +84,16 @@ func Show(r *web.Request) *web.Response {
 	var mailbox any
 	connected, err := model.Query[models.Mailbox]().WhereEq("user_id", user.ID).First(r)
 	if err == nil {
+		sent, err := actions.SentToday(r, user, &connected)
+		if err != nil {
+			return web.Fail(err)
+		}
 		mailbox = map[string]any{
 			"address":      connected.Address,
 			"status":       connected.Status,
 			"connected_at": connected.ConnectedAt,
 			"daily_limit":  connected.DailyLimit,
-			"sent_today":   0,
+			"sent_today":   sent,
 		}
 	} else if !db.IsNotFound(err) {
 		return web.Fail(err)

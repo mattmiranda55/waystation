@@ -195,7 +195,7 @@ func ContinueAfterTask(ctx context.Context, task *models.Task) error {
 	return err
 }
 
-func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, send outgoing, owner *models.User, open hours.Hours, now time.Time) error {
+func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, send outgoing, owner *models.User, open hours.Hours, now time.Time) (err error) {
 	contact := enrollment.Contact
 	suppression, err := FindSuppression(ctx, contact.Email)
 	if err != nil {
@@ -221,13 +221,20 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, send outg
 	if !open.Open(now) {
 		return model.Update(ctx, enrollment, db.Values{"next_step_at": open.Next(now)})
 	}
-	sentToday, err := db.Table("sequence_messages").WhereEq("user_id", owner.ID).Where("sent_at", ">=", open.DayStart(now)).Count(ctx)
+	day := open.DayStart(now).Format(time.DateOnly)
+	reserved, err := reserveSend(ctx, &mailbox, day)
 	if err != nil {
 		return err
 	}
-	if sentToday >= mailbox.DailyLimit {
+	if !reserved {
 		return model.Update(ctx, enrollment, db.Values{"next_step_at": open.NextDay(now)})
 	}
+	delivered := false
+	defer func() {
+		if !delivered {
+			err = errors.Join(err, releaseSend(ctx, &mailbox, day))
+		}
+	}()
 
 	token, err := MailboxToken(ctx, &mailbox)
 	if errors.Is(err, microsoft.ErrReconnect) {
@@ -264,6 +271,7 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, send outg
 	if err != nil {
 		return err
 	}
+	delivered = true
 
 	return db.Transaction(ctx, func(tx context.Context) error {
 		var changeID *int64
@@ -306,6 +314,42 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, send outg
 			"next_step_at":      now,
 		})
 	})
+}
+
+// reserveSend takes one of the mailbox's sends for day, or reports that its daily limit is used up. The single
+// conditional update keeps workers that overlap from both taking the last send.
+func reserveSend(ctx context.Context, mailbox *models.Mailbox, day string) (bool, error) {
+	_, err := db.Table("mailboxes").
+		WhereEq("id", mailbox.ID).
+		WhereGroup(func(q *db.Query) *db.Query { return q.WhereNull("sent_on").OrWhereNe("sent_on", day) }).
+		Update(ctx, db.Values{"sent_on": day, "sent_today": 0})
+	if err != nil {
+		return false, err
+	}
+	taken, err := db.Table("mailboxes").
+		WhereEq("id", mailbox.ID).
+		WhereEq("sent_on", day).
+		WhereColumn("sent_today", "<", "daily_limit").
+		Increment(ctx, "sent_today", 1)
+
+	return taken == 1, err
+}
+
+// SentToday is how many sequence emails the mailbox has sent today in its owner's timezone.
+func SentToday(ctx context.Context, owner *models.User, mailbox *models.Mailbox) (int, error) {
+	open, err := hours.For(owner)
+	if err != nil {
+		return 0, err
+	}
+
+	return mailbox.SentOnDay(open.DayStart(date.Now(ctx)).Format(time.DateOnly)), nil
+}
+
+// releaseSend gives back a send that was reserved but never reached Microsoft.
+func releaseSend(ctx context.Context, mailbox *models.Mailbox, day string) error {
+	_, err := db.Table("mailboxes").WhereEq("id", mailbox.ID).WhereEq("sent_on", day).WhereGt("sent_today", 0).Decrement(ctx, "sent_today", 1)
+
+	return err
 }
 
 // stepSubject is the email's subject, or for a same-thread email that has to start a new thread, the last subject
