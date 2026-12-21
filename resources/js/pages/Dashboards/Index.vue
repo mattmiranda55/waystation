@@ -23,7 +23,6 @@ defineProps<{
     shared: Dashboard[];
 }>();
 
-const toast = useToast();
 const confirm = useConfirm();
 
 const right = { class: { th: 'text-right', td: 'text-right' } };
@@ -57,7 +56,7 @@ function sharedWith(dashboard: Dashboard) {
 }
 
 function duplicate(dashboard: Dashboard) {
-    toast.add({ title: 'Dashboard duplicated', description: `"${dashboard.name} (copy)" is in your dashboards.` });
+    router.post(`/dashboards/${dashboard.id}/copies`);
 }
 
 async function destroy(dashboard: Dashboard) {
@@ -66,12 +65,12 @@ async function destroy(dashboard: Dashboard) {
         description:
             dashboard.sharing === 'private'
                 ? "The dashboard and its widgets are removed. This can't be undone."
-                : "Everyone it's shared with loses access, and embeds of it stop loading. This can't be undone.",
+                : "Everyone it's shared with loses access. This can't be undone.",
         confirmLabel: 'Delete dashboard',
         color: 'error',
     });
     if (ok) {
-        toast.add({ title: 'Dashboard deleted', description: dashboard.name });
+        router.delete(`/dashboards/${dashboard.id}`, { preserveScroll: true });
     }
 }
 
@@ -92,21 +91,23 @@ function sharedActions(dashboard: Dashboard): DropdownMenuItem[] {
 
 const createOpen = ref(false);
 const newName = ref('');
+const creating = ref(false);
+const createError = ref('');
 
 function validateCreate() {
     return newName.value.trim() ? [] : [{ name: 'name', message: 'Enter a name for the dashboard.' }];
 }
 
 function create() {
-    toast.add({
-        title: 'Dashboard created',
-        description: newName.value.trim(),
-        icon: 'i-lucide-check',
-        color: 'success',
-    });
-    createOpen.value = false;
-    newName.value = '';
-    router.visit('/dashboards/7');
+    router.post(
+        '/dashboards',
+        { name: newName.value.trim() },
+        {
+            onStart: () => (creating.value = true),
+            onError: (errors) => (createError.value = errors.name),
+            onFinish: () => (creating.value = false),
+        },
+    );
 }
 </script>
 
@@ -209,14 +210,14 @@ function create() {
     <UModal v-model:open="createOpen" title="New dashboard" :ui="{ footer: 'justify-end' }">
         <template #body>
             <UForm id="create-dashboard" :state="{ name: newName }" :validate="validateCreate" @submit="create">
-                <UFormField label="Name" name="name">
+                <UFormField label="Name" name="name" :error="createError || undefined">
                     <UInput v-model="newName" name="name" autocomplete="off" class="w-full" autofocus />
                 </UFormField>
             </UForm>
         </template>
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="createOpen = false" />
-            <UButton type="submit" form="create-dashboard" label="Create dashboard" />
+            <UButton type="submit" form="create-dashboard" label="Create dashboard" :loading="creating" />
         </template>
     </UModal>
 </template>

@@ -311,6 +311,8 @@ A general sequence can carry one email aimed at the contact's industry. The rep 
 - Dashboards are built from widgets that show the analytics above.
 - Each user builds their own dashboards. Managers and admins can also publish shared dashboards.
 - Shared dashboards and single widgets are embeddable (see Embedding).
+- A team is a manager and their direct reports, named by the Team field on the manager's user, or "Name's team" when it's blank.
+- Only the owner edits a dashboard. Managers share with their own team, and admins with any team or everyone. Embed menus wait for signed embedding.
 
 ### Drip campaigns before stable
 

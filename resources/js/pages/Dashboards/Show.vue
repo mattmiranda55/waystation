@@ -3,7 +3,6 @@ import type { DropdownMenuItem, SelectItem } from '@nuxt/ui';
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
-import CopyTextButton from '@/components/CopyTextButton.vue';
 import DashboardWidget, {
     type Metric,
     type Visualization,
@@ -30,12 +29,10 @@ const props = defineProps<{
     };
     filters: { range: Range };
     teams: { id: number; name: string }[];
-    embedUrl: string;
     widgets: Widget[];
     metrics: Metric[];
 }>();
 
-const toast = useToast();
 const page = usePage();
 
 const metricsByKey: Record<string, Metric> = Object.fromEntries(props.metrics.map((metric) => [metric.key, metric]));
@@ -55,22 +52,26 @@ watch(range, (value) => {
     );
 });
 
-const sharing = ref(props.dashboard.sharing);
-const sharedTeam = ref(props.dashboard.team);
-
 const sharingLabel = computed(() => {
-    if (sharing.value === 'everyone') {
+    if (props.dashboard.sharing === 'everyone') {
         return 'Shared with everyone';
     }
-    if (sharing.value === 'team' && sharedTeam.value) {
-        return `Shared with ${sharedTeam.value.name}`;
+    if (props.dashboard.sharing === 'team' && props.dashboard.team) {
+        return `Shared with ${props.dashboard.team.name}`;
     }
 
     return null;
 });
 
 const widgets = ref(props.widgets.map((widget) => ({ ...widget })));
+watch(
+    () => props.widgets,
+    (saved) => {
+        widgets.value = saved.map((widget) => ({ ...widget }));
+    },
+);
 const editing = ref(false);
+const saving = ref(false);
 let snapshot: Widget[] = [];
 
 function startEditing() {
@@ -84,8 +85,23 @@ function cancelEditing() {
 }
 
 function saveLayout() {
-    editing.value = false;
-    toast.add({ title: 'Dashboard saved', icon: 'i-lucide-check', color: 'success' });
+    router.put(
+        `/dashboards/${props.dashboard.id}/layout`,
+        {
+            widgets: widgets.value.map((widget) => ({
+                metric: widget.metric,
+                visualization: widget.visualization,
+                size: widget.size,
+            })),
+        },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => (saving.value = true),
+            onSuccess: () => (editing.value = false),
+            onFinish: () => (saving.value = false),
+        },
+    );
 }
 
 function move(index: number, offset: number) {
@@ -104,18 +120,10 @@ function remove(index: number) {
 }
 
 function duplicate() {
-    toast.add({
-        title: 'Dashboard duplicated',
-        description: `"${props.dashboard.name} (copy)" is in your dashboards.`,
-    });
+    router.post(`/dashboards/${props.dashboard.id}/copies`);
 }
 
-function widgetMenu(widget: Widget): DropdownMenuItem[] {
-    return [
-        { label: 'Embed widget', icon: 'i-lucide-code', onSelect: () => openEmbed(widget) },
-        { label: 'Open in Analytics', icon: 'i-lucide-chart-line', to: '/analytics' },
-    ];
-}
+const widgetMenu: DropdownMenuItem[] = [{ label: 'Open in Analytics', icon: 'i-lucide-chart-line', to: '/analytics' }];
 
 const visualizationLabels: Record<Visualization, string> = {
     stat: 'Number',
@@ -190,7 +198,6 @@ function addWidget() {
     const id = Math.max(0, ...widgets.value.map((widget) => widget.id)) + 1;
     widgets.value.push({ id, ...draft.value });
     addOpen.value = false;
-    toast.add({ title: `Added ${draftMetric.value.label}`, icon: 'i-lucide-check', color: 'success' });
 }
 
 const isAdmin = computed(() => page.props.auth.user !== null && page.props.auth.user.role === 'admin');
@@ -207,44 +214,26 @@ const shareItems = computed(() => [
 const teamItems = computed(() => props.teams.map((team) => ({ value: String(team.id), label: team.name })));
 
 function openShare() {
-    shareChoice.value = sharing.value;
-    shareTeam.value = sharedTeam.value ? String(sharedTeam.value.id) : '';
+    shareChoice.value = props.dashboard.sharing;
+    shareTeam.value = props.dashboard.team ? String(props.dashboard.team.id) : '';
     shareOpen.value = true;
 }
 
+const sharingSaving = ref(false);
+
 function saveSharing() {
-    const team = props.teams.find((item) => String(item.id) === shareTeam.value);
-    if (shareChoice.value === 'team' && !team) {
-        return;
-    }
-    sharing.value = shareChoice.value;
-    sharedTeam.value = shareChoice.value === 'team' && team ? team : null;
-    shareOpen.value = false;
-    toast.add({
-        title: sharingLabel.value ? sharingLabel.value : 'Only you can see this dashboard',
-        icon: 'i-lucide-check',
-        color: 'success',
-    });
+    router.put(
+        `/dashboards/${props.dashboard.id}/sharing`,
+        { sharing: shareChoice.value, team_id: shareChoice.value === 'team' ? Number(shareTeam.value) : null },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => (sharingSaving.value = true),
+            onSuccess: () => (shareOpen.value = false),
+            onFinish: () => (sharingSaving.value = false),
+        },
+    );
 }
-
-const embedOpen = ref(false);
-const embedWidget = ref<Widget | null>(null);
-
-function openEmbed(widget: Widget | null) {
-    embedWidget.value = widget;
-    embedOpen.value = true;
-}
-
-const embedSnippet = computed(() => {
-    const widget = embedWidget.value;
-    const src = widget
-        ? `${props.embedUrl}?widget=${widget.id}&token=EMBED_TOKEN`
-        : `${props.embedUrl}?token=EMBED_TOKEN`;
-    const title = widget ? metricsByKey[widget.metric].label : props.dashboard.name;
-    const height = widget ? 360 : 720;
-
-    return `<iframe src="${src}" title="${title}" width="100%" height="${height}" style="border:0"></iframe>`;
-});
 </script>
 
 <template>
@@ -264,7 +253,7 @@ const embedSnippet = computed(() => {
             <template v-if="editing">
                 <UButton label="Add widget" icon="i-lucide-plus" color="neutral" variant="outline" @click="openAdd" />
                 <UButton label="Cancel" color="neutral" variant="ghost" @click="cancelEditing" />
-                <UButton label="Save layout" icon="i-lucide-check" @click="saveLayout" />
+                <UButton label="Save layout" icon="i-lucide-check" :loading="saving" @click="saveLayout" />
             </template>
             <template v-else>
                 <USelect
@@ -290,13 +279,6 @@ const embedSnippet = computed(() => {
                     color="neutral"
                     variant="outline"
                     @click="openShare"
-                />
-                <UButton
-                    label="Embed"
-                    icon="i-lucide-code"
-                    color="neutral"
-                    variant="outline"
-                    @click="openEmbed(null)"
                 />
                 <UButton label="Duplicate" icon="i-lucide-copy" color="neutral" variant="outline" @click="duplicate" />
             </template>
@@ -369,7 +351,7 @@ const embedSnippet = computed(() => {
                             />
                         </UTooltip>
                     </template>
-                    <UDropdownMenu v-else :items="widgetMenu(widget)" :content="{ align: 'end' }">
+                    <UDropdownMenu v-else :items="widgetMenu" :content="{ align: 'end' }">
                         <UButton
                             icon="i-lucide-ellipsis"
                             color="neutral"
@@ -443,40 +425,12 @@ const embedSnippet = computed(() => {
         </template>
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="shareOpen = false" />
-            <UButton label="Save sharing" :disabled="shareChoice === 'team' && !shareTeam" @click="saveSharing" />
-        </template>
-    </UModal>
-
-    <UModal
-        v-model:open="embedOpen"
-        :title="embedWidget ? `Embed ${metricsByKey[embedWidget.metric].label}` : 'Embed dashboard'"
-        :ui="{ footer: 'justify-between', content: 'sm:max-w-xl' }"
-    >
-        <template #body>
-            <div class="flex flex-col gap-2">
-                <div class="flex items-center justify-between">
-                    <span class="text-sm font-medium text-default">Embed code</span>
-                    <CopyTextButton :value="embedSnippet" label="Copy embed code" />
-                </div>
-                <pre
-                    class="overflow-x-auto rounded-md border border-default bg-elevated/50 px-3 py-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all text-toned"
-                    translate="no"
-                    >{{ embedSnippet }}</pre>
-                <p class="text-xs text-muted">
-                    Replace <code class="font-mono" translate="no">EMBED_TOKEN</code> with a token signed by your app's
-                    backend.
-                </p>
-            </div>
-        </template>
-        <template #footer>
             <UButton
-                label="Manage host apps"
-                icon="i-lucide-settings"
-                color="neutral"
-                variant="outline"
-                to="/settings/embedding"
+                label="Save sharing"
+                :disabled="shareChoice === 'team' && !shareTeam"
+                :loading="sharingSaving"
+                @click="saveSharing"
             />
-            <UButton label="Done" @click="embedOpen = false" />
         </template>
     </UModal>
 </template>

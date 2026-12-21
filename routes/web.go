@@ -20,6 +20,7 @@ import (
 
 	"app/handlers/account"
 	"app/handlers/accountpasswords"
+	"app/handlers/analytics"
 	"app/handlers/branding"
 	"app/handlers/brandlogos"
 	"app/handlers/broadcastduplicates"
@@ -33,6 +34,11 @@ import (
 	"app/handlers/contactowners"
 	"app/handlers/contacts"
 	"app/handlers/csvimports"
+	"app/handlers/dashboardcopies"
+	"app/handlers/dashboardlayouts"
+	"app/handlers/dashboards"
+	"app/handlers/dashboardsharing"
+	"app/handlers/dashboardwidgets"
 	"app/handlers/deliveryreviews"
 	"app/handlers/domainchecks"
 	"app/handlers/driparchives"
@@ -287,6 +293,20 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Singleton("copy", routing.Singleton{Store: salestemplatecopies.Store})
 		})
 
+		route.Get("/analytics", analytics.Index).Name("analytics.index")
+		route.Resource("dashboards", routing.Resource{
+			Index:   dashboards.Index,
+			Store:   dashboards.Store,
+			Show:    dashboards.Show,
+			Destroy: dashboards.Destroy,
+		})
+		route.Prefix("/dashboards/{dashboard}").Name("dashboards.").Group(func(route *routing.Router) {
+			route.Singleton("layout", routing.Singleton{Update: dashboardlayouts.Update})
+			route.Singleton("sharing", routing.Singleton{Update: dashboardsharing.Update})
+			route.Resource("copies", routing.Resource{Store: dashboardcopies.Store})
+			route.Resource("widgets", routing.Resource{Store: dashboardwidgets.Store})
+		})
+
 		route.Resource("sequences", routing.Resource{
 			Index:  sequences.Index,
 			Store:  sequences.Store,
@@ -457,9 +477,6 @@ var MockupPages = map[string]string{
 	"/errors/404":                   "Error:404",
 	"/errors/500":                   "Error:500",
 	"/errors/503":                   "Error:503",
-	"/analytics":                    "Analytics/Index",
-	"/dashboards":                   "Dashboards/Index",
-	"/dashboards/{dashboard}":       "Dashboards/Show",
 	"/settings/embedding":           "Settings/Embedding",
 	"/oauth/authorize":              "Auth/Authorize",
 	"/embed/contacts/{contact}":     "Embed/Contact",

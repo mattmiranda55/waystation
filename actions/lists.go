@@ -542,7 +542,8 @@ func RemoveFromList(ctx context.Context, list *models.List, contactIDs []int64, 
 	return removed, err
 }
 
-// DeleteContact records the contact leaving each of its lists, then deletes it.
+// DeleteContact records the contact leaving each of its lists and the deletion itself, then deletes it. Audience
+// analytics read the deletion so past contact totals stay right.
 func DeleteContact(ctx context.Context, contact *models.Contact, user *models.User) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		listIDs, err := db.Table("list_members").WhereEq("contact_id", contact.ID).Pluck[int64](ctx, "list_id")
@@ -557,6 +558,11 @@ func DeleteContact(ctx context.Context, contact *models.Contact, user *models.Us
 			if err := db.Table("list_events").Insert(ctx, events...); err != nil {
 				return err
 			}
+		}
+		if err := db.Table("contact_deletions").Insert(ctx, db.Values{
+			"contact_id": contact.ID, "contact_created_at": contact.CreatedAt, "deleted_at": date.Now(ctx),
+		}); err != nil {
+			return err
 		}
 
 		return model.Delete(ctx, contact)

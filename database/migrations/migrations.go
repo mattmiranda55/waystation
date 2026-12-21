@@ -50,4 +50,6 @@ var All = []db.Migration{
 	{Name: "2026_12_21_000001_add_tracking_to_sequences", Run: addTrackingToSequences},
 	{Name: "2026_12_21_000002_add_send_count_to_mailboxes", Run: addSendCountToMailboxes},
 	{Name: "2026_12_21_000003_add_brand_to_settings", Run: addBrandToSettings},
+	{Name: "2026_12_21_000004_create_contact_deletions", Run: createContactDeletions},
+	{Name: "2026_12_21_000005_create_dashboards", Run: createDashboards},
 }

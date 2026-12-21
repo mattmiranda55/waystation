@@ -12,6 +12,7 @@ import { formatDate, formatNumber, formatPercent, lifecycleStages, plural, ratio
 import type { LifecycleStage } from '@/types';
 
 type Range = '30d' | '90d' | '12m';
+type Source = 'all' | 'broadcasts' | 'drips';
 
 interface BroadcastRow {
     id: number;
@@ -64,7 +65,7 @@ interface RepRow {
 }
 
 const props = defineProps<{
-    filters: { range: Range };
+    filters: { range: Range; source: Source };
     timezone: string;
     dashboards: { id: number; name: string; widgets_count: number }[];
     email: {
@@ -97,13 +98,11 @@ const props = defineProps<{
         lists: ListRow[];
     };
     reps: {
-        teams: { id: number; name: string; manager: { id: number; name: string } }[];
+        teams: { id: number; name: string; manager: { id: number; name: string } | null }[];
         reps: Rep[];
     };
-    funnel: { stages: Stage[]; lead_to_customer_days: number };
+    funnel: { stages: Stage[]; lead_to_customer_days: number | null; new_leads: number; leads_won_over: number };
 }>();
-
-const toast = useToast();
 
 const rangeItems = [
     { value: '30d', label: 'Last 30 days' },
@@ -111,10 +110,27 @@ const rangeItems = [
     { value: '12m', label: 'Last 12 months' },
 ];
 const rangeLabels: Record<Range, string> = { '30d': 'last 30 days', '90d': 'last 90 days', '12m': 'last 12 months' };
+const bucketLabels: Record<Range, string> = { '30d': 'Daily', '90d': 'Weekly', '12m': 'Monthly' };
+
+const sourceItems = [
+    { value: 'all', label: 'Broadcasts and drips' },
+    { value: 'broadcasts', label: 'Broadcasts' },
+    { value: 'drips', label: 'Drip campaigns' },
+];
+const sourceLabels: Record<Source, string> = {
+    all: 'broadcasts and drip campaigns',
+    broadcasts: 'broadcasts',
+    drips: 'drip campaigns',
+};
 
 const range = ref(props.filters.range);
-watch(range, (value) => {
-    router.get('/analytics', { range: value }, { preserveState: true, preserveScroll: true, replace: true });
+const source = ref(props.filters.source);
+watch([range, source], ([rangeValue, sourceValue]) => {
+    router.get(
+        '/analytics',
+        { range: rangeValue, source: sourceValue },
+        { preserveState: true, preserveScroll: true, replace: true },
+    );
 });
 
 const tab = ref('email');
@@ -225,12 +241,12 @@ const repRows = computed(() =>
     visibleTeams.value.flatMap((item) => {
         const members = props.reps.reps
             .filter((rep) => rep.team_id === item.id)
-            .sort((a, b) => Number(b.id === item.manager.id) - Number(a.id === item.manager.id));
+            .sort((a, b) => Number(b.id === item.manager?.id) - Number(a.id === item.manager?.id));
         const total: RepRow = {
             key: `team-${item.id}`,
             team: true,
             name: item.name,
-            note: `Managed by ${item.manager.name}`,
+            note: item.manager ? `Managed by ${item.manager.name}` : '',
             emails_sent: sum(members, 'emails_sent'),
             replies: sum(members, 'replies'),
             tasks_completed: sum(members, 'tasks_completed'),
@@ -243,7 +259,7 @@ const repRows = computed(() =>
                 key: `rep-${rep.id}`,
                 team: false,
                 name: rep.name,
-                note: rep.id === item.manager.id ? 'Manager' : '',
+                note: rep.id === item.manager?.id ? 'Manager' : '',
                 emails_sent: rep.emails_sent,
                 replies: rep.replies,
                 tasks_completed: rep.tasks_completed,
@@ -265,7 +281,6 @@ const repColumns: TableColumn<RepRow>[] = [
 const repTableMeta = { class: { tr: (row: { original: RepRow }) => (row.original.team ? 'bg-elevated/50' : '') } };
 
 const stageCount = (stage: LifecycleStage) => props.funnel.stages.find((item) => item.stage === stage);
-const leads = computed(() => stageCount('lead'));
 const customers = computed(() => stageCount('customer'));
 
 function nextStage(index: number) {
@@ -273,7 +288,7 @@ function nextStage(index: number) {
 }
 
 function funnelWidth(entered: number) {
-    return `${Math.max((entered / props.funnel.stages[0].entered) * 100, 1)}%`;
+    return `${Math.max((entered / Math.max(...props.funnel.stages.map((stage) => stage.entered), 1)) * 100, 1)}%`;
 }
 
 const stageColumns: TableColumn<Stage>[] = [
@@ -302,20 +317,23 @@ function addToDashboard(metric: string, visualization: Visualization, title: str
     addOpen.value = true;
 }
 
+const adding = ref(false);
+
 function confirmAdd() {
-    const dashboard = props.dashboards.find((item) => String(item.id) === chosenDashboard.value);
-    if (!dashboard || !addTarget.value) {
+    if (!chosenDashboard.value || !addTarget.value) {
         return;
     }
-    const open = () => router.visit(`/dashboards/${dashboard.id}`);
-    toast.add({
-        title: `Added to ${dashboard.name}`,
-        description: addTarget.value.title,
-        icon: 'i-lucide-check',
-        color: 'success',
-        actions: [{ label: 'Open dashboard', color: 'neutral', variant: 'outline', onClick: open }],
-    });
-    addOpen.value = false;
+    router.post(
+        `/dashboards/${chosenDashboard.value}/widgets`,
+        { metric: addTarget.value.metric, visualization: addTarget.value.visualization },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => (adding.value = true),
+            onSuccess: () => (addOpen.value = false),
+            onFinish: () => (adding.value = false),
+        },
+    );
 }
 </script>
 
@@ -338,6 +356,15 @@ function confirmAdd() {
     <UTabs v-model="tab" :items="tabs" :content="false" variant="link" size="sm" class="-mt-2" />
 
     <template v-if="tab === 'email'">
+        <USelect
+            v-model="source"
+            :items="sourceItems"
+            value-key="value"
+            icon="i-lucide-mail"
+            aria-label="Emails to count"
+            class="w-full sm:w-56"
+        />
+
         <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard
                 label="Sent"
@@ -393,7 +420,7 @@ function confirmAdd() {
                 :height="240"
                 :format="formatNumber"
                 aria-label="Sends, opens and clicks over time"
-                :aria-description="`Daily emails sent, unique opens and unique clicks across all broadcasts for the ${rangeLabels[range]}, in ${timezone}${excludeMachine ? ', likely machine opens excluded' : ''}.`"
+                :aria-description="`${bucketLabels[range]} emails sent, unique opens and unique clicks across ${sourceLabels[source]} for the ${rangeLabels[range]}, in ${timezone}${excludeMachine ? ', likely machine opens excluded' : ''}.`"
             />
         </UCard>
 
@@ -420,11 +447,11 @@ function confirmAdd() {
                 :height="200"
                 :format="formatNumber"
                 aria-label="Bounces and unsubscribes over time"
-                :aria-description="`Daily bounces, unsubscribes and spam complaints across all broadcasts for the ${rangeLabels[range]}. ${formatNumber(email.totals.bounces)} bounces, ${formatNumber(email.totals.unsubscribes)} unsubscribes and ${formatNumber(email.totals.complaints)} spam complaints in total.`"
+                :aria-description="`${bucketLabels[range]} bounces, unsubscribes and spam complaints across ${sourceLabels[source]} for the ${rangeLabels[range]}. ${formatNumber(email.totals.bounces)} bounces, ${formatNumber(email.totals.unsubscribes)} unsubscribes and ${formatNumber(email.totals.complaints)} spam complaints in total.`"
             />
         </UCard>
 
-        <UCard :ui="{ body: 'p-0 sm:p-0' }">
+        <UCard v-if="source !== 'drips'" :ui="{ body: 'p-0 sm:p-0' }">
             <template #header>
                 <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     <h2 class="text-sm font-semibold text-highlighted">Broadcasts</h2>
@@ -477,7 +504,7 @@ function confirmAdd() {
             <StatCard
                 label="Contacts added"
                 :value="formatNumber(audience.totals.added)"
-                :hint="`${formatNumber(audience.totals.removed)} deleted or merged`"
+                :hint="`${formatNumber(audience.totals.removed)} deleted`"
             />
             <StatCard
                 label="List and segment joins"
@@ -508,7 +535,7 @@ function confirmAdd() {
                 :height="200"
                 :format="formatNumber"
                 aria-label="Contacts over time"
-                :aria-description="`Total contacts at the end of each day for the ${rangeLabels[range]}, ending at ${formatNumber(audience.totals.contacts)}.`"
+                :aria-description="`Total contacts at the end of each ${range === '30d' ? 'day' : range === '90d' ? 'week' : 'month'} for the ${rangeLabels[range]}, ending at ${formatNumber(audience.totals.contacts)}.`"
             />
         </UCard>
 
@@ -534,7 +561,7 @@ function confirmAdd() {
                 :height="220"
                 :format="formatNumber"
                 aria-label="List and segment size over time"
-                :aria-description="`Weekly member count from membership history for ${audience.listGrowth.categories.map((item) => item.label).join(', ')}.`"
+                :aria-description="`${bucketLabels[range]} member count from membership history for ${audience.listGrowth.categories.map((item) => item.label).join(', ')}.`"
             />
         </UCard>
 
@@ -695,12 +722,16 @@ function confirmAdd() {
         <section class="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <StatCard v-if="customers" label="New customers" :value="formatNumber(customers.entered)" />
             <StatCard
-                v-if="customers && leads"
                 label="Lead to customer"
-                :value="share(customers.entered, leads.entered)"
-                :hint="`Of ${plural(leads.entered, 'new lead')}`"
+                :value="share(funnel.leads_won_over, funnel.new_leads)"
+                :hint="`Of ${plural(funnel.new_leads, 'new lead')}`"
             />
-            <StatCard label="Median time from lead to customer" :value="plural(funnel.lead_to_customer_days, 'day')" />
+            <StatCard
+                label="Median time from lead to customer"
+                :value="
+                    funnel.lead_to_customer_days === null ? 'No data yet' : plural(funnel.lead_to_customer_days, 'day')
+                "
+            />
         </section>
 
         <UCard>
@@ -799,7 +830,7 @@ function confirmAdd() {
         </template>
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="addOpen = false" />
-            <UButton label="Add to dashboard" :disabled="!chosenDashboard" @click="confirmAdd" />
+            <UButton label="Add to dashboard" :disabled="!chosenDashboard" :loading="adding" @click="confirmAdd" />
         </template>
     </UModal>
 </template>

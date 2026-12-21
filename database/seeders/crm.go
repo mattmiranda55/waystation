@@ -73,6 +73,7 @@ func crm(ctx context.Context, users []models.User) error {
 		stage := models.LifecycleStages[random.IntN(len(models.LifecycleStages)-1)]
 		owner := pickUser()
 		lastActivityAt := now.Add(-time.Duration(random.IntN(60*24)) * time.Hour)
+		createdAt := lastActivityAt.Add(-time.Duration(random.IntN(90*24)+1) * time.Hour)
 
 		contact := models.Contact{
 			Email:           email,
@@ -85,6 +86,7 @@ func crm(ctx context.Context, users []models.User) error {
 			CustomFields:    db.NewJSON(map[string]any{"phone": fmt.Sprintf("+1 555 01%02d", random.IntN(100)), "country": "United States"}),
 			LastActivity:    new("Lifecycle stage set to " + stage.Label()),
 			LastActivityAt:  &lastActivityAt,
+			CreatedAt:       createdAt,
 		}
 		if company != nil {
 			contact.CompanyID = &company.ID
