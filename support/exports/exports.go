@@ -6,6 +6,7 @@ import (
 	"io"
 	"iter"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -106,7 +107,7 @@ func Custom(value any) string {
 	case bool:
 		return map[bool]string{true: "Yes", false: "No"}[value]
 	case float64:
-		return fmt.Sprintf("%g", value)
+		return strconv.FormatFloat(value, 'f', -1, 64)
 	default:
 		return fmt.Sprint(value)
 	}

@@ -26,6 +26,10 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Replies to the last email of a sequence count, and a reply step starts a new thread when the first email was deleted.
 - Tracked links in sequence emails leave out quotes and brackets around the URL.
 - Incoming webhook events are retried when recording them fails.
+- Broadcasts and drip campaigns wait and try again when the email service is busy or over its quota, instead of marking the contact as failed.
+- Raising the delay of a drip email that already went out no longer sends it again.
+- Scheduled broadcasts no longer show section tags from the template.
+- Large numbers in custom fields show in full in emails, pages and exports.
 
 ### Added
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 
 	"go.laravel.com/model"
 
@@ -86,7 +87,7 @@ func CustomValues(ctx context.Context, entity models.CustomFieldEntity, values m
 		case bool:
 			shown[field.Label] = map[bool]string{true: "Yes", false: "No"}[value]
 		case float64:
-			shown[field.Label] = fmt.Sprintf("%g", value)
+			shown[field.Label] = strconv.FormatFloat(value, 'f', -1, 64)
 		default:
 			shown[field.Label] = fmt.Sprint(value)
 		}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
@@ -13,6 +14,11 @@ import (
 )
 
 func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
+	return NewApp(t, bootstrap.Options(), with...)
+}
+
+// NewApp is New for a test that changes the application's options.
+func NewApp(t testing.TB, options laravel.Options, with ...laraveltest.Option) *laraveltest.Client {
 	with = append([]laraveltest.Option{
 		laraveltest.Env(map[string]string{
 			"APP_ENV":              "testing",
@@ -33,7 +39,7 @@ func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
 		laraveltest.RefreshDatabase,
 	}, with...)
 
-	return laraveltest.New(t, bootstrap.Options(), with...)
+	return laraveltest.New(t, options, with...)
 }
 
 func NextCursor(t testing.TB, res *webtest.Response) string {
