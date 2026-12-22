@@ -120,6 +120,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - The segment page lists the broadcasts that use the segment and can delete it.
 - The suppression list shows the broadcast, drip campaign or sequence behind each address, and filters and sorts on it. Unsubscribing from all email now records which email the link was in.
 - Suppression counts follow the current filters, with a chart of addresses added over time. Searching for @domain lists that domain only.
+- The API and the MCP server read lists, segments, their contacts, broadcasts, sequences, enrollments and the four analytics reports. The `lists:read`, `broadcasts:read`, `sequences:read` and `reports:read` scopes now do something.
 
 ### Changed
 

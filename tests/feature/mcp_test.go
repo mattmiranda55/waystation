@@ -62,7 +62,7 @@ func TestTheMCPServerListsAToolForEachAPIOperationExceptDeletes(t *testing.T) {
 			t.Errorf("create_contact's description doesn't name its scope: %q", tool.Description)
 		}
 	}
-	for _, want := range []string{"list_contacts", "get_contact", "create_contact", "update_contact", "create_contact_note", "list_tasks", "get_me"} {
+	for _, want := range []string{"list_contacts", "get_contact", "create_contact", "update_contact", "create_contact_note", "list_tasks", "get_me", "list_lists", "list_contacts_on_list", "get_broadcast", "get_sequence", "get_email_report"} {
 		if !slices.Contains(names, want) {
 			t.Errorf("tools/list is missing %s, got %v", want, names)
 		}

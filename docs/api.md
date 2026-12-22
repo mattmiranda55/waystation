@@ -55,7 +55,10 @@ A token either has every scope or a list of them. A request without the route's 
 | `notes:write` | Adding, editing and deleting notes |
 | `tasks:read` | Listing and showing tasks |
 | `tasks:write` | Creating, updating and deleting tasks |
-| `lists:read`, `broadcasts:read`, `sequences:read`, `reports:read` | Reserved for endpoints that don't exist yet |
+| `lists:read` | Listing and showing lists and segments. Reading their contacts also needs `contacts:read`. |
+| `broadcasts:read` | Listing and showing broadcasts with their results |
+| `sequences:read` | Listing and showing sequences and who is enrolled |
+| `reports:read` | Reading the analytics reports |
 
 Users, tags and custom field definitions need no scope.
 
@@ -124,6 +127,12 @@ Each user gets 120 requests a minute across their tokens. Responses carry `X-Rat
 | `POST`, `PATCH`, `DELETE` | `/companies`, `/companies/{company}` | `companies:write` |
 | `GET` | `/tasks`, `/tasks/{task}` | `tasks:read` |
 | `POST`, `PATCH`, `DELETE` | `/tasks`, `/tasks/{task}` | `tasks:write` |
+| `GET` | `/lists`, `/lists/{list}` | `lists:read` |
+| `GET` | `/lists/{list}/contacts` | `lists:read` and `contacts:read` |
+| `GET` | `/broadcasts`, `/broadcasts/{broadcast}` | `broadcasts:read` |
+| `GET` | `/sequences`, `/sequences/{sequence}` | `sequences:read` |
+| `GET` | `/sequences/{sequence}/enrollments` | `sequences:read` |
+| `GET` | `/reports/email`, `/reports/audience`, `/reports/reps`, `/reports/funnel` | `reports:read` |
 
 ### Contacts
 
@@ -152,6 +161,22 @@ Field: `body` (required). The author is the token's user.
 Filters: `assignee_id`, `contact_id`, `status` (`open` or `completed`), `updated_since`.
 
 Fields: `title` (required), `type` (`call`, `email` or `todo`, default `todo`), `assignee_id` (defaults to the token's user), `contact_id`, `note`, `due_at` and `completed_at`. Set `completed_at` to complete a task and `null` to reopen it.
+
+### Lists and segments
+
+Filter: `kind` (`static` or `segment`). A segment is a list with `rules`. Its contacts are as of its last hourly update, in `computed_at`.
+
+### Broadcasts
+
+Filters: `status` (`draft`, `scheduled`, `sending` or `sent`) and `list_id`. `opened_count` and `open_rate` include opens by mail apps that load images by themselves. The email report counts those apart.
+
+### Sequences
+
+Filters: `status` (`active`, `paused` or `draft`) and `owner_id`. Showing one sequence includes its `steps`. Enrollments filter by `status` and `contact_id`.
+
+### Reports
+
+Each report takes `range`: `30d` (the default), `90d` or `12m`. The email report also takes `source`: `all` (the default), `broadcasts` or `drips`. Days start at midnight in the install's timezone.
 
 ### Users
 

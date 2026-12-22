@@ -1,0 +1,227 @@
+meta {
+  name: Get email report
+  type: http
+  seq: 2
+  tags: [
+    Reports
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v1/reports/email
+  body: none
+  auth: bearer
+}
+
+params:query {
+  ~range: 30d
+  ~range: 90d
+  ~range: 12m
+  ~source: all
+  ~source: broadcasts
+  ~source: drips
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+docs {
+  Totals, a series over time and each broadcast's results. Source is broadcasts, drips or all.
+}
+
+example {
+  name: 200 Response
+  description: OK
+  
+  request: {
+    url: {{baseUrl}}/api/v1/reports/email
+    method: GET
+    mode: none
+    params:query: {
+      ~range: 30d
+      ~range: 90d
+      ~range: 12m
+      ~source: all
+      ~source: broadcasts
+      ~source: drips
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 200
+      text: OK
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "data": {
+            "totals": {
+              "sent": 0,
+              "delivered": 0,
+              "unique_opens": 0,
+              "unique_opens_human": 0,
+              "unique_clicks": 0,
+              "bounces": 0,
+              "unsubscribes": 0,
+              "complaints": 0
+            },
+            "daily": [
+              {
+                "label": "",
+                "sent": 0,
+                "opens": 0,
+                "opens_human": 0,
+                "clicks": 0,
+                "bounces": 0,
+                "unsubscribes": 0,
+                "complaints": 0
+              }
+            ],
+            "broadcasts": [
+              {
+                "id": 0,
+                "name": "",
+                "status": "draft",
+                "sent_at": "",
+                "sent": 0,
+                "open_rate": 0,
+                "click_rate": 0,
+                "bounces": 0,
+                "unsubscribes": 0
+              }
+            ]
+          }
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: The request has no valid bearer token.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/reports/email
+    method: GET
+    mode: none
+    params:query: {
+      ~range: 30d
+      ~range: 90d
+      ~range: 12m
+      ~source: all
+      ~source: broadcasts
+      ~source: drips
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 403 Response
+  description: The request isn't allowed to do this.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/reports/email
+    method: GET
+    mode: none
+    params:query: {
+      ~range: 30d
+      ~range: 90d
+      ~range: 12m
+      ~source: all
+      ~source: broadcasts
+      ~source: drips
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 403
+      text: Forbidden
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 429 Response
+  description: Too many requests. Wait for the time in the Retry-After header.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/reports/email
+    method: GET
+    mode: none
+    params:query: {
+      ~range: 30d
+      ~range: 90d
+      ~range: 12m
+      ~source: all
+      ~source: broadcasts
+      ~source: drips
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 429
+      text: Too Many Requests
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}

@@ -94,7 +94,7 @@ const props = defineProps<{
     audience: {
         totals: { contacts: number; added: number; removed: number; joined: number; left: number };
         contacts: { label: string; contacts: number }[];
-        listGrowth: { categories: { key: string; label: string }[]; rows: Record<string, string | number>[] };
+        list_growth: { categories: { key: string; label: string }[]; rows: Record<string, string | number>[] };
         lists: ListRow[];
     };
     reps: {
@@ -555,13 +555,13 @@ function confirmAdd() {
             </template>
             <UChart
                 type="line"
-                :data="audience.listGrowth.rows"
+                :data="audience.list_growth.rows"
                 index="label"
-                :categories="audience.listGrowth.categories"
+                :categories="audience.list_growth.categories"
                 :height="220"
                 :format="formatNumber"
                 aria-label="List and segment size over time"
-                :aria-description="`${bucketLabels[range]} member count from membership history for ${audience.listGrowth.categories.map((item) => item.label).join(', ')}.`"
+                :aria-description="`${bucketLabels[range]} member count from membership history for ${audience.list_growth.categories.map((item) => item.label).join(', ')}.`"
             />
         </UCard>
 

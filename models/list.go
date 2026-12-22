@@ -29,7 +29,7 @@ type List struct {
 
 	Owner        *User     `json:"owner,omitzero" model:"belongs_to"`
 	Members      []Contact `json:"-" model:"belongs_to_many,table=list_members,parent_column=list_id,related_column=contact_id"`
-	MembersCount *int      `json:"-" model:"count"`
+	MembersCount *int      `json:"members_count,omitzero" model:"count"`
 }
 
 type Match string

@@ -12,6 +12,9 @@
   ],
   "tags": [
     {
+      "name": "Broadcasts"
+    },
+    {
       "name": "Companies"
     },
     {
@@ -21,13 +24,25 @@
       "name": "Custom Fields"
     },
     {
+      "name": "Enrollments"
+    },
+    {
       "name": "Leads"
+    },
+    {
+      "name": "Lists"
     },
     {
       "name": "Me"
     },
     {
       "name": "Notes"
+    },
+    {
+      "name": "Reports"
+    },
+    {
+      "name": "Sequences"
     },
     {
       "name": "Tags"
@@ -40,6 +55,144 @@
     }
   ],
   "paths": {
+    "/api/v1/broadcasts": {
+      "get": {
+        "operationId": "api.broadcasts.index",
+        "summary": "List broadcasts",
+        "tags": [
+          "Broadcasts"
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "scheduled",
+                "sending",
+                "sent"
+              ]
+            }
+          },
+          {
+            "name": "list_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The cursor of the page to read, from next_cursor or prev_cursor.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BroadcastCursorPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "broadcasts:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/broadcasts/{broadcast}": {
+      "get": {
+        "operationId": "api.broadcasts.show",
+        "summary": "Show broadcast",
+        "tags": [
+          "Broadcasts"
+        ],
+        "parameters": [
+          {
+            "name": "broadcast",
+            "in": "path",
+            "description": "The broadcast's ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Broadcast"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "broadcasts:read"
+            ]
+          }
+        ]
+      }
+    },
     "/api/v1/companies": {
       "get": {
         "operationId": "api.companies.index",
@@ -1167,6 +1320,207 @@
         ]
       }
     },
+    "/api/v1/lists": {
+      "get": {
+        "operationId": "api.lists.index",
+        "summary": "List lists",
+        "description": "Static lists and segments, or one kind of them. A segment's rules say which contacts it matches.",
+        "tags": [
+          "Lists"
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "static",
+                "segment"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The cursor of the page to read, from next_cursor or prev_cursor.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListCursorPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "lists:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/lists/{list}": {
+      "get": {
+        "operationId": "api.lists.show",
+        "summary": "Show list",
+        "tags": [
+          "Lists"
+        ],
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "description": "The list's ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/List"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "lists:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/lists/{list}/contacts": {
+      "get": {
+        "operationId": "api.lists.contacts.index",
+        "summary": "List contacts on list",
+        "description": "A segment's contacts are as of its last hourly update.",
+        "tags": [
+          "Contacts"
+        ],
+        "parameters": [
+          {
+            "name": "list",
+            "in": "path",
+            "description": "The list's ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The cursor of the page to read, from next_cursor or prev_cursor.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactCursorPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "lists:read",
+              "contacts:read"
+            ]
+          }
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "api.me.show",
@@ -1383,6 +1737,489 @@
           {
             "bearer": [
               "notes:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/reports/audience": {
+      "get": {
+        "operationId": "api.reports.audience",
+        "summary": "Get audience report",
+        "description": "Contact totals and how each list and segment grew.",
+        "tags": [
+          "Reports"
+        ],
+        "parameters": [
+          {
+            "name": "range",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "30d",
+                "90d",
+                "12m"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AudienceAnalytics"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "reports:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/reports/email": {
+      "get": {
+        "operationId": "api.reports.email",
+        "summary": "Get email report",
+        "description": "Totals, a series over time and each broadcast's results. Source is broadcasts, drips or all.",
+        "tags": [
+          "Reports"
+        ],
+        "parameters": [
+          {
+            "name": "range",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "30d",
+                "90d",
+                "12m"
+              ]
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "broadcasts",
+                "drips"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/EmailAnalytics"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "reports:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/reports/funnel": {
+      "get": {
+        "operationId": "api.reports.funnel",
+        "summary": "Get funnel report",
+        "description": "How contacts moved through the lifecycle stages.",
+        "tags": [
+          "Reports"
+        ],
+        "parameters": [
+          {
+            "name": "range",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "30d",
+                "90d",
+                "12m"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/FunnelAnalytics"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "reports:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/reports/reps": {
+      "get": {
+        "operationId": "api.reports.rep",
+        "summary": "Get rep report",
+        "description": "Sequence emails, replies, tasks and leads worked for each rep.",
+        "tags": [
+          "Reports"
+        ],
+        "parameters": [
+          {
+            "name": "range",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "30d",
+                "90d",
+                "12m"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RepAnalytics"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "reports:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/sequences": {
+      "get": {
+        "operationId": "api.sequences.index",
+        "summary": "List sequences",
+        "tags": [
+          "Sequences"
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused",
+                "draft"
+              ]
+            }
+          },
+          {
+            "name": "owner_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The cursor of the page to read, from next_cursor or prev_cursor.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SequenceCursorPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "sequences:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/sequences/{sequence}": {
+      "get": {
+        "operationId": "api.sequences.show",
+        "summary": "Show sequence",
+        "tags": [
+          "Sequences"
+        ],
+        "parameters": [
+          {
+            "name": "sequence",
+            "in": "path",
+            "description": "The sequence's ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Sequence"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "sequences:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v1/sequences/{sequence}/enrollments": {
+      "get": {
+        "operationId": "api.sequences.enrollments.index",
+        "summary": "List sequence enrollments",
+        "tags": [
+          "Enrollments"
+        ],
+        "parameters": [
+          {
+            "name": "sequence",
+            "in": "path",
+            "description": "The sequence's ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused",
+                "replied",
+                "finished",
+                "bounced",
+                "unsubscribed",
+                "unenrolled"
+              ]
+            }
+          },
+          {
+            "name": "contact_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The cursor of the page to read, from next_cursor or prev_cursor.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCursorPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "sequences:read"
             ]
           }
         ]
@@ -2079,6 +2916,420 @@
           "updated_at"
         ]
       },
+      "AudienceAnalytics": {
+        "type": "object",
+        "properties": {
+          "totals": {
+            "$ref": "#/components/schemas/AudienceTotals"
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContactPoint"
+            }
+          },
+          "list_growth": {
+            "$ref": "#/components/schemas/ListGrowth"
+          },
+          "lists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListChange"
+            }
+          }
+        },
+        "required": [
+          "totals",
+          "contacts",
+          "list_growth",
+          "lists"
+        ]
+      },
+      "AudienceTotals": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "added": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "removed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "joined": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "left": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "contacts",
+          "added",
+          "removed",
+          "joined",
+          "left"
+        ]
+      },
+      "Broadcast": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "scheduled",
+              "sending",
+              "sent"
+            ]
+          },
+          "from_name": {
+            "type": "string"
+          },
+          "from_local": {
+            "type": "string"
+          },
+          "from_domain": {
+            "type": "string"
+          },
+          "reply_to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "preheader": {
+            "type": "string"
+          },
+          "list_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "subscription_type_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "template_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "track_opens": {
+            "type": "boolean"
+          },
+          "track_clicks": {
+            "type": "boolean"
+          },
+          "skipped_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "scheduled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_test_sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "sent_by_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "updated_by_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recipients_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "opened_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "clicked_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "open_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "click_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "list": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/List"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subscription_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "template": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Template"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sent_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/User"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/User"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "from_name",
+          "from_local",
+          "from_domain",
+          "reply_to",
+          "subject",
+          "preheader",
+          "list_id",
+          "subscription_type_id",
+          "template_id",
+          "track_opens",
+          "track_clicks",
+          "skipped_count",
+          "scheduled_at",
+          "started_at",
+          "finished_at",
+          "last_test_sent_at",
+          "sent_by_id",
+          "updated_by_id",
+          "created_at",
+          "updated_at",
+          "recipients_count",
+          "opened_count",
+          "clicked_count",
+          "open_rate",
+          "click_rate"
+        ]
+      },
+      "BroadcastCursorPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Broadcast"
+            }
+          },
+          "path": {
+            "type": "string"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_page_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prev_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prev_page_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "path",
+          "per_page",
+          "next_cursor",
+          "next_page_url",
+          "prev_cursor",
+          "prev_page_url"
+        ]
+      },
+      "BroadcastPerformance": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "scheduled",
+              "sending",
+              "sent"
+            ]
+          },
+          "sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "sent": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "open_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "click_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "bounces": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unsubscribes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "sent_at",
+          "sent",
+          "open_rate",
+          "click_rate",
+          "bounces",
+          "unsubscribes"
+        ]
+      },
+      "ChartCategory": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ]
+      },
       "Company": {
         "type": "object",
         "properties": {
@@ -2183,6 +3434,45 @@
           "next_page_url",
           "prev_cursor",
           "prev_page_url"
+        ]
+      },
+      "Condition": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string"
+          },
+          "value": {}
+        },
+        "required": [
+          "field",
+          "operator",
+          "value"
+        ]
+      },
+      "ConditionGroup": {
+        "type": "object",
+        "properties": {
+          "match": {
+            "type": "string",
+            "enum": [
+              "all",
+              "any"
+            ]
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            }
+          }
+        },
+        "required": [
+          "match",
+          "conditions"
         ]
       },
       "Contact": {
@@ -2373,6 +3663,22 @@
           "prev_page_url"
         ]
       },
+      "ContactPoint": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "contacts": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "label",
+          "contacts"
+        ]
+      },
       "CustomField": {
         "type": "object",
         "properties": {
@@ -2482,6 +3788,289 @@
           "prev_page_url"
         ]
       },
+      "EmailAnalytics": {
+        "type": "object",
+        "properties": {
+          "totals": {
+            "$ref": "#/components/schemas/EmailTotals"
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmailPoint"
+            }
+          },
+          "broadcasts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BroadcastPerformance"
+            }
+          }
+        },
+        "required": [
+          "totals",
+          "daily",
+          "broadcasts"
+        ]
+      },
+      "EmailPoint": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "opens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "opens_human": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "clicks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bounces": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unsubscribes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "complaints": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "label",
+          "sent",
+          "opens",
+          "opens_human",
+          "clicks",
+          "bounces",
+          "unsubscribes",
+          "complaints"
+        ]
+      },
+      "EmailTotals": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "delivered": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unique_opens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unique_opens_human": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unique_clicks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bounces": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unsubscribes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "complaints": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "sent",
+          "delivered",
+          "unique_opens",
+          "unique_opens_human",
+          "unique_clicks",
+          "bounces",
+          "unsubscribes",
+          "complaints"
+        ]
+      },
+      "Enrollment": {
+        "type": "object",
+        "description": "Enrollment is one contact's way through a sequence. NextPosition is the position of the next step to run.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sequence_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contact_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "enrolled_by_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "paused",
+              "replied",
+              "finished",
+              "bounced",
+              "unsubscribed",
+              "unenrolled"
+            ]
+          },
+          "next_position": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "steps_done": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "next_step_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replied_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sequence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sequence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "sequence_id",
+          "contact_id",
+          "enrolled_by_id",
+          "status",
+          "next_position",
+          "steps_done",
+          "next_step_at",
+          "note",
+          "replied_at",
+          "finished_at",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "EnrollmentCursorPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Enrollment"
+            }
+          },
+          "path": {
+            "type": "string"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_page_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prev_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prev_page_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "path",
+          "per_page",
+          "next_cursor",
+          "next_page_url",
+          "prev_cursor",
+          "prev_page_url"
+        ]
+      },
       "Error": {
         "type": "object",
         "properties": {
@@ -2491,6 +4080,38 @@
         },
         "required": [
           "message"
+        ]
+      },
+      "FunnelAnalytics": {
+        "type": "object",
+        "properties": {
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StageReport"
+            }
+          },
+          "lead_to_customer_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "new_leads": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "leads_won_over": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "stages",
+          "lead_to_customer_days",
+          "new_leads",
+          "leads_won_over"
         ]
       },
       "InboundLead": {
@@ -2728,6 +4349,205 @@
           "updated_at"
         ]
       },
+      "List": {
+        "type": "object",
+        "description": "List is a static list people add contacts to, or a segment whose members come from its rules.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "static",
+              "segment"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SegmentRules"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "computed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/User"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "members_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "description",
+          "owner_id",
+          "rules",
+          "computed_at",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "ListChange": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "static",
+              "segment"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "start": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "end": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "joined": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "left": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "start",
+          "end",
+          "joined",
+          "left"
+        ]
+      },
+      "ListCursorPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/List"
+            }
+          },
+          "path": {
+            "type": "string"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_page_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prev_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prev_page_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "path",
+          "per_page",
+          "next_cursor",
+          "next_page_url",
+          "prev_cursor",
+          "prev_page_url"
+        ]
+      },
+      "ListGrowth": {
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartCategory"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "categories",
+          "rows"
+        ]
+      },
       "Me": {
         "type": "object",
         "properties": {
@@ -2923,6 +4743,431 @@
           "next_page_url",
           "prev_cursor",
           "prev_page_url"
+        ]
+      },
+      "RepActivity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "team_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "emails_sent": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "replies": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tasks_completed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "leads_worked": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "team_id",
+          "emails_sent",
+          "replies",
+          "tasks_completed",
+          "leads_worked"
+        ]
+      },
+      "RepAnalytics": {
+        "type": "object",
+        "properties": {
+          "teams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Team"
+            }
+          },
+          "reps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepActivity"
+            }
+          }
+        },
+        "required": [
+          "teams",
+          "reps"
+        ]
+      },
+      "SegmentRules": {
+        "type": "object",
+        "properties": {
+          "match": {
+            "type": "string",
+            "enum": [
+              "all",
+              "any"
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConditionGroup"
+            }
+          }
+        },
+        "required": [
+          "match",
+          "groups"
+        ]
+      },
+      "Sequence": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "active",
+              "paused"
+            ]
+          },
+          "owner_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stop_on_reply": {
+            "type": "boolean"
+          },
+          "unenroll_company_on_reply": {
+            "type": "boolean"
+          },
+          "include_unsubscribe_link": {
+            "type": "boolean"
+          },
+          "track_opens": {
+            "type": "boolean"
+          },
+          "track_clicks": {
+            "type": "boolean"
+          },
+          "enrolled_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "active_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "replied_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bounced_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "finished_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "emailed_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reply_rate": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/User"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SequenceStep"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "owner_id",
+          "stop_on_reply",
+          "unenroll_company_on_reply",
+          "include_unsubscribe_link",
+          "track_opens",
+          "track_clicks",
+          "enrolled_count",
+          "active_count",
+          "replied_count",
+          "bounced_count",
+          "finished_count",
+          "emailed_count",
+          "reply_rate",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "SequenceCursorPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Sequence"
+            }
+          },
+          "path": {
+            "type": "string"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_page_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prev_cursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prev_page_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "path",
+          "per_page",
+          "next_cursor",
+          "next_page_url",
+          "prev_cursor",
+          "prev_page_url"
+        ]
+      },
+      "SequenceStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sequence_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "email",
+              "wait",
+              "task"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "same_thread": {
+            "type": "boolean"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "task_type": {
+            "type": "string",
+            "enum": [
+              "call",
+              "email",
+              "todo"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fillable": {
+            "type": "boolean",
+            "description": "Fillable email steps can be swapped or removed for one contact. Both kinds may send a bank template's\nTemplateVersion instead of their own subject and body."
+          },
+          "sales_template_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "template_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "sequence_id",
+          "position",
+          "type",
+          "subject",
+          "body",
+          "same_thread",
+          "days",
+          "task_type",
+          "title",
+          "note",
+          "fillable",
+          "sales_template_id",
+          "template_version",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "StageReport": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "subscriber",
+              "lead",
+              "mql",
+              "sql",
+              "opportunity",
+              "customer",
+              "evangelist",
+              "other"
+            ]
+          },
+          "entered": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "converted": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "median_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "stage",
+          "entered",
+          "converted",
+          "median_days"
+        ]
+      },
+      "SubscriptionType": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "created_at",
+          "updated_at"
         ]
       },
       "Tag": {
@@ -3138,6 +5383,105 @@
           "next_page_url",
           "prev_cursor",
           "prev_page_url"
+        ]
+      },
+      "Team": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "manager": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeamManager"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "manager"
+        ]
+      },
+      "TeamManager": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "Template": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "updated_by_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/User"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "subject",
+          "html",
+          "text",
+          "updated_by_id",
+          "created_at",
+          "updated_at"
         ]
       },
       "User": {

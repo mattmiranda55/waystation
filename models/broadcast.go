@@ -45,11 +45,11 @@ type Broadcast struct {
 	UpdatedByID        *int64          `json:"updated_by_id"`
 	CreatedAt          time.Time       `json:"created_at"`
 	UpdatedAt          time.Time       `json:"updated_at"`
-	RecipientsCount    int             `json:"-" db:",default"`
-	OpenedCount        int             `json:"-" db:",default"`
-	ClickedCount       int             `json:"-" db:",default"`
-	OpenRate           *float64        `json:"-"`
-	ClickRate          *float64        `json:"-"`
+	RecipientsCount    int             `json:"recipients_count" db:",default"`
+	OpenedCount        int             `json:"opened_count" db:",default"`
+	ClickedCount       int             `json:"clicked_count" db:",default"`
+	OpenRate           *float64        `json:"open_rate"`
+	ClickRate          *float64        `json:"click_rate"`
 	// SortAt is when the broadcast went out, is set to go out, or was last edited, for sorting the broadcast list.
 	SortAt time.Time `json:"-"`
 

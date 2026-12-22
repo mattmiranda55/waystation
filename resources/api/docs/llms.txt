@@ -8,12 +8,17 @@ Authenticate with an `Authorization: Bearer <token>` header. Token format: wsk_ 
 
 ## Endpoints
 
+- [Broadcasts](broadcasts.md): List broadcasts, Show broadcast
 - [Companies](companies.md): List companies, Create company, Show company, Update company, Delete company
-- [Contacts](contacts.md): List contacts, Create contact, Show contact, Update contact, Delete contact
+- [Contacts](contacts.md): List contacts, Create contact, Show contact, Update contact, Delete contact, List contacts on list
 - [Custom Fields](custom-fields.md): List custom fields
+- [Enrollments](enrollments.md): List sequence enrollments
 - [Leads](leads.md): Creates a lead
+- [Lists](lists.md): List lists, Show list
 - [Me](me.md): Show me
 - [Notes](notes.md): List contact notes, Create contact note, Show note, Update note, Delete note
+- [Reports](reports.md): Get audience report, Get email report, Get funnel report, Get rep report
+- [Sequences](sequences.md): List sequences, Show sequence
 - [Tags](tags.md): List tags
 - [Tasks](tasks.md): List tasks, Create task, Show task, Update task, Delete task
 - [Users](users.md): List users, Show user

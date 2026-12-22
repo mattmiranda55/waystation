@@ -293,7 +293,7 @@ type ListGrowth struct {
 type AudienceAnalytics struct {
 	Totals     AudienceTotals `json:"totals"`
 	Contacts   []ContactPoint `json:"contacts"`
-	ListGrowth ListGrowth     `json:"listGrowth"`
+	ListGrowth ListGrowth     `json:"list_growth"`
 	Lists      []ListChange   `json:"lists"`
 }
 

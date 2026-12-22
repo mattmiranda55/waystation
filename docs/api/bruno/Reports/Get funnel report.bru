@@ -1,0 +1,188 @@
+meta {
+  name: Get funnel report
+  type: http
+  seq: 3
+  tags: [
+    Reports
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v1/reports/funnel
+  body: none
+  auth: bearer
+}
+
+params:query {
+  ~range: 30d
+  ~range: 90d
+  ~range: 12m
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+docs {
+  How contacts moved through the lifecycle stages.
+}
+
+example {
+  name: 200 Response
+  description: OK
+  
+  request: {
+    url: {{baseUrl}}/api/v1/reports/funnel
+    method: GET
+    mode: none
+    params:query: {
+      ~range: 30d
+      ~range: 90d
+      ~range: 12m
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 200
+      text: OK
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "data": {
+            "stages": [
+              {
+                "stage": "subscriber",
+                "entered": 0,
+                "converted": "",
+                "median_days": ""
+              }
+            ],
+            "lead_to_customer_days": "",
+            "new_leads": 0,
+            "leads_won_over": 0
+          }
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: The request has no valid bearer token.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/reports/funnel
+    method: GET
+    mode: none
+    params:query: {
+      ~range: 30d
+      ~range: 90d
+      ~range: 12m
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 403 Response
+  description: The request isn't allowed to do this.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/reports/funnel
+    method: GET
+    mode: none
+    params:query: {
+      ~range: 30d
+      ~range: 90d
+      ~range: 12m
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 403
+      text: Forbidden
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 429 Response
+  description: Too many requests. Wait for the time in the Retry-After header.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/reports/funnel
+    method: GET
+    mode: none
+    params:query: {
+      ~range: 30d
+      ~range: 90d
+      ~range: 12m
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 429
+      text: Too Many Requests
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
