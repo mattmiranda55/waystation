@@ -62,12 +62,14 @@ func Index(r *web.Request) *web.Response {
 }
 
 type Changes struct {
+	Name      string `json:"name"`
 	ManagerID *int64 `json:"manager_id"`
 	Team      string `json:"team"`
 }
 
 func (f *Changes) Rules() validation.Rules {
 	return validation.For(f,
+		rule.Field(&f.Name, rule.Message(rule.Required, "Enter a name."), rule.Max(255)),
 		rule.Field(&f.ManagerID, rule.Exists("users", "id")),
 		rule.Field(&f.Team, rule.Max(100)),
 	)
@@ -95,7 +97,7 @@ func Update(r *web.Request) *web.Response {
 		team = &trimmed
 	}
 
-	if err := model.Update(r, &user, db.Values{"manager_id": form.ManagerID, "team": team}); err != nil {
+	if err := model.Update(r, &user, db.Values{"name": strings.TrimSpace(form.Name), "manager_id": form.ManagerID, "team": team}); err != nil {
 		return web.Fail(err)
 	}
 

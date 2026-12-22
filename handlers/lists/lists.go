@@ -446,13 +446,15 @@ func dripsUsing(r *web.Request, listID int64) ([]dripRef, error) {
 		Get[dripRef](r)
 }
 
-type ListName struct {
-	Name string `json:"name"`
+type ListDetails struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
 }
 
-func (f *ListName) Rules() validation.Rules {
+func (f *ListDetails) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Message(rule.Required, "Enter a name for the list."), rule.Max(255)),
+		rule.Field(&f.Description, rule.Max(1000)),
 	)
 }
 
@@ -464,16 +466,20 @@ func Update(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, models.UpdateList(&list)); err != nil {
 		return web.Fail(err)
 	}
-	form, err := r.Validate[ListName]()
+	form, err := r.Validate[ListDetails]()
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	if err := model.Update(r, &list, db.Values{"name": strings.TrimSpace(form.Name)}); err != nil {
+	var description *string
+	if trimmed := strings.TrimSpace(form.Description); trimmed != "" {
+		description = &trimmed
+	}
+	if err := model.Update(r, &list, db.Values{"name": strings.TrimSpace(form.Name), "description": description}); err != nil {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", map[string]string{"title": "List renamed", "color": "success"})
+	inertia.Flash(r, "toast", map[string]string{"title": "List saved", "color": "success"})
 
 	return web.Back()
 }

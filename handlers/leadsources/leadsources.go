@@ -1,4 +1,4 @@
-// Package leadsources adds and deletes the API sources that send leads.
+// Package leadsources adds, renames and deletes the API sources that send leads.
 package leadsources
 
 import (
@@ -52,6 +52,24 @@ func Store(r *web.Request) *web.Response {
 
 func NewKey() string {
 	return models.LeadKeyPrefix + rand.Text() + rand.Text()[:6]
+}
+
+func Update(r *web.Request) *web.Response {
+	source, err := model.Query[models.LeadSource]().WhereEq("kind", models.APISource).WhereNull("deleted_at").FromRoute(r, "source")
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[SourceForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Update(r, &source, db.Values{"name": strings.TrimSpace(form.Name)}); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", map[string]string{"title": "Source renamed", "color": "success"})
+
+	return web.Back()
 }
 
 // Destroy stops the source's key from working. Leads it already sent stay in the inbox.

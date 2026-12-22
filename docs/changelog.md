@@ -57,6 +57,8 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - The fallback owner for leads can be cleared.
 - The Contacts page no longer loads every company up front.
 - Links from a broadcast to the segment it was sent to work.
+- Settings show how many broadcasts went out per subscription type and per sending domain. Both always said none.
+- A sending domain can't be removed while a drip campaign sends from it, or after broadcasts were sent from it.
 
 ### Added
 
@@ -164,6 +166,9 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Duplicate a sequence into a new draft, and delete one nobody has been enrolled in.
 - Delete draft broadcasts, forms, webhook endpoints and incoming webhook sources. Incoming sources can also be paused.
 - Edit and delete notes on a contact's timeline, and rename dashboards.
+- Edit a list's description, an API source's name and a user's name.
+- Delete a subscription type nothing uses.
+- Clear a contact's owner from the contact page.
 
 ### Changed
 

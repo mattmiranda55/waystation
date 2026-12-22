@@ -91,11 +91,15 @@ func TestAPISourceKeysAreShownOnceAndCanBeRotated(t *testing.T) {
 	client.WithToken(first).PostJSON("/api/v1/leads", map[string]any{"email": "b@example.com"}).AssertUnauthorized()
 	client.WithToken(second).PostJSON("/api/v1/leads", map[string]any{"email": "b@example.com"}).AssertCreated()
 
+	as.PutJSON("/settings/lead-routing/sources/"+itoa(source.ID), map[string]any{"name": ""}).AssertInvalid("name")
+	as.PutJSON("/settings/lead-routing/sources/"+itoa(source.ID), map[string]any{"name": "Support chat"}).AssertFlash("toast.title", "Source renamed")
+
 	client.ActingAs(&admin).Get("/settings/lead-routing").
+		AssertProp("apiSources.0.name", "Support chat").
 		AssertProp("apiSources.0.leads_30d", 2).
 		AssertProp("apiSources.0.key_hint", second[:8])
 
-	as.Delete("/settings/lead-routing/sources/"+itoa(source.ID)).AssertFlash("toast.title", "Website chat deleted")
+	as.Delete("/settings/lead-routing/sources/"+itoa(source.ID)).AssertFlash("toast.title", "Support chat deleted")
 	client.WithToken(second).PostJSON("/api/v1/leads", map[string]any{"email": "c@example.com"}).AssertUnauthorized()
 	client.AssertDatabaseCount("leads", 2)
 }

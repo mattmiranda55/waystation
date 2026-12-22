@@ -314,13 +314,13 @@ func TestMarketingRenamesAndDeletesLists(t *testing.T) {
 	as := client.ActingAs(&marketer).From("/lists/" + itoa(theirs.ID))
 
 	as.PutJSON("/lists/"+itoa(theirs.ID), map[string]any{"name": ""}).AssertInvalidMessage("name", "Enter a name for the list.")
-	as.PutJSON("/lists/"+itoa(theirs.ID), map[string]any{"name": " Trade show 2026 "}).AssertFlash("toast.title", "List renamed")
+	as.PutJSON("/lists/"+itoa(theirs.ID), map[string]any{"name": " Trade show 2026 ", "description": "Met at the booth"}).AssertFlash("toast.title", "List saved")
 	client.ActingAs(&member).PutJSON("/lists/"+itoa(other.ID), map[string]any{"name": "Mine now"}).AssertForbidden()
 	client.ActingAs(&member).Delete("/lists/" + itoa(theirs.ID)).AssertForbidden()
 
 	renamed, err := model.Find[models.List](client.Context(), theirs.ID)
-	if err != nil || renamed.Name != "Trade show 2026" {
-		t.Errorf("the list is named %q: %v", renamed.Name, err)
+	if err != nil || renamed.Name != "Trade show 2026" || renamed.Description == nil || *renamed.Description != "Met at the booth" {
+		t.Errorf("the list is %+v: %v", renamed, err)
 	}
 
 	as.Delete("/lists/"+itoa(theirs.ID)).AssertRedirect("/lists").AssertFlash("toast.title", "Trade show 2026 deleted")

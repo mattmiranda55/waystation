@@ -62,13 +62,13 @@ const props = defineProps<{
 const toast = useToast();
 const confirm = useConfirm();
 
-const renameOpen = ref(false);
-const renameForm = useForm({ name: props.list.name });
+const editOpen = ref(false);
+const editForm = useForm({ name: props.list.name, description: props.list.description ?? '' });
 
-function rename() {
-    renameForm.put(`/lists/${props.list.id}`, {
+function saveList() {
+    editForm.put(`/lists/${props.list.id}`, {
         preserveScroll: true,
-        onSuccess: () => (renameOpen.value = false),
+        onSuccess: () => (editOpen.value = false),
     });
 }
 
@@ -99,12 +99,13 @@ const emailActions = [
 const listActions = [
     [
         {
-            label: 'Rename list',
+            label: 'Edit list',
             icon: 'i-lucide-pencil',
             onSelect: () => {
-                renameForm.name = props.list.name;
-                renameForm.clearErrors();
-                renameOpen.value = true;
+                editForm.name = props.list.name;
+                editForm.description = props.list.description ?? '';
+                editForm.clearErrors();
+                editOpen.value = true;
             },
         },
     ],
@@ -496,17 +497,20 @@ function appendEmails(emails: string[]) {
         </template>
     </UModal>
 
-    <UModal v-model:open="renameOpen" title="Rename list" :ui="{ footer: 'justify-end' }">
+    <UModal v-model:open="editOpen" title="Edit list" :ui="{ footer: 'justify-end' }">
         <template #body>
-            <form id="rename-list" @submit.prevent="rename">
-                <UFormField label="Name" name="name" :error="renameForm.errors.name" required>
-                    <UInput v-model="renameForm.name" class="w-full" autofocus />
+            <form id="edit-list" class="flex flex-col gap-4" @submit.prevent="saveList">
+                <UFormField label="Name" name="name" :error="editForm.errors.name" required>
+                    <UInput v-model="editForm.name" class="w-full" autofocus />
+                </UFormField>
+                <UFormField label="Description" name="description" :error="editForm.errors.description">
+                    <UTextarea v-model="editForm.description" :rows="2" autoresize class="w-full" />
                 </UFormField>
             </form>
         </template>
         <template #footer>
-            <UButton label="Cancel" color="neutral" variant="ghost" @click="renameOpen = false" />
-            <UButton type="submit" form="rename-list" label="Save name" :loading="renameForm.processing" />
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="editOpen = false" />
+            <UButton type="submit" form="edit-list" label="Save list" :loading="editForm.processing" />
         </template>
     </UModal>
 </template>

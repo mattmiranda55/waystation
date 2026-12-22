@@ -91,6 +91,45 @@ func InUse(uses []string) string {
 	return fmt.Sprintf("The %s, the %s and %d more use it. Remove it there first.", uses[0], uses[1], len(uses)-2)
 }
 
+// SubscriptionTypeInUse says why the subscription type has to stay, or is empty when it can be deleted.
+func SubscriptionTypeInUse(ctx context.Context, id int64) (string, error) {
+	sent, err := db.Table("broadcasts").WhereEq("subscription_type_id", id).WhereNotNull("started_at").Exists(ctx)
+	if err != nil {
+		return "", err
+	}
+	if sent {
+		return "Broadcasts were sent as this type, so its opt-outs have to stay.", nil
+	}
+
+	uses := []string{}
+	for _, holder := range []struct{ table, label string }{{"broadcasts", "broadcast"}, {"drip_campaigns", "drip campaign"}} {
+		names, err := db.Table(holder.table).WhereEq("subscription_type_id", id).OrderBy("id").Pluck[string](ctx, "name")
+		if err != nil {
+			return "", err
+		}
+		for _, name := range names {
+			uses = append(uses, holder.label+" "+name)
+		}
+	}
+
+	forms, err := model.Query[models.Form]().OrderBy("id").Get(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, form := range forms {
+		if slices.ContainsFunc(form.Subscriptions.V, func(item models.FormSubscription) bool {
+			return item.SubscriptionTypeID == id && item.Mode != models.NoOptIn
+		}) {
+			uses = append(uses, "form "+form.Name)
+		}
+	}
+	if len(uses) == 0 {
+		return "", nil
+	}
+
+	return InUse(uses), nil
+}
+
 func usesField(rules models.SegmentRules, field string) bool {
 	return slices.ContainsFunc(rules.Groups, func(group models.ConditionGroup) bool {
 		return slices.ContainsFunc(group.Conditions, func(condition models.Condition) bool { return condition.Field == field })

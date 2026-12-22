@@ -151,6 +151,31 @@ func CheckSendingDomains(ctx context.Context) error {
 }
 
 // RemoveSendingDomain deletes the SES identity and the domain.
+func BroadcastsSentFrom(ctx context.Context, domain string) (int, error) {
+	return db.Table("broadcasts").WhereEq("from_domain", domain).WhereNotNull("started_at").Count(ctx)
+}
+
+// SendingDomainInUse says why the domain has to stay, or is empty when it can be removed.
+func SendingDomainInUse(ctx context.Context, domain string) (string, error) {
+	sent, err := BroadcastsSentFrom(ctx, domain)
+	if err != nil {
+		return "", err
+	}
+	if sent > 0 {
+		return "Domains that have sent broadcasts can't be removed.", nil
+	}
+	drips, err := db.Table("drip_campaigns").
+		WhereEq("from_domain", domain).
+		WhereIn("status", []models.DripStatus{models.DripRunning, models.DripPaused}).
+		OrderBy("id").
+		Pluck[string](ctx, "name")
+	if err != nil || len(drips) == 0 {
+		return "", err
+	}
+
+	return drips[0] + " sends from it. Change its from address first.", nil
+}
+
 func RemoveSendingDomain(ctx context.Context, sending *models.SendingDomain) error {
 	_, err := services.From(ctx).SES.DeleteEmailIdentity(ctx, &sesv2.DeleteEmailIdentityInput{
 		EmailIdentity: aws.String(sending.Domain),

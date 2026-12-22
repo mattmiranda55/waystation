@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { FormError, TableColumn } from '@nuxt/ui';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 import SettingsLayout from '@/components/SettingsLayout.vue';
 import SettingsSection from '@/components/SettingsSection.vue';
+import { useConfirm } from '@/lib/confirm';
 import { formatDate, formatNumber, formatPercent, plural, ratio } from '@/lib/format';
 
 interface SubscriptionType {
@@ -29,6 +30,8 @@ const columns: TableColumn<SubscriptionType>[] = [
     { accessorKey: 'last_sent_at', header: 'Last sent' },
     { id: 'actions', header: '' },
 ];
+
+const confirm = useConfirm();
 
 const formOpen = ref(false);
 const saving = ref(false);
@@ -61,6 +64,17 @@ function save() {
         router.patch(`/settings/subscription-types/${editing.value.id}`, data, options);
     } else {
         router.post('/settings/subscription-types', data, options);
+    }
+}
+
+async function destroy(type: SubscriptionType) {
+    const confirmed = await confirm({
+        title: `Delete ${type.name}?`,
+        description: "Contacts' choices for it are deleted too. This can't be undone.",
+        confirmLabel: 'Delete type',
+    });
+    if (confirmed) {
+        router.delete(`/settings/subscription-types/${type.id}`, { preserveScroll: true });
     }
 }
 
@@ -116,15 +130,7 @@ function optOutRate(type: SubscriptionType) {
                             <span v-else class="text-muted">No data yet</span>
                         </template>
                         <template #broadcast_count-cell="{ row }">
-                            <Link
-                                v-if="row.original.broadcast_count"
-                                :href="`/broadcasts?subscription_type=${row.original.id}`"
-                                class="text-primary tabular-nums hover:underline"
-                                :aria-label="`${plural(row.original.broadcast_count, 'broadcast')} sent as ${row.original.name}`"
-                            >
-                                {{ formatNumber(row.original.broadcast_count) }}
-                            </Link>
-                            <span v-else class="text-muted tabular-nums">0</span>
+                            <span class="tabular-nums">{{ formatNumber(row.original.broadcast_count) }}</span>
                         </template>
                         <template #last_sent_at-cell="{ row }">
                             <span v-if="row.original.last_sent_at" class="text-muted">
@@ -141,6 +147,14 @@ function optOutRate(type: SubscriptionType) {
                                     size="sm"
                                     :aria-label="`Edit ${row.original.name}`"
                                     @click="openForm(row.original)"
+                                />
+                                <UButton
+                                    label="Delete"
+                                    color="error"
+                                    variant="ghost"
+                                    size="sm"
+                                    :aria-label="`Delete ${row.original.name}`"
+                                    @click="destroy(row.original)"
                                 />
                             </div>
                         </template>

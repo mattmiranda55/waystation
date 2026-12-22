@@ -623,9 +623,12 @@ function completeTask(task: Task) {
                     <div class="flex items-center justify-between gap-4 px-4 py-2">
                         <dt id="owner-label" class="text-muted">Owner</dt>
                         <dd>
-                            <USelect
+                            <USelectMenu
                                 v-model="owner"
                                 :disabled="savingProperty || !can_edit"
+                                :search-input="false"
+                                :clear="can_edit"
+                                placeholder="Nobody"
                                 :items="owners"
                                 value-key="id"
                                 label-key="name"

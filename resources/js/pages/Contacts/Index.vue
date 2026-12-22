@@ -77,9 +77,15 @@ const { page, perPage, sorting, rowSelection, selectedIds, getRowId } = useServe
     },
 });
 
+const loadingCompanies = ref(false);
+
 function loadCompanies() {
     if (!props.companies) {
-        router.reload({ only: ['companies'] });
+        router.reload({
+            only: ['companies'],
+            onStart: () => (loadingCompanies.value = true),
+            onFinish: () => (loadingCompanies.value = false),
+        });
     }
 }
 
@@ -277,7 +283,7 @@ function createContact() {
             <USelectMenu
                 v-model="selectedCompanies"
                 :items="companies ?? filterCompanies"
-                :loading="companies === undefined"
+                :loading="loadingCompanies"
                 @update:open="loadCompanies"
                 value-key="id"
                 label-key="name"

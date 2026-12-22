@@ -424,9 +424,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 					Store: domainchecks.Store,
 				})
 				route.Resource("subscription-types", routing.Resource{
-					Index:  subscriptiontypes.Index,
-					Store:  subscriptiontypes.Store,
-					Update: subscriptiontypes.Update,
+					Index:   subscriptiontypes.Index,
+					Store:   subscriptiontypes.Store,
+					Update:  subscriptiontypes.Update,
+					Destroy: subscriptiontypes.Destroy,
 				})
 				route.Resource("imports", routing.Resource{Index: imports.Index, Show: imports.Show})
 				// Imports have no size cap; files stream to storage and import in steps.
@@ -453,7 +454,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 						Store:   routingrulepauses.Store,
 						Destroy: routingrulepauses.Destroy,
 					})
-					route.Resource("sources", routing.Resource{Store: leadsources.Store, Destroy: leadsources.Destroy})
+					route.Resource("sources", routing.Resource{Store: leadsources.Store, Update: leadsources.Update, Destroy: leadsources.Destroy})
 					route.Prefix("/sources/{source}").Name("sources.").Singleton("key", routing.Singleton{
 						Update: leadsourcekeys.Update,
 					})

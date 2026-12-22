@@ -170,11 +170,11 @@ func TestManagersCantReportToTheirOwnReports(t *testing.T) {
 	member := client.Create(factories.User, func(user *models.User) { user.ManagerID = &manager.ID })
 	as := client.ActingAs(&admin)
 
-	as.Patch("/settings/users/"+itoa(manager.ID), url.Values{"manager_id": {itoa(member.ID)}}).
+	as.Patch("/settings/users/"+itoa(manager.ID), url.Values{"name": {manager.Name}, "manager_id": {itoa(member.ID)}}).
 		AssertInvalidMessage("manager_id", "Pick a manager who doesn't report to them.")
 
-	as.Patch("/settings/users/"+itoa(manager.ID), url.Values{"manager_id": {itoa(admin.ID)}, "team": {"  Sales EMEA "}}).
-		AssertFlash("toast.title", manager.Name+" updated")
+	as.Patch("/settings/users/"+itoa(manager.ID), url.Values{"name": {" Mara Lind "}, "manager_id": {itoa(admin.ID)}, "team": {"  Sales EMEA "}}).
+		AssertFlash("toast.title", "Mara Lind updated")
 
 	updated, err := model.Find[models.User](client.Context(), manager.ID)
 	if err != nil {

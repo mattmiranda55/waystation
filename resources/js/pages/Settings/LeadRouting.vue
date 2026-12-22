@@ -388,12 +388,15 @@ const sourceOpen = ref(false);
 const sourceStep = ref<'name' | 'key'>('name');
 const keyFor = ref('');
 const newKey = ref('');
-const creatingSource = ref(false);
+const savingSource = ref(false);
 const sourceForm = ref({ name: '' });
 const sourceFormRef = useTemplateRef('sourceFormRef');
 
-function openSource() {
-    sourceForm.value = { name: '' };
+const renaming = ref<ApiSource | null>(null);
+
+function openSource(source: ApiSource | null) {
+    renaming.value = source;
+    sourceForm.value = { name: source ? source.name : '' };
     sourceStep.value = 'name';
     sourceOpen.value = true;
 }
@@ -413,15 +416,22 @@ function showKey() {
     sourceOpen.value = true;
 }
 
-function createSource() {
-    router.post('/settings/lead-routing/sources', sourceForm.value, {
+function saveSource() {
+    const options = {
         ...visit,
-        onStart: () => (creatingSource.value = true),
-        onFinish: () => (creatingSource.value = false),
-        onSuccess: showKey,
+        onStart: () => (savingSource.value = true),
+        onFinish: () => (savingSource.value = false),
         onError: (errors: Record<string, string>) =>
             sourceFormRef.value?.setErrors(Object.entries(errors).map(([name, message]) => ({ name, message }))),
-    });
+    };
+    if (renaming.value) {
+        router.put(`/settings/lead-routing/sources/${renaming.value.id}`, sourceForm.value, {
+            ...options,
+            onSuccess: () => (sourceOpen.value = false),
+        });
+        return;
+    }
+    router.post('/settings/lead-routing/sources', sourceForm.value, { ...options, onSuccess: showKey });
 }
 
 async function rotateKey(source: ApiSource) {
@@ -449,7 +459,10 @@ async function removeSource(source: ApiSource) {
 
 function sourceActions(source: ApiSource): DropdownMenuItem[][] {
     return [
-        [{ label: 'Rotate key', icon: 'i-lucide-refresh-cw', onSelect: () => rotateKey(source) }],
+        [
+            { label: 'Rename source', icon: 'i-lucide-pencil', onSelect: () => openSource(source) },
+            { label: 'Rotate key', icon: 'i-lucide-refresh-cw', onSelect: () => rotateKey(source) },
+        ],
         [{ label: 'Delete source', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => removeSource(source) }],
     ];
 }
@@ -621,7 +634,7 @@ onBeforeUnmount(() => {
                         variant="outline"
                         to="/forms"
                     />
-                    <UButton label="Add API source" icon="i-lucide-plus" @click="openSource" />
+                    <UButton label="Add API source" icon="i-lucide-plus" @click="openSource(null)" />
                 </template>
 
                 <div
@@ -632,7 +645,7 @@ onBeforeUnmount(() => {
                     <p class="text-sm text-muted">
                         No API sources yet. Add one for each system that posts leads, such as a chat tool.
                     </p>
-                    <UButton label="Add API source" icon="i-lucide-plus" @click="openSource" />
+                    <UButton label="Add API source" icon="i-lucide-plus" @click="openSource(null)" />
                 </div>
 
                 <div v-else class="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -890,7 +903,7 @@ onBeforeUnmount(() => {
 
     <UModal
         v-model:open="sourceOpen"
-        :title="sourceStep === 'name' ? 'Add API source' : `API key for ${keyFor}`"
+        :title="sourceStep === 'key' ? `API key for ${keyFor}` : renaming ? 'Rename API source' : 'Add API source'"
         :dismissible="sourceStep === 'name'"
         :ui="{ footer: 'justify-end' }"
     >
@@ -901,7 +914,7 @@ onBeforeUnmount(() => {
                 ref="sourceFormRef"
                 :state="sourceForm"
                 :validate="validateSource"
-                @submit="createSource"
+                @submit="saveSource"
             >
                 <UFormField label="Name" name="name" required>
                     <UInput
@@ -935,7 +948,12 @@ onBeforeUnmount(() => {
         <template #footer>
             <template v-if="sourceStep === 'name'">
                 <UButton label="Cancel" color="neutral" variant="ghost" @click="sourceOpen = false" />
-                <UButton type="submit" form="source-form" label="Add source" :loading="creatingSource" />
+                <UButton
+                    type="submit"
+                    form="source-form"
+                    :label="renaming ? 'Save name' : 'Add source'"
+                    :loading="savingSource"
+                />
             </template>
             <UButton v-else label="Close" @click="sourceOpen = false" />
         </template>
