@@ -116,6 +116,8 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Slack people are matched to Waystation users by email. `/waystation` looks up a contact by email or name, or a company by domain or name, and replies only to the person who ran it.
 - Slack message buttons claim and assign leads, complete tasks and enroll contacts in sequences, with the same permissions as in the app. Admins turn each kind of button on or off.
 - Companies can be edited and deleted from their page, and contacts can be added there. Edit properties on the contact page changes the email, name, company, tags, source and custom fields.
+- Segments filter on email activity: opened, didn't open or clicked a chosen broadcast or drip email, last opened or clicked within a number of days, never opened, and bounced. Opens by mail apps that load images by themselves don't count.
+- The segment page lists the broadcasts that use the segment and can delete it.
 
 ### Changed
 

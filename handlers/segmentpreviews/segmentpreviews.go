@@ -14,7 +14,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	fields, err := actions.SegmentFields(r)
+	fields, err := actions.SegmentRuleFields(r)
 	if err != nil {
 		return web.Fail(err)
 	}

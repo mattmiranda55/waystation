@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import PageHeader from '@/components/PageHeader.vue';
 import RuleGroups from '@/components/RuleGroups.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import { useConfirm } from '@/lib/confirm';
 import { formatDateTime, formatNumber, lifecycleStages, plural } from '@/lib/format';
 import { keyed, plainGroups, type Field, type Group, type Match } from '@/lib/rules';
 import type { LifecycleStage } from '@/types';
@@ -32,7 +33,7 @@ const props = defineProps<{
         groups: Group[];
         owner: { id: number; name: string };
         updated_at: string | null;
-        used_by: { id: number; name: string }[];
+        used_by: { id: number; name: string; status: string }[];
     };
     fields: Field[];
     preview: Preview & {
@@ -119,6 +120,19 @@ function save() {
     }
 }
 
+const confirm = useConfirm();
+
+async function deleteSegment() {
+    const approved = await confirm({
+        title: `Delete ${savedName.value}?`,
+        description: 'Its rules and membership history go with it. The contacts stay. This can’t be undone.',
+        confirmLabel: 'Delete segment',
+    });
+    if (approved) {
+        router.delete(`/lists/${props.segment.id}`);
+    }
+}
+
 function discard() {
     const original = JSON.parse(saved.value);
     form.value = {
@@ -175,6 +189,14 @@ onBeforeUnmount(() => {
                 variant="outline"
                 :disabled="dirty"
                 @click="router.post('/broadcasts', { list_id: segment.id })"
+            />
+            <UButton
+                v-if="segment.id"
+                label="Delete segment"
+                icon="i-lucide-trash-2"
+                color="error"
+                variant="ghost"
+                @click="deleteSegment"
             />
             <UButton label="Discard changes" color="neutral" variant="ghost" :disabled="!dirty" @click="discard" />
             <UButton

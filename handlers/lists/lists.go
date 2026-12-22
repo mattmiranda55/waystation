@@ -166,7 +166,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	usedBy, err := broadcastsUsing(r, list.ID)
+	usedBy, err := BroadcastsUsing(r, list.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -423,7 +423,8 @@ type broadcastRef struct {
 	Status models.BroadcastStatus `json:"status" db:"status"`
 }
 
-func broadcastsUsing(r *web.Request, listID int64) ([]broadcastRef, error) {
+// BroadcastsUsing is the broadcasts whose audience is the list or segment.
+func BroadcastsUsing(r *web.Request, listID int64) ([]broadcastRef, error) {
 	return db.Table("broadcasts").
 		Select("id", "name", "status").
 		WhereEq("list_id", listID).
@@ -488,7 +489,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	usedBy, err := broadcastsUsing(r, list.ID)
+	usedBy, err := BroadcastsUsing(r, list.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -498,7 +499,7 @@ func Destroy(r *web.Request) *web.Response {
 		case models.BroadcastScheduled:
 			reason = " is scheduled to send to it. Change that broadcast's audience first."
 		case models.BroadcastSending:
-			reason = " is sending to it. Delete the list once it's sent."
+			reason = " is sending to it. Delete it once that's done."
 		default:
 			continue
 		}

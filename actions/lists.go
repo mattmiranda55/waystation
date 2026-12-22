@@ -35,6 +35,7 @@ const (
 	NumberType FieldType = "number"
 	DaysType   FieldType = "days"
 	FlagType   FieldType = "flag"
+	EmailType  FieldType = "email"
 )
 
 var Operators = map[FieldType][]string{
@@ -44,6 +45,7 @@ var Operators = map[FieldType][]string{
 	NumberType: {"gt", "lt", "eq"},
 	DaysType:   {"within", "not_within"},
 	FlagType:   {"true", "false"},
+	EmailType:  {"opened", "not_opened", "clicked"},
 }
 
 type Option struct {
@@ -61,6 +63,8 @@ type SegmentField struct {
 
 	// column is the contacts column, or JSON path, the field reads.
 	column string
+	// engaged builds the filter for an email activity field, which reads no column.
+	engaged func(condition models.Condition, now time.Time) contactFilter
 }
 
 // SegmentFields lists every field segment rules can use, with the choices for select and tag fields.
@@ -180,7 +184,7 @@ func conditionProblem(condition models.Condition, fields []SegmentField) string 
 	}
 
 	switch field.Type {
-	case SelectType, TagsType:
+	case SelectType, TagsType, EmailType:
 		if values, ok := stringsOf(condition.Value); !ok || len(values) == 0 {
 			return "Choose at least one value."
 		}
@@ -210,7 +214,12 @@ func matchAll(q *db.Query) *db.Query { return q.WhereNotNull("contacts.id") }
 // SegmentFilter turns the rules into conditions on the contacts table. Rules with no groups match no one.
 // Incomplete conditions, like an empty list of values, still compile so a preview works while someone edits.
 func SegmentFilter(rules models.SegmentRules, fields []SegmentField, now time.Time) (contactFilter, error) {
-	return rulesFilter(rules, fields, now, conditionFilter)
+	return rulesFilter(rules, fields, now, func(field SegmentField, condition models.Condition, now time.Time) contactFilter {
+		if field.engaged != nil {
+			return field.engaged(condition, now)
+		}
+		return conditionFilter(field, condition, now)
+	})
 }
 
 func rulesFilter(rules models.SegmentRules, fields []SegmentField, now time.Time, build func(SegmentField, models.Condition, time.Time) contactFilter) (contactFilter, error) {
@@ -460,7 +469,7 @@ func PreviewSegment(ctx context.Context, rules models.SegmentRules, fields []Seg
 
 // RefreshSegment brings the segment's members in line with its rules and records who joined and left.
 func RefreshSegment(ctx context.Context, list *models.List) error {
-	fields, err := SegmentFields(ctx)
+	fields, err := SegmentRuleFields(ctx)
 	if err != nil {
 		return err
 	}

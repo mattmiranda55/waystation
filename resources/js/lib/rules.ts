@@ -1,4 +1,4 @@
-export type FieldType = 'text' | 'select' | 'tags' | 'number' | 'days' | 'flag';
+export type FieldType = 'text' | 'select' | 'tags' | 'number' | 'days' | 'flag' | 'email';
 export type Match = 'all' | 'any';
 export type ConditionValue = string | string[] | number | null;
 
@@ -63,6 +63,11 @@ export const operators: Record<FieldType, { value: string; label: string }[]> = 
         { value: 'true', label: 'yes' },
         { value: 'false', label: 'no' },
     ],
+    email: [
+        { value: 'opened', label: 'opened any of' },
+        { value: 'not_opened', label: 'received, didn’t open' },
+        { value: 'clicked', label: 'clicked in any of' },
+    ],
 };
 
 let nextKey = 1;
@@ -87,7 +92,7 @@ export function plainGroups(groups: KeyedGroup[]): Group[] {
 }
 
 export function emptyValue(type: FieldType): ConditionValue {
-    if (type === 'select' || type === 'tags') {
+    if (type === 'select' || type === 'tags' || type === 'email') {
         return [];
     }
     if (type === 'days') {
@@ -110,7 +115,8 @@ function describeCondition(condition: Condition, fields: Field[]) {
 
     switch (field.type) {
         case 'select':
-        case 'tags': {
+        case 'tags':
+        case 'email': {
             const values = (condition.value as string[]).map(
                 (value) => field.options.find((option) => option.value === value)?.label || value,
             );

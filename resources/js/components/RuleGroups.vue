@@ -156,7 +156,7 @@ function conditionError(groupIndex: number, index: number) {
                             class="w-44"
                         />
 
-                        <template v-if="fieldFor(condition).type === 'select' || fieldFor(condition).type === 'tags'">
+                        <template v-if="['select', 'tags', 'email'].includes(fieldFor(condition).type)">
                             <USelectMenu
                                 :model-value="condition.value as string[]"
                                 :items="fieldFor(condition).options"

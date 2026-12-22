@@ -54,4 +54,7 @@ var All = []db.Migration{
 	{Name: "2026_12_21_000005_create_dashboards", Run: createDashboards},
 	{Name: "2026_12_21_000006_create_embed_apps", Run: createEmbedApps},
 	{Name: "2026_12_21_000007_create_oauth_tables", Run: createOAuthTables},
+	{Name: "2026_12_22_000001_index_broadcast_recipient_contacts", Run: indexContactID("broadcast_recipients")},
+	{Name: "2026_12_22_000002_index_drip_delivery_contacts", Run: indexContactID("drip_deliveries")},
+	{Name: "2026_12_22_000003_index_sequence_message_contacts", Run: indexContactID("sequence_messages")},
 }
