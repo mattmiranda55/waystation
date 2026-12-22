@@ -37,7 +37,7 @@ func Show(r *web.Request) *web.Response {
 		query = query.WhereIn("id", selection.IDs)
 	}
 
-	return exports.Download(r, "suppressions", columns, query.ChunkByID(r, 500), func(chunk []models.Suppression) ([][]string, error) {
+	return exports.Download(r, "suppressions", columns, query.With("broadcast", "drip_campaign", "sequence").ChunkByID(r, 500), func(chunk []models.Suppression) ([][]string, error) {
 		lines := make([][]string, len(chunk))
 		for i, suppression := range chunk {
 			for _, column := range columns {
@@ -58,6 +58,8 @@ func cell(suppression *models.Suppression, key string, loc *time.Location) strin
 		return suppression.SourceName
 	case "suppressed_at":
 		return exports.Time(&suppression.SuppressedAt, loc)
+	case "trigger":
+		return suppressions.Trigger(suppression)
 	case "detail":
 		return exports.Text(suppression.Detail)
 	}

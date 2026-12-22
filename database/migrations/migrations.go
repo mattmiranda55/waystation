@@ -57,4 +57,8 @@ var All = []db.Migration{
 	{Name: "2026_12_22_000001_index_broadcast_recipient_contacts", Run: indexContactID("broadcast_recipients")},
 	{Name: "2026_12_22_000002_index_drip_delivery_contacts", Run: indexContactID("drip_deliveries")},
 	{Name: "2026_12_22_000003_index_sequence_message_contacts", Run: indexContactID("sequence_messages")},
+	{Name: "2026_12_22_000004_add_sequence_to_suppressions", Run: addSequence("suppressions")},
+	{Name: "2026_12_22_000005_add_sequence_to_suppression_events", Run: addSequence("suppression_events")},
+	{Name: "2026_12_22_000006_add_domain_to_suppressions", Run: addDomainToSuppressionsTable},
+	{Name: "2026_12_22_000007_fill_suppression_domains", Run: fillSuppressionDomains},
 }

@@ -265,7 +265,7 @@ func TestSequencesSendFromTheOwnersMailboxInOneThread(t *testing.T) {
 	}
 	client.Get("/preferences/"+message.Token).AssertProp("contact.email", "dana@northwind.io")
 	client.Post("/preferences/"+message.Token+"/suppression", nil)
-	client.AssertDatabaseHas("suppressions", db.Values{"email": "dana@northwind.io", "reason": "unsubscribe"})
+	client.AssertDatabaseHas("suppressions", db.Values{"email": "dana@northwind.io", "reason": "unsubscribe", "sequence_id": sequence.ID})
 }
 
 func TestSequenceEmailsWaitForBusinessHoursAndTheDailyLimit(t *testing.T) {

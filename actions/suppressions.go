@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -24,6 +25,7 @@ type NewSuppression struct {
 	Note           *string
 	BroadcastID    *int64
 	DripCampaignID *int64
+	SequenceID     *int64
 	// WebhookSourceID is set for suppressions reported by an incoming webhook source.
 	WebhookSourceID *int64
 }
@@ -49,8 +51,10 @@ func Suppress(ctx context.Context, input NewSuppression) (bool, error) {
 	}
 
 	now := date.Now(ctx)
+	_, domain, _ := strings.Cut(email, "@")
 	values := db.Values{
 		"email":             email,
+		"domain":            domain,
 		"reason":            string(input.Reason),
 		"source_type":       string(input.SourceType),
 		"source_name":       sourceName,
@@ -59,6 +63,7 @@ func Suppress(ctx context.Context, input NewSuppression) (bool, error) {
 		"suppressed_at":     now,
 		"broadcast_id":      input.BroadcastID,
 		"drip_campaign_id":  input.DripCampaignID,
+		"sequence_id":       input.SequenceID,
 		"webhook_source_id": input.WebhookSourceID,
 		"created_at":        now,
 		"updated_at":        now,
@@ -83,6 +88,7 @@ func Suppress(ctx context.Context, input NewSuppression) (bool, error) {
 			Note:           input.Note,
 			BroadcastID:    input.BroadcastID,
 			DripCampaignID: input.DripCampaignID,
+			SequenceID:     input.SequenceID,
 			At:             now,
 		}
 		if input.User != nil {

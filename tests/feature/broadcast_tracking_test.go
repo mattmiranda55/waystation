@@ -118,7 +118,7 @@ func TestContactsManageTheirPreferences(t *testing.T) {
 	})
 
 	client.From(page).Post(page+"/suppression", nil).AssertRedirect(page)
-	client.AssertDatabaseHas("suppressions", db.Values{"email": contacts[0].Email, "reason": "unsubscribe"})
+	client.AssertDatabaseHas("suppressions", db.Values{"email": contacts[0].Email, "reason": "unsubscribe", "broadcast_id": broadcast.ID})
 	client.Get(page).AssertProp("unsubscribedFromAll", true)
 
 	client.From(page).Delete(page + "/suppression").AssertRedirect(page)

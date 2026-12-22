@@ -24,7 +24,7 @@ type Bucket struct {
 	End   time.Time
 }
 
-// Period is an analytics date range split into days for 30 days, weeks for 90 days and months for 12 months, in the
+// Period is an analytics date range split into days for 7 and 30 days, weeks for 90 days and months for 12 months, in the
 // install's timezone.
 type Period struct {
 	Start   time.Time
@@ -45,12 +45,12 @@ func AnalyticsPeriod(ctx context.Context, key string) (Period, error) {
 	buckets := []Bucket{}
 	months, days := 0, 0
 	switch key {
-	case "30d":
-		for i := 30; i > 0; i-- {
+	case "7d", "30d":
+		days = map[string]int{"7d": 7, "30d": 30}[key]
+		for i := days; i > 0; i-- {
 			start := tomorrow.AddDate(0, 0, -i)
 			buckets = append(buckets, Bucket{start.Format("Jan 2"), start, start.AddDate(0, 0, 1)})
 		}
-		days = 30
 	case "90d":
 		for i := 13; i > 0; i-- {
 			start := tomorrow.AddDate(0, 0, -7*i)

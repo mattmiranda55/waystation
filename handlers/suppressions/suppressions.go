@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -19,31 +18,27 @@ import (
 
 	"app/actions"
 	"app/models"
+	"app/support/order"
 	"app/support/props"
 	"app/support/tables"
 )
 
-var sorts = []string{"email", "-email", "reason", "-reason", "source", "-source", "suppressed_at", "-suppressed_at"}
-
-var periods = map[string]time.Duration{
-	"7d":  7 * 24 * time.Hour,
-	"30d": 30 * 24 * time.Hour,
-	"90d": 90 * 24 * time.Hour,
-	"12m": 365 * 24 * time.Hour,
-}
+var sorts = []string{"email", "-email", "reason", "-reason", "source", "-source", "suppressed_at", "-suppressed_at", "contact", "-contact", "trigger", "-trigger", "detail", "-detail"}
 
 type Filters struct {
-	Search  string                     `json:"search"`
-	Reasons []models.SuppressionReason `json:"reasons"`
-	Sources []models.SourceType        `json:"sources"`
-	Period  string                     `json:"period"`
-	Sort    string                     `json:"sort"`
-	PerPage int                        `json:"per_page"`
+	Search   string                     `json:"search"`
+	Reasons  []models.SuppressionReason `json:"reasons"`
+	Sources  []models.SourceType        `json:"sources"`
+	Triggers []string                   `json:"triggers"`
+	Period   string                     `json:"period"`
+	Sort     string                     `json:"sort"`
+	PerPage  int                        `json:"per_page"`
 }
 
 func (f *Filters) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Reasons, rule.Each(rule.In(models.SuppressionReasons...))),
+		rule.Field(&f.Triggers, rule.Each(rule.Regex(triggerPattern).Message("Choose a broadcast, drip campaign or sequence from the list."))),
 		rule.Field(&f.Period, rule.In("all", "7d", "30d", "90d", "12m")),
 		rule.Field(&f.Sort, rule.In(sorts...)),
 		rule.Field(&f.PerPage, rule.In(25, 50, 100, 250)),
@@ -74,6 +69,7 @@ var ExportColumns = []props.ExportColumn{
 	{Key: "reason", Label: "Reason"},
 	{Key: "source", Label: "Source"},
 	{Key: "suppressed_at", Label: "Suppressed"},
+	{Key: "trigger", Label: "Triggered by"},
 	{Key: "detail", Label: "Bounce or complaint detail"},
 }
 
@@ -88,17 +84,10 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	column, descending := strings.TrimPrefix(filters.Sort, "-"), strings.HasPrefix(filters.Sort, "-")
-	if column == "source" {
-		column = "source_name"
-	}
-	if descending {
-		query = query.OrderByDesc(column)
-	} else {
-		query = query.OrderBy(column)
-	}
-
-	paginator, err := query.OrderByDesc("id").Paginate(r, r.Page(filters.PerPage))
+	paginator, err := sorted(query, filters.Sort).
+		With("broadcast", "drip_campaign", "sequence").
+		OrderByDesc("id").
+		Paginate(r, r.Page(filters.PerPage))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -107,21 +96,18 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	summary, err := summarize(r)
+	summary, err := summarize(r, query)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	broadcasts, err := model.Query[models.Broadcast]().
-		WhereIn("id", db.Table("suppressions").Select("broadcast_id")).
-		OrderByDesc("started_at").
-		Get(r)
+	history, err := historyOf(r, query, filters.Period)
 	if err != nil {
 		return web.Fail(err)
 	}
-	triggers := make([]*triggerRef, len(broadcasts))
-	for i, broadcast := range broadcasts {
-		triggers[i] = trigger(&broadcast)
+	triggers, err := triggers(r)
+	if err != nil {
+		return web.Fail(err)
 	}
 
 	sources := []map[string]string{}
@@ -141,6 +127,7 @@ func Index(r *web.Request) *web.Response {
 		"filters":       filters,
 		"sources":       sources,
 		"summary":       summary,
+		"history":       history,
 		"triggers":      triggers,
 		"exportColumns": ExportColumns,
 		"suppressions": tables.From(paginator, func(suppression models.Suppression) row {
@@ -150,7 +137,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func Show(r *web.Request) *web.Response {
-	suppression, err := model.Query[models.Suppression]().With("broadcast").FromRoute(r, "suppression")
+	suppression, err := model.Query[models.Suppression]().With("broadcast", "drip_campaign", "sequence").FromRoute(r, "suppression")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -161,7 +148,7 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	events, err := model.Query[models.SuppressionEvent]().
-		With("user", "broadcast").
+		With("user", "broadcast", "drip_campaign", "sequence").
 		WhereEq("email", suppression.Email).
 		OrderByDesc("at").
 		OrderByDesc("id").
@@ -179,7 +166,7 @@ func Show(r *web.Request) *web.Response {
 			"source":        event.SourceName,
 			"user":          props.UserRef(event.User),
 			"note":          event.Note,
-			"trigger":       trigger(event.Broadcast),
+			"trigger":       trigger(event.Broadcast, event.DripCampaign, event.Sequence),
 			"webhooks_sent": event.WebhooksSent,
 			"at":            event.At,
 		}
@@ -214,7 +201,7 @@ func (f *SuppressionForm) Rules() validation.Rules {
 		),
 		rule.Field(&f.Reason, rule.Required, rule.In(models.SuppressionReasons...)),
 		rule.Field(&f.Note, rule.Max(1000)),
-		rule.Field(&f.Trigger, rule.Regex(`^broadcast:\d+$`)),
+		rule.Field(&f.Trigger, rule.Regex(triggerPattern)),
 	)
 }
 
@@ -224,31 +211,24 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	var broadcastID *int64
+	suppression := actions.NewSuppression{
+		Reason:     form.Reason,
+		SourceType: models.ManualSource,
+		Detail:     form.Note,
+		User:       models.CurrentUser(r),
+		Note:       form.Note,
+	}
 	if form.Trigger != nil {
-		id, err := strconv.ParseInt(strings.TrimPrefix(*form.Trigger, "broadcast:"), 10, 64)
-		if err != nil {
+		if err := setTrigger(r, &suppression, *form.Trigger); err != nil {
 			return web.Fail(err)
 		}
-		if _, err := model.Find[models.Broadcast](r, id); err != nil {
-			return web.Fail(err)
-		}
-		broadcastID = &id
 	}
 
-	user := models.CurrentUser(r)
 	added := 0
 	err = db.Transaction(r, func(tx context.Context) error {
 		for _, email := range form.Emails {
-			ok, err := actions.Suppress(tx, actions.NewSuppression{
-				Email:       email,
-				Reason:      form.Reason,
-				SourceType:  models.ManualSource,
-				Detail:      form.Note,
-				User:        user,
-				Note:        form.Note,
-				BroadcastID: broadcastID,
-			})
+			suppression.Email = email
+			ok, err := actions.Suppress(tx, suppression)
 			if err != nil {
 				return err
 			}
@@ -275,34 +255,18 @@ func Store(r *web.Request) *web.Response {
 }
 
 func toRow(suppression models.Suppression, contact *contactRef) row {
-	_, domain, _ := strings.Cut(suppression.Email, "@")
-
 	return row{
 		ID:           suppression.ID,
 		Email:        suppression.Email,
-		Domain:       domain,
+		Domain:       suppression.Domain,
 		Reason:       suppression.Reason,
 		Source:       suppression.SourceName,
 		SourceType:   suppression.SourceType,
 		SuppressedAt: suppression.SuppressedAt,
 		Contact:      contact,
-		Trigger:      trigger(suppression.Broadcast),
+		Trigger:      trigger(suppression.Broadcast, suppression.DripCampaign, suppression.Sequence),
 		Detail:       suppression.Detail,
 	}
-}
-
-type triggerRef struct {
-	Type string `json:"type"`
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-}
-
-func trigger(broadcast *models.Broadcast) *triggerRef {
-	if broadcast == nil {
-		return nil
-	}
-
-	return &triggerRef{Type: "broadcast", ID: broadcast.ID, Name: broadcast.Name}
 }
 
 func contactsFor(r *web.Request, suppressions []models.Suppression) (map[string]*contactRef, error) {
@@ -327,65 +291,36 @@ func contactsFor(r *web.Request, suppressions []models.Suppression) (map[string]
 }
 
 type reasonSummary struct {
-	Reason models.SuppressionReason `json:"reason"`
-	Count  int                      `json:"count"`
-	Trend  []int                    `json:"trend"`
+	Reason models.SuppressionReason `json:"reason" db:"reason"`
+	Count  int                      `json:"count" db:"total"`
 }
 
 type sourceSummary struct {
-	Label string `json:"label"`
-	Count int    `json:"count"`
+	Label string `json:"label" db:"source_name"`
+	Count int    `json:"count" db:"total"`
 }
 
-func summarize(r *web.Request) (map[string]any, error) {
-	now := date.Now(r)
-
-	total := 0
-	counts := map[models.SuppressionReason]int{}
-	for _, reason := range models.SuppressionReasons {
-		count, err := db.Table("suppressions").WhereEq("reason", reason).Count(r)
-		if err != nil {
-			return nil, err
-		}
-		counts[reason] = count
-		total += count
-	}
-
-	type recent struct {
-		ID           int64                    `db:"id"`
-		Reason       models.SuppressionReason `db:"reason"`
-		SuppressedAt time.Time                `db:"suppressed_at"`
-	}
-	added := map[models.SuppressionReason]map[int]int{}
-	lastWeeks := db.Table("suppressions").Select("id", "reason", "suppressed_at").WhereGt("suppressed_at", now.Add(-12*week))
-	for rows, err := range lastWeeks.ChunkByID[recent](r, 1000, "id") {
-		if err != nil {
-			return nil, err
-		}
-		for _, row := range rows {
-			if added[row.Reason] == nil {
-				added[row.Reason] = map[int]int{}
-			}
-			added[row.Reason][int(now.Sub(row.SuppressedAt)/week)]++
-		}
-	}
-
-	reasons := make([]reasonSummary, len(models.SuppressionReasons))
-	for i, reason := range models.SuppressionReasons {
-		reasons[i] = reasonSummary{Reason: reason, Count: counts[reason], Trend: trend(counts[reason], added[reason])}
-	}
-
-	names, err := db.Table("suppressions").Distinct().Pluck[string](r, "source_name")
+// summarize counts the filtered suppressions by reason and by source.
+func summarize(ctx context.Context, query *model.Builder[models.Suppression]) (map[string]any, error) {
+	counts, err := query.Select("reason").SelectRaw("count(*) as total").GroupBy("reason").Get[reasonSummary](ctx)
 	if err != nil {
 		return nil, err
 	}
-	sources := []sourceSummary{}
-	for _, name := range names {
-		count, err := db.Table("suppressions").WhereEq("source_name", name).Count(r)
-		if err != nil {
-			return nil, err
+	total := 0
+	reasons := make([]reasonSummary, len(models.SuppressionReasons))
+	for i, reason := range models.SuppressionReasons {
+		reasons[i].Reason = reason
+		for _, count := range counts {
+			if count.Reason == reason {
+				reasons[i].Count = count.Count
+				total += count.Count
+			}
 		}
-		sources = append(sources, sourceSummary{Label: name, Count: count})
+	}
+
+	sources, err := query.Select("source_name").SelectRaw("count(*) as total").GroupBy("source_name").Get[sourceSummary](ctx)
+	if err != nil {
+		return nil, err
 	}
 	slices.SortFunc(sources, func(a, b sourceSummary) int {
 		return cmp.Or(cmp.Compare(b.Count, a.Count), strings.Compare(a.Label, b.Label))
@@ -394,23 +329,59 @@ func summarize(r *web.Request) (map[string]any, error) {
 	return map[string]any{"total": total, "reasons": reasons, "sources": sources}, nil
 }
 
-const week = 7 * 24 * time.Hour
-
-// trend is the reason's size at the end of each of the last 12 weeks, as a percentage of the largest.
-func trend(current int, added map[int]int) []int {
-	sizes := make([]int, 12)
-	count := current
-	for k := range 12 {
-		sizes[11-k] = count
-		count -= added[k]
+// historyOf counts when the filtered suppressions were added, by reason. Any time shows the last 12 months.
+func historyOf(ctx context.Context, query *model.Builder[models.Suppression], period string) ([]map[string]any, error) {
+	if period == "all" {
+		period = "12m"
+	}
+	span, err := actions.AnalyticsPeriod(ctx, period)
+	if err != nil {
+		return nil, err
 	}
 
-	largest := max(sizes[11], 1)
-	for i, size := range sizes {
-		sizes[i] = size * 100 / largest
+	points := make([]map[string]any, len(span.Buckets))
+	for i, bucket := range span.Buckets {
+		points[i] = map[string]any{"label": bucket.Label}
+		for _, reason := range models.SuppressionReasons {
+			points[i][string(reason)] = 0
+		}
+		counts, err := query.
+			WhereGe("suppressed_at", bucket.Start.UTC()).
+			WhereLt("suppressed_at", bucket.End.UTC()).
+			Select("reason").SelectRaw("count(*) as total").GroupBy("reason").
+			Get[reasonSummary](ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, count := range counts {
+			points[i][string(count.Reason)] = count.Count
+		}
 	}
 
-	return sizes
+	return points, nil
+}
+
+func sorted(query *model.Builder[models.Suppression], sort string) *model.Builder[models.Suppression] {
+	column, descending := strings.CutPrefix(sort, "-")
+	direction := map[bool]db.Direction{false: db.Asc, true: db.Desc}[descending]
+
+	switch column {
+	case "contact":
+		name := db.Table("contacts").SelectRaw("min(sort_name)").WhereColumn("contacts.normalized_email", "=", "suppressions.email")
+		query = order.UnmatchedLast(query, "contacts", "contacts.normalized_email = suppressions.email")
+		if descending {
+			return query.OrderBySubDesc(name)
+		}
+		return query.OrderBySub(name)
+	case "trigger":
+		return sortByTrigger(query, descending)
+	case "detail":
+		return order.NullsLast(query, "detail", direction)
+	case "source":
+		column = "source_name"
+	}
+
+	return query.OrderByDirection(column, direction)
 }
 
 func stringsOf[T ~string](values []T) []string {
@@ -459,8 +430,11 @@ func Destroy(r *web.Request) *web.Response {
 
 // Filtered is the suppressions the filters match.
 func Filtered(r *web.Request, filters Filters) (*model.Builder[models.Suppression], error) {
-	query := model.Query[models.Suppression]().With("broadcast")
-	if search := strings.TrimSpace(filters.Search); search != "" {
+	query := model.Query[models.Suppression]()
+	search := strings.ToLower(strings.TrimSpace(filters.Search))
+	if domain, ok := strings.CutPrefix(search, "@"); ok && strings.Contains(domain, ".") {
+		query = query.WhereEq("domain", domain)
+	} else if search != "" {
 		query = query.WhereLike("email", "%"+search+"%", false)
 	}
 	if len(filters.Reasons) > 0 {
@@ -485,8 +459,15 @@ func Filtered(r *web.Request, filters Filters) (*model.Builder[models.Suppressio
 			})
 		})
 	}
-	if span, ok := periods[filters.Period]; ok {
-		query = query.Where("suppressed_at", ">=", date.Now(r).Add(-span))
+	if len(filters.Triggers) > 0 {
+		query = triggeredBy(query, filters.Triggers)
+	}
+	if filters.Period != "" && filters.Period != "all" {
+		period, err := actions.AnalyticsPeriod(r, filters.Period)
+		if err != nil {
+			return nil, err
+		}
+		query = query.WhereGe("suppressed_at", period.Start.UTC())
 	}
 
 	return query, nil
