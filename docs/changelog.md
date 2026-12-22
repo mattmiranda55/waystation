@@ -121,6 +121,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - The suppression list shows the broadcast, drip campaign or sequence behind each address, and filters and sorts on it. Unsubscribing from all email now records which email the link was in.
 - Suppression counts follow the current filters, with a chart of addresses added over time. Searching for @domain lists that domain only.
 - The API and the MCP server read lists, segments, their contacts, broadcasts, sequences, enrollments and the four analytics reports. The `lists:read`, `broadcasts:read`, `sequences:read` and `reports:read` scopes now do something.
+- Sequence emails that bounce are recognised from the delivery reports in the rep's mailbox. When the address doesn't exist, the enrollment ends as Bounced and the address is suppressed everywhere. Full mailboxes, delays and policy refusals are only logged on the contact's timeline. Bounce reports used to count as automatic replies, so the sequence kept sending.
 
 ### Changed
 

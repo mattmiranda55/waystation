@@ -7,7 +7,7 @@ import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDate, formatDateTime, lifecycleStages, suppressionReasons } from '@/lib/format';
 import type { LifecycleStage, SuppressionReason } from '@/types';
 
-type ActivityType = 'created' | 'note' | 'lifecycle' | 'sent' | 'open' | 'click' | 'received';
+type ActivityType = 'created' | 'note' | 'lifecycle' | 'sent' | 'open' | 'click' | 'received' | 'bounce';
 
 const props = defineProps<{
     appUrl: string;
@@ -44,6 +44,7 @@ const icons: Record<ActivityType, { icon: string; class: string }> = {
     open: { icon: 'i-lucide-mail-open', class: 'bg-primary/10 text-primary' },
     sent: { icon: 'i-lucide-send', class: 'bg-elevated text-muted' },
     received: { icon: 'i-lucide-mail', class: 'bg-info/10 text-info' },
+    bounce: { icon: 'i-lucide-mail-x', class: 'bg-error/10 text-error' },
     note: { icon: 'i-lucide-sticky-note', class: 'bg-warning/10 text-warning' },
     lifecycle: { icon: 'i-lucide-milestone', class: 'bg-info/10 text-info' },
     created: { icon: 'i-lucide-user-plus', class: 'bg-elevated text-muted' },

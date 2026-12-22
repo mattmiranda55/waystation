@@ -86,6 +86,12 @@ func (j CheckInbox) Handle(ctx context.Context) error {
 		return err
 	}
 	for _, message := range messages {
+		if message.DeliveryReport() {
+			if err := RecordBounce(ctx, &mailbox, token, message); err != nil {
+				return err
+			}
+			continue
+		}
 		if err := RecordInbound(ctx, &mailbox, message); err != nil {
 			return err
 		}

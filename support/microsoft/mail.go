@@ -135,7 +135,7 @@ func SendReply(ctx context.Context, token social.Token, messageID string, to Rec
 	return draft, call(ctx, token, http.MethodPost, "/me/messages/"+url.PathEscape(draft.ID)+"/send", nil, nil)
 }
 
-func call(ctx context.Context, token social.Token, method, path string, body any, out any) error {
+func call(ctx context.Context, token social.Token, method, path string, body any, out any, prefer ...string) error {
 	var payload io.Reader
 	if body != nil {
 		encoded, err := json.Marshal(body)
@@ -153,7 +153,7 @@ func call(ctx context.Context, token social.Token, method, path string, body any
 	req.Header.Set("Authorization", "Bearer "+token.Access)
 	req.Header.Set("Content-Type", "application/json")
 	// Immutable IDs keep a message's ID the same after it moves from Drafts to Sent Items.
-	req.Header.Set("Prefer", `IdType="ImmutableId"`)
+	req.Header.Set("Prefer", strings.Join(append([]string{`IdType="ImmutableId"`}, prefer...), ", "))
 
 	res, err := svc.HTTP.Do(req)
 	if err != nil {

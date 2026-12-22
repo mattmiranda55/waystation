@@ -37,7 +37,9 @@ type fakeGraph struct {
 	sent     int
 	refusing bool
 	inbox    []map[string]any
-	expired  bool
+	// bodies are the full texts of inbox messages, by ID.
+	bodies  map[string]string
+	expired bool
 	// sending runs while Microsoft is still handling a send, like a second worker overlapping the first.
 	sending func()
 }
@@ -100,6 +102,9 @@ func sendingClient(t *testing.T, env ...map[string]string) (*laraveltest.Client,
 		switch {
 		case call.Method == http.MethodGet && strings.HasPrefix(call.Path, "/me/messages?"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"value": graph.inbox})
+		case call.Method == http.MethodGet && strings.HasSuffix(call.Path, "?$select=body"):
+			id := strings.TrimSuffix(strings.TrimPrefix(call.Path, "/me/messages/"), "?$select=body")
+			_ = json.NewEncoder(w).Encode(map[string]any{"body": map[string]string{"contentType": "text", "content": graph.bodies[id]}})
 		case call.Method == http.MethodPost && call.Path == "/subscriptions":
 			_ = json.NewEncoder(w).Encode(map[string]any{"id": "sub-1", "expirationDateTime": call.Body["expirationDateTime"]})
 		case call.Method == http.MethodPatch && strings.HasPrefix(call.Path, "/subscriptions/"):
@@ -438,6 +443,82 @@ func TestRepliesStopTheSequenceAndShowOnTheTimeline(t *testing.T) {
 		AssertProp("activity.1.title", "Automatic reply received: Automatic reply: Hi Dana").
 		AssertProp("activity.3.title", "Sequence email sent: Hi Dana").
 		AssertProp("activity.3.link.label", "Trial follow-up")
+}
+
+func TestBouncesEndTheEnrollmentAndSuppressTheAddress(t *testing.T) {
+	client, graph := sendingClient(t)
+	rep, _ := repWithMailbox(t, client, monday.Add(24*time.Hour))
+	body := "Hello"
+	sequence := sendingSequence(t, client, rep,
+		models.SequenceStep{Type: models.EmailStep, Subject: "Hello", Body: &body},
+		models.SequenceStep{Type: models.WaitStep, Days: 2},
+	)
+	addressed := func(email string) models.Contact {
+		return client.Create(factories.Contact.State(factories.ContactOwnedBy(rep)), func(contact *models.Contact) {
+			contact.Email, contact.NormalizedEmail = email, email
+		})
+	}
+	gone, full, other := addressed("gone@northwind.io"), addressed("full@northwind.io"), addressed("fine@northwind.io")
+	enrollments := map[int64]models.Enrollment{}
+	for _, contact := range []models.Contact{gone, full, other} {
+		enrollments[contact.ID] = advance(t, client, enroll(t, client, sequence, contact))
+	}
+
+	report := "MicrosoftExchange329e71ec88ae4615bbc36ab6ce41109e@contoso.onmicrosoft.com"
+	graph.inbox = []map[string]any{
+		inboundMail("ndr-full", report, "Undeliverable: Hello", monday.Add(time.Hour)),
+		inboundMail("ndr-gone", "mailer-daemon@googlemail.com", "Delivery Status Notification (Failure)", monday.Add(time.Hour),
+			map[string]string{"name": "X-Failed-Recipients", "value": "gone@northwind.io"}),
+		inboundMail("ndr-else", "postmaster@elsewhere.com", "Undeliverable: Lunch", monday.Add(time.Hour)),
+	}
+	graph.inbox[1]["conversationId"] = "conv-other"
+	graph.bodies = map[string]string{
+		"ndr-full": "Your message to full@northwind.io couldn't be delivered.\r\n\r\nRemote server returned '452 4.2.2 The email account is over quota'",
+		"ndr-gone": "Address not found\r\n\r\n550-5.1.1 The email account that you tried to reach does not exist.",
+		"ndr-else": "Your message to friend@elsewhere.com couldn't be delivered. 550 5.1.1 User unknown",
+	}
+	client.TravelTo(monday.Add(2 * time.Hour))
+	for range 2 {
+		if err := actions.CheckInboxes(client.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	client.AssertDatabaseHas("enrollments", db.Values{"id": enrollments[gone.ID].ID, "status": "bounced", "next_step_at": nil})
+	client.AssertDatabaseHas("enrollments", db.Values{"id": enrollments[full.ID].ID, "status": "active"})
+	client.AssertDatabaseHas("enrollments", db.Values{"id": enrollments[other.ID].ID, "status": "active"})
+	client.AssertDatabaseHas("sequences", db.Values{"id": sequence.ID, "bounced_count": 1, "active_count": 2})
+	client.AssertDatabaseCount("inbound_messages", 2)
+	client.AssertDatabaseCount("suppressions", 1)
+	client.AssertDatabaseHas("suppressions", db.Values{
+		"email": "gone@northwind.io", "reason": "hard_bounce", "sequence_id": sequence.ID,
+		"detail": "550-5.1.1 The email account that you tried to reach does not exist.",
+	})
+	client.ActingAs(&rep).Get("/contacts/"+itoa(gone.ID)).AssertProp("activity.0.title", "Sequence email bounced: Hello")
+	client.ActingAs(&rep).Get("/contacts/"+itoa(full.ID)).
+		AssertProp("activity.0.title", "Sequence email delayed or refused: Hello").
+		AssertProp("activity.0.detail", "Remote server returned '452 4.2.2 The email account is over quota'")
+}
+
+func TestABounceOfTheLastEmailChangesAFinishedEnrollment(t *testing.T) {
+	client, graph := sendingClient(t)
+	rep, _ := repWithMailbox(t, client, monday.Add(24*time.Hour))
+	body := "Hello"
+	sequence := sendingSequence(t, client, rep, models.SequenceStep{Type: models.EmailStep, Subject: "Hello", Body: &body})
+	contact := client.Create(factories.Contact.State(factories.ContactOwnedBy(rep)))
+	enrollment := enroll(t, client, sequence, contact)
+	for enrollment.Status == models.EnrollmentActive {
+		enrollment = advance(t, client, enrollment)
+	}
+
+	graph.inbox = []map[string]any{inboundMail("ndr", "postmaster@northwind.io", "Undeliverable: Hello", monday.Add(time.Hour))}
+	graph.bodies = map[string]string{"ndr": "Delivery has failed to these recipients:\n\n" + contact.NormalizedEmail + "\n550 5.1.10 RESOLVER.ADR.RecipientNotFound"}
+	client.TravelTo(monday.Add(2 * time.Hour))
+	if err := actions.CheckInboxes(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("enrollments", db.Values{"id": enrollment.ID, "status": "bounced"})
+	client.AssertDatabaseHas("sequences", db.Values{"id": sequence.ID, "bounced_count": 1, "finished_count": 0})
 }
 
 func TestGraphNotificationsCheckTheInbox(t *testing.T) {

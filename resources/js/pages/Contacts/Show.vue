@@ -32,6 +32,7 @@ type ActivityType =
     | 'open'
     | 'sent'
     | 'received'
+    | 'bounce'
     | 'sequence'
     | 'note'
     | 'lifecycle'
@@ -343,7 +344,7 @@ const filterTabs = [
 ];
 
 const groups: Record<string, ActivityType[]> = {
-    email: ['sent', 'received', 'open', 'click', 'suppression'],
+    email: ['sent', 'received', 'bounce', 'open', 'click', 'suppression'],
     notes: ['note'],
     changes: ['sequence', 'lifecycle', 'company', 'created'],
 };
@@ -357,6 +358,7 @@ const icons: Record<ActivityType, { icon: string; class: string }> = {
     open: { icon: 'i-lucide-mail-open', class: 'bg-primary/10 text-primary' },
     sent: { icon: 'i-lucide-send', class: 'bg-elevated text-muted' },
     received: { icon: 'i-lucide-mail', class: 'bg-info/10 text-info' },
+    bounce: { icon: 'i-lucide-mail-x', class: 'bg-error/10 text-error' },
     sequence: { icon: 'i-lucide-route', class: 'bg-elevated text-muted' },
     note: { icon: 'i-lucide-sticky-note', class: 'bg-warning/10 text-warning' },
     lifecycle: { icon: 'i-lucide-milestone', class: 'bg-info/10 text-info' },

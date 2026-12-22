@@ -548,13 +548,18 @@ func contactMail(r *web.Request, contact *models.Contact) ([]Activity, error) {
 		}
 	}
 	for _, message := range received {
-		title := "Email received: "
-		if message.AutoReply {
+		kind, title := "received", "Email received: "
+		switch {
+		case message.AutoReply:
 			title = "Automatic reply received: "
+		case message.Bounce != nil && *message.Bounce == models.PermanentBounce:
+			kind, title = "bounce", "Sequence email bounced: "
+		case message.Bounce != nil:
+			kind, title = "bounce", "Sequence email delayed or refused: "
 		}
 		items = append(items, Activity{
 			ID:     fmt.Sprintf("received-%d", message.ID),
-			Type:   "received",
+			Type:   kind,
 			Title:  title + message.Subject,
 			Detail: &message.Preview,
 			At:     message.ReceivedAt,
