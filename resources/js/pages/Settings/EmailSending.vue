@@ -147,7 +147,13 @@ async function remove(domain: Domain) {
         confirmLabel: 'Remove domain',
     });
     if (approved) {
-        router.delete(`/settings/sending-domains/${domain.id}`);
+        router.delete(`/settings/sending-domains/${domain.id}`, {
+            onSuccess: () => {
+                if (!selected.value) {
+                    selectedId.value = props.domains.at(0)?.id;
+                }
+            },
+        });
     }
 }
 
@@ -291,7 +297,7 @@ function addDomain() {
                             color="error"
                             variant="subtle"
                             icon="i-lucide-circle-x"
-                            title="SES couldn't verify this domain"
+                            title="Amazon SES couldn't verify this domain"
                             description="Check that the DKIM and MAIL FROM records match exactly, then verify again."
                         />
                         <UAlert

@@ -88,7 +88,7 @@ function pageUrl() {
 async function submit() {
     submitting.value = true;
     failure.value = '';
-    const response = await fetch(`/f/${props.form.id}`, {
+    const request = fetch(`/f/${props.form.id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
@@ -99,7 +99,16 @@ async function submit() {
             page_url: pageUrl(),
             referrer: props.embedded ? '' : document.referrer,
         }),
-    }).finally(() => (submitting.value = false));
+    });
+    let response: Response;
+    try {
+        response = await request;
+    } catch {
+        failure.value = "We couldn't reach the server. Check your connection and try again.";
+        return;
+    } finally {
+        submitting.value = false;
+    }
 
     if (response.status === 422) {
         const body: { errors: Record<string, string[]> } = await response.json();

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { useTimeoutFn } from '@vueuse/core';
 import { today } from '@internationalized/date';
 import { computed, ref, shallowRef, watch } from 'vue';
 
@@ -47,6 +48,7 @@ interface Enrollment {
     status: EnrollmentStatus;
     note: string | null;
     next_step_at: string | null;
+    can_unenroll: boolean;
 }
 
 type SkipReason = 'no_mailbox' | 'in_sequence' | 'suppressed' | 'not_owner';
@@ -70,6 +72,7 @@ const props = defineProps<{
         owner: { id: number; name: string };
         steps_count: number;
         created_at: string;
+        can_edit: boolean;
     };
     stats: { enrolled: number; active: number; replied: number; bounced: number; finished: number };
     steps: StepSummary[];
@@ -188,14 +191,12 @@ const enrollStart = shallowRef(today(props.timezone));
 const enrollErrors = ref<Record<string, string>>({});
 
 const contactSearch = ref('');
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-watch(contactSearch, (value) => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(
-        () => router.reload({ only: ['contactOptions'], data: { contact_search: value }, preserveUrl: true }),
-        250,
-    );
-});
+const { start: searchSoon } = useTimeoutFn(
+    () => router.reload({ only: ['contactOptions'], data: { contact_search: contactSearch.value }, preserveUrl: true }),
+    250,
+    { immediate: false },
+);
+watch(contactSearch, () => searchSoon());
 
 // Picked contacts stay listed when a new search replaces the options.
 const picked = ref(new Map<number, ContactOption>());
@@ -276,6 +277,9 @@ function enroll() {
     );
 }
 
+const viewer = usePage().props.auth.user;
+const canReassign = viewer !== null && ['admin', 'manager'].includes(viewer.role);
+
 const reassignOpen = ref(false);
 const reassignTarget = ref<Enrollment | null>(null);
 const reassignTo = ref<number>();
@@ -348,6 +352,7 @@ function clearFilters() {
         </template>
         <template #actions>
             <UButton
+                v-if="sequence.can_edit"
                 label="Edit steps"
                 icon="i-lucide-pencil"
                 color="neutral"
@@ -362,13 +367,23 @@ function clearFilters() {
                 @click="router.post(`/sequences/${sequence.id}/duplicate`)"
             />
             <UButton
+                v-if="sequence.can_edit"
                 :label="sequenceStatus === 'paused' ? 'Resume sequence' : 'Pause sequence'"
                 :icon="sequenceStatus === 'paused' ? 'i-lucide-play' : 'i-lucide-pause'"
                 color="neutral"
                 variant="outline"
                 @click="togglePause"
             />
-            <UButton label="Enroll contacts" icon="i-lucide-user-plus" @click="enrollOpen = true" />
+            <UTooltip text="Resume the sequence to enroll contacts." :disabled="sequenceStatus === 'active'">
+                <span>
+                    <UButton
+                        label="Enroll contacts"
+                        icon="i-lucide-user-plus"
+                        :disabled="sequenceStatus !== 'active'"
+                        @click="enrollOpen = true"
+                    />
+                </span>
+            </UTooltip>
         </template>
     </PageHeader>
 
@@ -379,9 +394,18 @@ function clearFilters() {
         icon="i-lucide-user-x"
         :title="`${plural(pausedForDeparture.count, 'enrollment')} paused because ${pausedForDeparture.user.name} left`"
         description="Their contacts need a new owner. Once reassigned, emails send from the new owner's mailbox."
-        :actions="[
-            { label: 'Reassign contacts', color: 'warning', variant: 'solid', onClick: () => openReassign(null) },
-        ]"
+        :actions="
+            canReassign
+                ? [
+                      {
+                          label: 'Reassign contacts',
+                          color: 'warning',
+                          variant: 'solid',
+                          onClick: () => openReassign(null),
+                      },
+                  ]
+                : []
+        "
     />
 
     <section class="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -566,7 +590,7 @@ function clearFilters() {
                             @click="openPlan(row.original)"
                         />
                         <UButton
-                            v-if="row.original.status === 'paused' && !row.original.owner.active"
+                            v-if="canReassign && row.original.status === 'paused' && !row.original.owner.active"
                             label="Reassign"
                             color="neutral"
                             variant="outline"
@@ -575,7 +599,7 @@ function clearFilters() {
                             @click="openReassign(row.original)"
                         />
                         <UButton
-                            v-else-if="row.original.status === 'active'"
+                            v-else-if="row.original.can_unenroll"
                             label="Unenroll"
                             color="neutral"
                             variant="ghost"
@@ -600,6 +624,7 @@ function clearFilters() {
                     <div v-else class="flex flex-col items-center gap-3">
                         <p class="text-sm text-muted">No one is enrolled yet.</p>
                         <UButton
+                            v-if="sequenceStatus === 'active'"
                             label="Enroll contacts"
                             icon="i-lucide-user-plus"
                             size="sm"

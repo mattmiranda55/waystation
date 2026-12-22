@@ -244,9 +244,16 @@ const exportOpen = ref(false);
                 <template v-if="broadcast.sent_by"> by {{ broadcast.sent_by.name }}</template>
                 <template v-if="broadcast.audience">
                     to
-                    <Link :href="`/lists/${broadcast.audience.id}`" class="text-primary hover:underline">{{
-                        broadcast.audience.name
-                    }}</Link></template
+                    <Link
+                        v-if="broadcast.audience.type === 'list' || canManage"
+                        :href="
+                            broadcast.audience.type === 'list'
+                                ? `/lists/${broadcast.audience.id}`
+                                : `/segments/${broadcast.audience.id}/edit`
+                        "
+                        class="text-primary hover:underline"
+                        >{{ broadcast.audience.name }}</Link
+                    ><template v-else>{{ broadcast.audience.name }}</template></template
                 >.
                 <template v-if="duration !== null"> Finished in {{ plural(duration, 'minute') }}.</template>
             </p>

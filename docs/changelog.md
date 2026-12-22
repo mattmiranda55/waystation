@@ -48,6 +48,15 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - The slash command refuses requests when no Slack signing secret is set.
 - Two people claiming the same lead in Slack at once can't both get it.
 - The API's `role` filter on users accepts `marketing`.
+- Pages only show buttons and links the viewer can use: editing, pausing and unenrolling on sequences, task checkboxes on contacts, and links into Settings and segments.
+- Selecting everyone on the Contacts page and changing their owner changes the contacts you can edit and leaves the rest.
+- Rejected leads show their reason and note, and Undo keeps them.
+- Searches no longer pull you back to a page you just left.
+- Searching inside a page with unsaved changes no longer asks whether to leave.
+- Forms say so when the visitor's connection drops instead of doing nothing.
+- The fallback owner for leads can be cleared.
+- The Contacts page no longer loads every company up front.
+- Links from a broadcast to the segment it was sent to work.
 
 ### Added
 

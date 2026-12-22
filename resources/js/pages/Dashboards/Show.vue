@@ -13,6 +13,7 @@ import CopyTextButton from '@/components/CopyTextButton.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDate } from '@/lib/format';
+import { useIsAdmin } from '@/lib/roles';
 
 type Range = '30d' | '90d' | '12m';
 type Sharing = 'private' | 'team' | 'everyone';
@@ -229,7 +230,7 @@ function addWidget() {
     addOpen.value = false;
 }
 
-const isAdmin = computed(() => page.props.auth.user !== null && page.props.auth.user.role === 'admin');
+const isAdmin = useIsAdmin();
 
 const shareOpen = ref(false);
 const shareChoice = ref<Sharing>(props.dashboard.sharing);
@@ -489,7 +490,7 @@ function saveSharing() {
         </template>
         <template #footer>
             <UButton
-                v-if="page.props.auth.user?.role === 'admin'"
+                v-if="isAdmin"
                 label="Manage host apps"
                 icon="i-lucide-settings"
                 color="neutral"

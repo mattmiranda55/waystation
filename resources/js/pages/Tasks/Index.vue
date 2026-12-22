@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, FormError, TableColumn } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
+import { useTimeoutFn } from '@vueuse/core';
 import { getLocalTimeZone, parseAbsoluteToLocal, Time, toCalendarDate, toTime, today } from '@internationalized/date';
 import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 
@@ -183,14 +184,12 @@ const dueDate = shallowRef(today(getLocalTimeZone()));
 const dueTime = shallowRef(new Time(9, 0));
 
 const contactSearch = ref('');
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-watch(contactSearch, (value) => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(
-        () => router.reload({ only: ['contactOptions'], data: { contact_search: value }, preserveUrl: true }),
-        250,
-    );
-});
+const { start: searchSoon } = useTimeoutFn(
+    () => router.reload({ only: ['contactOptions'], data: { contact_search: contactSearch.value }, preserveUrl: true }),
+    250,
+    { immediate: false },
+);
+watch(contactSearch, () => searchSoon());
 
 // The chosen contact stays listed when a new search replaces the options.
 const picked = ref<ContactOption | null>(null);

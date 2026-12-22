@@ -48,6 +48,7 @@ interface Enrollment {
     next: { label: string; at: string } | null;
     enrolled_at: string;
     ended_at: string | null;
+    can_unenroll: boolean;
 }
 
 interface DripEnrollment {
@@ -68,6 +69,7 @@ interface Task {
     title: string;
     due_at: string | null;
     overdue: boolean;
+    can_complete: boolean;
     sequence: { id: number; name: string } | null;
 }
 
@@ -486,6 +488,7 @@ function enroll() {
             onStart: () => (enrolling.value = true),
             onFinish: () => (enrolling.value = false),
             onSuccess: () => (enrollOpen.value = false),
+            onError: (errors) => toast.add({ title: Object.values(errors)[0], color: 'error' }),
         },
     );
 }
@@ -776,7 +779,7 @@ function completeTask(task: Task) {
                             {{ formatDateTime(activeEnrollment.next.at) }}
                         </span>
                     </div>
-                    <div>
+                    <div v-if="activeEnrollment.can_unenroll">
                         <UButton
                             label="Unenroll"
                             color="neutral"
@@ -882,6 +885,7 @@ function completeTask(task: Task) {
                         <UCheckbox
                             :model-value="false"
                             :aria-label="`Mark ${task.title} done`"
+                            :disabled="!task.can_complete"
                             class="mt-0.5"
                             @update:model-value="completeTask(task)"
                         />
@@ -962,20 +966,24 @@ function completeTask(task: Task) {
                         :key="`${membership.type}-${membership.id}`"
                         class="flex items-center justify-between gap-4 px-4 py-2.5"
                     >
-                        <Link
-                            :href="
-                                membership.type === 'static'
-                                    ? `/lists/${membership.id}`
-                                    : `/segments/${membership.id}/edit`
-                            "
-                            class="flex items-center gap-2 hover:underline"
-                        >
+                        <span class="flex min-w-0 items-center gap-2">
                             <UIcon
                                 :name="membership.type === 'static' ? 'i-lucide-list' : 'i-lucide-list-filter'"
-                                class="size-4 text-muted"
+                                class="size-4 shrink-0 text-muted"
                             />
-                            {{ membership.name }}
-                        </Link>
+                            <Link
+                                v-if="membership.type === 'static' || can_market"
+                                :href="
+                                    membership.type === 'static'
+                                        ? `/lists/${membership.id}`
+                                        : `/segments/${membership.id}/edit`
+                                "
+                                class="truncate hover:underline"
+                            >
+                                {{ membership.name }}
+                            </Link>
+                            <span v-else class="truncate">{{ membership.name }}</span>
+                        </span>
                         <span class="text-xs text-muted">Joined {{ formatDate(membership.joined_at) }}</span>
                     </li>
                 </ul>

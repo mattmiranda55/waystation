@@ -55,6 +55,7 @@ type row struct {
 	LastActivity   *string               `json:"last_activity"`
 	LastActivityAt *time.Time            `json:"last_activity_at"`
 	Suppressed     bool                  `json:"suppressed"`
+	CanEdit        bool                  `json:"can_edit"`
 }
 
 var ExportColumns = []props.ExportColumn{
@@ -101,9 +102,13 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	companies, err := props.Companies(r)
+	chosen, err := model.Query[models.Company]().WhereIn("id", filters.Companies).OrderBy("normalized_name").Get(r)
 	if err != nil {
 		return web.Fail(err)
+	}
+	filterCompanies := make([]props.Ref, len(chosen))
+	for i, company := range chosen {
+		filterCompanies[i] = *props.CompanyRef(&company)
 	}
 	columns, err := props.ExportColumns(r, models.ContactField, ExportColumns)
 	if err != nil {
@@ -119,14 +124,20 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	editable, err := models.EditableBy(r, models.CurrentUser(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Contacts/Index", inertia.Props{
-		"filters":       filters,
-		"owners":        owners,
-		"tags":          tags,
-		"companies":     companies,
-		"lists":         lists,
-		"exportColumns": columns,
-		"stageCounts":   props.StageCounts(counts),
+		"filters":         filters,
+		"owners":          owners,
+		"tags":            tags,
+		"companies":       inertia.Optional(props.Companies),
+		"filterCompanies": filterCompanies,
+		"lists":           lists,
+		"exportColumns":   columns,
+		"stageCounts":     props.StageCounts(counts),
 		"contacts": tables.From(paginator, func(contact models.Contact) row {
 			return row{
 				ID:             contact.ID,
@@ -139,6 +150,7 @@ func Index(r *web.Request) *web.Response {
 				LastActivity:   contact.LastActivity,
 				LastActivityAt: contact.LastActivityAt,
 				Suppressed:     suppressed[contact.ID],
+				CanEdit:        editable.Allows(contact.OwnerID),
 			}
 		}),
 	})
@@ -186,12 +198,13 @@ type colleague struct {
 }
 
 type openTask struct {
-	ID       int64           `json:"id"`
-	Type     models.TaskType `json:"type"`
-	Title    string          `json:"title"`
-	DueAt    *time.Time      `json:"due_at"`
-	Overdue  bool            `json:"overdue"`
-	Sequence *props.Ref      `json:"sequence"`
+	ID          int64           `json:"id"`
+	Type        models.TaskType `json:"type"`
+	Title       string          `json:"title"`
+	DueAt       *time.Time      `json:"due_at"`
+	Overdue     bool            `json:"overdue"`
+	CanComplete bool            `json:"can_complete"`
+	Sequence    *props.Ref      `json:"sequence"`
 }
 
 func Show(r *web.Request) *web.Response {
@@ -239,6 +252,10 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 
+	editable, err := models.EditableBy(r, models.CurrentUser(r))
+	if err != nil {
+		return web.Fail(err)
+	}
 	tasks, err := order.NullsLast(model.Query[models.Task]().
 		WhereEq("contact_id", contact.ID).
 		WhereNull("completed_at"), "due_at", db.Asc).
@@ -246,7 +263,7 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	enrollments, err := contactEnrollments(r, &contact)
+	enrollments, err := contactEnrollments(r, &contact, editable)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -271,6 +288,8 @@ func Show(r *web.Request) *web.Response {
 			Title:   task.Title,
 			DueAt:   task.DueAt,
 			Overdue: task.DueAt != nil && task.DueAt.Before(now),
+
+			CanComplete: editable.Allows(&task.AssigneeID),
 		}
 		for _, enrollment := range enrollments {
 			if task.EnrollmentID != nil && *task.EnrollmentID == enrollment.ID {
@@ -280,10 +299,6 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	timeline, err := Timeline(r, &contact)
-	if err != nil {
-		return web.Fail(err)
-	}
-	editable, err := models.EditableBy(r, models.CurrentUser(r))
 	if err != nil {
 		return web.Fail(err)
 	}

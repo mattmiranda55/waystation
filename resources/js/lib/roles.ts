@@ -10,3 +10,10 @@ export function useCanManageMarketing() {
         return user !== null && ['admin', 'manager', 'marketing'].includes(user.role);
     });
 }
+
+// Admins are the only people who can open Settings.
+export function useIsAdmin() {
+    const page = usePage();
+
+    return computed(() => page.props.auth.user?.role === 'admin');
+}

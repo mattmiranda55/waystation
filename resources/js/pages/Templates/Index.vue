@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
+import { useTimeoutFn } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
@@ -31,17 +32,18 @@ const confirm = useConfirm();
 const search = ref(props.filters.search);
 const sorting = ref([{ id: 'updated_at', desc: true }]);
 
-let searchTimer: ReturnType<typeof setTimeout>;
-watch(search, (value) => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-        router.get('/templates', value ? { search: value } : {}, {
+const { start: searchSoon } = useTimeoutFn(
+    () => {
+        router.get('/templates', search.value ? { search: search.value } : {}, {
             preserveState: true,
             preserveScroll: true,
             replace: true,
         });
-    }, 300);
-});
+    },
+    300,
+    { immediate: false },
+);
+watch(search, () => searchSoon());
 
 const rows = computed(() => {
     const term = search.value.trim().toLowerCase();

@@ -34,10 +34,12 @@ const formOpen = ref(false);
 const saving = ref(false);
 const editing = ref<SubscriptionType | null>(null);
 const form = ref({ name: '', description: '' });
+const errors = ref<Record<string, string>>({});
 
 function openForm(type: SubscriptionType | null) {
     editing.value = type;
     form.value = type ? { name: type.name, description: type.description || '' } : { name: '', description: '' };
+    errors.value = {};
     formOpen.value = true;
 }
 
@@ -52,6 +54,7 @@ function save() {
         onStart: () => (saving.value = true),
         onFinish: () => (saving.value = false),
         onSuccess: () => (formOpen.value = false),
+        onError: (fields: Record<string, string>) => (errors.value = fields),
     };
 
     if (editing.value) {
@@ -160,7 +163,7 @@ function optOutRate(type: SubscriptionType) {
                     :actions="[
                         {
                             label: 'View suppressions',
-                            to: '/suppressions?reason=unsubscribe',
+                            to: '/suppressions?reasons[]=unsubscribe',
                             color: 'neutral',
                             variant: 'outline',
                             size: 'xs',
@@ -178,10 +181,10 @@ function optOutRate(type: SubscriptionType) {
     >
         <template #body>
             <UForm id="type-form" :state="form" :validate="validate" class="flex flex-col gap-4" @submit="save">
-                <UFormField label="Name" name="name" required>
+                <UFormField label="Name" name="name" required :error="errors.name">
                     <UInput v-model="form.name" placeholder="Customer stories" class="w-full" autocomplete="off" />
                 </UFormField>
-                <UFormField label="Description" name="description">
+                <UFormField label="Description" name="description" :error="errors.description">
                     <UTextarea v-model="form.description" :rows="3" class="w-full" />
                 </UFormField>
             </UForm>

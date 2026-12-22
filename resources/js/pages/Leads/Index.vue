@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import TablePagination from '@/components/TablePagination.vue';
 import { formatDateTime, formatNumber, plural } from '@/lib/format';
+import { useIsAdmin } from '@/lib/roles';
 import { useServerTable } from '@/lib/serverTable';
 import type { Paginated } from '@/types';
 
@@ -33,6 +34,7 @@ interface Lead {
     routing: Routing;
     fields: { label: string; value: string }[];
     received_at: string;
+    rejection: { reason: string; note: string | null } | null;
     editable: boolean;
 }
 
@@ -47,6 +49,7 @@ const props = defineProps<{
 }>();
 
 const toast = useToast();
+const isAdmin = useIsAdmin();
 
 const status = ref(props.filters.status);
 const search = ref(props.filters.search);
@@ -118,13 +121,34 @@ function describe(ids: number[]) {
 
 const visit = { preserveScroll: true };
 
+function showError(errors: Record<string, string>) {
+    toast.add({ title: Object.values(errors)[0], color: 'error' });
+}
+
 function setStatus(ids: number[], next: Status, title: string, extra: { reason?: string; note?: string } = {}) {
     const previous = status.value;
+    // One request sets one reason, so undo is offered when the leads were rejected for the same one.
+    const rejections = props.leads.data.filter((lead) => ids.includes(lead.id)).map((lead) => lead.rejection);
+    const restorable = rejections.every(
+        (rejection) => rejection?.reason === rejections[0]?.reason && rejection?.note === rejections[0]?.note,
+    );
+    const undo = {
+        label: 'Undo',
+        color: 'neutral' as const,
+        variant: 'outline' as const,
+        onClick: () =>
+            router.patch(
+                '/lead-status',
+                { leads: ids, status: previous, ...rejections[0] },
+                { ...visit, onError: showError },
+            ),
+    };
     router.patch(
         '/lead-status',
         { leads: ids, status: next, ...extra },
         {
             ...visit,
+            onError: showError,
             onSuccess: () => {
                 rowSelection.value = {};
                 toast.add({
@@ -132,14 +156,7 @@ function setStatus(ids: number[], next: Status, title: string, extra: { reason?:
                     description: extra.reason,
                     color: 'success',
                     icon: 'i-lucide-check',
-                    actions: [
-                        {
-                            label: 'Undo',
-                            color: 'neutral',
-                            variant: 'outline',
-                            onClick: () => router.patch('/lead-status', { leads: ids, status: previous }, visit),
-                        },
-                    ],
+                    actions: restorable ? [undo] : [],
                 });
             },
         },
@@ -207,6 +224,7 @@ function reassign() {
                 reassignOpen.value = false;
                 rowSelection.value = {};
             },
+            onError: showError,
         },
     );
 }
@@ -240,6 +258,7 @@ const emptyText: Record<Status, string> = {
     <PageHeader title="Leads" :description="plural(counts.new, 'new lead')">
         <template #actions>
             <UButton
+                v-if="isAdmin"
                 label="Lead routing"
                 icon="i-lucide-split"
                 color="neutral"
@@ -365,6 +384,7 @@ const emptyText: Record<Status, string> = {
                 :columns="columns"
                 :get-row-id="getRowId"
                 :sorting-options="{ manualSorting: true }"
+                :row-selection-options="{ enableRowSelection: (row) => row.original.editable }"
                 :ui="{ td: 'py-2.5 align-top' }"
             >
                 <template #select-header="{ table }">
@@ -428,6 +448,7 @@ const emptyText: Record<Status, string> = {
                             class="size-4 shrink-0 text-muted"
                         />
                         <Link
+                            v-if="row.original.source.kind === 'form' || isAdmin"
                             :href="
                                 row.original.source.kind === 'form'
                                     ? `/forms/${row.original.source.id}`
@@ -437,6 +458,7 @@ const emptyText: Record<Status, string> = {
                         >
                             {{ row.original.source.name }}
                         </Link>
+                        <span v-else class="text-highlighted">{{ row.original.source.name }}</span>
                     </span>
                     <span class="block pl-6 text-xs text-muted">
                         {{ row.original.source.kind === 'form' ? 'Form' : 'API' }}
@@ -450,18 +472,25 @@ const emptyText: Record<Status, string> = {
                     <span v-else class="whitespace-nowrap text-muted">Unowned</span>
                     <span class="mt-0.5 block pl-6 text-xs whitespace-nowrap text-muted">
                         <Link
-                            v-if="row.original.routing.kind === 'rule'"
+                            v-if="row.original.routing.kind === 'rule' && isAdmin"
                             href="/settings/lead-routing"
                             class="hover:text-highlighted hover:underline"
                         >
                             Rule: {{ row.original.routing.rule.name }}
                         </Link>
+                        <template v-else-if="row.original.routing.kind === 'rule'">
+                            Rule: {{ row.original.routing.rule.name }}
+                        </template>
                         <template v-else-if="row.original.routing.kind === 'fallback'">No rule matched</template>
                         <template v-else-if="row.original.routing.kind === 'existing_owner'">Existing owner</template>
                         <template v-else>Reassigned by {{ row.original.routing.by }}</template>
                     </span>
                 </template>
                 <template #fields-cell="{ row }">
+                    <p v-if="row.original.rejection" class="mb-1 max-w-72 text-xs whitespace-normal text-default">
+                        Rejected: {{ row.original.rejection.reason
+                        }}<template v-if="row.original.rejection.note">, {{ row.original.rejection.note }}</template>
+                    </p>
                     <dl class="max-w-72 text-xs">
                         <div v-for="field in row.original.fields.slice(0, 2)" :key="field.label" class="flex gap-1.5">
                             <dt class="shrink-0 text-muted">{{ field.label }}</dt>

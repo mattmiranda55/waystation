@@ -230,7 +230,7 @@ function discard() {
 function save() {
     router.put(
         '/settings/lead-routing',
-        { order: rules.value.map((rule) => rule.id), fallback_owner_id: fallbackOwner.value },
+        { order: rules.value.map((rule) => rule.id), fallback_owner_id: fallbackOwner.value ?? null },
         {
             ...visit,
             onStart: () => (saving.value = true),
@@ -603,6 +603,7 @@ onBeforeUnmount(() => {
                                 :items="userItems"
                                 value-key="value"
                                 :search-input="false"
+                                clear
                                 placeholder="Leave unowned"
                                 class="w-52"
                             />

@@ -227,11 +227,20 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	user := models.CurrentUser(r)
+	editable, err := models.EditableBy(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canEdit := editable.Allows(&sequence.OwnerID)
 	rows := tables.From(enrollments, func(enrollment models.Enrollment) enrollmentRow {
-		return toEnrollmentRow(enrollment, number)
+		row := toEnrollmentRow(enrollment, number)
+		running := enrollment.Status == models.EnrollmentActive || enrollment.Status == models.EnrollmentPaused
+		row.CanUnenroll = running && (canEdit || editable.Allows(enrollment.Contact.OwnerID))
+
+		return row
 	})
 
-	user := models.CurrentUser(r)
 	segments, err := enrollSegments(r, user)
 	if err != nil {
 		return web.Fail(err)
@@ -265,6 +274,7 @@ func Show(r *web.Request) *web.Response {
 			"owner":       props.UserRef(sequence.Owner),
 			"steps_count": number,
 			"created_at":  sequence.CreatedAt,
+			"can_edit":    canEdit,
 		},
 		"stats": map[string]int{
 			"enrolled": sequence.EnrolledCount,
@@ -333,6 +343,7 @@ type enrollmentRow struct {
 	Status      models.EnrollmentStatus `json:"status"`
 	Note        *string                 `json:"note"`
 	NextStepAt  *time.Time              `json:"next_step_at"`
+	CanUnenroll bool                    `json:"can_unenroll"`
 }
 
 func toEnrollmentRow(enrollment models.Enrollment, steps int) enrollmentRow {

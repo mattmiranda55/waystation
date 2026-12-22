@@ -24,6 +24,7 @@ const icons: Record<Kind, string> = {
     import: 'i-lucide-upload',
 };
 
+const toast = useToast();
 const open = ref(false);
 const failed = ref(false);
 const notifications = ref<Notification[] | null>(null);
@@ -49,12 +50,18 @@ function load() {
 
 watch(open, (isOpen) => isOpen && load());
 
+function showReadError() {
+    toast.add({ title: "Notifications weren't marked as read. Try again.", color: 'error' });
+}
+
 function markAllRead() {
     readAll.submit({
         onSuccess: () => {
             unread.value = 0;
             load();
         },
+        onHttpException: showReadError,
+        onNetworkError: showReadError,
     });
 }
 </script>

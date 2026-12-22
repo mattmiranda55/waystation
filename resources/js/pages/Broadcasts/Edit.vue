@@ -399,7 +399,11 @@ function confirmSend() {
                             :search-input="{ placeholder: 'Search lists and segments…' }"
                         />
                     </UFormField>
-                    <UFormField label="Subscription type" name="subscription_type_id">
+                    <UFormField
+                        label="Subscription type"
+                        name="subscription_type_id"
+                        :error="errors.subscription_type_id"
+                    >
                         <USelect
                             v-model="form.subscription_type_id"
                             :items="subscriptionItems"
@@ -443,7 +447,7 @@ function confirmSend() {
                     <h2 class="text-sm font-semibold text-highlighted">Content</h2>
                 </template>
                 <div class="flex flex-wrap items-end gap-3">
-                    <UFormField label="Template" name="template_id" class="min-w-64 flex-1">
+                    <UFormField label="Template" name="template_id" class="min-w-64 flex-1" :error="errors.template_id">
                         <USelect v-model="form.template_id" :items="templateItems" value-key="value" class="w-full" />
                     </UFormField>
                     <UButton

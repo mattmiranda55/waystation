@@ -9,6 +9,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDate, formatNumber, formatPercent, lifecycleStages, plural, ratio } from '@/lib/format';
+import { useCanManageMarketing } from '@/lib/roles';
 import type { LifecycleStage } from '@/types';
 
 type Range = '30d' | '90d' | '12m';
@@ -200,6 +201,8 @@ const listColumns: TableColumn<ListRow>[] = [
     { accessorKey: 'left', header: 'Left', meta: right },
     { id: 'net', header: 'Net change', meta: right },
 ];
+
+const canManage = useCanManageMarketing();
 
 function listHref(list: ListRow) {
     return list.kind === 'list' ? `/lists/${list.id}` : `/segments/${list.id}/edit`;
@@ -582,9 +585,14 @@ function confirmAdd() {
             <UTable :data="audience.lists" :columns="listColumns" :ui="{ td: 'py-2.5' }">
                 <template #name-cell="{ row }">
                     <span class="flex items-center gap-2">
-                        <Link :href="listHref(row.original)" class="font-medium text-highlighted hover:underline">
+                        <Link
+                            v-if="row.original.kind === 'list' || canManage"
+                            :href="listHref(row.original)"
+                            class="font-medium text-highlighted hover:underline"
+                        >
                             {{ row.original.name }}
                         </Link>
+                        <span v-else class="font-medium text-highlighted">{{ row.original.name }}</span>
                         <StatusBadge tone="neutral" :dot="false">
                             {{ row.original.kind === 'list' ? 'Static list' : 'Segment' }}
                         </StatusBadge>
