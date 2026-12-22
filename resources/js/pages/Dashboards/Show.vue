@@ -12,6 +12,7 @@ import DashboardWidget, {
 import CopyTextButton from '@/components/CopyTextButton.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import UnsavedChanges from '@/components/UnsavedChanges.vue';
 import { formatDate } from '@/lib/format';
 import { useIsAdmin } from '@/lib/roles';
 
@@ -78,6 +79,7 @@ watch(
 const editing = ref(false);
 const saving = ref(false);
 let snapshot: Widget[] = [];
+const dirty = computed(() => editing.value && JSON.stringify(widgets.value) !== JSON.stringify(props.widgets));
 
 function startEditing() {
     snapshot = widgets.value.map((widget) => ({ ...widget }));
@@ -267,6 +269,7 @@ function saveSharing() {
 </script>
 
 <template>
+    <UnsavedChanges :dirty="dirty" />
     <Head :title="dashboard.name" />
 
     <PageHeader :title="dashboard.name" :back="{ href: '/dashboards', label: 'Dashboards' }">

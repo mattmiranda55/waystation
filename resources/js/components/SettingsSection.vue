@@ -17,7 +17,7 @@ defineProps<{ title: string; description?: string; stacked?: boolean }>();
     </section>
     <section
         v-else
-        class="grid gap-4 border-t border-default py-6 first:border-t-0 first:pt-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10"
+        class="grid grid-cols-1 gap-4 border-t border-default py-6 first:border-t-0 first:pt-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10"
     >
         <div>
             <h2 class="text-sm font-semibold text-highlighted">{{ title }}</h2>

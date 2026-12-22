@@ -135,3 +135,19 @@ func TestDeletingASequenceTaskMovesTheEnrollmentOn(t *testing.T) {
 		t.Errorf("the export is:\n%s\nwant:\n%s", res.Body, want)
 	}
 }
+
+func TestTasksWithoutAContactCanBeRescheduled(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	user := client.Create(factories.User)
+	task := client.Create(factories.Task, func(task *models.Task) { task.AssigneeID, task.ContactID = user.ID, nil })
+	contact := client.Create(factories.Contact)
+	linked := client.Create(factories.Task, func(task *models.Task) { task.AssigneeID, task.ContactID = user.ID, &contact.ID })
+	changes := map[string]any{"type": "todo", "contact_id": nil, "title": "Tidy the pipeline", "due_date": "2026-12-28", "due_time": "10:00"}
+	as := client.ActingAs(&user).From("/tasks")
+
+	as.PatchJSON("/tasks/"+itoa(task.ID), changes).AssertFlash("toast.title", "Task saved")
+	client.AssertDatabaseHas("tasks", db.Values{"id": task.ID, "title": "Tidy the pipeline", "contact_id": nil})
+	as.PatchJSON("/tasks/"+itoa(linked.ID), changes).AssertInvalidMessage("contact_id", "Choose a contact.")
+	as.PostJSON("/tasks", changes).AssertInvalidMessage("contact_id", "Choose a contact.")
+}

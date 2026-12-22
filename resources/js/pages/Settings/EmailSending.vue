@@ -213,7 +213,7 @@ function addDomain() {
                     <UButton label="Add domain" icon="i-lucide-plus" @click="addOpen = true" />
                 </div>
 
-                <div v-else class="grid gap-6 lg:grid-cols-[16rem_1fr]">
+                <div v-else class="grid grid-cols-1 gap-6 lg:grid-cols-[16rem_1fr]">
                     <div class="flex flex-col gap-2">
                         <div class="flex flex-col gap-2" role="group" aria-label="Sending domains">
                             <button

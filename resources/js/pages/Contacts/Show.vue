@@ -475,6 +475,13 @@ const activeEnrollment = computed(() =>
 );
 const pastEnrollments = computed(() => props.enrollments.filter((item) => item !== activeEnrollment.value));
 
+const enrollBlocked = computed(() => {
+    if (props.suppression) {
+        return "Suppressed addresses can't be enrolled.";
+    }
+    return props.contact.hidden_at ? "Contacts of rejected leads can't be enrolled." : undefined;
+});
+
 const enrollOpen = ref(false);
 const enrolling = ref(false);
 const enrollSequence = ref<number | undefined>(undefined);
@@ -600,7 +607,7 @@ function completeTask(task: Task) {
         ]"
     />
 
-    <div class="grid gap-6 lg:grid-cols-[340px_1fr]">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[340px_1fr]">
         <aside class="flex flex-col gap-4">
             <UCard :ui="{ body: 'p-0 sm:p-0' }">
                 <template #header><h2 class="text-sm font-semibold text-highlighted">Properties</h2></template>
@@ -738,11 +745,7 @@ function completeTask(task: Task) {
                 <template #header>
                     <div class="flex items-center justify-between gap-3">
                         <h2 class="text-sm font-semibold text-highlighted">Sequence</h2>
-                        <UTooltip
-                            v-if="!activeEnrollment"
-                            :text="suppression ? 'Suppressed addresses can\'t be enrolled.' : undefined"
-                            :disabled="!suppression"
-                        >
+                        <UTooltip v-if="!activeEnrollment" :text="enrollBlocked" :disabled="!enrollBlocked">
                             <span>
                                 <UButton
                                     label="Enroll"
@@ -750,7 +753,7 @@ function completeTask(task: Task) {
                                     color="neutral"
                                     variant="outline"
                                     size="xs"
-                                    :disabled="suppression !== null"
+                                    :disabled="enrollBlocked !== undefined"
                                     @click="enrollOpen = true"
                                 />
                             </span>

@@ -500,7 +500,7 @@ onBeforeUnmount(() => {
                     <li v-if="!rules.length" class="flex flex-col items-center gap-3 px-6 py-10 text-center">
                         <UIcon name="i-lucide-split" class="size-6 text-muted" />
                         <p class="text-sm text-muted">
-                            No routing rules yet. Every new lead goes to the fallback owner.
+                            No routing rules yet. New leads go to the owner chosen below, or stay unowned.
                         </p>
                         <UButton label="Add rule" icon="i-lucide-plus" size="sm" @click="openRule()" />
                     </li>

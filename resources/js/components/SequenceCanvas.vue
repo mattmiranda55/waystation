@@ -178,7 +178,7 @@ defineExpose({ fit: () => flow.value?.fit() });
                 size="xs"
                 color="neutral"
                 variant="ghost"
-                class="absolute top-1/2 -translate-y-1/2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+                class="absolute top-1/2 -translate-y-1/2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
                 :class="node.step.type === 'wait' ? '-right-9' : 'right-2'"
                 :aria-label="
                     node.step.type === 'wait' ? 'Delete wait' : `Delete ${node.detail.split(' · ')[0].toLowerCase()}`

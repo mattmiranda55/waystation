@@ -208,7 +208,7 @@ defineExpose({ fit: () => flow.value?.fit() });
                 size="xs"
                 color="neutral"
                 variant="ghost"
-                class="absolute top-2 right-2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+                class="absolute top-2 right-2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
                 :aria-label="`Remove email ${node.position}`"
                 @click="emit('remove', node.email, node.position)"
             />
@@ -241,7 +241,7 @@ defineExpose({ fit: () => flow.value?.fit() });
                 size="xs"
                 color="neutral"
                 variant="ghost"
-                class="absolute top-2 right-2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+                class="absolute top-2 right-2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
                 :aria-label="`Remove email ${node.position}`"
                 @click="emit('remove', node.email, node.position)"
             />

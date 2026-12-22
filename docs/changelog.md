@@ -59,6 +59,9 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Links from a broadcast to the segment it was sent to work.
 - Settings show how many broadcasts went out per subscription type and per sending domain. Both always said none.
 - A sending domain can't be removed while a drip campaign sends from it, or after broadcasts were sent from it.
+- Tasks added through the API without a contact can be edited and rescheduled.
+- Branding and dashboard layouts warn about unsaved changes.
+- Delete buttons in the sequence and drip builders show on touch screens.
 
 ### Added
 

@@ -174,7 +174,7 @@ function sendTest() {
         </template>
     </PageHeader>
 
-    <div class="grid gap-6 lg:grid-cols-3">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div class="flex min-w-0 flex-col gap-6 lg:col-span-2">
             <section class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <StatCard label="Delivered, last 24 hours" :value="formatNumber(stats.delivered_24h)" />

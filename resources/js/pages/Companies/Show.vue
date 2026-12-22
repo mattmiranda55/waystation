@@ -182,7 +182,7 @@ function validateContact(): FormError[] {
         </template>
     </PageHeader>
 
-    <div class="grid gap-6 lg:grid-cols-[320px_1fr]">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[320px_1fr]">
         <aside class="flex flex-col gap-4">
             <UCard :ui="{ body: 'p-0 sm:p-0' }">
                 <template #header><h2 class="text-sm font-semibold text-highlighted">Details</h2></template>

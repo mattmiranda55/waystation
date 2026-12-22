@@ -50,7 +50,7 @@ The [implementation roadmap](roadmap.md) groups work into beta builds. The v0.x 
 
 ### Subscription preferences
 
-- Admin-defined subscription types, such as Newsletter or Product updates
+- Admin-defined subscription types, such as Newsletter or Product updates. Admins can delete one that nothing uses.
 - Broadcasts and drip campaigns require an explicit opt-in for each email type by default. Admins can allow contacts with no recorded choice in Settings > General. Opt-outs and suppressions still apply.
 - Signup forms record consent only for checked boxes. Saving preferences changes only the types the reader edited.
 - A preference center where a contact can opt out of single types or unsubscribe from all

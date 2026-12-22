@@ -261,7 +261,7 @@ function appendEmails(emails: string[]) {
         </template>
     </PageHeader>
 
-    <section class="grid gap-3 lg:grid-cols-[2fr_1fr_1fr]">
+    <section class="grid grid-cols-1 gap-3 lg:grid-cols-[2fr_1fr_1fr]">
         <StatCard label="Members" :value="formatNumber(list.member_count)" />
         <StatCard
             label="Net change, last 30 days"

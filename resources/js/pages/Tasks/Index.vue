@@ -262,9 +262,12 @@ onMounted(() => {
     }
 });
 
+// Tasks made through the API can have no contact, and stay that way when edited.
+const contactOptional = computed(() => rows.value.find((task) => task.id === editingId.value)?.contact === null);
+
 function validateTask(state: typeof taskForm.value) {
     const errors: FormError[] = [];
-    if (state.contact_id === undefined) {
+    if (state.contact_id === undefined && !contactOptional.value) {
         errors.push({ name: 'contact_id', message: 'Choose a contact.' });
     }
     if (state.title.trim() === '') {
@@ -511,7 +514,7 @@ function saveTask() {
             >
                 <template v-if="taskMode !== 'reschedule'">
                     <URadioGroup v-model="taskForm.type" legend="Type" :items="typeOptions" orientation="horizontal" />
-                    <UFormField label="Contact" name="contact_id" :help="assignedTo" required>
+                    <UFormField label="Contact" name="contact_id" :help="assignedTo" :required="!contactOptional">
                         <USelectMenu
                             v-model="taskForm.contact_id"
                             v-model:search-term="contactSearch"

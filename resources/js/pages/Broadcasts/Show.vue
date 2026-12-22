@@ -345,7 +345,7 @@ const exportOpen = ref(false);
         </div>
     </section>
 
-    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <UCard v-if="!scheduled">
             <template #header>
                 <div class="flex flex-wrap items-center justify-between gap-3">
