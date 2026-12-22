@@ -76,6 +76,9 @@ func (j AdvanceEnrollment) Handle(ctx context.Context) error {
 	if enrollment.Status != models.EnrollmentActive || enrollment.Sequence.Status != models.SequenceActive || enrollment.TaskID != nil {
 		return nil
 	}
+	if enrollment.Contact.HiddenAt != nil {
+		return Unenroll(ctx, &enrollment)
+	}
 
 	steps, err := SequenceSteps(ctx, enrollment.SequenceID)
 	if err != nil {

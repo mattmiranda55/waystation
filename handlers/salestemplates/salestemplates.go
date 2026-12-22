@@ -186,7 +186,7 @@ func rowsFor(ctx context.Context, user *models.User, templates []models.SalesTem
 }
 
 func contactOptions(ctx context.Context, search string) ([]map[string]any, error) {
-	q := model.Query[models.Contact]().OrderBy("sort_name").Limit(20)
+	q := model.Query[models.Contact]().WhereNull("hidden_at").OrderBy("sort_name").Limit(20)
 	if search = strings.TrimSpace(search); search != "" {
 		pattern := "%" + search + "%"
 		q = q.WhereGroup(func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {

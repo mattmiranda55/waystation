@@ -245,6 +245,9 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 		if err := model.Create(ctx, &lead); err != nil {
 			return err
 		}
+		if err := syncHidden(ctx, []int64{contact.ID}, nil); err != nil {
+			return err
+		}
 		if options.ListID != nil {
 			members := db.Table("list_members").Select("contact_id").WhereEq("list_id", *options.ListID)
 			joining := db.Table("contacts").WhereEq("id", contact.ID).WhereNotIn("id", members)

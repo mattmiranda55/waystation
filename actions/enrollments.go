@@ -42,6 +42,7 @@ func ownersWithMailbox() *db.Query {
 // Enrollable narrows a contacts query to the contacts someone who can edit what editable allows may enroll right now.
 func Enrollable(contacts *db.Query, editable models.Editable) *db.Query {
 	contacts = contacts.
+		WhereNull("contacts.hidden_at").
 		WhereNotIn("contacts.id", inOpenEnrollment()).
 		WhereNotIn("contacts.normalized_email", suppressedEmails()).
 		WhereIn("contacts.owner_id", ownersWithMailbox())

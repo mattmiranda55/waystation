@@ -1167,6 +1167,7 @@ Requires authentication.
 | `custom_fields` | Map of string to Any | Yes |  |
 | `last_activity` | string or null | Yes |  |
 | `last_activity_at` | string (date-time) or null | Yes |  |
+| `hidden_at` | string (date-time) or null | Yes | HiddenAt is when the contact's lead was rejected. Hidden contacts stay out of contact lists, segments and sends. |
 | `created_at` | string (date-time) | Yes |  |
 | `updated_at` | string (date-time) | Yes |  |
 | `company` | [Company](#company) or null | No |  |

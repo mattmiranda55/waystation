@@ -31,7 +31,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	unsuppressed := db.Table("contacts").Select("id").WhereNotIn("normalized_email", db.Table("suppressions").Select("email"))
+	unsuppressed := db.Table("contacts").Select("id").WhereNull("hidden_at").WhereNotIn("normalized_email", db.Table("suppressions").Select("email"))
 	eligible := map[int64]int{}
 	optedOut := map[int64]int{}
 	for _, subscriptionType := range types {

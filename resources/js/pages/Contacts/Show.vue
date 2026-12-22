@@ -96,6 +96,7 @@ const props = defineProps<{
         tags: string[];
         created_at: string;
         custom: Record<string, string | number>;
+        hidden_at: string | null;
         engagement: {
             last_sent_at: string | null;
             last_opened_at: string | null;
@@ -518,6 +519,23 @@ function completeTask(task: Task) {
             </UDropdownMenu>
         </template>
     </PageHeader>
+
+    <UAlert
+        v-if="contact.hidden_at"
+        color="neutral"
+        variant="soft"
+        icon="i-lucide-eye-off"
+        :title="`Hidden since ${formatDate(contact.hidden_at)} because the lead was rejected`"
+        description="This contact is left out of contact lists, segments and sends. Move the lead back to New or Qualified to show it again."
+        :actions="[
+            {
+                label: 'View lead',
+                color: 'neutral',
+                variant: 'outline',
+                to: `/leads?status=rejected&search=${encodeURIComponent(contact.email)}`,
+            },
+        ]"
+    />
 
     <UAlert
         v-if="suppression"

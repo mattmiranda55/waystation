@@ -66,6 +66,13 @@ func Store(r *web.Request) *web.Response {
 	title := fmt.Sprintf("Added %s to %s", contacts(added), list.Name)
 	if added == 0 {
 		title = "Those contacts are already on " + list.Name
+		hidden, err := db.Table("contacts").WhereIn("id", ids).WhereNotNull("hidden_at").Exists(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if hidden {
+			title = "No contacts added. Contacts whose lead was rejected can't join a list."
+		}
 	}
 	inertia.Flash(r, "toast", map[string]string{"title": title, "color": "success"})
 

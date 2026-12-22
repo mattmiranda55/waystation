@@ -62,4 +62,6 @@ var All = []db.Migration{
 	{Name: "2026_12_22_000006_add_domain_to_suppressions", Run: addDomainToSuppressionsTable},
 	{Name: "2026_12_22_000007_fill_suppression_domains", Run: fillSuppressionDomains},
 	{Name: "2026_12_22_000008_add_bounce_to_inbound_messages", Run: addBounceToInboundMessages},
+	{Name: "2026_12_22_000009_add_hidden_at_to_contacts", Run: addHiddenAtToContacts},
+	{Name: "2026_12_22_000010_hide_contacts_of_rejected_leads", Run: hideContactsOfRejectedLeads},
 }

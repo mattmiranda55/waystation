@@ -69,7 +69,7 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 
-	if _, err := model.Query[models.InboundLead]().WhereIn("id", model.Keys(leads)).Update(r, values); err != nil {
+	if err := actions.SetLeadStatus(r, leads, values, models.CurrentUser(r)); err != nil {
 		return web.Fail(err)
 	}
 

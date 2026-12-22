@@ -24,6 +24,8 @@ const (
 	ViaContactDelete = "Contact deleted"
 	ViaSegmentRules  = "Segment rules"
 	ViaImport        = "Import"
+	ViaLeadRejected  = "Lead rejected"
+	ViaLeadRestored  = "Lead moved back"
 )
 
 type FieldType string
@@ -438,12 +440,12 @@ func PreviewSegment(ctx context.Context, rules models.SegmentRules, fields []Seg
 		return SegmentPreview{}, err
 	}
 
-	matching := model.Query[models.Contact]().WhereIn("id", db.Table("contacts").Select("id").Scope(filter))
+	matching := model.Query[models.Contact]().WhereNull("hidden_at").WhereIn("id", db.Table("contacts").Select("id").Scope(filter))
 	count, err := matching.Count(ctx)
 	if err != nil {
 		return SegmentPreview{}, err
 	}
-	total, err := model.Query[models.Contact]().Count(ctx)
+	total, err := model.Query[models.Contact]().WhereNull("hidden_at").Count(ctx)
 	if err != nil {
 		return SegmentPreview{}, err
 	}
@@ -487,7 +489,7 @@ func RefreshSegment(ctx context.Context, list *models.List) error {
 			return err
 		}
 
-		matching := db.Table("contacts").Select("id").Scope(filter)
+		matching := db.Table("contacts").Select("id").WhereNull("hidden_at").Scope(filter)
 		leaving := db.Table("contacts").WhereIn("id", members).WhereNotIn("id", matching)
 		if err := removeMembers(ctx, list.ID, leaving, ViaSegmentRules, nil, now); err != nil {
 			return err
@@ -518,7 +520,7 @@ func AddToList(ctx context.Context, list *models.List, contactIDs []int64, user 
 	var added int64
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		members := db.Table("list_members").Select("contact_id").WhereEq("list_id", list.ID)
-		joining := db.Table("contacts").WhereIn("id", contactIDs).WhereNotIn("id", members)
+		joining := db.Table("contacts").WhereNull("hidden_at").WhereIn("id", contactIDs).WhereNotIn("id", members)
 
 		count, err := joining.Count(ctx)
 		if err != nil {
@@ -592,9 +594,9 @@ func listEvent(listID int64, contact listContact, action models.ListAction, via 
 }
 
 // addMembers adds the contacts the query matches to the list, with a joined event for each, a chunk at a time.
-// They're enrolled in the list's running drip campaigns.
+// They're enrolled in the list's running drip campaigns. Hidden contacts are left out.
 func addMembers(ctx context.Context, listID int64, contacts *db.Query, via string, userID *int64, now time.Time) error {
-	for rows, err := range contacts.Select("id", "name", "email").ChunkByID[listContact](ctx, 500, "id") {
+	for rows, err := range contacts.WhereNull("hidden_at").Select("id", "name", "email").ChunkByID[listContact](ctx, 500, "id") {
 		if err != nil {
 			return err
 		}

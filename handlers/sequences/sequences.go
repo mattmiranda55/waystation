@@ -381,7 +381,7 @@ func contactOptions(r *web.Request, user *models.User, search string) ([]map[str
 	if err != nil {
 		return nil, err
 	}
-	query := model.Query[models.Contact]().With("owner").OrderBy("sort_name").Limit(50)
+	query := model.Query[models.Contact]().WhereNull("hidden_at").With("owner").OrderBy("sort_name").Limit(50)
 	if !editable.All {
 		query = query.WhereIn("owner_id", editable.Owners)
 	}

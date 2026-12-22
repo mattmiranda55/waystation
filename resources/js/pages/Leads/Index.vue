@@ -554,6 +554,10 @@ const emptyText: Record<Status, string> = {
                 class="flex flex-col gap-4"
                 @submit="reject"
             >
+                <p class="text-sm text-muted">
+                    A contact created by a rejected lead is hidden from contact lists, segments and sends, and leaves
+                    its sequences. Moving the lead back shows it again.
+                </p>
                 <UFormField label="Reason" name="reason" required>
                     <USelect
                         v-model="rejectForm.reason"

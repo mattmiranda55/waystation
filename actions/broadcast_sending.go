@@ -279,7 +279,8 @@ func MarketingAudience(typeID int64) func(*db.Query) *db.Query {
 		}
 		allowUnspecified := db.Table("settings").WhereEq("require_opt_in", false)
 
-		return q.WhereNotIn("normalized_email", db.Table("suppressions").Select("email")).
+		return q.WhereNull("hidden_at").
+			WhereNotIn("normalized_email", db.Table("suppressions").Select("email")).
 			WhereGroup(func(q *db.Query) *db.Query {
 				return q.WhereIn("id", choices(true)).OrWhereGroup(func(q *db.Query) *db.Query {
 					return q.WhereExists(allowUnspecified).WhereNotIn("id", choices(false))
@@ -355,6 +356,13 @@ func marketingSkipReason(ctx context.Context, contactID int64, email string, typ
 	}
 	if !current {
 		return "The contact was removed or their address changed.", nil
+	}
+	hidden, err := db.Table("contacts").WhereEq("id", contactID).WhereNotNull("hidden_at").Exists(ctx)
+	if err != nil {
+		return "", err
+	}
+	if hidden {
+		return "The contact's lead was rejected.", nil
 	}
 	optedOut, err := db.Table("contact_subscriptions").WhereEq("contact_id", contactID).
 		WhereEq("subscription_type_id", typeID).WhereEq("subscribed", false).Exists(ctx)

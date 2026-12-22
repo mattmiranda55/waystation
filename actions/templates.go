@@ -30,7 +30,7 @@ var mergeTag = regexp.MustCompile(`\{\{\s*([a-z0-9_.]+)\s*(?:\|([^{}]*))?\}\}`)
 
 // MergeFields lists every merge field a template may use. Samples come from a recently active contact.
 func MergeFields(ctx context.Context) ([]MergeField, error) {
-	contact, err := order.NullsLast(model.Query[models.Contact]().With("company").WhereNotNull("company_id"), "last_activity_at", db.Desc).
+	contact, err := order.NullsLast(model.Query[models.Contact]().WhereNull("hidden_at").With("company").WhereNotNull("company_id"), "last_activity_at", db.Desc).
 		First(ctx)
 	if err != nil && !db.IsNotFound(err) {
 		return nil, err

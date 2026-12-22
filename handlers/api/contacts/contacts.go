@@ -39,7 +39,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	query := model.Query[models.Contact]().With("tags")
+	query := model.Query[models.Contact]().WhereNull("hidden_at").With("tags")
 	if filters.Email != "" {
 		query = query.WhereEq("normalized_email", models.NormalizeEmail(filters.Email))
 	}

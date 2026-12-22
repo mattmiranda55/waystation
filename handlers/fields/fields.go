@@ -54,7 +54,7 @@ func Index(r *web.Request) *web.Response {
 		})
 	}
 
-	tags, err := model.Query[models.Tag]().WithCount("contacts").OrderBy("normalized_name").Get(r)
+	tags, err := model.Query[models.Tag]().WithCountQuery("contacts", models.VisibleContacts).OrderBy("normalized_name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -220,6 +220,7 @@ func Show(r *web.Request) *web.Response {
 	var reportsTo *props.Ref
 	if contact.CompanyID != nil {
 		atCompany, err := model.Query[models.Contact]().
+			WhereNull("hidden_at").
 			WhereEq("company_id", *contact.CompanyID).
 			WhereNe("id", contact.ID).
 			OrderBy("sort_name").
@@ -349,6 +350,7 @@ func Show(r *web.Request) *web.Response {
 			"tags":            tagNames(contact.Tags),
 			"created_at":      contact.CreatedAt,
 			"custom":          custom,
+			"hidden_at":       contact.HiddenAt,
 			"engagement":      engagement,
 		},
 		"suppression":   suppressed,
@@ -596,8 +598,9 @@ func contactEngagement(ctx context.Context, contactID int64) (map[string]*time.T
 	return engagement, nil
 }
 
+// Filtered is the contacts the filters match, leaving out those whose lead was rejected.
 func Filtered(filters Filters) *model.Builder[models.Contact] {
-	query := model.Query[models.Contact]()
+	query := model.Query[models.Contact]().WhereNull("hidden_at")
 
 	if search := strings.TrimSpace(filters.Search); search != "" {
 		pattern := "%" + search + "%"

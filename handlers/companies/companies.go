@@ -68,10 +68,14 @@ func Index(r *web.Request) *web.Response {
 	case "name":
 		query = query.OrderByDirection("normalized_name", direction)
 	case "contacts_count":
+		count := db.Table("contacts").
+			SelectRaw("count(*)").
+			WhereNull("hidden_at").
+			WhereColumn("contacts.company_id", "=", "companies.id")
 		if desc {
-			query = query.OrderByCountDesc("contacts")
+			query = query.OrderBySubDesc(count)
 		} else {
-			query = query.OrderByCount("contacts")
+			query = query.OrderBySub(count)
 		}
 	case "last_activity_at":
 		latest := db.Table("contacts").
@@ -199,7 +203,7 @@ type activity struct {
 
 // Show lists a company's most recently active contacts, its whole org chart, and its latest activity.
 func Show(r *web.Request) *web.Response {
-	company, err := model.Query[models.Company]().With("owner").WithCount("contacts").FromRoute(r, "company")
+	company, err := model.Query[models.Company]().With("owner").WithCountQuery("contacts", models.VisibleContacts).FromRoute(r, "company")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -224,6 +228,7 @@ func Show(r *web.Request) *web.Response {
 
 	everyone, err := model.Query[models.Contact]().
 		With("owner").
+		WhereNull("hidden_at").
 		WhereEq("company_id", company.ID).
 		Scope(func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
 			return order.NullsLast(q, "last_activity_at", db.Desc)
@@ -292,7 +297,7 @@ func Show(r *web.Request) *web.Response {
 
 // Filtered is the companies the filters match, with their owner, contact count and latest contact activity.
 func Filtered(filters Filters) *model.Builder[models.Company] {
-	query := model.Query[models.Company]().With("owner").WithCount("contacts").WithMax("contacts", "last_activity_at")
+	query := model.Query[models.Company]().With("owner").WithCountQuery("contacts", models.VisibleContacts).WithMax("contacts", "last_activity_at")
 	if search := strings.TrimSpace(filters.Search); search != "" {
 		pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(search) + "%"
 		query = query.WhereGroup(func(q *model.Builder[models.Company]) *model.Builder[models.Company] {

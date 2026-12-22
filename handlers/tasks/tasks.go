@@ -259,7 +259,7 @@ func Sequences(r *web.Request, tasks []models.Task) (map[int64]SequenceRef, erro
 }
 
 func contactOptions(r *web.Request, filters Filters) ([]map[string]any, error) {
-	query := model.Query[models.Contact]().With("company", "owner").OrderBy("sort_name").Limit(50)
+	query := model.Query[models.Contact]().WhereNull("hidden_at").With("company", "owner").OrderBy("sort_name").Limit(50)
 	if search := strings.TrimSpace(filters.ContactSearch); search != "" {
 		pattern := "%" + search + "%"
 		query = query.WhereGroup(func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {

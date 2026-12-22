@@ -30,7 +30,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	company, err := model.Query[models.Company]().With("owner").WithCount("contacts").
+	company, err := model.Query[models.Company]().With("owner").WithCountQuery("contacts", models.VisibleContacts).
 		WhereEq("domain", strings.ToLower(strings.TrimSpace(lookup.Domain))).
 		First(r)
 	if err != nil {
@@ -41,7 +41,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func Show(r *web.Request) *web.Response {
-	company, err := model.Query[models.Company]().With("owner").WithCount("contacts").FromRoute(r, "company")
+	company, err := model.Query[models.Company]().With("owner").WithCountQuery("contacts", models.VisibleContacts).FromRoute(r, "company")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -64,7 +64,7 @@ func show(r *web.Request, company *models.Company) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	people, err := model.Query[models.Contact]().With("owner").WhereEq("company_id", company.ID).OrderBy("sort_name").Get(r)
+	people, err := model.Query[models.Contact]().WhereNull("hidden_at").With("owner").WhereEq("company_id", company.ID).OrderBy("sort_name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -301,10 +301,10 @@ type AudienceAnalytics struct {
 const listGrowthLimit = 4
 
 // AudienceReport counts contacts and list membership at the end of each bucket. Deleted contacts count until the
-// day they were deleted.
+// day they were deleted. Contacts hidden with a rejected lead never count.
 func AudienceReport(ctx context.Context, period Period) (AudienceAnalytics, error) {
 	start := period.Start.UTC()
-	base, err := db.Table("contacts").Where("created_at", "<", start).Count(ctx)
+	base, err := db.Table("contacts").WhereNull("hidden_at").Where("created_at", "<", start).Count(ctx)
 	if err != nil {
 		return AudienceAnalytics{}, err
 	}
@@ -312,7 +312,7 @@ func AudienceReport(ctx context.Context, period Period) (AudienceAnalytics, erro
 	if err != nil {
 		return AudienceAnalytics{}, err
 	}
-	created, err := period.within(db.Table("contacts"), "created_at").Pluck[time.Time](ctx, "created_at")
+	created, err := period.within(db.Table("contacts").WhereNull("hidden_at"), "created_at").Pluck[time.Time](ctx, "created_at")
 	if err != nil {
 		return AudienceAnalytics{}, err
 	}
@@ -324,7 +324,7 @@ func AudienceReport(ctx context.Context, period Period) (AudienceAnalytics, erro
 	if err != nil {
 		return AudienceAnalytics{}, err
 	}
-	current, err := db.Table("contacts").Count(ctx)
+	current, err := db.Table("contacts").WhereNull("hidden_at").Count(ctx)
 	if err != nil {
 		return AudienceAnalytics{}, err
 	}

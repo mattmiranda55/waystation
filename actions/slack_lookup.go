@@ -45,7 +45,7 @@ func SlackSearch(ctx context.Context, input string) (slack.Message, error) {
 	}
 
 	pattern := "%" + input + "%"
-	contacts, err := model.Query[models.Contact]().WhereLike("name", pattern, false).OrderBy("sort_name").Limit(6).Get(ctx)
+	contacts, err := model.Query[models.Contact]().WhereNull("hidden_at").WhereLike("name", pattern, false).OrderBy("sort_name").Limit(6).Get(ctx)
 	if err != nil {
 		return slack.Message{}, err
 	}
@@ -157,7 +157,7 @@ func companyLookup(ctx context.Context, company *models.Company) (slack.Message,
 	if err != nil {
 		return slack.Message{}, err
 	}
-	contacts, err := db.Table("contacts").WhereEq("company_id", company.ID).Count(ctx)
+	contacts, err := db.Table("contacts").WhereNull("hidden_at").WhereEq("company_id", company.ID).Count(ctx)
 	if err != nil {
 		return slack.Message{}, err
 	}

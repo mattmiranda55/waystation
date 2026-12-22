@@ -3554,6 +3554,14 @@
             ],
             "format": "date-time"
           },
+          "hidden_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "HiddenAt is when the contact's lead was rejected. Hidden contacts stay out of contact lists, segments and sends."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -3608,6 +3616,7 @@
           "custom_fields",
           "last_activity",
           "last_activity_at",
+          "hidden_at",
           "created_at",
           "updated_at",
           "tags"
