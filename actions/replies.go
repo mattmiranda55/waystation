@@ -198,7 +198,8 @@ func replyEnrollment(ctx context.Context, mailbox *models.Mailbox, contact *mode
 	enrollment, err := model.Query[models.Enrollment]().With("sequence").
 		WhereEq("id", sent.EnrollmentID).
 		WhereEq("contact_id", contact.ID).
-		WhereIn("status", openStatuses).
+		// The last email finishes the enrollment, so its replies come after that.
+		WhereIn("status", append([]models.EnrollmentStatus{models.EnrollmentFinished}, openStatuses...)).
 		LockForUpdate().First(ctx)
 	if db.IsNotFound(err) {
 		return nil, 0, nil

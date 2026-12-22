@@ -102,6 +102,11 @@ type Enrollment struct {
 	// ThreadMessageID is the last message sent in the enrollment's thread, which same-thread steps reply to.
 	ThreadMessageID *string `json:"-"`
 	ThreadUserID    *int64  `json:"-"`
+	// SendingSince is set while a worker sends the next email, so another one doesn't send it too.
+	SendingSince *time.Time `json:"-"`
+	// DraftMessageID is the email Microsoft was last asked to send, until the send is recorded. DraftToken is its token.
+	DraftMessageID *string `json:"-"`
+	DraftToken     *string `json:"-"`
 	// TaskID is the open task a task step waits on.
 	TaskID    *int64    `json:"-"`
 	CreatedAt time.Time `json:"created_at"`

@@ -21,6 +21,11 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Campaign, form, sequence and template editors warn about unsaved changes. Campaign delivery choices apply at confirmation. Failed inline contact edits restore the saved values and offer a retry.
 - Export contact on the contact page downloads the contact. It only showed a message before.
 - The contact list and company page mark suppressed addresses.
+- A backed-up queue no longer skips a sequence's waits or sends a step twice, and a lost answer from Microsoft no longer sends the email again.
+- Changing a contact's owner in any way, including bulk edits, imports and the API, resumes the sequences that were paused over the previous owner.
+- Replies to the last email of a sequence count, and a reply step starts a new thread when the first email was deleted.
+- Tracked links in sequence emails leave out quotes and brackets around the URL.
+- Incoming webhook events are retried when recording them fails.
 
 ### Added
 

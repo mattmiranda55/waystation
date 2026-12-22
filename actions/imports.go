@@ -492,9 +492,14 @@ func (run *importRun) updateContact(ctx context.Context, contact *models.Contact
 		changes["custom_fields"] = db.NewJSON(merged)
 	}
 
-	previousStage := contact.LifecycleStage
+	previousStage, previousOwner := contact.LifecycleStage, contact.OwnerID
 	if len(changes) > 0 {
 		if err := model.Update(ctx, contact, changes); err != nil {
+			return err
+		}
+	}
+	if contact.OwnerID != nil && !sameID(previousOwner, contact.OwnerID) {
+		if err := handOver(ctx, []int64{contact.ID}, *contact.OwnerID); err != nil {
 			return err
 		}
 	}

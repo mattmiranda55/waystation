@@ -106,33 +106,46 @@ func recipients(to Recipient) []map[string]any {
 	return []map[string]any{{"emailAddress": map[string]string{"name": to.Name, "address": to.Address}}}
 }
 
-// SendNew sends a message that starts a new thread.
-func SendNew(ctx context.Context, token social.Token, to Recipient, subject, html string) (Sent, error) {
+// Draft creates a message that starts a new thread. Send sends it.
+func Draft(ctx context.Context, token social.Token, to Recipient, subject, html string) (Sent, error) {
 	var draft Sent
 	err := call(ctx, token, http.MethodPost, "/me/messages", map[string]any{
 		"subject":      subject,
 		"body":         map[string]string{"contentType": "HTML", "content": html},
 		"toRecipients": recipients(to),
 	}, &draft)
-	if err != nil {
-		return Sent{}, err
-	}
 
-	return draft, call(ctx, token, http.MethodPost, "/me/messages/"+url.PathEscape(draft.ID)+"/send", nil, nil)
+	return draft, err
 }
 
-// SendReply answers messageID in the same thread, quoting it the way Outlook does.
-func SendReply(ctx context.Context, token social.Token, messageID string, to Recipient, html string) (Sent, error) {
+// DraftReply creates an answer to messageID in the same thread, quoting it the way Outlook does.
+func DraftReply(ctx context.Context, token social.Token, messageID string, to Recipient, html string) (Sent, error) {
 	var draft Sent
 	err := call(ctx, token, http.MethodPost, "/me/messages/"+url.PathEscape(messageID)+"/createReply", map[string]any{
 		"message": map[string]any{"toRecipients": recipients(to)},
 		"comment": html,
 	}, &draft)
-	if err != nil {
-		return Sent{}, err
-	}
 
-	return draft, call(ctx, token, http.MethodPost, "/me/messages/"+url.PathEscape(draft.ID)+"/send", nil, nil)
+	return draft, err
+}
+
+func Send(ctx context.Context, token social.Token, draftID string) error {
+	return call(ctx, token, http.MethodPost, "/me/messages/"+url.PathEscape(draftID)+"/send", nil, nil)
+}
+
+// FindDraft reads a message that was drafted earlier. unsent is false once Microsoft sent it.
+func FindDraft(ctx context.Context, token social.Token, id string) (message Sent, unsent bool, err error) {
+	var found struct {
+		Sent
+		IsDraft bool `json:"isDraft"`
+	}
+	err = get(ctx, token, "/me/messages/"+url.PathEscape(id)+"?$select=id,conversationId,internetMessageId,subject,isDraft", &found)
+
+	return found.Sent, found.IsDraft, err
+}
+
+func DeleteDraft(ctx context.Context, token social.Token, id string) error {
+	return call(ctx, token, http.MethodDelete, "/me/messages/"+url.PathEscape(id), nil, nil)
 }
 
 func call(ctx context.Context, token social.Token, method, path string, body any, out any, prefer ...string) error {

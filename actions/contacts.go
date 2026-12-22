@@ -185,7 +185,7 @@ func UpdateContact(r *web.Request, contact *models.Contact, form ContactChanges)
 			return err
 		}
 		if contact.OwnerID != nil && !sameID(previousOwner, contact.OwnerID) {
-			if err := MoveSequenceTasks(ctx, []int64{contact.ID}, *contact.OwnerID); err != nil {
+			if err := handOver(ctx, []int64{contact.ID}, *contact.OwnerID); err != nil {
 				return err
 			}
 		}

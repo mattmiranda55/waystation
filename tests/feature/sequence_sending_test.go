@@ -42,6 +42,11 @@ type fakeGraph struct {
 	expired bool
 	// sending runs while Microsoft is still handling a send, like a second worker overlapping the first.
 	sending func()
+	// delivered are the drafts that were sent. With losesAnswers set, the caller gets an error after a send.
+	delivered    map[string]bool
+	losesAnswers bool
+	// gone are messages the rep deleted.
+	gone map[string]bool
 }
 
 func (g *fakeGraph) record(r *http.Request) graphCall {
@@ -87,7 +92,7 @@ func sendingClient(t *testing.T, env ...map[string]string) (*laraveltest.Client,
 	setUp(client)
 	client.TravelTo(monday)
 
-	graph := &fakeGraph{}
+	graph := &fakeGraph{delivered: map[string]bool{}, gone: map[string]bool{}}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		call := graph.record(r)
 		if call.Path == "/contoso-tenant/oauth2/v2.0/token" {
@@ -114,7 +119,21 @@ func sendingClient(t *testing.T, env ...map[string]string) (*laraveltest.Client,
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"id": "sub-1", "expirationDateTime": call.Body["expirationDateTime"]})
 		case strings.HasSuffix(call.Path, "/send"):
+			graph.mu.Lock()
+			graph.delivered[strings.TrimSuffix(strings.TrimPrefix(call.Path, "/me/messages/"), "/send")] = true
+			graph.mu.Unlock()
+			if graph.losesAnswers {
+				w.WriteHeader(http.StatusGatewayTimeout)
+				return
+			}
 			w.WriteHeader(http.StatusAccepted)
+		case call.Method == http.MethodGet && strings.Contains(call.Path, "isDraft"):
+			id, _, _ := strings.Cut(strings.TrimPrefix(call.Path, "/me/messages/"), "?")
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": id, "conversationId": "conv-1", "internetMessageId": "<" + id + "@contoso.com>", "subject": "Hello", "isDraft": !graph.delivered[id]})
+		case call.Method == http.MethodDelete && strings.HasPrefix(call.Path, "/me/messages/"):
+			w.WriteHeader(http.StatusNoContent)
+		case strings.HasSuffix(call.Path, "/createReply") && graph.gone[strings.TrimSuffix(strings.TrimPrefix(call.Path, "/me/messages/"), "/createReply")]:
+			w.WriteHeader(http.StatusNotFound)
 		case call.Path == "/me/messages" || strings.HasSuffix(call.Path, "/createReply"):
 			if sending := graph.sending; sending != nil {
 				graph.sending = nil

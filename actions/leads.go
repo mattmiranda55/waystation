@@ -227,6 +227,11 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 				if err := model.Update(ctx, &contact, changes); err != nil {
 					return err
 				}
+				if _, routed := changes["owner_id"]; routed && contact.OwnerID != nil {
+					if err := handOver(ctx, []int64{contact.ID}, *contact.OwnerID); err != nil {
+						return err
+					}
+				}
 			}
 			if err := TouchActivity(ctx, contact.ID, activity, now); err != nil {
 				return err

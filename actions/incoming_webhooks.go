@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"net/url"
 	"slices"
+	"time"
 
 	"go.laravel.com/model"
+	"go.laravel.com/queue"
 
 	"app/models"
 )
@@ -100,6 +102,11 @@ func VerifyMandrillSignature(key, registeredURL string, form url.Values, signatu
 type RecordIncomingEvents struct {
 	SourceID int64
 	Events   []IncomingEvent
+}
+
+// The endpoint has already answered the sender, so nobody else will retry these.
+func (RecordIncomingEvents) JobOptions() queue.Options {
+	return queue.Options{Tries: 5, Backoff: []time.Duration{10 * time.Second, time.Minute, 10 * time.Minute}}
 }
 
 func (j RecordIncomingEvents) Handle(ctx context.Context) error {

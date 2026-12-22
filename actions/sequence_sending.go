@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/auth/social"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
@@ -31,24 +32,25 @@ const (
 // AdvanceDueEnrollments queues the next step of every active enrollment whose time has come.
 func AdvanceDueEnrollments(ctx context.Context) error {
 	now := date.Now(ctx)
-	ids, err := db.Table("enrollments").
+	due, err := model.Query[models.Enrollment]().
 		WhereEq("status", models.EnrollmentActive).
 		WhereNull("task_id").
 		Where("next_step_at", "<=", now).
 		WhereIn("sequence_id", db.Table("sequences").Select("id").WhereEq("status", models.SequenceActive)).
 		OrderBy("next_step_at").
 		Limit(1000).
-		Pluck[int64](ctx, "id")
-	if err != nil || len(ids) == 0 {
+		Get(ctx)
+	if err != nil || len(due) == 0 {
 		return err
 	}
 
 	// The lease keeps the next sweep from queuing a step that's still waiting in the queue.
-	if _, err := db.Table("enrollments").WhereIn("id", ids).Update(ctx, db.Values{"next_step_at": now.Add(15 * time.Minute)}); err != nil {
+	if _, err := db.Table("enrollments").WhereIn("id", model.Keys(due)).Update(ctx, db.Values{"next_step_at": now.Add(15 * time.Minute)}); err != nil {
 		return err
 	}
-	for _, id := range ids {
-		if _, err := queue.Dispatch(ctx, AdvanceEnrollment{EnrollmentID: id}); err != nil {
+	for _, enrollment := range due {
+		job := AdvanceEnrollment{EnrollmentID: enrollment.ID, Position: enrollment.NextPosition, UpdatedAt: enrollment.UpdatedAt}
+		if _, err := queue.Dispatch(ctx, job); err != nil {
 			return err
 		}
 	}
@@ -56,13 +58,16 @@ func AdvanceDueEnrollments(ctx context.Context) error {
 	return nil
 }
 
-// AdvanceEnrollment runs an enrollment's next step, or works out when it can run.
+// AdvanceEnrollment runs an enrollment's next step, or works out when it can run. Position and UpdatedAt are where the
+// enrollment was when the job was queued. A backed-up queue can hold several jobs for one step, and only the first runs.
 type AdvanceEnrollment struct {
 	EnrollmentID int64
+	Position     int
+	UpdatedAt    time.Time
 }
 
 func (AdvanceEnrollment) JobOptions() queue.Options {
-	return queue.Options{RetryFor: 24 * time.Hour, MaxErrors: 5}
+	return queue.Options{RetryFor: 24 * time.Hour, MaxErrors: 5, Backoff: []time.Duration{time.Minute, 5 * time.Minute}}
 }
 
 func (j AdvanceEnrollment) Handle(ctx context.Context) error {
@@ -74,6 +79,9 @@ func (j AdvanceEnrollment) Handle(ctx context.Context) error {
 		return err
 	}
 	if enrollment.Status != models.EnrollmentActive || enrollment.Sequence.Status != models.SequenceActive || enrollment.TaskID != nil {
+		return nil
+	}
+	if !j.UpdatedAt.IsZero() && (enrollment.NextPosition != j.Position || !enrollment.UpdatedAt.Equal(j.UpdatedAt)) {
 		return nil
 	}
 	if enrollment.Contact.HiddenAt != nil {
@@ -228,6 +236,17 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, send outg
 	if !open.Open(now) {
 		return model.Update(ctx, enrollment, db.Values{"next_step_at": open.Next(now)})
 	}
+	claimed, err := claimSend(ctx, enrollment, now)
+	if err != nil || !claimed {
+		return err
+	}
+	delivered := false
+	defer func() {
+		if !delivered {
+			_, released := db.Table("enrollments").WhereEq("id", enrollment.ID).Update(ctx, db.Values{"sending_since": nil})
+			err = errors.Join(err, released)
+		}
+	}()
 	day := open.DayStart(now).Format(time.DateOnly)
 	reserved, err := reserveSend(ctx, &mailbox, day)
 	if err != nil {
@@ -236,7 +255,6 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, send outg
 	if !reserved {
 		return model.Update(ctx, enrollment, db.Values{"next_step_at": open.NextDay(now)})
 	}
-	delivered := false
 	defer func() {
 		if !delivered {
 			err = errors.Join(err, releaseSend(ctx, &mailbox, day))
@@ -251,36 +269,22 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, send outg
 		return err
 	}
 
-	messageToken := recipientToken()
 	values := MergeValues(contact, contact.Company)
 	first, _, _ := strings.Cut(owner.Name, " ")
 	values["owner.first_name"] = first
 	values["owner.name"] = owner.Name
 	values["owner.signature"] = owner.Signature
-	values["unsubscribe_url"] = urls.To(ctx, "/u/"+messageToken)
-	body, links := SequenceHTML(ctx, send.content.Body, values, enrollment.Sequence, messageToken)
-	to := microsoft.Recipient{Name: contact.DisplayName(), Address: contact.Email}
 
-	var sent microsoft.Sent
-	if send.content.SameThread && enrollment.ThreadMessageID != nil && enrollment.ThreadUserID != nil && *enrollment.ThreadUserID == owner.ID {
-		sent, err = microsoft.SendReply(ctx, token, *enrollment.ThreadMessageID, to, body)
-	} else {
-		var subject string
-		subject, err = stepSubject(ctx, enrollment, send.content, values)
-		if err != nil {
-			return err
-		}
-		sent, err = microsoft.SendNew(ctx, token, to, subject, body)
-	}
+	delivery, err := deliverStep(ctx, token, enrollment, send.content, owner, values)
 	if errors.Is(err, microsoft.ErrReconnect) {
 		return disconnectMailbox(ctx, &mailbox, enrollment)
 	}
 	if err != nil {
 		return err
 	}
-	delivered = true
+	sent := delivery.sent
 
-	return db.Transaction(ctx, func(tx context.Context) error {
+	err = db.Transaction(ctx, func(tx context.Context) error {
 		var changeID *int64
 		if send.change != nil {
 			changeID = &send.change.ID
@@ -296,14 +300,14 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, send outg
 			TemplateVersion:   send.content.Version,
 			ContactID:         contact.ID,
 			UserID:            &owner.ID,
-			Token:             messageToken,
-			RecipientEmail:    &to.Address,
+			Token:             delivery.token,
+			RecipientEmail:    &contact.Email,
 			GraphMessageID:    sent.ID,
 			ConversationID:    sent.ConversationID,
 			InternetMessageID: sent.InternetMessageID,
 			Subject:           sent.Subject,
 			SentAt:            now,
-			Links:             new(db.NewJSON(links)),
+			Links:             new(db.NewJSON(delivery.links)),
 		})
 		if err != nil {
 			return err
@@ -319,8 +323,91 @@ func sendStepEmail(ctx context.Context, enrollment *models.Enrollment, send outg
 			"next_position":     send.nextPosition,
 			"steps_done":        done,
 			"next_step_at":      now,
+			"sending_since":     nil,
+			"draft_message_id":  nil,
+			"draft_token":       nil,
 		})
 	})
+	delivered = err == nil
+
+	return err
+}
+
+// claimSend marks the enrollment as sending, or reports that another worker already is or has moved it on. A claim
+// left by a worker that died expires.
+func claimSend(ctx context.Context, enrollment *models.Enrollment, now time.Time) (bool, error) {
+	claimed, err := db.Table("enrollments").
+		WhereEq("id", enrollment.ID).
+		WhereEq("status", models.EnrollmentActive).
+		WhereEq("next_position", enrollment.NextPosition).
+		WhereEq("updated_at", enrollment.UpdatedAt).
+		WhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereNull("sending_since").OrWhere("sending_since", "<=", now.Add(-15*time.Minute))
+		}).
+		Update(ctx, db.Values{"sending_since": now})
+	enrollment.SendingSince = &now
+
+	return claimed == 1, err
+}
+
+type stepDelivery struct {
+	sent  microsoft.Sent
+	token string
+	links []string
+}
+
+// deliverStep sends the email through the owner's mailbox. The draft's ID is saved before it's sent. When Microsoft's
+// answer or the record of the send was lost, the retry finds that draft and sends nothing if it already went out.
+func deliverStep(ctx context.Context, token social.Token, enrollment *models.Enrollment, content emailContent, owner *models.User, values map[string]string) (stepDelivery, error) {
+	render := func(messageToken string) (string, []string) {
+		values["unsubscribe_url"] = urls.To(ctx, "/u/"+messageToken)
+
+		return SequenceHTML(ctx, content.Body, values, enrollment.Sequence, messageToken)
+	}
+
+	if enrollment.DraftMessageID != nil && enrollment.DraftToken != nil {
+		earlier, unsent, err := microsoft.FindDraft(ctx, token, *enrollment.DraftMessageID)
+		if err == nil && !unsent {
+			_, links := render(*enrollment.DraftToken)
+			return stepDelivery{sent: earlier, token: *enrollment.DraftToken, links: links}, nil
+		}
+		if err == nil {
+			err = microsoft.DeleteDraft(ctx, token, *enrollment.DraftMessageID)
+		}
+		if err != nil && !errors.Is(err, microsoft.ErrNotFound) {
+			return stepDelivery{}, err
+		}
+	}
+
+	delivery := stepDelivery{token: recipientToken()}
+	body, links := render(delivery.token)
+	delivery.links = links
+	to := microsoft.Recipient{Name: enrollment.Contact.DisplayName(), Address: enrollment.Contact.Email}
+
+	// The rep may have deleted the message this one answers. Then it starts a new thread.
+	err := microsoft.ErrNotFound
+	if content.SameThread && enrollment.ThreadMessageID != nil && enrollment.ThreadUserID != nil && *enrollment.ThreadUserID == owner.ID {
+		delivery.sent, err = microsoft.DraftReply(ctx, token, *enrollment.ThreadMessageID, to, body)
+	}
+	if errors.Is(err, microsoft.ErrNotFound) {
+		subject, subjectErr := stepSubject(ctx, enrollment, content, values)
+		if subjectErr != nil {
+			return delivery, subjectErr
+		}
+		delivery.sent, err = microsoft.Draft(ctx, token, to, subject, body)
+	}
+	if err != nil {
+		return delivery, err
+	}
+
+	_, err = db.Table("enrollments").WhereEq("id", enrollment.ID).
+		Update(ctx, db.Values{"draft_message_id": delivery.sent.ID, "draft_token": delivery.token})
+	if err != nil {
+		return delivery, err
+	}
+	enrollment.DraftMessageID, enrollment.DraftToken = &delivery.sent.ID, &delivery.token
+
+	return delivery, microsoft.Send(ctx, token, delivery.sent.ID)
 }
 
 // reserveSend takes one of the mailbox's sends for day, or reports that its daily limit is used up. The single
@@ -393,7 +480,7 @@ func SequenceHTML(ctx context.Context, body string, values map[string]string, se
 	links := []string{}
 	if sequence.TrackClicks {
 		content = bareURL.ReplaceAllStringFunc(content, func(found string) string {
-			link := strings.TrimRight(found, ".,;:!?)'")
+			link := trimLink(found)
 			links = append(links, html.UnescapeString(link))
 			tracked := urls.To(ctx, "/c/"+token+"/"+strconv.Itoa(len(links)))
 
@@ -411,7 +498,28 @@ func SequenceHTML(ctx context.Context, body string, values map[string]string, se
 	return `<div>` + content + `</div>`, links
 }
 
-var bareURL = regexp.MustCompile(`https?://[^\s<>"]+`)
+var (
+	bareURL = regexp.MustCompile(`https?://[^\s<>"]+`)
+	// escapedBracket is a quote or angle bracket around a URL, as it looks once the text is escaped.
+	escapedBracket = regexp.MustCompile(`&(?:lt|gt|#34);`)
+)
+
+// trimLink drops what follows a URL in a sentence: a closing bracket or quote, and punctuation.
+func trimLink(found string) string {
+	if at := escapedBracket.FindStringIndex(found); at != nil {
+		found = found[:at[0]]
+	}
+	for {
+		trimmed := strings.TrimSuffix(strings.TrimRight(found, ".,:!?)"), "&#39;")
+		if strings.HasSuffix(trimmed, ";") && !strings.HasSuffix(trimmed, "&amp;") {
+			trimmed = trimmed[:len(trimmed)-1]
+		}
+		if trimmed == found {
+			return found
+		}
+		found = trimmed
+	}
+}
 
 func pauseEnrollment(ctx context.Context, enrollment *models.Enrollment, note string) error {
 	return db.Transaction(ctx, func(tx context.Context) error {
