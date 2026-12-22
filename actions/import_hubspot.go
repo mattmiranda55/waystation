@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -400,6 +401,13 @@ func (run *importRun) hubspotCompanies(ctx context.Context, client hubspotClient
 		if name == "" {
 			name = domain
 		}
+		if utf8.RuneCountInString(name) > maxText || utf8.RuneCountInString(domain) > maxText {
+			detail := fmt.Sprintf("The name or domain is longer than %d characters.", maxText)
+			if err := run.skip(ctx, skippedRecord{Kind: CompaniesType, Record: name, SourceID: result.ID, Reason: models.InvalidValue, Detail: detail}); err != nil {
+				return false, err
+			}
+			continue
+		}
 		if name == "" {
 			if err := run.skip(ctx, skippedRecord{Kind: CompaniesType, Record: "Company " + result.ID, SourceID: result.ID, Reason: models.InvalidValue, Detail: "The company has no name or domain."}); err != nil {
 				return false, err
@@ -426,6 +434,18 @@ func (run *importRun) importCompany(ctx context.Context, sourceID, name, domain 
 	if domain != "" {
 		var err error
 		company, err = model.Query[models.Company]().WhereEq("domain", domain).First(ctx)
+		if err != nil && !db.IsNotFound(err) {
+			return err
+		}
+		found = err == nil
+	} else {
+		// With no domain to match on, the only link is the record an earlier import made from the same HubSpot company.
+		var err error
+		company, err = model.Query[models.Company]().
+			WhereIn("id", importedBefore(CompaniesType, sourceID)).
+			WhereEq("normalized_name", strings.ToLower(name)).
+			WhereNull("domain").
+			First(ctx)
 		if err != nil && !db.IsNotFound(err) {
 			return err
 		}
@@ -579,10 +599,20 @@ func (run *importRun) hubspotNotes(ctx context.Context, client hubspotClient) (b
 		if userID == nil {
 			userID = &run.imp.User.ID
 		}
-		err := db.Table("notes").Insert(ctx, db.Values{
+		known, err := db.Table("notes").WhereEq("contact_id", contactID).WhereIn("id", importedBefore(NotesType, result.ID)).Exists(ctx)
+		if err != nil {
+			return false, err
+		}
+		if known {
+			continue
+		}
+		noteID, err := db.Table("notes").InsertGetID(ctx, db.Values{
 			"contact_id": contactID, "user_id": userID, "body": text, "created_at": at, "updated_at": at,
 		})
 		if err != nil {
+			return false, err
+		}
+		if err := run.remember(ctx, NotesType, result.ID, noteID, true); err != nil {
 			return false, err
 		}
 		run.tally(NotesType).Created++
@@ -707,6 +737,14 @@ func (run *importRun) remember(ctx context.Context, kind, sourceID string, recor
 	})
 
 	return err
+}
+
+// importedBefore selects the records any HubSpot import made from the source record.
+func importedBefore(kind, sourceID string) *db.Query {
+	return db.Table("import_records").Select("record_id").
+		WhereIn("import_id", db.Table("imports").Select("id").WhereEq("source", models.HubSpotImport)).
+		WhereEq("type", kind).
+		WhereEq("source_id", sourceID)
 }
 
 // lookup maps source IDs to the records this import made from them.

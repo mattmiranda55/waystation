@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -72,7 +73,7 @@ func (s Submission) text(key string) string {
 	case nil:
 		return ""
 	case string:
-		return strings.TrimSpace(value)
+		return strings.TrimSpace(strings.ReplaceAll(value, "\x00", ""))
 	case json.Number:
 		return value.String()
 	case bool:
@@ -84,6 +85,20 @@ func (s Submission) text(key string) string {
 		encoded, _ := json.Marshal(value)
 		return string(encoded)
 	}
+}
+
+// tooLong names a value that's longer than the contact or company column it fills.
+func (s Submission) tooLong() string {
+	for _, key := range []string{"email", "name", "job_title", "company"} {
+		if utf8.RuneCountInString(s.text(key)) > maxText {
+			return key
+		}
+	}
+	if utf8.RuneCountInString(s.name()) > maxText {
+		return "first_name"
+	}
+
+	return ""
 }
 
 func (s Submission) name() string {
@@ -104,6 +119,9 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 	}
 	if !validEmail(email) {
 		return models.InboundLead{}, invalid("email", "Send a valid email address.")
+	}
+	if key := submission.tooLong(); key != "" {
+		return models.InboundLead{}, invalid(key, fmt.Sprintf("Keep this under %d characters.", maxText))
 	}
 
 	customFields, err := model.Query[models.CustomField]().WhereEq("entity", models.ContactField).Get(ctx)

@@ -34,6 +34,12 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Renaming or merging a tag updates the segments and conditions that use it.
 - One broken segment no longer stops the others from refreshing, and it opens with the condition to fix marked.
 - Deleting an email template that a drip campaign uses explains why it can't be deleted.
+- CSV files saved by Excel in Windows text encoding import with accents intact, and rows with values that are too long are skipped with a reason instead of stopping the import.
+- Running a HubSpot import again no longer duplicates notes or companies without a domain.
+- A brief loss of connection to Sendy no longer ends the import.
+- Leads with a name, job title or company over 255 characters get a clear error.
+- Contacts can't report to someone who already reports to them.
+- Duplicated dashboards keep their widgets in order.
 
 ### Added
 

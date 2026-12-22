@@ -40,7 +40,7 @@ func fakeHubSpot(t *testing.T, client *laraveltest.Client, adminEmail string) {
 			"paging":  map[string]any{"next": map[string]any{"after": "10"}},
 		},
 		"GET /crm/v3/objects/companies?after=10": map[string]any{
-			"results": []any{map[string]any{"id": "11", "properties": map[string]string{"name": "Contoso Ltd", "domain": "contoso.com"}}},
+			"results": []any{map[string]any{"id": "11", "properties": map[string]string{"name": "Contoso Ltd", "domain": "contoso.com"}}, map[string]any{"id": "12", "properties": map[string]string{"name": "Corner Shop"}}},
 		},
 		"GET /crm/v3/objects/contacts": map[string]any{"results": []any{
 			map[string]any{"id": "101", "properties": map[string]string{
@@ -136,7 +136,7 @@ func TestAdminsImportFromHubSpot(t *testing.T) {
 	}
 
 	as.Get("/settings/imports/"+itoa(imp.ID)).
-		AssertProp("report.counts.created", 2).
+		AssertProp("report.counts.created", 3).
 		AssertProp("report.counts.skipped", 2).
 		AssertProp("owners.0.user.name", admin.Name).
 		AssertProp("owners.1.source_email", "d.reyes@northwind.io").
@@ -147,4 +147,11 @@ func TestAdminsImportFromHubSpot(t *testing.T) {
 		AssertProp("skipped.data.0.source_id", "11").
 		AssertProp("skipped.data.1.record", "Hannah Weiss").
 		AssertProp("skipped.data.1.reason", "No email address")
+
+	as.From("/settings/imports").Post("/settings/imports/hubspot", url.Values{"token": {"pat-na1-good"}, "parts[]": actions.HubSpotParts}).
+		AssertFlash("toast.title", "HubSpot import started")
+	client.AssertDatabaseCount("imports", 2)
+	client.AssertDatabaseCount("notes", 1)
+	client.AssertDatabaseCount("companies", 2)
+	client.AssertDatabaseCount("contacts", 1)
 }

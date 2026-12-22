@@ -7,10 +7,13 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/queuetest"
 
+	"app/actions"
 	"app/database/factories"
 	"app/models"
 	"app/services"
@@ -137,4 +140,33 @@ func maps(form map[string]any, key string, value any) map[string]any {
 	copied[key] = value
 
 	return copied
+}
+
+func TestASendyImportTriesAgainAfterADroppedConnection(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	admin := client.Create(factories.User.State(factories.Admin))
+	fakeSendy(t, client)
+	jobs := queuetest.New(client, queuetest.Only(actions.ImportStep{}))
+	client.ActingAs(&admin).From("/settings/imports").PostJSON("/settings/imports/sendy", map[string]any{
+		"host": "sendy-db.internal", "port": 3306, "database": "sendy", "username": "sendy", "password": "secret",
+	}).AssertFlash("toast.title", "Sendy import started")
+	step := jobs.Pushed[actions.ImportStep]()[0].Job
+
+	services.From(client.Context()).OpenSendy = func(string) (*db.DB, error) {
+		return db.Open(db.Config{URL: "mysql://sendy:secret@127.0.0.1:1/sendy"}, mysql.Driver)
+	}
+	err := step.Handle(client.Context())
+	if err == nil {
+		t.Fatal("the dropped connection wasn't reported")
+	}
+	client.AssertDatabaseHas("imports", db.Values{"status": string(models.ImportRunning)})
+
+	if err := step.Failed(client.Context(), err); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("imports", db.Values{
+		"status": string(models.ImportFailed),
+		"error":  "Waystation lost its connection to the database it was importing from. Check that it's running, then start the import again.",
+	})
 }

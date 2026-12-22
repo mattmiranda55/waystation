@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"net/mail"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -132,6 +134,10 @@ func (j ImportStep) Handle(ctx context.Context) error {
 }
 
 func (j ImportStep) Failed(ctx context.Context, err error) error {
+	if db.FailureOf(err) == db.ConnectionFailure {
+		return j.fail(ctx, "Waystation lost its connection to the database it was importing from. Check that it's running, then start the import again.")
+	}
+
 	return j.fail(ctx, "The import stopped on an error: "+err.Error())
 }
 
@@ -371,6 +377,31 @@ func (rec contactRecord) skipped(reason models.SkipReason, detail string) skippe
 	return skippedRecord{Kind: ContactsType, Record: label, SourceID: rec.SourceID, Reason: reason, Detail: detail, Row: rec.Row}
 }
 
+// The longest text a contact's or company's own columns hold, and the longest tag.
+const (
+	maxText = 255
+	maxTag  = 100
+)
+
+func (rec contactRecord) tooLong() string {
+	values := []struct {
+		label string
+		text  *string
+	}{{"email", &rec.Email}, {"name", rec.Name}, {"job title", rec.JobTitle}, {"source", rec.Source}, {"company name", &rec.CompanyName}}
+	for _, value := range values {
+		if value.text != nil && utf8.RuneCountInString(*value.text) > maxText {
+			return fmt.Sprintf("The %s is longer than %d characters.", value.label, maxText)
+		}
+	}
+	for _, tag := range rec.Tags {
+		if utf8.RuneCountInString(tag) > maxTag {
+			return fmt.Sprintf("The tag %q is longer than %d characters.", truncate(tag, 30)+"...", maxTag)
+		}
+	}
+
+	return ""
+}
+
 // importContact creates the contact, or updates the one with the same normalized email.
 func (run *importRun) importContact(ctx context.Context, rec contactRecord) (*models.Contact, error) {
 	run.tally(ContactsType)
@@ -381,6 +412,18 @@ func (run *importRun) importContact(ctx context.Context, rec contactRecord) (*mo
 	if !validEmail(email) {
 		return nil, run.skip(ctx, rec.skipped(models.InvalidEmail, rec.Email))
 	}
+	if problem := rec.tooLong(); problem != "" {
+		return nil, run.skip(ctx, rec.skipped(models.InvalidValue, problem))
+	}
+
+	contact, err := model.Query[models.Contact]().With("tags").WhereEq("normalized_email", email).First(ctx)
+	isNew := db.IsNotFound(err)
+	if err != nil && !isNew {
+		return nil, err
+	}
+	if !isNew && !run.imp.Options.V.UpdateExisting {
+		return nil, run.skip(ctx, rec.skipped(models.AlreadyExists, email))
+	}
 
 	if rec.CompanyID == nil && rec.CompanyName != "" {
 		id, err := run.companyNamed(ctx, rec.CompanyName)
@@ -389,16 +432,8 @@ func (run *importRun) importContact(ctx context.Context, rec contactRecord) (*mo
 		}
 		rec.CompanyID = &id
 	}
-
-	contact, err := model.Query[models.Contact]().With("tags").WhereEq("normalized_email", email).First(ctx)
-	if db.IsNotFound(err) {
+	if isNew {
 		return run.createContact(ctx, email, rec)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if !run.imp.Options.V.UpdateExisting {
-		return nil, run.skip(ctx, rec.skipped(models.AlreadyExists, email))
 	}
 
 	return &contact, run.updateContact(ctx, &contact, rec)
@@ -566,12 +601,19 @@ func (run *importRun) addToList(ctx context.Context) error {
 	return addMembers(ctx, *listID, joining, ViaImport, &run.imp.User.ID, date.Now(ctx))
 }
 
+// parseNumber reads a number people typed. NaN and infinity can't be stored, so they aren't numbers here.
+func parseNumber(text string) (float64, bool) {
+	number, err := strconv.ParseFloat(strings.ReplaceAll(text, ",", ""), 64)
+
+	return number, err == nil && !math.IsNaN(number) && !math.IsInf(number, 0)
+}
+
 // customValue turns imported text into the field's type, or explains why it doesn't fit.
 func customValue(field models.CustomField, text string) (any, string) {
 	switch field.Type {
 	case models.NumberField:
-		number, err := strconv.ParseFloat(strings.ReplaceAll(text, ",", ""), 64)
-		if err != nil {
+		number, ok := parseNumber(text)
+		if !ok {
 			return nil, fmt.Sprintf("%s must be a number, got %q.", field.Label, text)
 		}
 		return number, ""

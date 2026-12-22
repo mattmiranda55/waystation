@@ -104,6 +104,10 @@ func (run *importRun) sendyStep(ctx context.Context) (bool, error) {
 		err = run.sendyTemplates(ctx, conn)
 	}
 	if err != nil {
+		// A dropped connection is worth another try. The rest won't fix themselves.
+		if db.FailureOf(err) == db.ConnectionFailure {
+			return false, err
+		}
 		return false, sendyProblem(sendy, err)
 	}
 

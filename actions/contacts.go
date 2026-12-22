@@ -333,7 +333,7 @@ func companyForEmail(ctx context.Context, email string) (*int64, error) {
 	return &company.ID, nil
 }
 
-// checkReportsTo rejects a manager who isn't at the contact's company, or is the contact.
+// checkReportsTo rejects a manager who isn't at the contact's company, is the contact, or reports to them.
 func checkReportsTo(ctx context.Context, reportsToID, companyID *int64, contactID int64) error {
 	if reportsToID == nil {
 		return nil
@@ -348,6 +348,19 @@ func checkReportsTo(ctx context.Context, reportsToID, companyID *int64, contactI
 	}
 	if companyID == nil || !sameID(manager.CompanyID, companyID) {
 		return invalid("reports_to_id", "The contact this one reports to must be at the same company.")
+	}
+
+	seen := map[int64]bool{}
+	for above := manager.ReportsToID; above != nil && !seen[*above]; {
+		if *above == contactID {
+			return invalid("reports_to_id", manager.DisplayName()+" already reports to this contact.")
+		}
+		seen[*above] = true
+		next, err := db.Table("contacts").WhereEq("id", *above).Value[*int64](ctx, "reports_to_id")
+		if err != nil {
+			return err
+		}
+		above = next
 	}
 
 	return nil

@@ -168,3 +168,28 @@ func TestCancelingAnImportStopsLaterSteps(t *testing.T) {
 	}
 	as.Get("/settings/imports").AssertProp("imports.0.status", "canceled")
 }
+
+func TestCSVImportsReadWindowsTextAndSkipValuesThatDoNotFit(t *testing.T) {
+	client := tests.New(t, laraveltest.FakeDisk("local"))
+	setUp(client)
+	mailtest.New(client)
+	admin := client.Create(factories.User.State(factories.Admin))
+	client.Create(factories.CustomField, func(field *models.CustomField) {
+		field.Key, field.Label, field.Type = "seats", "Seats", models.NumberField
+	})
+
+	content := "Email,Name,Company,Seats\n" +
+		"jose@example.com,Jos\xe9 Nu\xf1ez,Caf\xe9 Luz,5\n" +
+		"long@example.com," + strings.Repeat("a", 256) + ",Never Made,5\n" +
+		"nan@example.com,Nan,,NaN\n"
+	client.ActingAs(&admin).From("/settings/imports").Upload("/settings/imports/csv", url.Values{
+		"mapping": {`["email","name","company","custom.seats"]`},
+	}, csvFile(content)).AssertFlash("toast.title", "CSV file import started")
+
+	client.AssertDatabaseHas("imports", db.Values{"status": string(models.ImportCompletedSkipping), "created": 2, "skipped": 2})
+	client.AssertDatabaseHas("contacts", db.Values{"email": "jose@example.com", "name": "José Nuñez"})
+	client.AssertDatabaseHas("companies", db.Values{"name": "Café Luz"})
+	client.AssertDatabaseCount("companies", 1)
+	client.AssertDatabaseHas("import_skips", db.Values{"detail": "The name is longer than 255 characters."})
+	client.AssertDatabaseHas("import_skips", db.Values{"detail": `Seats must be a number, got "NaN".`})
+}

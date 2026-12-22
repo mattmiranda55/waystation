@@ -128,6 +128,23 @@ func TestAContactMustReportToSomeoneAtTheSameCompany(t *testing.T) {
 	}).AssertInvalid("reports_to_id")
 }
 
+func TestReportingLinesCannotLoop(t *testing.T) {
+	client := tests.New(t)
+	admin := client.Create(factories.User.State(factories.Admin))
+	token := tests.Token(client, admin, "contacts:write")
+	company := client.Create(factories.Company)
+	at := factories.AtCompany(company)
+	head := client.Create(factories.Contact.State(at), func(contact *models.Contact) { contact.Name = new("Ada Head") })
+	lead := client.Create(factories.Contact.State(at), func(contact *models.Contact) { contact.ReportsToID = &head.ID })
+	rep := client.Create(factories.Contact.State(at), func(contact *models.Contact) {
+		contact.Name, contact.ReportsToID = new("Rae Rep"), &lead.ID
+	})
+
+	client.WithToken(token).PatchJSON("/api/v1/contacts/"+itoa(head.ID), map[string]any{"reports_to_id": rep.ID}).
+		AssertInvalidMessage("reports_to_id", "Rae Rep already reports to this contact.")
+	client.WithToken(token).PatchJSON("/api/v1/contacts/"+itoa(rep.ID), map[string]any{"reports_to_id": head.ID}).AssertOK()
+}
+
 func TestMovingAContactToAnotherCompanyUnlinksItsOrgChart(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User.State(factories.Manager))

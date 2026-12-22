@@ -210,7 +210,7 @@ func formValueProblem(field AvailableFormField, text string) string {
 			return "Enter a full email address, like name@company.com."
 		}
 	case NumberFormField:
-		if _, err := strconv.ParseFloat(strings.ReplaceAll(text, ",", ""), 64); err != nil {
+		if _, ok := parseNumber(text); !ok {
 			return "Enter a number."
 		}
 	case DateFormField:

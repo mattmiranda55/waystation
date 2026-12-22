@@ -291,3 +291,16 @@ func TestTheLeadInboxQualifiesRejectsAndReassigns(t *testing.T) {
 		t.Errorf("the export is:\n%s\nwant it to start:\n%s", res.Body, want)
 	}
 }
+
+func TestLeadsWithValuesThatDoNotFitAreRejected(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	client.Create(factories.LeadSource.State(factories.LeadKey(chatKey)))
+
+	postLead(client, map[string]any{"email": "a@example.com", "job_title": strings.Repeat("a", 256)}).
+		AssertUnprocessable().AssertInvalidMessage("job_title", "Keep this under 255 characters.")
+	postLead(client, map[string]any{"email": "a@example.com", "first_name": strings.Repeat("a", 200), "last_name": strings.Repeat("b", 200)}).
+		AssertInvalidMessage("first_name", "Keep this under 255 characters.")
+	postLead(client, map[string]any{"email": "a@example.com", "name": "Ana\x00 Costa"}).AssertCreated()
+	client.AssertDatabaseHas("contacts", db.Values{"email": "a@example.com", "name": "Ana Costa"})
+}

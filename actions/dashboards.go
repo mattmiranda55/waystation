@@ -465,11 +465,12 @@ func SaveLayout(ctx context.Context, dashboard *models.Dashboard, widgets []Widg
 
 // DuplicateDashboard copies the dashboard and its widgets into a private dashboard the user owns.
 func DuplicateDashboard(ctx context.Context, dashboard *models.Dashboard, user *models.User) (*models.Dashboard, error) {
-	copied := &models.Dashboard{OwnerID: user.ID, Name: dashboard.Name + " (copy)", Sharing: models.SharedPrivately}
+	copied := &models.Dashboard{OwnerID: user.ID, Name: truncate(dashboard.Name, 248) + " (copy)", Sharing: models.SharedPrivately}
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := model.Create(ctx, copied); err != nil {
 			return err
 		}
+		SortWidgets(dashboard)
 		widgets := []WidgetForm{}
 		for _, widget := range dashboard.Widgets {
 			widgets = append(widgets, WidgetForm{Metric: widget.Metric, Visualization: widget.Visualization, Size: widget.Size})
