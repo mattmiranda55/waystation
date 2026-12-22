@@ -1,0 +1,236 @@
+meta {
+  name: Show list
+  type: http
+  seq: 2
+  tags: [
+    Lists
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v1/lists/:list
+  body: none
+  auth: bearer
+}
+
+params:path {
+  @description("The list's ID.")
+  list: 
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+example {
+  name: 200 Response
+  description: OK
+  
+  request: {
+    url: {{baseUrl}}/api/v1/lists/:list
+    method: GET
+    mode: none
+    params:path: {
+      list: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 200
+      text: OK
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "data": {
+            "id": 0,
+            "name": "",
+            "kind": "static",
+            "description": "",
+            "owner_id": 0,
+            "rules": {
+              "match": "all",
+              "groups": [
+                {
+                  "match": "all",
+                  "conditions": [
+                    {
+                      "field": "",
+                      "operator": "",
+                      "value": ""
+                    }
+                  ]
+                }
+              ]
+            },
+            "computed_at": "",
+            "created_at": "",
+            "updated_at": "",
+            "owner": {
+              "id": 0,
+              "name": "",
+              "email": "",
+              "email_verified_at": "",
+              "role": "admin",
+              "status": "active",
+              "timezone": "",
+              "manager_id": "",
+              "team": "",
+              "last_active_at": "",
+              "created_at": "",
+              "updated_at": ""
+            },
+            "members_count": ""
+          }
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: The request has no valid bearer token.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/lists/:list
+    method: GET
+    mode: none
+    params:path: {
+      list: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 403 Response
+  description: The request isn't allowed to do this.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/lists/:list
+    method: GET
+    mode: none
+    params:path: {
+      list: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 403
+      text: Forbidden
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 404 Response
+  description: A record in the path doesn't exist.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/lists/:list
+    method: GET
+    mode: none
+    params:path: {
+      list: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 404
+      text: Not Found
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 429 Response
+  description: Too many requests. Wait for the time in the Retry-After header.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/lists/:list
+    method: GET
+    mode: none
+    params:path: {
+      list: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 429
+      text: Too Many Requests
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}

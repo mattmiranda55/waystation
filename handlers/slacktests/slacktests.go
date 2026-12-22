@@ -86,6 +86,7 @@ func latest(r *web.Request, event string) (int64, string, error) {
 		err := db.Table("inbound_messages").Select("enrollment_id", "preview").
 			WhereNotNull("enrollment_id").
 			WhereEq("auto_reply", false).
+			WhereNull("bounce").
 			OrderByDesc("id").
 			FirstInto(r, &reply)
 		return reply.EnrollmentID, reply.Preview, err

@@ -18,18 +18,19 @@ type nextStep struct {
 }
 
 type contactEnrollment struct {
-	ID         int64                   `json:"id"`
-	Sequence   props.Ref               `json:"sequence"`
-	Status     models.EnrollmentStatus `json:"status"`
-	Step       int                     `json:"step"`
-	Steps      int                     `json:"steps"`
-	Next       *nextStep               `json:"next"`
-	EnrolledAt time.Time               `json:"enrolled_at"`
-	EndedAt    *time.Time              `json:"ended_at"`
+	ID          int64                   `json:"id"`
+	Sequence    props.Ref               `json:"sequence"`
+	Status      models.EnrollmentStatus `json:"status"`
+	Step        int                     `json:"step"`
+	Steps       int                     `json:"steps"`
+	Next        *nextStep               `json:"next"`
+	EnrolledAt  time.Time               `json:"enrolled_at"`
+	EndedAt     *time.Time              `json:"ended_at"`
+	CanUnenroll bool                    `json:"can_unenroll"`
 }
 
 // contactEnrollments is every sequence the contact was enrolled in, newest first. Unenrolled ones are left out, as on the sequence page.
-func contactEnrollments(r *web.Request, contact *models.Contact) ([]contactEnrollment, error) {
+func contactEnrollments(r *web.Request, contact *models.Contact, editable models.Editable) ([]contactEnrollment, error) {
 	enrollments, err := model.Query[models.Enrollment]().
 		With("sequence").
 		WhereEq("contact_id", contact.ID).
@@ -54,6 +55,9 @@ func contactEnrollments(r *web.Request, contact *models.Contact) ([]contactEnrol
 			Status:     enrollment.Status,
 			EnrolledAt: enrollment.CreatedAt,
 			EndedAt:    enrollment.FinishedAt,
+		}
+		if enrollment.Status == models.EnrollmentActive || enrollment.Status == models.EnrollmentPaused {
+			row.CanUnenroll = editable.Allows(contact.OwnerID) || editable.Allows(&enrollment.Sequence.OwnerID)
 		}
 		for _, step := range steps[enrollment.SequenceID] {
 			if step.Type == models.WaitStep {

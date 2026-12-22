@@ -123,40 +123,15 @@ const userItems = computed(() =>
 );
 const teamItems = computed(() => props.teams.map((team) => ({ value: team.id, label: team.name })));
 
-function fieldFor(name: string) {
-    const field = fieldsByValue.value.get(name);
-    if (!field) {
-        throw new Error(`Unknown routing field ${name}`);
-    }
-
-    return field;
-}
-
-function teamFor(id: number) {
-    const team = props.teams.find((item) => item.id === id);
-    if (!team) {
-        throw new Error(`Unknown team ${id}`);
-    }
-
-    return team;
-}
-
-function userFor(id: number) {
-    const user = props.users.find((item) => item.id === id);
-    if (!user) {
-        throw new Error(`Unknown user ${id}`);
-    }
-
-    return user;
+// Rules can outlive a field, team or user they name. Those still show, so the rule can be fixed.
+function fieldFor(name: string): Pick<Field, 'label' | 'type' | 'options'> {
+    return fieldsByValue.value.get(name) || { label: `${name} (deleted field)`, type: 'text', options: [] };
 }
 
 function operatorLabel(condition: Condition) {
     const operator = operators[fieldFor(condition.field).type].find((item) => item.value === condition.operator);
-    if (!operator) {
-        throw new Error(`Unknown operator ${condition.operator}`);
-    }
 
-    return operator.label;
+    return operator ? operator.label : condition.operator;
 }
 
 function valueLabel(condition: Condition) {
@@ -170,10 +145,7 @@ function valueLabel(condition: Condition) {
 
     const labels = (condition.value as string[]).map((value) => {
         const option = field.options.find((item) => item.value === value);
-        if (!option) {
-            throw new Error(`Unknown ${field.label} option ${value}`);
-        }
-        return option.label;
+        return option ? option.label : value;
     });
 
     return labels.length > 3 ? `${labels.slice(0, 3).join(', ')} and ${labels.length - 3} more` : labels.join(', ');
@@ -185,7 +157,14 @@ function teamMembers(team: Team, includeManager: boolean) {
 
 function assignee(rule: Rule) {
     if (rule.method === 'round_robin') {
-        const team = teamFor(rule.team_id as number);
+        const team = props.teams.find((item) => item.id === rule.team_id);
+        if (!team) {
+            return {
+                icon: 'i-lucide-triangle-alert',
+                label: 'Deleted team',
+                detail: 'Edit the rule to choose another.',
+            };
+        }
         return {
             icon: 'i-lucide-repeat',
             label: `Round robin in ${team.name}`,
@@ -193,7 +172,14 @@ function assignee(rule: Rule) {
         };
     }
 
-    const user = userFor(rule.user_id as number);
+    const user = props.users.find((item) => item.id === rule.user_id);
+    if (!user) {
+        return {
+            icon: 'i-lucide-triangle-alert',
+            label: 'Deactivated user',
+            detail: 'Edit the rule to choose another.',
+        };
+    }
     return { icon: 'i-lucide-user-round', label: user.name, detail: user.team };
 }
 
@@ -244,7 +230,7 @@ function discard() {
 function save() {
     router.put(
         '/settings/lead-routing',
-        { order: rules.value.map((rule) => rule.id), fallback_owner_id: fallbackOwner.value },
+        { order: rules.value.map((rule) => rule.id), fallback_owner_id: fallbackOwner.value ?? null },
         {
             ...visit,
             onStart: () => (saving.value = true),
@@ -307,7 +293,7 @@ const editingId = ref<number | null>(null);
 const ruleForm = ref(blankRule());
 const savingRule = ref(false);
 
-const formTeam = computed(() => (ruleForm.value.team_id === undefined ? null : teamFor(ruleForm.value.team_id)));
+const formTeam = computed(() => props.teams.find((team) => team.id === ruleForm.value.team_id));
 
 function openRule(rule: Rule | null = null) {
     editingId.value = rule ? rule.id : null;
@@ -402,12 +388,15 @@ const sourceOpen = ref(false);
 const sourceStep = ref<'name' | 'key'>('name');
 const keyFor = ref('');
 const newKey = ref('');
-const creatingSource = ref(false);
+const savingSource = ref(false);
 const sourceForm = ref({ name: '' });
 const sourceFormRef = useTemplateRef('sourceFormRef');
 
-function openSource() {
-    sourceForm.value = { name: '' };
+const renaming = ref<ApiSource | null>(null);
+
+function openSource(source: ApiSource | null) {
+    renaming.value = source;
+    sourceForm.value = { name: source ? source.name : '' };
     sourceStep.value = 'name';
     sourceOpen.value = true;
 }
@@ -427,15 +416,22 @@ function showKey() {
     sourceOpen.value = true;
 }
 
-function createSource() {
-    router.post('/settings/lead-routing/sources', sourceForm.value, {
+function saveSource() {
+    const options = {
         ...visit,
-        onStart: () => (creatingSource.value = true),
-        onFinish: () => (creatingSource.value = false),
-        onSuccess: showKey,
+        onStart: () => (savingSource.value = true),
+        onFinish: () => (savingSource.value = false),
         onError: (errors: Record<string, string>) =>
             sourceFormRef.value?.setErrors(Object.entries(errors).map(([name, message]) => ({ name, message }))),
-    });
+    };
+    if (renaming.value) {
+        router.put(`/settings/lead-routing/sources/${renaming.value.id}`, sourceForm.value, {
+            ...options,
+            onSuccess: () => (sourceOpen.value = false),
+        });
+        return;
+    }
+    router.post('/settings/lead-routing/sources', sourceForm.value, { ...options, onSuccess: showKey });
 }
 
 async function rotateKey(source: ApiSource) {
@@ -463,7 +459,10 @@ async function removeSource(source: ApiSource) {
 
 function sourceActions(source: ApiSource): DropdownMenuItem[][] {
     return [
-        [{ label: 'Rotate key', icon: 'i-lucide-refresh-cw', onSelect: () => rotateKey(source) }],
+        [
+            { label: 'Rename source', icon: 'i-lucide-pencil', onSelect: () => openSource(source) },
+            { label: 'Rotate key', icon: 'i-lucide-refresh-cw', onSelect: () => rotateKey(source) },
+        ],
         [{ label: 'Delete source', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => removeSource(source) }],
     ];
 }
@@ -501,7 +500,7 @@ onBeforeUnmount(() => {
                     <li v-if="!rules.length" class="flex flex-col items-center gap-3 px-6 py-10 text-center">
                         <UIcon name="i-lucide-split" class="size-6 text-muted" />
                         <p class="text-sm text-muted">
-                            No routing rules yet. Every new lead goes to the fallback owner.
+                            No routing rules yet. New leads go to the owner chosen below, or stay unowned.
                         </p>
                         <UButton label="Add rule" icon="i-lucide-plus" size="sm" @click="openRule()" />
                     </li>
@@ -617,6 +616,7 @@ onBeforeUnmount(() => {
                                 :items="userItems"
                                 value-key="value"
                                 :search-input="false"
+                                clear
                                 placeholder="Leave unowned"
                                 class="w-52"
                             />
@@ -634,7 +634,7 @@ onBeforeUnmount(() => {
                         variant="outline"
                         to="/forms"
                     />
-                    <UButton label="Add API source" icon="i-lucide-plus" @click="openSource" />
+                    <UButton label="Add API source" icon="i-lucide-plus" @click="openSource(null)" />
                 </template>
 
                 <div
@@ -645,7 +645,7 @@ onBeforeUnmount(() => {
                     <p class="text-sm text-muted">
                         No API sources yet. Add one for each system that posts leads, such as a chat tool.
                     </p>
-                    <UButton label="Add API source" icon="i-lucide-plus" @click="openSource" />
+                    <UButton label="Add API source" icon="i-lucide-plus" @click="openSource(null)" />
                 </div>
 
                 <div v-else class="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -903,7 +903,7 @@ onBeforeUnmount(() => {
 
     <UModal
         v-model:open="sourceOpen"
-        :title="sourceStep === 'name' ? 'Add API source' : `API key for ${keyFor}`"
+        :title="sourceStep === 'key' ? `API key for ${keyFor}` : renaming ? 'Rename API source' : 'Add API source'"
         :dismissible="sourceStep === 'name'"
         :ui="{ footer: 'justify-end' }"
     >
@@ -914,7 +914,7 @@ onBeforeUnmount(() => {
                 ref="sourceFormRef"
                 :state="sourceForm"
                 :validate="validateSource"
-                @submit="createSource"
+                @submit="saveSource"
             >
                 <UFormField label="Name" name="name" required>
                     <UInput
@@ -948,7 +948,12 @@ onBeforeUnmount(() => {
         <template #footer>
             <template v-if="sourceStep === 'name'">
                 <UButton label="Cancel" color="neutral" variant="ghost" @click="sourceOpen = false" />
-                <UButton type="submit" form="source-form" label="Add source" :loading="creatingSource" />
+                <UButton
+                    type="submit"
+                    form="source-form"
+                    :label="renaming ? 'Save name' : 'Add source'"
+                    :loading="savingSource"
+                />
             </template>
             <UButton v-else label="Close" @click="sourceOpen = false" />
         </template>

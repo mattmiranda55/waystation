@@ -244,9 +244,16 @@ const exportOpen = ref(false);
                 <template v-if="broadcast.sent_by"> by {{ broadcast.sent_by.name }}</template>
                 <template v-if="broadcast.audience">
                     to
-                    <Link :href="`/lists/${broadcast.audience.id}`" class="text-primary hover:underline">{{
-                        broadcast.audience.name
-                    }}</Link></template
+                    <Link
+                        v-if="broadcast.audience.type === 'list' || canManage"
+                        :href="
+                            broadcast.audience.type === 'list'
+                                ? `/lists/${broadcast.audience.id}`
+                                : `/segments/${broadcast.audience.id}/edit`
+                        "
+                        class="text-primary hover:underline"
+                        >{{ broadcast.audience.name }}</Link
+                    ><template v-else>{{ broadcast.audience.name }}</template></template
                 >.
                 <template v-if="duration !== null"> Finished in {{ plural(duration, 'minute') }}.</template>
             </p>
@@ -338,7 +345,7 @@ const exportOpen = ref(false);
         </div>
     </section>
 
-    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <UCard v-if="!scheduled">
             <template #header>
                 <div class="flex flex-wrap items-center justify-between gap-3">

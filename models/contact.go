@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 )
 
 type LifecycleStage string
@@ -40,8 +41,10 @@ type Contact struct {
 	CustomFields   db.JSON[map[string]any] `json:"custom_fields"`
 	LastActivity   *string                 `json:"last_activity"`
 	LastActivityAt *time.Time              `json:"last_activity_at"`
-	CreatedAt      time.Time               `json:"created_at"`
-	UpdatedAt      time.Time               `json:"updated_at"`
+	// HiddenAt is when the contact's lead was rejected. Hidden contacts stay out of contact lists, segments and sends.
+	HiddenAt  *time.Time `json:"hidden_at"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
 
 	Company *Company `json:"company,omitzero" model:"belongs_to"`
 	Owner   *User    `json:"owner,omitzero" model:"belongs_to"`
@@ -56,6 +59,15 @@ type LifecycleChange struct {
 	ToStage   LifecycleStage  `json:"to_stage"`
 	UserID    *int64          `json:"user_id"`
 	ChangedAt time.Time       `json:"changed_at"`
+}
+
+// VisibleContacts leaves out contacts hidden because their lead was rejected.
+func VisibleContacts(q *model.Builder[Contact]) *model.Builder[Contact] {
+	return q.WhereNull("contacts.hidden_at")
+}
+
+func (Contact) Visible(q *model.Builder[Contact]) *model.Builder[Contact] {
+	return VisibleContacts(q)
 }
 
 func NormalizeEmail(email string) string {

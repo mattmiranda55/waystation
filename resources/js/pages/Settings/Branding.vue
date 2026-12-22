@@ -6,6 +6,7 @@ import { computed, ref } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import SettingsLayout from '@/components/SettingsLayout.vue';
 import SettingsSection from '@/components/SettingsSection.vue';
+import UnsavedChanges from '@/components/UnsavedChanges.vue';
 import { brandVariables, isHex } from '@/lib/brand';
 
 const props = defineProps<{
@@ -102,6 +103,7 @@ function save() {
 </script>
 
 <template>
+    <UnsavedChanges :dirty="dirty" />
     <Head title="Branding" />
 
     <SettingsLayout>

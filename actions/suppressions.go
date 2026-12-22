@@ -2,6 +2,8 @@ package actions
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -23,6 +25,7 @@ type NewSuppression struct {
 	Note           *string
 	BroadcastID    *int64
 	DripCampaignID *int64
+	SequenceID     *int64
 	// WebhookSourceID is set for suppressions reported by an incoming webhook source.
 	WebhookSourceID *int64
 }
@@ -48,8 +51,10 @@ func Suppress(ctx context.Context, input NewSuppression) (bool, error) {
 	}
 
 	now := date.Now(ctx)
+	_, domain, _ := strings.Cut(email, "@")
 	values := db.Values{
 		"email":             email,
+		"domain":            domain,
 		"reason":            string(input.Reason),
 		"source_type":       string(input.SourceType),
 		"source_name":       sourceName,
@@ -58,6 +63,7 @@ func Suppress(ctx context.Context, input NewSuppression) (bool, error) {
 		"suppressed_at":     now,
 		"broadcast_id":      input.BroadcastID,
 		"drip_campaign_id":  input.DripCampaignID,
+		"sequence_id":       input.SequenceID,
 		"webhook_source_id": input.WebhookSourceID,
 		"created_at":        now,
 		"updated_at":        now,
@@ -82,6 +88,7 @@ func Suppress(ctx context.Context, input NewSuppression) (bool, error) {
 			Note:           input.Note,
 			BroadcastID:    input.BroadcastID,
 			DripCampaignID: input.DripCampaignID,
+			SequenceID:     input.SequenceID,
 			At:             now,
 		}
 		if input.User != nil {
@@ -173,6 +180,25 @@ func FindSuppression(ctx context.Context, email string) (*models.Suppression, er
 	}
 
 	return &suppression, nil
+}
+
+// SuppressedContacts says which of the contacts have an address on the suppression list.
+func SuppressedContacts(ctx context.Context, contacts []models.Contact) (map[int64]bool, error) {
+	emails := make([]string, len(contacts))
+	for i, contact := range contacts {
+		emails[i] = contact.NormalizedEmail
+	}
+	found, err := db.Table("suppressions").WhereIn("email", emails).Pluck[string](ctx, "email")
+	if err != nil {
+		return nil, err
+	}
+
+	suppressed := map[int64]bool{}
+	for _, contact := range contacts {
+		suppressed[contact.ID] = slices.Contains(found, contact.NormalizedEmail)
+	}
+
+	return suppressed, nil
 }
 
 // SetSubscription records a contact opting in to or out of one subscription type, and tells outgoing webhooks when it changes.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -86,6 +87,12 @@ func (j CheckInbox) Handle(ctx context.Context) error {
 		return err
 	}
 	for _, message := range messages {
+		if message.DeliveryReport() {
+			if err := RecordBounce(ctx, &mailbox, token, message); err != nil {
+				return err
+			}
+			continue
+		}
 		if err := RecordInbound(ctx, &mailbox, message); err != nil {
 			return err
 		}
@@ -144,6 +151,11 @@ func RecordInbound(ctx context.Context, mailbox *models.Mailbox, message microso
 			return err
 		}
 
+		err = Notify(tx, mailbox.UserID, models.ReplyNotice, contact.DisplayName()+" replied to your sequence email", inbound.Preview, fmt.Sprintf("/contacts/%d", contact.ID))
+		if err != nil {
+			return err
+		}
+
 		return NotifySlack(tx, models.SlackReplyReceived, enrollment.ID, inbound.Preview)
 	})
 	if db.IsUniqueViolation(err) {
@@ -186,7 +198,8 @@ func replyEnrollment(ctx context.Context, mailbox *models.Mailbox, contact *mode
 	enrollment, err := model.Query[models.Enrollment]().With("sequence").
 		WhereEq("id", sent.EnrollmentID).
 		WhereEq("contact_id", contact.ID).
-		WhereIn("status", openStatuses).
+		// The last email finishes the enrollment, so its replies come after that.
+		WhereIn("status", append([]models.EnrollmentStatus{models.EnrollmentFinished}, openStatuses...)).
 		LockForUpdate().First(ctx)
 	if db.IsNotFound(err) {
 		return nil, 0, nil

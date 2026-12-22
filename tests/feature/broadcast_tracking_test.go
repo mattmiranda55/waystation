@@ -118,7 +118,7 @@ func TestContactsManageTheirPreferences(t *testing.T) {
 	})
 
 	client.From(page).Post(page+"/suppression", nil).AssertRedirect(page)
-	client.AssertDatabaseHas("suppressions", db.Values{"email": contacts[0].Email, "reason": "unsubscribe"})
+	client.AssertDatabaseHas("suppressions", db.Values{"email": contacts[0].Email, "reason": "unsubscribe", "broadcast_id": broadcast.ID})
 	client.Get(page).AssertProp("unsubscribedFromAll", true)
 
 	client.From(page).Delete(page + "/suppression").AssertRedirect(page)
@@ -301,4 +301,24 @@ func TestBroadcastReportsDuplicatesAndCancelledSends(t *testing.T) {
 	as.Get(copyPath).AssertInertia("Broadcasts/Show").AssertProp("broadcast.status", "scheduled")
 	as.Delete(copyPath+"/schedule").AssertRedirect(copyPath+"/edit").AssertFlash("toast.title", "Send cancelled")
 	client.AssertDatabaseHas("broadcasts", db.Values{"id": copied.ID, "status": "draft", "scheduled_at": nil})
+}
+
+func TestOnlyDraftBroadcastsCanBeDeleted(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	sending, _ := startedBroadcast(t, client, client.CreateMany(1, factories.Contact))
+	draft := models.Broadcast{Name: "Never sent", Status: models.BroadcastDraft}
+	if err := model.Create(client.Context(), &draft); err != nil {
+		t.Fatal(err)
+	}
+	member := client.Create(factories.User)
+	marketer := client.Create(factories.User.State(factories.Marketing))
+
+	client.ActingAs(&member).Delete("/broadcasts/" + itoa(draft.ID)).AssertForbidden()
+	as := client.ActingAs(&marketer)
+	as.From("/broadcasts").Delete("/broadcasts/"+itoa(sending.ID)).AssertFlash("toast.description", "Only drafts can be deleted.")
+	as.Delete("/broadcasts/" + itoa(draft.ID)).AssertRedirect("/broadcasts")
+
+	client.AssertDatabaseHas("broadcasts", db.Values{"id": sending.ID})
+	client.AssertDatabaseMissing("broadcasts", db.Values{"id": draft.ID})
 }

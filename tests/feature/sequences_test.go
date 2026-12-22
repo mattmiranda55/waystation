@@ -112,3 +112,50 @@ func TestOnlyTheCreatorOrTheirManagerEditsASequence(t *testing.T) {
 	client.ActingAs(&otherManager).Get(page + "/edit").AssertForbidden()
 	client.ActingAs(&manager).Get(page + "/edit").AssertInertia("Sequences/Edit")
 }
+
+func TestDuplicatingASequenceCopiesItsStepsIntoADraft(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	owner := client.Create(factories.User)
+	colleague := client.Create(factories.User)
+	body := "Hi there"
+	sequence := sendingSequence(t, client, owner,
+		models.SequenceStep{Type: models.EmailStep, Subject: "Your trial", Body: &body},
+		models.SequenceStep{Type: models.WaitStep, Days: 3},
+		models.SequenceStep{Type: models.TaskStep, TaskType: models.CallTask, Title: "Call them"},
+	)
+	enroll(t, client, sequence, client.Create(factories.Contact))
+
+	client.ActingAs(&colleague).Post("/sequences/"+itoa(sequence.ID)+"/duplicate", nil).AssertFlash("toast.title", "Sequence duplicated")
+
+	copied, err := model.Query[models.Sequence]().With("steps").WhereEq("name", "Trial follow-up (copy)").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if copied.Status != models.SequenceDraft || copied.OwnerID != colleague.ID || !copied.StopOnReply || !copied.IncludeUnsubscribeLink || copied.EnrolledCount != 0 {
+		t.Fatalf("copied = %+v", copied)
+	}
+	if len(copied.Steps) != 3 || copied.Steps[0].Subject != "Your trial" || copied.Steps[1].Days != 3 || copied.Steps[2].Title != "Call them" {
+		t.Fatalf("steps = %+v", copied.Steps)
+	}
+}
+
+func TestOnlySequencesNobodyJoinedCanBeDeleted(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	owner := client.Create(factories.User)
+	other := client.Create(factories.User)
+	unused := sendingSequence(t, client, owner, models.SequenceStep{Type: models.WaitStep, Days: 1})
+	used := sendingSequence(t, client, owner, models.SequenceStep{Type: models.WaitStep, Days: 1})
+	enroll(t, client, used, client.Create(factories.Contact))
+
+	client.ActingAs(&other).Delete("/sequences/" + itoa(unused.ID)).AssertForbidden()
+
+	as := client.ActingAs(&owner)
+	as.From("/sequences").Delete("/sequences/"+itoa(used.ID)).AssertFlash("toast.title", "Trial follow-up wasn't deleted")
+	as.Delete("/sequences/" + itoa(unused.ID)).AssertRedirect("/sequences")
+
+	client.AssertDatabaseHas("sequences", db.Values{"id": used.ID})
+	client.AssertDatabaseMissing("sequences", db.Values{"id": unused.ID})
+	client.AssertDatabaseMissing("sequence_steps", db.Values{"sequence_id": unused.ID})
+}

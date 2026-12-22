@@ -60,7 +60,7 @@ type SendDripEmail struct {
 }
 
 func (SendDripEmail) JobOptions() queue.Options {
-	return queue.Options{RetryFor: 24 * time.Hour, MaxErrors: 5}
+	return queue.Options{RetryFor: 24 * time.Hour, MaxErrors: 5, Backoff: sendBackoff}
 }
 
 func (j SendDripEmail) Handle(ctx context.Context) error {
@@ -149,6 +149,10 @@ func chooseDripEmail(ctx context.Context, drip *models.DripCampaign, contact *mo
 
 func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails []models.DripEmail, step dripStep, location *time.Location, now time.Time) error {
 	drip, contact, email := enrollment.DripCampaign, enrollment.Contact, step.Email
+	repeat, err := alreadyDelivered(ctx, enrollment, email, now)
+	if err != nil {
+		return err
+	}
 	choice, err := chooseDripEmail(ctx, drip, contact, email, now)
 	if err != nil {
 		return err
@@ -172,6 +176,24 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 		delivery.Links = db.NewJSON(BroadcastLinks(body))
 	}
 
+	// Anything that can fail before the send comes before the claim, which moves the enrollment past this email.
+	var message mail.Message
+	if skip == "" && !repeat {
+		if err := throttle(ctx); err != nil {
+			return err
+		}
+		merge, err := marketingValues(ctx, contact, contact.Email, subject, delivery.Token)
+		if err != nil {
+			return err
+		}
+		maps.Copy(merge, DateValues(now.In(location)))
+		message = marketingMessage(ctx, marketingEmail{
+			From: mail.Addr(drip.FromAddress(), drip.FromName), ReplyTo: drip.ReplyTo,
+			Subject: subject, Preheader: preheader, HTML: body, Text: text,
+			TrackOpens: drip.TrackOpens, TrackClicks: drip.TrackClicks,
+		}, delivery.Token, merge)
+	}
+
 	claimed := false
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		values := dripStepValues(following, more, now)
@@ -183,6 +205,9 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 			return err
 		}
 		claimed = true
+		if repeat {
+			return nil
+		}
 		if skip == "" {
 			id, err := storeDripBody(ctx, body, text, now)
 			if err != nil {
@@ -193,27 +218,15 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 
 		return model.Create(ctx, &delivery)
 	})
-	if err != nil || !claimed || skip != "" {
+	if err != nil || !claimed || repeat || skip != "" {
 		return err
 	}
-
-	if err := throttle(ctx); err != nil {
-		return err
-	}
-	merge, err := marketingValues(ctx, contact, contact.Email, subject, delivery.Token)
-	if err != nil {
-		return err
-	}
-	maps.Copy(merge, DateValues(now.In(location)))
-	message := marketingMessage(ctx, marketingEmail{
-		From: mail.Addr(drip.FromAddress(), drip.FromName), ReplyTo: drip.ReplyTo,
-		Subject: subject, Preheader: preheader, HTML: body, Text: text,
-		TrackOpens: drip.TrackOpens, TrackClicks: drip.TrackClicks,
-	}, delivery.Token, merge)
 
 	values := db.Values{"status": string(models.RecipientSent), "sent_at": now}
 	if err := mail.To(mail.Addr(contact.Email)).Send(ctx, message); err != nil {
-		if rejected, ok := errors.AsType[*mail.RejectedError](err); ok {
+		if rejected, ok := errors.AsType[*mail.RejectedError](err); ok && !rejected.Permanent() {
+			return errors.Join(err, returnToStep(ctx, enrollment, &sent, &delivery, now))
+		} else if ok {
 			values = db.Values{"status": string(models.RecipientFailed), "detail": rejected.Error()}
 		} else {
 			values = db.Values{"status": string(models.RecipientReview), "detail": uncertainDelivery}
@@ -224,6 +237,36 @@ func sendDripStep(ctx context.Context, enrollment *models.DripEnrollment, emails
 	_, err = db.Table("drip_deliveries").WhereEq("id", delivery.ID).
 		WhereEq("status", models.RecipientSending).Update(ctx, values)
 	return err
+}
+
+// alreadyDelivered reports whether the enrollment got this email before, which happens when its delay is raised after
+// it went out. Yearly drip campaigns send each email again the next year.
+func alreadyDelivered(ctx context.Context, enrollment *models.DripEnrollment, email *models.DripEmail, now time.Time) (bool, error) {
+	earlier := db.Table("drip_deliveries").WhereEq("drip_enrollment_id", enrollment.ID).WhereEq("drip_email_id", email.ID)
+	if enrollment.DripCampaign.StartType == models.EveryYear {
+		earlier = earlier.Where("created_at", ">", now.AddDate(0, -6, 0))
+	}
+
+	return earlier.Exists(ctx)
+}
+
+// returnToStep undoes the claim on an email the mail service turned away for now, so a retry sends it.
+func returnToStep(ctx context.Context, enrollment, sent *models.DripEnrollment, delivery *models.DripDelivery, now time.Time) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		returned, err := samePlace(db.Table("drip_enrollments").WhereEq("id", enrollment.ID), sent).
+			WhereIn("status", []models.DripEnrollmentStatus{models.DripActive, models.DripFinished}).
+			Update(ctx, db.Values{
+				"status": string(models.DripActive), "ended_at": nil, "next_send_at": now.Add(15 * time.Minute),
+				"cycle_year": enrollment.CycleYear, "sent_through": enrollment.SentThrough, "last_email_id": enrollment.LastEmailID,
+				"updated_at": now,
+			})
+		if err != nil || returned == 0 {
+			return err
+		}
+		_, err = db.Table("drip_deliveries").WhereEq("id", delivery.ID).WhereEq("status", models.RecipientSending).Delete(ctx)
+
+		return err
+	})
 }
 
 // storeDripBody keeps the body a delivery is sent with. Deliveries with the same body share it.

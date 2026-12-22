@@ -152,3 +152,34 @@ Requires the `contacts:write` scope.
 | 403 | [Error](schemas.md#error) | The request isn't allowed to do this. |
 | 404 | [Error](schemas.md#error) | A record in the path doesn't exist. |
 | 429 | [Error](schemas.md#error) | Too many requests. Wait for the time in the Retry-After header. |
+
+## List contacts on list
+
+`GET /api/v1/lists/{list}/contacts`
+
+A segment's contacts are as of its last hourly update.
+
+Requires the `lists:read` and `contacts:read` scopes.
+
+### Path parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `list` | integer (int64) | Yes | The list's ID. |
+
+### Query parameters
+
+| Name | Type | Required | Description |
+| --- | --- | --- | --- |
+| `limit` | integer (int64) | No |  |
+| `cursor` | string | No | The cursor of the page to read, from next_cursor or prev_cursor. |
+
+### Responses
+
+| Status | Body | Description |
+| --- | --- | --- |
+| 200 | [ContactCursorPage](schemas.md#contactcursorpage) | OK |
+| 401 | [Error](schemas.md#error) | The request has no valid bearer token. |
+| 403 | [Error](schemas.md#error) | The request isn't allowed to do this. |
+| 404 | [Error](schemas.md#error) | A record in the path doesn't exist. |
+| 429 | [Error](schemas.md#error) | Too many requests. Wait for the time in the Retry-After header. |

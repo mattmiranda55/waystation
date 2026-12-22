@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TableColumn } from '@nuxt/ui';
+import type { DropdownMenuItem, TableColumn } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -7,6 +7,7 @@ import BroadcastStatusBadge, { type BroadcastStatus } from '@/components/Broadca
 import PageHeader from '@/components/PageHeader.vue';
 import TablePagination from '@/components/TablePagination.vue';
 import SortHeader from '@/components/SortHeader.vue';
+import { useConfirm } from '@/lib/confirm';
 import { formatDateTime, formatNumber, formatPercent } from '@/lib/format';
 import { useServerTable } from '@/lib/serverTable';
 import type { Paginated } from '@/types';
@@ -92,6 +93,7 @@ const columns: TableColumn<Row>[] = [
     { accessorKey: 'open_rate', header: 'Opens', meta: right },
     { accessorKey: 'click_rate', header: 'Clicks', meta: right },
     { id: 'when', header: 'Last activity' },
+    ...(canManage.value ? [{ id: 'actions' }] : []),
 ];
 
 const filtered = computed(() => status.value !== 'all' || search.value !== '');
@@ -104,6 +106,35 @@ function href(broadcast: Broadcast) {
     return broadcast.status === 'draft' && canManage.value
         ? `/broadcasts/${broadcast.id}/edit`
         : `/broadcasts/${broadcast.id}`;
+}
+
+const confirm = useConfirm();
+
+async function destroy(broadcast: Broadcast) {
+    const confirmed = await confirm({
+        title: `Delete ${broadcast.name}?`,
+        description: "The draft is removed. This can't be undone.",
+        confirmLabel: 'Delete draft',
+    });
+    if (confirmed) {
+        router.delete(`/broadcasts/${broadcast.id}`, { preserveScroll: true });
+    }
+}
+
+function actions(broadcast: Broadcast): DropdownMenuItem[] {
+    const items: DropdownMenuItem[] = [
+        { label: 'Open', icon: 'i-lucide-send', to: href(broadcast) },
+        {
+            label: 'Duplicate',
+            icon: 'i-lucide-copy',
+            onSelect: () => router.post(`/broadcasts/${broadcast.id}/duplicate`),
+        },
+    ];
+    if (broadcast.status === 'draft') {
+        items.push({ label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => destroy(broadcast) });
+    }
+
+    return items;
 }
 
 function clearFilters() {
@@ -204,6 +235,20 @@ function clearFilters() {
                     <div class="text-xs text-muted">
                         {{ row.original.activity.label
                         }}<template v-if="row.original.updated_by"> by {{ row.original.updated_by.name }}</template>
+                    </div>
+                </template>
+
+                <template #actions-cell="{ row }">
+                    <div class="flex justify-end">
+                        <UDropdownMenu :items="actions(row.original)" :content="{ align: 'end' }">
+                            <UButton
+                                icon="i-lucide-ellipsis"
+                                color="neutral"
+                                variant="ghost"
+                                size="sm"
+                                :aria-label="`Actions for ${row.original.name}`"
+                            />
+                        </UDropdownMenu>
                     </div>
                 </template>
 

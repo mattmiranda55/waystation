@@ -31,9 +31,11 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	unsuppressed := db.Table("contacts").Select("id").WhereNotIn("normalized_email", db.Table("suppressions").Select("email"))
+	unsuppressed := db.Table("contacts").Select("id").WhereNull("hidden_at").WhereNotIn("normalized_email", db.Table("suppressions").Select("email"))
 	eligible := map[int64]int{}
 	optedOut := map[int64]int{}
+	broadcasts := map[int64]int{}
+	lastSent := map[int64]*time.Time{}
 	for _, subscriptionType := range types {
 		eligible[subscriptionType.ID], err = db.Table("contacts").Scope(actions.MarketingAudience(subscriptionType.ID)).Count(r)
 		if err != nil {
@@ -47,6 +49,19 @@ func Index(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
+
+		started := model.Query[models.Broadcast]().WhereEq("subscription_type_id", subscriptionType.ID).WhereNotNull("started_at")
+		broadcasts[subscriptionType.ID], err = started.Count(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if broadcasts[subscriptionType.ID] > 0 {
+			latest, err := started.OrderByDesc("started_at").First(r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			lastSent[subscriptionType.ID] = latest.StartedAt
+		}
 	}
 
 	rows := make([]row, len(types))
@@ -57,6 +72,8 @@ func Index(r *web.Request) *web.Response {
 			Description:     subscriptionType.Description,
 			SubscribedCount: eligible[subscriptionType.ID],
 			OptedOutCount:   optedOut[subscriptionType.ID],
+			BroadcastCount:  broadcasts[subscriptionType.ID],
+			LastSentAt:      lastSent[subscriptionType.ID],
 			CreatedAt:       subscriptionType.CreatedAt,
 		}
 	}
@@ -116,6 +133,29 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	inertia.Flash(r, "toast", map[string]string{"title": subscriptionType.Name + " saved", "color": "success"})
+
+	return web.Back()
+}
+
+// Destroy deletes a type nothing sends to, along with what contacts chose for it.
+func Destroy(r *web.Request) *web.Response {
+	subscriptionType, err := model.FromRoute[models.SubscriptionType](r, "subscription_type")
+	if err != nil {
+		return web.Fail(err)
+	}
+	reason, err := actions.SubscriptionTypeInUse(r, subscriptionType.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if reason != "" {
+		inertia.Flash(r, "toast", map[string]string{"title": subscriptionType.Name + " wasn't deleted", "description": reason, "color": "error"})
+		return web.Back()
+	}
+	if err := model.Delete(r, &subscriptionType); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", map[string]string{"title": subscriptionType.Name + " deleted", "color": "neutral"})
 
 	return web.Back()
 }

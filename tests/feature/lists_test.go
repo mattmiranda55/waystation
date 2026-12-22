@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -188,6 +189,110 @@ func TestSegmentsNeedCompleteConditions(t *testing.T) {
 		AssertForbidden()
 }
 
+func TestSegmentsFilterOnEmailActivity(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	user := client.Create(factories.User.State(factories.Marketing))
+	as := client.ActingAs(&user)
+	ctx := client.Context()
+
+	contacts := client.CreateMany(6, factories.Contact)
+	broadcast, recipients := startedBroadcast(t, client, contacts[:5])
+	drip := models.DripCampaign{Name: "Welcome", Status: models.DripDraft, StartType: models.AfterJoining}
+	if err := model.Create(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	email := models.DripEmail{DripCampaignID: drip.ID, DelayAmount: 1, DelayUnit: models.Days, DelayMinutes: 1440, Subject: "Hello"}
+	if err := model.Create(ctx, &email); err != nil {
+		t.Fatal(err)
+	}
+
+	now := date.Now(ctx)
+	// In order: opened last week, clicked 60 days ago, opened by a mail app, never opened, bounced. The sixth was never sent anything.
+	for i, values := range []db.Values{
+		{"opened_at": now.AddDate(0, 0, -7)},
+		{"opened_at": now.AddDate(0, 0, -60), "clicked_at": now.AddDate(0, 0, -60)},
+		{"opened_at": now, "machine_open": true},
+		{},
+		{"status": string(models.RecipientBounced)},
+	} {
+		sent := db.Values{"status": string(models.RecipientDelivered), "sent_at": now.AddDate(0, 0, -61)}
+		for column, value := range values {
+			sent[column] = value
+		}
+		if err := model.Update(ctx, &recipients[i], sent); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := model.Create(ctx, &models.Suppression{Email: contacts[5].NormalizedEmail, Reason: models.HardBounce, SourceType: models.ImportSource, SourceName: "Import", SuppressedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+
+	sent := []string{itoa(broadcast.ID)}
+	for _, test := range []struct {
+		field, operator string
+		value           any
+		want            []int
+	}{
+		{"broadcast", "opened", sent, []int{0, 1}},
+		{"broadcast", "clicked", sent, []int{1}},
+		{"broadcast", "not_opened", sent, []int{2, 3}},
+		{"broadcast", "opened", []string{}, []int{}},
+		{"drip_email", "opened", []string{itoa(email.ID)}, []int{}},
+		{"last_opened_at", "within", 30, []int{0}},
+		{"last_opened_at", "not_within", 30, []int{1, 2, 3, 4, 5}},
+		{"last_clicked_at", "within", 90, []int{1}},
+		{"never_opened", "true", nil, []int{2, 3}},
+		{"never_opened", "false", nil, []int{0, 1, 4, 5}},
+		{"bounced", "true", nil, []int{4, 5}},
+		{"bounced", "false", nil, []int{0, 1, 2, 3}},
+	} {
+		names := make([]string, len(test.want))
+		for i, index := range test.want {
+			names[i] = contacts[index].Email
+		}
+		slices.Sort(names)
+		body := as.PostJSON("/segment-preview", map[string]any{"match": "all", "groups": []any{map[string]any{
+			"match": "all", "conditions": []any{map[string]any{"field": test.field, "operator": test.operator, "value": test.value}},
+		}}}).AssertOK().JSON[actions.SegmentPreview]()
+		got := []string{}
+		for _, contact := range body.Sample {
+			got = append(got, contact.Email)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, names) {
+			t.Errorf("%s %s %v matches %v, want %v", test.field, test.operator, test.value, got, names)
+		}
+	}
+}
+
+func TestSegmentsShowTheirBroadcastsAndCanBeDeleted(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	user := client.Create(factories.User.State(factories.Marketing))
+	broadcast := readyBroadcast(t, client, client.CreateMany(1, factories.Contact))
+	ctx := client.Context()
+	segment := client.Create(factories.List, func(list *models.List) {
+		list.Kind, list.OwnerID = models.SegmentList, user.ID
+		list.Rules = new(db.NewJSON(models.SegmentRules{Match: models.MatchAll, Groups: []models.ConditionGroup{}}))
+	})
+	as := client.ActingAs(&user)
+	path := "/segments/" + itoa(segment.ID) + "/edit"
+
+	as.Get(path).AssertProp("segment.used_by", []any{})
+	if err := model.Update(ctx, &broadcast, db.Values{"list_id": segment.ID, "status": string(models.BroadcastScheduled)}); err != nil {
+		t.Fatal(err)
+	}
+	as.Get(path).AssertProp("segment.used_by.0.name", broadcast.Name)
+	as.From(path).Delete("/lists/"+itoa(segment.ID)).AssertRedirect(path).AssertFlash("toast.title", segment.Name+" wasn't deleted")
+
+	if err := model.Update(ctx, &broadcast, db.Values{"status": string(models.BroadcastDraft)}); err != nil {
+		t.Fatal(err)
+	}
+	as.Delete("/lists/"+itoa(segment.ID)).AssertRedirect("/lists").AssertFlash("toast.title", segment.Name+" deleted")
+	client.AssertModelMissing(&segment)
+}
+
 func assertMembers(t *testing.T, ctx context.Context, listID int64, want ...int64) {
 	t.Helper()
 	got, err := db.Table("list_members").WhereEq("list_id", listID).OrderBy("contact_id").Pluck[int64](ctx, "contact_id")
@@ -209,13 +314,13 @@ func TestMarketingRenamesAndDeletesLists(t *testing.T) {
 	as := client.ActingAs(&marketer).From("/lists/" + itoa(theirs.ID))
 
 	as.PutJSON("/lists/"+itoa(theirs.ID), map[string]any{"name": ""}).AssertInvalidMessage("name", "Enter a name for the list.")
-	as.PutJSON("/lists/"+itoa(theirs.ID), map[string]any{"name": " Trade show 2026 "}).AssertFlash("toast.title", "List renamed")
+	as.PutJSON("/lists/"+itoa(theirs.ID), map[string]any{"name": " Trade show 2026 ", "description": "Met at the booth"}).AssertFlash("toast.title", "List saved")
 	client.ActingAs(&member).PutJSON("/lists/"+itoa(other.ID), map[string]any{"name": "Mine now"}).AssertForbidden()
 	client.ActingAs(&member).Delete("/lists/" + itoa(theirs.ID)).AssertForbidden()
 
 	renamed, err := model.Find[models.List](client.Context(), theirs.ID)
-	if err != nil || renamed.Name != "Trade show 2026" {
-		t.Errorf("the list is named %q: %v", renamed.Name, err)
+	if err != nil || renamed.Name != "Trade show 2026" || renamed.Description == nil || *renamed.Description != "Met at the booth" {
+		t.Errorf("the list is %+v: %v", renamed, err)
 	}
 
 	as.Delete("/lists/"+itoa(theirs.ID)).AssertRedirect("/lists").AssertFlash("toast.title", "Trade show 2026 deleted")

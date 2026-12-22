@@ -49,20 +49,29 @@ func (m *Mailbox) SentOnDay(day string) int {
 	return m.SentToday
 }
 
+type BounceKind string
+
+const (
+	PermanentBounce BounceKind = "permanent"
+	TemporaryBounce BounceKind = "temporary"
+)
+
 // InboundMessage is mail a contact sent to a rep's mailbox. Mail from addresses that aren't contacts isn't kept.
 type InboundMessage struct {
-	ID             int64     `json:"id"`
-	MailboxID      int64     `json:"mailbox_id"`
-	ContactID      int64     `json:"contact_id"`
-	EnrollmentID   *int64    `json:"enrollment_id"`
-	GraphMessageID string    `json:"-"`
-	ConversationID string    `json:"-"`
-	Subject        string    `json:"subject"`
-	Preview        string    `json:"preview"`
-	AutoReply      bool      `json:"auto_reply" db:",default"`
-	ReceivedAt     time.Time `json:"received_at"`
-	CreatedAt      time.Time `json:"-"`
-	UpdatedAt      time.Time `json:"-"`
+	ID             int64  `json:"id"`
+	MailboxID      int64  `json:"mailbox_id"`
+	ContactID      int64  `json:"contact_id"`
+	EnrollmentID   *int64 `json:"enrollment_id"`
+	GraphMessageID string `json:"-"`
+	ConversationID string `json:"-"`
+	Subject        string `json:"subject"`
+	Preview        string `json:"preview"`
+	AutoReply      bool   `json:"auto_reply" db:",default"`
+	// Bounce is set on a mail server's report that a sequence email wasn't delivered. Preview then holds its reason.
+	Bounce     *BounceKind `json:"bounce"`
+	ReceivedAt time.Time   `json:"received_at"`
+	CreatedAt  time.Time   `json:"-"`
+	UpdatedAt  time.Time   `json:"-"`
 
 	Mailbox *Mailbox `json:"-" model:"belongs_to"`
 }

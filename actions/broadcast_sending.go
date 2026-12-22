@@ -134,6 +134,8 @@ func StartBroadcast(ctx context.Context, broadcast *models.Broadcast) error {
 		if broadcast.HTML == nil || broadcast.Text == nil {
 			return errors.New("broadcast has no tested content. Cancel the schedule and send a new test")
 		}
+		changes["html"] = Sections(*broadcast.HTML, false)
+		changes["text"] = Sections(*broadcast.Text, false)
 	}
 	list, err := model.Find[models.List](ctx, *broadcast.ListID)
 	if err != nil {
@@ -213,7 +215,7 @@ type SendBroadcastBatch struct {
 }
 
 func (SendBroadcastBatch) JobOptions() queue.Options {
-	return queue.Options{RetryFor: 24 * time.Hour, MaxErrors: 5}
+	return queue.Options{RetryFor: 24 * time.Hour, MaxErrors: 5, Backoff: sendBackoff}
 }
 
 func (j SendBroadcastBatch) Handle(ctx context.Context) error {
@@ -248,6 +250,9 @@ func (j SendBroadcastBatch) Handle(ctx context.Context) error {
 	return finishBroadcast(ctx, broadcast.ID)
 }
 
+// sendBackoff waits out a mail provider that's busy or over its quota.
+var sendBackoff = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute}
+
 // throttle keeps every worker together under the SES account's send rate. Other mailers aren't throttled.
 func throttle(ctx context.Context) error {
 	if config.From(ctx).Mail.Mailer != "ses" {
@@ -279,7 +284,8 @@ func MarketingAudience(typeID int64) func(*db.Query) *db.Query {
 		}
 		allowUnspecified := db.Table("settings").WhereEq("require_opt_in", false)
 
-		return q.WhereNotIn("normalized_email", db.Table("suppressions").Select("email")).
+		return q.WhereNull("hidden_at").
+			WhereNotIn("normalized_email", db.Table("suppressions").Select("email")).
 			WhereGroup(func(q *db.Query) *db.Query {
 				return q.WhereIn("id", choices(true)).OrWhereGroup(func(q *db.Query) *db.Query {
 					return q.WhereExists(allowUnspecified).WhereNotIn("id", choices(false))
@@ -327,7 +333,12 @@ func sendToRecipient(ctx context.Context, broadcast *models.Broadcast, recipient
 	values := db.Values{"status": string(models.RecipientSent), "sent_at": now}
 	err = mail.To(mail.Addr(recipient.Email)).Send(ctx, message)
 	if err != nil {
-		if rejected, ok := errors.AsType[*mail.RejectedError](err); ok {
+		if rejected, ok := errors.AsType[*mail.RejectedError](err); ok && !rejected.Permanent() {
+			_, requeued := db.Table("broadcast_recipients").WhereEq("id", recipient.ID).
+				WhereEq("status", models.RecipientSending).
+				Update(ctx, db.Values{"status": string(models.RecipientQueued), "detail": "The email service is busy. Waiting to try again."})
+			return errors.Join(err, requeued)
+		} else if ok {
 			values = db.Values{"status": string(models.RecipientFailed), "detail": rejected.Error()}
 		} else {
 			values = db.Values{"status": string(models.RecipientReview), "detail": uncertainDelivery}
@@ -355,6 +366,13 @@ func marketingSkipReason(ctx context.Context, contactID int64, email string, typ
 	}
 	if !current {
 		return "The contact was removed or their address changed.", nil
+	}
+	hidden, err := db.Table("contacts").WhereEq("id", contactID).WhereNotNull("hidden_at").Exists(ctx)
+	if err != nil {
+		return "", err
+	}
+	if hidden {
+		return "The contact's lead was rejected.", nil
 	}
 	optedOut, err := db.Table("contact_subscriptions").WhereEq("contact_id", contactID).
 		WhereEq("subscription_type_id", typeID).WhereEq("subscribed", false).Exists(ctx)

@@ -19,6 +19,52 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Concurrent tracking requests use the latest recipient activity when counting unique opens and clicks.
 - A sequence reply must follow a send from the receiving mailbox. Reassignment preserves future waits and moves pending sequence tasks to the new owner.
 - Campaign, form, sequence and template editors warn about unsaved changes. Campaign delivery choices apply at confirmation. Failed inline contact edits restore the saved values and offer a retry.
+- Export contact on the contact page downloads the contact. It only showed a message before.
+- The contact list and company page mark suppressed addresses.
+- A backed-up queue no longer skips a sequence's waits or sends a step twice, and a lost answer from Microsoft no longer sends the email again.
+- Changing a contact's owner in any way, including bulk edits, imports and the API, resumes the sequences that were paused over the previous owner.
+- Replies to the last email of a sequence count, and a reply step starts a new thread when the first email was deleted.
+- Tracked links in sequence emails leave out quotes and brackets around the URL.
+- Incoming webhook events are retried when recording them fails.
+- Broadcasts and drip campaigns wait and try again when the email service is busy or over its quota, instead of marking the contact as failed.
+- Raising the delay of a drip email that already went out no longer sends it again.
+- Scheduled broadcasts no longer show section tags from the template.
+- Large numbers in custom fields show in full in emails, pages and exports.
+- A custom field that a segment, drip campaign, sales template, routing rule or form uses can't be deleted or change type until it's removed there.
+- Renaming or merging a tag updates the segments and conditions that use it.
+- One broken segment no longer stops the others from refreshing, and it opens with the condition to fix marked.
+- Deleting an email template that a drip campaign uses explains why it can't be deleted.
+- CSV files saved by Excel in Windows text encoding import with accents intact, and rows with values that are too long are skipped with a reason instead of stopping the import.
+- Running a HubSpot import again no longer duplicates notes or companies without a domain.
+- A brief loss of connection to Sendy no longer ends the import.
+- Leads with a name, job title or company over 255 characters get a clear error.
+- Contacts can't report to someone who already reports to them.
+- Duplicated dashboards keep their widgets in order.
+- Leads worked counts a lead in the period its status changed, and contacts hidden with a rejected lead no longer count in the funnel, contact totals or a company's last activity.
+- New companies belong to the person who adds them, so members can edit the companies they create.
+- Contacts, companies and tasks can't be given to deactivated or invited users.
+- The Users page shows who signs in with Microsoft.
+- Owners who are no longer managers can stop sharing a dashboard.
+- The slash command refuses requests when no Slack signing secret is set.
+- Two people claiming the same lead in Slack at once can't both get it.
+- The API's `role` filter on users accepts `marketing`.
+- Pages only show buttons and links the viewer can use: editing, pausing and unenrolling on sequences, task checkboxes on contacts, and links into Settings and segments.
+- Selecting everyone on the Contacts page and changing their owner changes the contacts you can edit and leaves the rest.
+- Rejected leads show their reason and note, and Undo keeps them.
+- Searches no longer pull you back to a page you just left.
+- Searching inside a page with unsaved changes no longer asks whether to leave.
+- Forms say so when the visitor's connection drops instead of doing nothing.
+- The fallback owner for leads can be cleared.
+- The Contacts page no longer loads every company up front.
+- Links from a broadcast to the segment it was sent to work.
+- Settings show how many broadcasts went out per subscription type and per sending domain. Both always said none.
+- A sending domain can't be removed while a drip campaign sends from it, or after broadcasts were sent from it.
+- Tasks added through the API without a contact can be edited and rescheduled.
+- Branding and dashboard layouts warn about unsaved changes.
+- Delete buttons in the sequence and drip builders show on touch screens.
+- Signup forms fill in only the blank fields of a contact that already exists. API sources can also replace custom field values.
+- A lead or form submission from a known contact now updates the contact: blank name, job title, company and custom fields are filled in, and an unowned contact gets the routed owner. The lead was saved before, but the contact stayed as it was.
+- Editing a lead routing rule saves the change. The app said it was saved but kept the old rule.
 
 ### Added
 
@@ -113,6 +159,22 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Slack channel rules post new leads, lead assignments, sequence replies, sent campaigns, new suppressions and overdue tasks. Rules can be paused, and each can send a test post built from the latest matching record.
 - Slack people are matched to Waystation users by email. `/waystation` looks up a contact by email or name, or a company by domain or name, and replies only to the person who ran it.
 - Slack message buttons claim and assign leads, complete tasks and enroll contacts in sequences, with the same permissions as in the app. Admins turn each kind of button on or off.
+- Companies can be edited and deleted from their page, and contacts can be added there. Edit properties on the contact page changes the email, name, company, tags, source and custom fields.
+- Segments filter on email activity: opened, didn't open or clicked a chosen broadcast or drip email, last opened or clicked within a number of days, never opened, and bounced. Opens by mail apps that load images by themselves don't count.
+- The segment page lists the broadcasts that use the segment and can delete it.
+- The suppression list shows the broadcast, drip campaign or sequence behind each address, and filters and sorts on it. Unsubscribing from all email now records which email the link was in.
+- Suppression counts follow the current filters, with a chart of addresses added over time. Searching for @domain lists that domain only.
+- The API and the MCP server read lists, segments, their contacts, broadcasts, sequences, enrollments and the four analytics reports. The `lists:read`, `broadcasts:read`, `sequences:read` and `reports:read` scopes now do something.
+- Sequence emails that bounce are recognised from the delivery reports in the rep's mailbox. When the address doesn't exist, the enrollment ends as Bounced and the address is suppressed everywhere. Full mailboxes, delays and policy refusals are only logged on the contact's timeline. Bounce reports used to count as automatic replies, so the sequence kept sending.
+- Rejecting a lead hides the contact it created. Hidden contacts are left out of the contacts list, segments, static lists, pickers, API lists, counts and sends, and leave their sequences and drip campaigns. Moving the lead back to New or Qualified, or a new submission from the same address, shows the contact again and puts it back on its static lists. Contacts that were in Waystation before the lead stay visible. Upgrading hides the contacts of leads that were already rejected
+- A bell in the sidebar shows unread notifications: leads assigned to you, replies to your sequence emails, your mailbox being disconnected, and your imports finishing or stopping. They're kept for 90 days
+- Search for contacts, companies and pages from any page with the search box in the sidebar or Ctrl+K.
+- Duplicate a sequence into a new draft, and delete one nobody has been enrolled in.
+- Delete draft broadcasts, forms, webhook endpoints and incoming webhook sources. Incoming sources can also be paused.
+- Edit and delete notes on a contact's timeline, and rename dashboards.
+- Edit a list's description, an API source's name and a user's name.
+- Delete a subscription type nothing uses.
+- Clear a contact's owner from the contact page.
 
 ### Changed
 

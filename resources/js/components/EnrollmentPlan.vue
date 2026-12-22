@@ -72,6 +72,7 @@ const formRow = ref<PlanRow | null>(null);
 const templateId = ref<number>();
 const version = ref(0);
 const days = ref(2);
+const toast = useToast();
 const errors = ref<Record<string, string>>({});
 const saving = ref(false);
 
@@ -152,9 +153,18 @@ function submit() {
     });
 }
 
+function showError(fields: Record<string, string>) {
+    toast.add({ title: Object.values(fields)[0], color: 'error' });
+}
+
 function remove(row: PlanRow) {
     const data = { kind: 'remove', step_id: row.step_id };
-    router.post(base.value, data, { preserveScroll: true, preserveState: true, onSuccess: reloadPlan });
+    router.post(base.value, data, {
+        preserveScroll: true,
+        preserveState: true,
+        onSuccess: reloadPlan,
+        onError: showError,
+    });
 }
 
 function undo(row: PlanRow) {
@@ -162,6 +172,7 @@ function undo(row: PlanRow) {
         preserveScroll: true,
         preserveState: true,
         onSuccess: reloadPlan,
+        onError: showError,
     });
 }
 </script>

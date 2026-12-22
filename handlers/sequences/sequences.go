@@ -80,6 +80,11 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	editable, err := models.EditableBy(r, models.CurrentUser(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Sequences/Index", inertia.Props{
 		"filters": filters,
 		"counts":  counts,
@@ -93,6 +98,7 @@ func Index(r *web.Request) *web.Response {
 				"active_enrollments": sequence.ActiveCount,
 				"total_enrollments":  sequence.EnrolledCount,
 				"reply_rate":         sequence.ReplyRate,
+				"can_edit":           editable.Allows(&sequence.OwnerID),
 				"updated_at":         sequence.UpdatedAt,
 			}
 		}),
@@ -221,11 +227,20 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	user := models.CurrentUser(r)
+	editable, err := models.EditableBy(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canEdit := editable.Allows(&sequence.OwnerID)
 	rows := tables.From(enrollments, func(enrollment models.Enrollment) enrollmentRow {
-		return toEnrollmentRow(enrollment, number)
+		row := toEnrollmentRow(enrollment, number)
+		running := enrollment.Status == models.EnrollmentActive || enrollment.Status == models.EnrollmentPaused
+		row.CanUnenroll = running && (canEdit || editable.Allows(enrollment.Contact.OwnerID))
+
+		return row
 	})
 
-	user := models.CurrentUser(r)
 	segments, err := enrollSegments(r, user)
 	if err != nil {
 		return web.Fail(err)
@@ -259,6 +274,7 @@ func Show(r *web.Request) *web.Response {
 			"owner":       props.UserRef(sequence.Owner),
 			"steps_count": number,
 			"created_at":  sequence.CreatedAt,
+			"can_edit":    canEdit,
 		},
 		"stats": map[string]int{
 			"enrolled": sequence.EnrolledCount,
@@ -327,6 +343,7 @@ type enrollmentRow struct {
 	Status      models.EnrollmentStatus `json:"status"`
 	Note        *string                 `json:"note"`
 	NextStepAt  *time.Time              `json:"next_step_at"`
+	CanUnenroll bool                    `json:"can_unenroll"`
 }
 
 func toEnrollmentRow(enrollment models.Enrollment, steps int) enrollmentRow {
@@ -381,7 +398,7 @@ func contactOptions(r *web.Request, user *models.User, search string) ([]map[str
 	if err != nil {
 		return nil, err
 	}
-	query := model.Query[models.Contact]().With("owner").OrderBy("sort_name").Limit(50)
+	query := model.Query[models.Contact]().WhereNull("hidden_at").With("owner").OrderBy("sort_name").Limit(50)
 	if !editable.All {
 		query = query.WhereIn("owner_id", editable.Owners)
 	}
@@ -572,4 +589,31 @@ func planProps(r *web.Request, sequenceID, enrollmentID int64) (map[string]any, 
 		"steps":         rows,
 		"templates":     templates,
 	}, nil
+}
+
+// Destroy deletes a sequence nobody was ever enrolled in. Others keep their report and can be paused.
+func Destroy(r *web.Request) *web.Response {
+	sequence, err := model.FromRoute[models.Sequence](r, "sequence")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Authorize(r, models.UpdateSequence(&sequence)); err != nil {
+		return web.Fail(err)
+	}
+	deleted, err := db.Table("sequences").
+		WhereEq("id", sequence.ID).
+		WhereNotIn("id", db.Table("enrollments").Select("sequence_id")).
+		Delete(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	name := displayName(sequence.Name)
+	if deleted == 0 {
+		inertia.Flash(r, "toast", map[string]string{"title": name + " wasn't deleted", "description": "Contacts have been enrolled in it. Pause it instead.", "color": "error"})
+		return web.Back()
+	}
+
+	inertia.Flash(r, "toast", map[string]string{"title": name + " deleted", "color": "success"})
+
+	return web.Redirect("/sequences")
 }

@@ -78,3 +78,18 @@ func Update(r *web.Request) *web.Response {
 
 	return web.Back()
 }
+
+// Destroy closes the source's URL. The suppressions it added stay, with its name on them.
+func Destroy(r *web.Request) *web.Response {
+	source, err := model.FromRoute[models.WebhookSource](r, "source")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Delete(r, &source); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", map[string]string{"title": source.Name + " deleted", "color": "success"})
+
+	return web.Back()
+}

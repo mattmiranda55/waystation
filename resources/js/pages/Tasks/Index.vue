@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, FormError, TableColumn } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
+import { useTimeoutFn } from '@vueuse/core';
 import { getLocalTimeZone, parseAbsoluteToLocal, Time, toCalendarDate, toTime, today } from '@internationalized/date';
 import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 
@@ -183,14 +184,12 @@ const dueDate = shallowRef(today(getLocalTimeZone()));
 const dueTime = shallowRef(new Time(9, 0));
 
 const contactSearch = ref('');
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-watch(contactSearch, (value) => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(
-        () => router.reload({ only: ['contactOptions'], data: { contact_search: value }, preserveUrl: true }),
-        250,
-    );
-});
+const { start: searchSoon } = useTimeoutFn(
+    () => router.reload({ only: ['contactOptions'], data: { contact_search: contactSearch.value }, preserveUrl: true }),
+    250,
+    { immediate: false },
+);
+watch(contactSearch, () => searchSoon());
 
 // The chosen contact stays listed when a new search replaces the options.
 const picked = ref<ContactOption | null>(null);
@@ -263,9 +262,12 @@ onMounted(() => {
     }
 });
 
+// Tasks made through the API can have no contact, and stay that way when edited.
+const contactOptional = computed(() => rows.value.find((task) => task.id === editingId.value)?.contact === null);
+
 function validateTask(state: typeof taskForm.value) {
     const errors: FormError[] = [];
-    if (state.contact_id === undefined) {
+    if (state.contact_id === undefined && !contactOptional.value) {
         errors.push({ name: 'contact_id', message: 'Choose a contact.' });
     }
     if (state.title.trim() === '') {
@@ -512,7 +514,7 @@ function saveTask() {
             >
                 <template v-if="taskMode !== 'reschedule'">
                     <URadioGroup v-model="taskForm.type" legend="Type" :items="typeOptions" orientation="horizontal" />
-                    <UFormField label="Contact" name="contact_id" :help="assignedTo" required>
+                    <UFormField label="Contact" name="contact_id" :help="assignedTo" :required="!contactOptional">
                         <USelectMenu
                             v-model="taskForm.contact_id"
                             v-model:search-term="contactSearch"

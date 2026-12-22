@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TableColumn } from '@nuxt/ui';
+import type { DropdownMenuItem, TableColumn } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -7,6 +7,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import SortHeader from '@/components/SortHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import TablePagination from '@/components/TablePagination.vue';
+import { useConfirm } from '@/lib/confirm';
 import { formatDateTime, formatNumber, formatPercent, plural, sequenceStatuses } from '@/lib/format';
 import { useServerTable } from '@/lib/serverTable';
 import type { Paginated, SequenceStatus } from '@/types';
@@ -19,6 +20,7 @@ interface Sequence {
     steps_count: number;
     active_enrollments: number;
     total_enrollments: number;
+    can_edit: boolean;
     reply_rate: number | null;
     updated_at: string;
 }
@@ -70,10 +72,40 @@ const columns: TableColumn<Sequence>[] = [
     { accessorKey: 'active_enrollments', header: 'Active', meta: right },
     { accessorKey: 'reply_rate', header: 'Reply rate', meta: right },
     { accessorKey: 'updated_at', header: 'Last updated' },
+    { id: 'actions' },
 ];
 
 function href(sequence: Sequence) {
     return sequence.status === 'draft' ? `/sequences/${sequence.id}/edit` : `/sequences/${sequence.id}`;
+}
+
+const confirm = useConfirm();
+
+async function destroy(sequence: Sequence) {
+    const confirmed = await confirm({
+        title: `Delete ${sequence.name}?`,
+        description: "The sequence and its steps are removed. This can't be undone.",
+        confirmLabel: 'Delete sequence',
+    });
+    if (confirmed) {
+        router.delete(`/sequences/${sequence.id}`, { preserveScroll: true });
+    }
+}
+
+function actions(sequence: Sequence): DropdownMenuItem[] {
+    const items: DropdownMenuItem[] = [
+        { label: 'Open', icon: 'i-lucide-route', to: href(sequence) },
+        {
+            label: 'Duplicate',
+            icon: 'i-lucide-copy',
+            onSelect: () => router.post(`/sequences/${sequence.id}/duplicate`),
+        },
+    ];
+    if (sequence.can_edit && sequence.total_enrollments === 0) {
+        items.push({ label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => destroy(sequence) });
+    }
+
+    return items;
 }
 
 function clearFilters() {
@@ -149,6 +181,20 @@ function clearFilters() {
                 </template>
                 <template #updated_at-cell="{ row }">
                     <span class="text-muted tabular-nums">{{ formatDateTime(row.original.updated_at) }}</span>
+                </template>
+
+                <template #actions-cell="{ row }">
+                    <div class="flex justify-end">
+                        <UDropdownMenu :items="actions(row.original)" :content="{ align: 'end' }">
+                            <UButton
+                                icon="i-lucide-ellipsis"
+                                color="neutral"
+                                variant="ghost"
+                                size="sm"
+                                :aria-label="`Actions for ${row.original.name}`"
+                            />
+                        </UDropdownMenu>
+                    </div>
                 </template>
 
                 <template #empty>

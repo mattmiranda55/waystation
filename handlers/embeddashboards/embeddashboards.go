@@ -55,7 +55,7 @@ func Render(r *web.Request, dashboard *models.Dashboard, widgets []models.Dashbo
 	if err != nil {
 		return web.Fail(err)
 	}
-	metrics, err := actions.DashboardMetrics(r, period)
+	metrics, err := actions.WidgetMetrics(r, period, widgets)
 	if err != nil {
 		return web.Fail(err)
 	}

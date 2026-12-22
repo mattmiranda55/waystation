@@ -111,6 +111,9 @@ func Store(r *web.Request) *web.Response {
 	if form.AssigneeID.Present {
 		assigneeID = form.AssigneeID.Value
 	}
+	if err := actions.CheckActiveUser(r, "assignee_id", &assigneeID, nil); err != nil {
+		return web.Fail(err)
+	}
 
 	task := models.Task{
 		AssigneeID:  assigneeID,
@@ -150,6 +153,12 @@ func Update(r *web.Request) *web.Response {
 	form, err := r.Validate[TaskChanges]()
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	if assigneeID, sent := form.AssigneeID.Get(); sent {
+		if err := actions.CheckActiveUser(r, "assignee_id", &assigneeID, &task.AssigneeID); err != nil {
+			return web.Fail(err)
+		}
 	}
 
 	err = model.Update(r, &task, db.Values{

@@ -169,6 +169,11 @@ func Row(lead *models.InboundLead, editable models.Editable) map[string]any {
 		routing["by"] = lead.RoutingLabel
 	}
 
+	var rejection any
+	if lead.Status == models.RejectedLead && lead.RejectionReason != nil {
+		rejection = map[string]any{"reason": *lead.RejectionReason, "note": lead.RejectionNote}
+	}
+
 	return map[string]any{
 		"id": lead.ID,
 		"contact": map[string]any{
@@ -181,6 +186,7 @@ func Row(lead *models.InboundLead, editable models.Editable) map[string]any {
 		"routing":     routing,
 		"fields":      lead.Fields.V,
 		"received_at": lead.ReceivedAt,
+		"rejection":   rejection,
 		"editable":    editable.Allows(contact.OwnerID),
 	}
 }

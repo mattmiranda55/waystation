@@ -7,15 +7,10 @@ import CopyTextButton from '@/components/CopyTextButton.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDateTime, plural, suppressionReasons } from '@/lib/format';
+import { triggerHref, triggerIcon, type Trigger } from '@/lib/triggers';
 import type { SuppressionReason } from '@/types';
 
 type SourceType = 'webhook' | 'delivery' | 'unsubscribe' | 'import' | 'manual';
-
-interface Trigger {
-    type: 'broadcast' | 'sequence';
-    id: number;
-    name: string;
-}
 
 interface HistoryEntry {
     id: number;
@@ -65,14 +60,6 @@ const detailLabels: Record<SuppressionReason, string> = {
 const sourceTypeLabel = computed(() => sourceTypes[props.suppression.source_type]);
 const hasPayload = computed(() => Object.keys(props.payload).length > 0);
 const payloadText = computed(() => JSON.stringify(props.payload, null, 2));
-
-function triggerHref(trigger: Trigger) {
-    return trigger.type === 'broadcast' ? `/broadcasts/${trigger.id}` : `/sequences/${trigger.id}`;
-}
-
-function triggerIcon(trigger: Trigger) {
-    return trigger.type === 'broadcast' ? 'i-lucide-send' : 'i-lucide-route';
-}
 
 const removeOpen = ref(false);
 const removing = ref(false);
@@ -215,7 +202,7 @@ function remove() {
                     <dt class="text-muted">Domain</dt>
                     <dd class="mt-0.5">
                         <Link
-                            :href="`/suppressions?search=${encodeURIComponent(suppression.domain)}`"
+                            :href="`/suppressions?search=${encodeURIComponent(`@${suppression.domain}`)}`"
                             class="font-mono text-primary hover:underline"
                             translate="no"
                         >

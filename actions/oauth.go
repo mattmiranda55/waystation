@@ -241,7 +241,12 @@ func (s oauthStore) GetAuthorizeCodeSession(ctx context.Context, signature strin
 }
 
 func (oauthStore) InvalidateAuthorizeCodeSession(ctx context.Context, signature string) error {
-	return deactivateSecrets(ctx, model.Query[models.OAuthSecret]().WhereEq("kind", models.OAuthCode).WhereEq("signature", signature))
+	used, err := deactivateSecrets(ctx, model.Query[models.OAuthSecret]().WhereEq("kind", models.OAuthCode).WhereEq("signature", signature))
+	if err == nil && used == 0 {
+		return fosite.ErrInvalidatedAuthorizeCode
+	}
+
+	return err
 }
 
 func (s oauthStore) CreatePKCERequestSession(ctx context.Context, signature string, request fosite.Requester) error {
@@ -356,8 +361,12 @@ func (oauthStore) DeleteRefreshTokenSession(ctx context.Context, signature strin
 
 // RotateRefreshToken retires the used refresh token, keeping its row so a second use is caught as reuse.
 func (s oauthStore) RotateRefreshToken(ctx context.Context, requestID string, signature string) error {
-	if err := deactivateSecrets(ctx, model.Query[models.OAuthSecret]().WhereEq("kind", models.OAuthRefreshToken).WhereEq("signature", signature)); err != nil {
+	used, err := deactivateSecrets(ctx, model.Query[models.OAuthSecret]().WhereEq("kind", models.OAuthRefreshToken).WhereEq("signature", signature))
+	if err != nil {
 		return err
+	}
+	if used == 0 {
+		return fosite.ErrInactiveToken
 	}
 
 	return s.RevokeAccessToken(ctx, requestID)
@@ -366,7 +375,7 @@ func (s oauthStore) RotateRefreshToken(ctx context.Context, requestID string, si
 // RevokeRefreshToken ends the whole connection. Fosite calls it when a client revokes a token, or when a used code or
 // refresh token comes back.
 func (oauthStore) RevokeRefreshToken(ctx context.Context, requestID string) error {
-	if err := deactivateSecrets(ctx, model.Query[models.OAuthSecret]().WhereEq("kind", models.OAuthRefreshToken).WhereEq("request_id", requestID)); err != nil {
+	if _, err := deactivateSecrets(ctx, model.Query[models.OAuthSecret]().WhereEq("kind", models.OAuthRefreshToken).WhereEq("request_id", requestID)); err != nil {
 		return err
 	}
 
@@ -453,10 +462,9 @@ func (oauthStore) findSecret(ctx context.Context, kind models.OAuthSecretKind, s
 	}, secret.Active, nil
 }
 
-func deactivateSecrets(ctx context.Context, query *model.Builder[models.OAuthSecret]) error {
-	_, err := query.Update(ctx, db.Values{"active": false})
-
-	return err
+// deactivateSecrets returns how many secrets were still active, so of two requests with the same one only the first wins.
+func deactivateSecrets(ctx context.Context, query *model.Builder[models.OAuthSecret]) (int64, error) {
+	return query.WhereEq("active", true).Update(ctx, db.Values{"active": false})
 }
 
 // ensureGrant finds the connection for a request, making it when the client first trades its code for tokens.

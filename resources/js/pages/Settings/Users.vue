@@ -26,7 +26,7 @@ interface Member {
     invite_id: number | null;
 }
 
-const props = defineProps<{ microsoftEnabled: boolean; users: Member[] }>();
+const props = defineProps<{ users: Member[] }>();
 
 const page = usePage();
 const currentUserId = computed(() => page.props.auth.user?.id);
@@ -269,13 +269,14 @@ function sendInvite() {
 
 const editOpen = ref(false);
 const editing = ref<Member | null>(null);
-const edit = useForm({ manager_id: null as number | null, team: '' });
+const edit = useForm({ name: '', manager_id: null as number | null, team: '' });
 const editManagers = computed(() => (editing.value ? managerOptions(editing.value) : []));
 const editLeadsTeam = computed(() => (editing.value ? reportsOf(editing.value.id).length > 0 : false));
 
 function openEdit(user: Member) {
     editing.value = user;
     edit.clearErrors();
+    edit.name = user.name;
     edit.manager_id = user.manager_id;
     edit.team = user.team === null ? '' : user.team;
     editOpen.value = true;
@@ -524,6 +525,9 @@ function saveEdit() {
     >
         <template #body>
             <UForm id="edit-form" :state="edit" class="flex flex-col gap-5" @submit="saveEdit">
+                <UFormField label="Name" name="name" :error="edit.errors.name" required>
+                    <UInput v-model="edit.name" autocomplete="off" class="w-full" />
+                </UFormField>
                 <UFormField
                     label="Manager"
                     name="manager_id"

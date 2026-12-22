@@ -5,15 +5,24 @@ import (
 	laravelmiddleware "go.laravel.com/middleware"
 	"go.laravel.com/routing"
 
+	"app/handlers/api/audiencereports"
+	"app/handlers/api/broadcasts"
 	"app/handlers/api/companies"
 	"app/handlers/api/contactnotes"
 	"app/handlers/api/contacts"
 	"app/handlers/api/customfields"
+	"app/handlers/api/emailreports"
+	"app/handlers/api/funnelreports"
 	"app/handlers/api/leads"
+	"app/handlers/api/listcontacts"
+	"app/handlers/api/lists"
 	"app/handlers/api/mcpserver"
 	"app/handlers/api/me"
 	"app/handlers/api/microsoftnotifications"
 	"app/handlers/api/notes"
+	"app/handlers/api/repreports"
+	"app/handlers/api/sequenceenrollments"
+	"app/handlers/api/sequences"
 	"app/handlers/api/sesevents"
 	"app/handlers/api/tags"
 	"app/handlers/api/tasks"
@@ -88,6 +97,31 @@ func API(route *routing.Router, cfg *config.Config) {
 				Store:   tasks.Store,
 				Update:  tasks.Update,
 				Destroy: tasks.Destroy,
+			})
+
+			route.Middleware(middleware.Scope("lists:read")).Resource("lists", routing.Resource{
+				Index: lists.Index,
+				Show:  lists.Show,
+			})
+			route.Prefix("/lists/{list}").Name("lists.").Middleware(middleware.Scope("lists:read"), middleware.Scope("contacts:read")).Resource("contacts", routing.Resource{
+				Index: listcontacts.Index,
+			})
+			route.Middleware(middleware.Scope("broadcasts:read")).Resource("broadcasts", routing.Resource{
+				Index: broadcasts.Index,
+				Show:  broadcasts.Show,
+			})
+			route.Middleware(middleware.Scope("sequences:read")).Resource("sequences", routing.Resource{
+				Index: sequences.Index,
+				Show:  sequences.Show,
+			})
+			route.Prefix("/sequences/{sequence}").Name("sequences.").Middleware(middleware.Scope("sequences:read")).Resource("enrollments", routing.Resource{
+				Index: sequenceenrollments.Index,
+			})
+			route.Prefix("/reports").Middleware(middleware.Scope("reports:read")).Group(func(route *routing.Router) {
+				route.Get("/email", emailreports.Show).Name("reports.email")
+				route.Get("/audience", audiencereports.Show).Name("reports.audience")
+				route.Get("/reps", repreports.Show).Name("reports.rep")
+				route.Get("/funnel", funnelreports.Show).Name("reports.funnel")
 			})
 		})
 }

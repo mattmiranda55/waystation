@@ -169,7 +169,7 @@ const unmatched = props.owners.filter((owner) => owner.user === null);
         :actions="[{ label: 'Invite users', to: '/settings/users', color: 'neutral', variant: 'outline', size: 'xs' }]"
     />
 
-    <div class="grid gap-6 lg:grid-cols-2">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <UCard :ui="{ body: 'p-0 sm:p-0' }">
             <template #header>
                 <h2 class="text-sm font-semibold text-highlighted">By record type</h2>

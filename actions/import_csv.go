@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode/utf8"
 
 	"go.laravel.com/model"
 	"go.laravel.com/storage"
+	"golang.org/x/text/encoding/charmap"
 
 	"app/models"
 )
@@ -63,8 +65,21 @@ func ReadCSVHeader(file io.Reader) ([]string, error) {
 		return nil, &ImportProblem{"The first row can't be read as CSV."}
 	}
 	header[0] = strings.TrimPrefix(header[0], "\uFEFF")
+	readable(header)
 
 	return header, nil
+}
+
+// readable converts the Windows-1252 text Excel saves by default to UTF-8, in place.
+func readable(row []string) {
+	for i, value := range row {
+		if !utf8.ValidString(value) {
+			if decoded, err := charmap.Windows1252.NewDecoder().String(value); err == nil {
+				value = decoded
+			}
+		}
+		row[i] = strings.ReplaceAll(strings.ToValidUTF8(value, ""), "\x00", "")
+	}
 }
 
 // CheckMapping makes sure each column maps to a known field and exactly one maps to Email.
@@ -127,6 +142,7 @@ func (run *importRun) csvStep(ctx context.Context) (bool, error) {
 			return false, &ImportProblem{fmt.Sprintf("Row %d can't be read as CSV. Fix the file and import it again.", run.cursor.Row+2)}
 		}
 		run.cursor.Row++
+		readable(row)
 
 		rec, problem := run.csvRecord(row)
 		if problem != "" {

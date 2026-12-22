@@ -1,0 +1,329 @@
+meta {
+  name: List broadcasts
+  type: http
+  seq: 1
+  tags: [
+    Broadcasts
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v1/broadcasts
+  body: none
+  auth: bearer
+}
+
+params:query {
+  ~status: draft
+  ~status: scheduled
+  ~status: sending
+  ~status: sent
+  ~list_id: 
+  ~limit: 1
+  @description('The cursor of the page to read, from next_cursor or prev_cursor.')
+  ~cursor: 
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+example {
+  name: 200 Response
+  description: OK
+  
+  request: {
+    url: {{baseUrl}}/api/v1/broadcasts
+    method: GET
+    mode: none
+    params:query: {
+      ~status: draft
+      ~status: scheduled
+      ~status: sending
+      ~status: sent
+      ~list_id: 
+      ~limit: 1
+      ~cursor: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 200
+      text: OK
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "data": [
+            {
+              "id": 0,
+              "name": "",
+              "status": "draft",
+              "from_name": "",
+              "from_local": "",
+              "from_domain": "",
+              "reply_to": "",
+              "subject": "",
+              "preheader": "",
+              "list_id": "",
+              "subscription_type_id": "",
+              "template_id": "",
+              "track_opens": false,
+              "track_clicks": false,
+              "skipped_count": 0,
+              "scheduled_at": "",
+              "started_at": "",
+              "finished_at": "",
+              "last_test_sent_at": "",
+              "sent_by_id": "",
+              "updated_by_id": "",
+              "created_at": "",
+              "updated_at": "",
+              "recipients_count": 0,
+              "opened_count": 0,
+              "clicked_count": 0,
+              "open_rate": "",
+              "click_rate": "",
+              "list": {
+                "id": 0,
+                "name": "",
+                "kind": "static",
+                "description": "",
+                "owner_id": 0,
+                "rules": {
+                  "match": "all",
+                  "groups": [
+                    {
+                      "match": "all",
+                      "conditions": [
+                        {
+                          "field": "",
+                          "operator": "",
+                          "value": ""
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "computed_at": "",
+                "created_at": "",
+                "updated_at": "",
+                "owner": {
+                  "id": 0,
+                  "name": "",
+                  "email": "",
+                  "email_verified_at": "",
+                  "role": "admin",
+                  "status": "active",
+                  "timezone": "",
+                  "manager_id": "",
+                  "team": "",
+                  "last_active_at": "",
+                  "created_at": "",
+                  "updated_at": ""
+                },
+                "members_count": ""
+              },
+              "subscription_type": {
+                "id": 0,
+                "name": "",
+                "description": "",
+                "created_at": "",
+                "updated_at": ""
+              },
+              "template": {
+                "id": 0,
+                "name": "",
+                "subject": "",
+                "html": "",
+                "text": "",
+                "updated_by_id": "",
+                "created_at": "",
+                "updated_at": "",
+                "updated_by": {
+                  "id": 0,
+                  "name": "",
+                  "email": "",
+                  "email_verified_at": "",
+                  "role": "admin",
+                  "status": "active",
+                  "timezone": "",
+                  "manager_id": "",
+                  "team": "",
+                  "last_active_at": "",
+                  "created_at": "",
+                  "updated_at": ""
+                }
+              },
+              "sent_by": {
+                "id": 0,
+                "name": "",
+                "email": "",
+                "email_verified_at": "",
+                "role": "admin",
+                "status": "active",
+                "timezone": "",
+                "manager_id": "",
+                "team": "",
+                "last_active_at": "",
+                "created_at": "",
+                "updated_at": ""
+              },
+              "updated_by": {
+                "id": 0,
+                "name": "",
+                "email": "",
+                "email_verified_at": "",
+                "role": "admin",
+                "status": "active",
+                "timezone": "",
+                "manager_id": "",
+                "team": "",
+                "last_active_at": "",
+                "created_at": "",
+                "updated_at": ""
+              }
+            }
+          ],
+          "path": "",
+          "per_page": 0,
+          "next_cursor": "",
+          "next_page_url": "",
+          "prev_cursor": "",
+          "prev_page_url": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: The request has no valid bearer token.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/broadcasts
+    method: GET
+    mode: none
+    params:query: {
+      ~status: draft
+      ~status: scheduled
+      ~status: sending
+      ~status: sent
+      ~list_id: 
+      ~limit: 1
+      ~cursor: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 403 Response
+  description: The request isn't allowed to do this.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/broadcasts
+    method: GET
+    mode: none
+    params:query: {
+      ~status: draft
+      ~status: scheduled
+      ~status: sending
+      ~status: sent
+      ~list_id: 
+      ~limit: 1
+      ~cursor: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 403
+      text: Forbidden
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 429 Response
+  description: Too many requests. Wait for the time in the Retry-After header.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/broadcasts
+    method: GET
+    mode: none
+    params:query: {
+      ~status: draft
+      ~status: scheduled
+      ~status: sending
+      ~status: sent
+      ~list_id: 
+      ~limit: 1
+      ~cursor: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 429
+      text: Too Many Requests
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}

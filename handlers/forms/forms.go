@@ -420,3 +420,18 @@ func Update(r *web.Request) *web.Response {
 
 	return web.Back()
 }
+
+// Destroy closes the form for good. The leads it sent stay in the inbox.
+func Destroy(r *web.Request) *web.Response {
+	form, err := Query().FromRoute(r, "form")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Update(r, &form, db.Values{"deleted_at": date.Now(r)}); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", map[string]string{"title": form.Name + " deleted", "color": "success"})
+
+	return web.Redirect("/forms")
+}

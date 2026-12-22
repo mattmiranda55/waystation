@@ -42,6 +42,7 @@ func ownersWithMailbox() *db.Query {
 // Enrollable narrows a contacts query to the contacts someone who can edit what editable allows may enroll right now.
 func Enrollable(contacts *db.Query, editable models.Editable) *db.Query {
 	contacts = contacts.
+		WhereNull("contacts.hidden_at").
 		WhereNotIn("contacts.id", inOpenEnrollment()).
 		WhereNotIn("contacts.normalized_email", suppressedEmails()).
 		WhereIn("contacts.owner_id", ownersWithMailbox())
@@ -209,7 +210,7 @@ func PauseForDeparture(ctx context.Context, user *models.User) error {
 	})
 }
 
-func MoveSequenceTasks(ctx context.Context, contactIDs []int64, ownerID int64) error {
+func moveSequenceTasks(ctx context.Context, contactIDs []int64, ownerID int64) error {
 	pending := db.Table("enrollments").
 		Select("task_id").
 		WhereIn("contact_id", contactIDs).
@@ -224,33 +225,42 @@ func MoveSequenceTasks(ctx context.Context, contactIDs []int64, ownerID int64) e
 	return err
 }
 
-// Reassign gives the contacts a new owner and resumes their enrollments that paused because the old owner left.
+// Reassign gives the contacts a new owner, who takes over their open sequence work.
 func Reassign(ctx context.Context, contactIDs []int64, owner *models.User) error {
-	sequences, err := db.Table("enrollments").WhereIn("contact_id", contactIDs).Distinct().Pluck[int64](ctx, "sequence_id")
+	return db.Transaction(ctx, func(tx context.Context) error {
+		_, err := db.Table("contacts").WhereIn("id", contactIDs).Update(tx, db.Values{"owner_id": owner.ID, "updated_at": date.Now(tx)})
+		if err != nil {
+			return err
+		}
+
+		return handOver(tx, contactIDs, owner.ID)
+	})
+}
+
+// handOver gives the contacts' open sequence tasks to their new owner and resumes the enrollments that were paused
+// over the previous one. If the new owner has no mailbox, the next email pauses the enrollment again.
+func handOver(ctx context.Context, contactIDs []int64, ownerID int64) error {
+	paused := func() *db.Query {
+		return db.Table("enrollments").
+			WhereIn("contact_id", contactIDs).
+			WhereEq("status", models.EnrollmentPaused).
+			WhereIn("note", []string{OwnerLeft, NoOwner, MailboxMissing})
+	}
+	sequences, err := paused().Distinct().Pluck[int64](ctx, "sequence_id")
 	if err != nil {
 		return err
 	}
 
 	return db.Transaction(ctx, func(tx context.Context) error {
+		if err := moveSequenceTasks(tx, contactIDs, ownerID); err != nil {
+			return err
+		}
 		now := date.Now(tx)
-		_, err := db.Table("contacts").WhereIn("id", contactIDs).Update(tx, db.Values{"owner_id": owner.ID, "updated_at": now})
-		if err != nil {
-			return err
-		}
-		if err := MoveSequenceTasks(tx, contactIDs, owner.ID); err != nil {
-			return err
-		}
-		paused := func() *db.Query {
-			return db.Table("enrollments").
-				WhereIn("contact_id", contactIDs).
-				WhereEq("status", models.EnrollmentPaused).
-				WhereEq("note", OwnerLeft)
-		}
 		if _, err := paused().WhereNull("task_id").WhereNull("next_step_at").
 			Update(tx, db.Values{"next_step_at": now}); err != nil {
 			return err
 		}
-		_, err = paused().Update(tx, db.Values{"status": models.EnrollmentActive, "note": nil, "updated_at": now})
+		_, err := paused().Update(tx, db.Values{"status": models.EnrollmentActive, "note": nil, "updated_at": now})
 		if err != nil {
 			return err
 		}

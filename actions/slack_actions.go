@@ -29,6 +29,11 @@ func AssignLeads(ctx context.Context, leads []models.InboundLead, owner *models.
 		if err != nil {
 			return err
 		}
+		if owner.ID != by.ID {
+			if err := notifyLeads(ctx, owner.ID, contactIDs); err != nil {
+				return err
+			}
+		}
 		for _, lead := range leads {
 			if err := NotifySlack(ctx, models.SlackLeadAssigned, lead.ID, ""); err != nil {
 				return err
@@ -81,19 +86,32 @@ func (a ClaimLead) Handle(ctx context.Context, interaction *slack.Interaction) e
 	if user == nil {
 		return err
 	}
-	lead, err := model.Query[models.InboundLead]().With("contact.owner").Find(ctx, a.LeadID)
+	lead, err := model.Query[models.InboundLead]().With("contact").Find(ctx, a.LeadID)
 	if db.IsNotFound(err) {
 		return interaction.Reply(ctx, slack.Message{Text: "This lead was deleted."})
 	}
 	if err != nil {
 		return err
 	}
-	if lead.Contact.Owner != nil {
-		return interaction.Reply(ctx, slack.Message{Text: slack.Markdownf("%s already owns this lead.", lead.Contact.Owner.Name)})
-	}
+	// Two people can click Claim at once, so the owner is checked again with the contact locked.
+	taken := ""
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		contact, err := model.Query[models.Contact]().With("owner").LockForUpdate().Find(ctx, lead.ContactID)
+		if err != nil {
+			return err
+		}
+		if contact.Owner != nil {
+			taken = contact.Owner.Name
+			return nil
+		}
 
-	if err := AssignLeads(ctx, []models.InboundLead{lead}, user, user); err != nil {
+		return AssignLeads(ctx, []models.InboundLead{lead}, user, user)
+	})
+	if err != nil {
 		return err
+	}
+	if taken != "" {
+		return interaction.Reply(ctx, slack.Message{Text: slack.Markdownf("%s already owns this lead.", taken)})
 	}
 	who, err := slackName(ctx, user)
 	if err != nil {
@@ -282,7 +300,10 @@ func (a EnrollContact) Handle(ctx context.Context, interaction *slack.Interactio
 		return err
 	}
 	skip := skips[contact.ID]
-	reason := slackSkipReasons[skip.Reason]
+	reason, known := slackSkipReasons[skip.Reason]
+	if !known {
+		reason = "their lead was rejected, or they were just enrolled"
+	}
 	if skip.Reason == SkipInSequence {
 		reason = fmt.Sprintf(reason, skip.Detail)
 	}

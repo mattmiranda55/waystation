@@ -54,6 +54,15 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	reason, err := actions.SendingDomainInUse(r, domain.Domain)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if reason != "" {
+		inertia.Flash(r, "toast", map[string]string{"title": domain.Domain + " wasn't removed", "description": reason, "color": "error"})
+		return web.Back()
+	}
+
 	if err := actions.RemoveSendingDomain(r, &domain); err != nil {
 		return web.Fail(err)
 	}

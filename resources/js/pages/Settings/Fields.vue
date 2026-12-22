@@ -29,6 +29,7 @@ interface Tag {
 const props = defineProps<{ contactFields: Field[]; companyFields: Field[]; tags: Tag[] }>();
 
 const confirm = useConfirm();
+const toast = useToast();
 const visit = { preserveScroll: true };
 
 const types: Record<FieldType, { label: string; icon: string }> = {
@@ -124,11 +125,14 @@ function saveField() {
 async function deleteField(object: FieldObject, field: Field) {
     const approved = await confirm({
         title: `Delete ${field.label}?`,
-        description: `Its value is removed from ${plural(field.filled_count, records[object].singular, records[object].plural)}. Segments that filter on it and emails that use ${mergeField(object, field.key)} stop working. This can't be undone.`,
+        description: `Its value is removed from ${plural(field.filled_count, records[object].singular, records[object].plural)}. Emails that use ${mergeField(object, field.key)} leave it blank. This can't be undone.`,
         confirmLabel: 'Delete field',
     });
     if (approved) {
-        router.delete(`/settings/fields/${field.id}`, visit);
+        router.delete(`/settings/fields/${field.id}`, {
+            ...visit,
+            onError: (errors) => toast.add({ title: errors.field, color: 'error' }),
+        });
     }
 }
 

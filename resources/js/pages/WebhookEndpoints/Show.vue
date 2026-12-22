@@ -130,6 +130,17 @@ function resend(delivery: Delivery) {
     router.post(`/settings/webhooks/deliveries/${delivery.id}/retry`, undefined, { preserveScroll: true });
 }
 
+async function destroy() {
+    const approved = await confirm({
+        title: `Delete ${props.endpoint.name}?`,
+        description: "Events stop going to this URL and its delivery history is removed. This can't be undone.",
+        confirmLabel: 'Delete endpoint',
+    });
+    if (approved) {
+        router.delete(`/settings/webhooks/endpoints/${props.endpoint.id}`);
+    }
+}
+
 function sendTest() {
     router.post(`/settings/webhooks/endpoints/${props.endpoint.id}/test`, undefined, { preserveScroll: true });
 }
@@ -159,10 +170,11 @@ function sendTest() {
                 :disabled="!active"
                 @click="sendTest"
             />
+            <UButton label="Delete" icon="i-lucide-trash-2" color="error" variant="ghost" @click="destroy" />
         </template>
     </PageHeader>
 
-    <div class="grid gap-6 lg:grid-cols-3">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div class="flex min-w-0 flex-col gap-6 lg:col-span-2">
             <section class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <StatCard label="Delivered, last 24 hours" :value="formatNumber(stats.delivered_24h)" />

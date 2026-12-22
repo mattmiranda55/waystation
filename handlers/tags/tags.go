@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -44,7 +45,14 @@ func Update(r *web.Request) *web.Response {
 		WhereNe("id", tag.ID).
 		First(r)
 	if db.IsNotFound(err) {
-		if err := model.Update(r, &tag, db.Values{"name": name}); err != nil {
+		old := tag.Name
+		err := db.Transaction(r, func(tx context.Context) error {
+			if err := model.Update(tx, &tag, db.Values{"name": name}); err != nil {
+				return err
+			}
+			return actions.RenameTagInRules(tx, old, name)
+		})
+		if err != nil {
 			return web.Fail(err)
 		}
 		inertia.Flash(r, "toast", map[string]string{"title": "Renamed to " + name, "color": "success"})
@@ -69,6 +77,10 @@ func Update(r *web.Request) *web.Response {
 			if err := db.Table("contact_tag").Insert(tx, rows...); err != nil {
 				return err
 			}
+		}
+
+		if err := actions.RenameTagInRules(tx, tag.Name, target.Name); err != nil {
+			return err
 		}
 
 		return model.Delete(tx, &tag)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FormError } from '@nuxt/ui';
+import type { DropdownMenuItem, FormError } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -8,6 +8,7 @@ import SecretField from '@/components/SecretField.vue';
 import SettingsLayout from '@/components/SettingsLayout.vue';
 import SettingsSection from '@/components/SettingsSection.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import { useConfirm } from '@/lib/confirm';
 import { formatDateTime, formatNumber, plural } from '@/lib/format';
 
 interface Source {
@@ -61,6 +62,35 @@ function saveKey(source: Source) {
             },
         },
     );
+}
+
+const confirm = useConfirm();
+
+function setSourceActive(source: Source) {
+    router.patch(`/settings/webhooks/sources/${source.id}`, { active: !source.active }, { preserveScroll: true });
+}
+
+async function deleteSource(source: Source) {
+    const approved = await confirm({
+        title: `Delete ${source.name}?`,
+        description:
+            "Its URL stops accepting events right away. Suppressions it already added stay on the list. This can't be undone.",
+        confirmLabel: 'Delete source',
+    });
+    if (approved) {
+        router.delete(`/settings/webhooks/sources/${source.id}`, { preserveScroll: true });
+    }
+}
+
+function sourceActions(source: Source): DropdownMenuItem[] {
+    return [
+        {
+            label: source.active ? 'Pause' : 'Resume',
+            icon: source.active ? 'i-lucide-pause' : 'i-lucide-play',
+            onSelect: () => setSourceActive(source),
+        },
+        { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => deleteSource(source) },
+    ];
 }
 
 const sourceOpen = ref(false);
@@ -173,9 +203,20 @@ function createEndpoint() {
                                 </span>
                                 <h3 class="truncate text-sm font-semibold text-highlighted">{{ source.name }}</h3>
                             </div>
-                            <StatusBadge :tone="source.active ? 'ok' : 'neutral'">
-                                {{ source.active ? 'Active' : 'Paused' }}
-                            </StatusBadge>
+                            <div class="flex items-center gap-1">
+                                <StatusBadge :tone="source.active ? 'ok' : 'neutral'">
+                                    {{ source.active ? 'Active' : 'Paused' }}
+                                </StatusBadge>
+                                <UDropdownMenu :items="sourceActions(source)" :content="{ align: 'end' }">
+                                    <UButton
+                                        icon="i-lucide-ellipsis"
+                                        color="neutral"
+                                        variant="ghost"
+                                        size="xs"
+                                        :aria-label="`Actions for ${source.name}`"
+                                    />
+                                </UDropdownMenu>
+                            </div>
                         </div>
 
                         <div class="flex flex-col gap-3 text-sm">

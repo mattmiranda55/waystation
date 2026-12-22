@@ -12,7 +12,9 @@ import DashboardWidget, {
 import CopyTextButton from '@/components/CopyTextButton.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import UnsavedChanges from '@/components/UnsavedChanges.vue';
 import { formatDate } from '@/lib/format';
+import { useIsAdmin } from '@/lib/roles';
 
 type Range = '30d' | '90d' | '12m';
 type Sharing = 'private' | 'team' | 'everyone';
@@ -37,7 +39,9 @@ const props = defineProps<{
 
 const page = usePage();
 
-const metricsByKey: Record<string, Metric> = Object.fromEntries(props.metrics.map((metric) => [metric.key, metric]));
+const metricsByKey = computed<Record<string, Metric>>(() =>
+    Object.fromEntries(props.metrics.map((metric) => [metric.key, metric])),
+);
 
 const rangeItems = [
     { value: '30d', label: 'Last 30 days' },
@@ -75,6 +79,7 @@ watch(
 const editing = ref(false);
 const saving = ref(false);
 let snapshot: Widget[] = [];
+const dirty = computed(() => editing.value && JSON.stringify(widgets.value) !== JSON.stringify(props.widgets));
 
 function startEditing() {
     snapshot = widgets.value.map((widget) => ({ ...widget }));
@@ -146,7 +151,7 @@ const embedSnippet = computed(() => {
     const src = widget
         ? `${props.embedUrl}/widgets/${widget.id}?token=EMBED_TOKEN`
         : `${props.embedUrl}?token=EMBED_TOKEN`;
-    const title = widget ? metricsByKey[widget.metric].label : props.dashboard.name;
+    const title = widget ? metricsByKey.value[widget.metric].label : props.dashboard.name;
     const height = widget ? 360 : 800;
 
     return `<iframe src="${src}" title="${title}" width="100%" height="${height}" style="border: 0"></iframe>`;
@@ -189,7 +194,7 @@ const draft = ref<{ metric: string; visualization: Visualization; size: WidgetSi
     visualization: 'stat',
     size: 'small',
 });
-const draftMetric = computed(() => metricsByKey[draft.value.metric]);
+const draftMetric = computed(() => metricsByKey.value[draft.value.metric]);
 const visualizationItems = computed(() =>
     visualizationsFor(draftMetric.value).map((value) => ({ value, label: visualizationLabels[value] })),
 );
@@ -227,7 +232,7 @@ function addWidget() {
     addOpen.value = false;
 }
 
-const isAdmin = computed(() => page.props.auth.user !== null && page.props.auth.user.role === 'admin');
+const isAdmin = useIsAdmin();
 
 const shareOpen = ref(false);
 const shareChoice = ref<Sharing>(props.dashboard.sharing);
@@ -264,6 +269,7 @@ function saveSharing() {
 </script>
 
 <template>
+    <UnsavedChanges :dirty="dirty" />
     <Head :title="dashboard.name" />
 
     <PageHeader :title="dashboard.name" :back="{ href: '/dashboards', label: 'Dashboards' }">
@@ -487,7 +493,7 @@ function saveSharing() {
         </template>
         <template #footer>
             <UButton
-                v-if="page.props.auth.user?.role === 'admin'"
+                v-if="isAdmin"
                 label="Manage host apps"
                 icon="i-lucide-settings"
                 color="neutral"

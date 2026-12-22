@@ -9,6 +9,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import StatCard from '@/components/StatCard.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { formatDate, formatNumber, formatPercent, lifecycleStages, plural, ratio } from '@/lib/format';
+import { useCanManageMarketing } from '@/lib/roles';
 import type { LifecycleStage } from '@/types';
 
 type Range = '30d' | '90d' | '12m';
@@ -94,7 +95,7 @@ const props = defineProps<{
     audience: {
         totals: { contacts: number; added: number; removed: number; joined: number; left: number };
         contacts: { label: string; contacts: number }[];
-        listGrowth: { categories: { key: string; label: string }[]; rows: Record<string, string | number>[] };
+        list_growth: { categories: { key: string; label: string }[]; rows: Record<string, string | number>[] };
         lists: ListRow[];
     };
     reps: {
@@ -200,6 +201,8 @@ const listColumns: TableColumn<ListRow>[] = [
     { accessorKey: 'left', header: 'Left', meta: right },
     { id: 'net', header: 'Net change', meta: right },
 ];
+
+const canManage = useCanManageMarketing();
 
 function listHref(list: ListRow) {
     return list.kind === 'list' ? `/lists/${list.id}` : `/segments/${list.id}/edit`;
@@ -555,13 +558,13 @@ function confirmAdd() {
             </template>
             <UChart
                 type="line"
-                :data="audience.listGrowth.rows"
+                :data="audience.list_growth.rows"
                 index="label"
-                :categories="audience.listGrowth.categories"
+                :categories="audience.list_growth.categories"
                 :height="220"
                 :format="formatNumber"
                 aria-label="List and segment size over time"
-                :aria-description="`${bucketLabels[range]} member count from membership history for ${audience.listGrowth.categories.map((item) => item.label).join(', ')}.`"
+                :aria-description="`${bucketLabels[range]} member count from membership history for ${audience.list_growth.categories.map((item) => item.label).join(', ')}.`"
             />
         </UCard>
 
@@ -582,9 +585,14 @@ function confirmAdd() {
             <UTable :data="audience.lists" :columns="listColumns" :ui="{ td: 'py-2.5' }">
                 <template #name-cell="{ row }">
                     <span class="flex items-center gap-2">
-                        <Link :href="listHref(row.original)" class="font-medium text-highlighted hover:underline">
+                        <Link
+                            v-if="row.original.kind === 'list' || canManage"
+                            :href="listHref(row.original)"
+                            class="font-medium text-highlighted hover:underline"
+                        >
                             {{ row.original.name }}
                         </Link>
+                        <span v-else class="font-medium text-highlighted">{{ row.original.name }}</span>
                         <StatusBadge tone="neutral" :dot="false">
                             {{ row.original.kind === 'list' ? 'Static list' : 'Segment' }}
                         </StatusBadge>

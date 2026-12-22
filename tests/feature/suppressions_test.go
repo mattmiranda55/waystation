@@ -97,6 +97,66 @@ func TestMembersDontRemoveSuppressions(t *testing.T) {
 	}
 }
 
+func TestSuppressionsShowAndFilterByWhatCausedThem(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	user := client.Create(factories.User.State(factories.Marketing))
+	ctx := client.Context()
+	contact := client.Create(factories.Contact, func(contact *models.Contact) { contact.Name = new("Alma Ruiz") })
+
+	drip := models.DripCampaign{Name: "Welcome", Status: models.DripRunning, StartType: models.AfterJoining}
+	if err := model.Create(ctx, &drip); err != nil {
+		t.Fatal(err)
+	}
+	sequence := models.Sequence{Name: "Outbound", OwnerID: user.ID}
+	if err := model.Create(ctx, &sequence); err != nil {
+		t.Fatal(err)
+	}
+	for _, suppression := range []actions.NewSuppression{
+		{Email: contact.Email, Reason: models.HardBounce, SourceType: models.DeliverySource, SequenceID: &sequence.ID, Detail: new("550 no such user")},
+		{Email: "b@contoso.com", Reason: models.Unsubscribed, SourceType: models.UnsubscribeSource, DripCampaignID: &drip.ID},
+		{Email: "c@notcontoso.com", Reason: models.Unsubscribed, SourceType: models.UnsubscribeSource},
+	} {
+		if _, err := actions.Suppress(ctx, suppression); err != nil {
+			t.Fatal(err)
+		}
+	}
+	as := client.ActingAs(&user)
+	dripTrigger, sequenceTrigger := "drip:"+itoa(drip.ID), "sequence:"+itoa(sequence.ID)
+
+	as.Get("/suppressions?triggers[]="+dripTrigger).
+		AssertProp("suppressions.total", 1).
+		AssertProp("suppressions.data.0.trigger.type", "drip").
+		AssertProp("suppressions.data.0.trigger.name", "Welcome").
+		AssertProp("summary.total", 1).
+		AssertProp("summary.reasons.0.count", 1).
+		AssertProp("summary.reasons.1.count", 0).
+		AssertProp("summary.sources.0.label", "Unsubscribe link").
+		AssertProp("history.11.unsubscribe", 1).
+		AssertProp("history.11.hard_bounce", 0)
+	as.Get("/suppressions?triggers[]="+dripTrigger+"&triggers[]="+sequenceTrigger+"&period=7d&sort=trigger").
+		AssertProp("suppressions.total", 2).
+		AssertProp("suppressions.data.1.trigger.name", "Outbound").
+		AssertProp("history.6.hard_bounce", 1)
+	as.Get("/suppressions?search=@contoso.com").AssertProp("suppressions.total", 1)
+	as.Get("/suppressions?search=contoso").AssertProp("suppressions.total", 2)
+	for _, sort := range []string{"contact", "-contact", "detail", "-detail"} {
+		as.Get("/suppressions?sort="+sort).AssertProp("suppressions.data.0.email", contact.NormalizedEmail)
+	}
+
+	as.Post("/suppressions", url.Values{"emails[]": {"d@example.com"}, "reason": {"manual"}, "trigger": {sequenceTrigger}}).
+		AssertFlash("toast.title", "Suppressed 1 address")
+	as.Get("/suppressions?triggers[]="+sequenceTrigger).AssertProp("suppressions.total", 2)
+	suppression, err := actions.FindSuppression(ctx, "d@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	as.Get("/suppressions/"+itoa(suppression.ID)).
+		AssertProp("suppression.trigger.name", "Outbound").
+		AssertProp("history.0.trigger.type", "sequence")
+	as.Get("/suppressions/export?columns[]=trigger&triggers[]=" + dripTrigger).AssertOK().AssertSee("Welcome")
+}
+
 func TestAdminsManageSubscriptionTypes(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)

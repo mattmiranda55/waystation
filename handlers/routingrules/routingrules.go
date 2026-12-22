@@ -77,11 +77,13 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	// model.Update skips values the model already has, so the changes are saved through the rule as it was loaded.
+	stored := routing
 	form.apply(&routing)
 	if err := actions.CheckRule(r, &routing); err != nil {
 		return web.Fail(err)
 	}
-	err = model.Update(r, &routing, db.Values{
+	err = model.Update(r, &stored, db.Values{
 		"name":            routing.Name,
 		"match":           routing.Match,
 		"conditions":      routing.Conditions,

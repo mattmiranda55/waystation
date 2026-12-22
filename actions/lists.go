@@ -2,6 +2,7 @@ package actions
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -24,6 +25,8 @@ const (
 	ViaContactDelete = "Contact deleted"
 	ViaSegmentRules  = "Segment rules"
 	ViaImport        = "Import"
+	ViaLeadRejected  = "Lead rejected"
+	ViaLeadRestored  = "Lead moved back"
 )
 
 type FieldType string
@@ -35,6 +38,7 @@ const (
 	NumberType FieldType = "number"
 	DaysType   FieldType = "days"
 	FlagType   FieldType = "flag"
+	EmailType  FieldType = "email"
 )
 
 var Operators = map[FieldType][]string{
@@ -44,6 +48,7 @@ var Operators = map[FieldType][]string{
 	NumberType: {"gt", "lt", "eq"},
 	DaysType:   {"within", "not_within"},
 	FlagType:   {"true", "false"},
+	EmailType:  {"opened", "not_opened", "clicked"},
 }
 
 type Option struct {
@@ -61,6 +66,8 @@ type SegmentField struct {
 
 	// column is the contacts column, or JSON path, the field reads.
 	column string
+	// engaged builds the filter for an email activity field, which reads no column.
+	engaged func(condition models.Condition, now time.Time) contactFilter
 }
 
 // SegmentFields lists every field segment rules can use, with the choices for select and tag fields.
@@ -136,9 +143,9 @@ func SegmentFields(ctx context.Context) ([]SegmentField, error) {
 
 // CheckRules rejects rules a segment can't be saved with, naming the condition at fault.
 func CheckRules(rules models.SegmentRules, fields []SegmentField) error {
-	errors := validation.Errors{}
+	problems := validation.Errors{}
 	fail := func(key, message string) {
-		errors = append(errors, validation.Errors{{Field: key, Messages: []string{message}}}...)
+		problems = append(problems, validation.Errors{{Field: key, Messages: []string{message}}}...)
 	}
 
 	if !validMatch(rules.Match) {
@@ -163,8 +170,8 @@ func CheckRules(rules models.SegmentRules, fields []SegmentField) error {
 		}
 	}
 
-	if len(errors) > 0 {
-		return &web.InputError{Fields: errors}
+	if len(problems) > 0 {
+		return &web.InputError{Fields: problems}
 	}
 
 	return nil
@@ -180,7 +187,7 @@ func conditionProblem(condition models.Condition, fields []SegmentField) string 
 	}
 
 	switch field.Type {
-	case SelectType, TagsType:
+	case SelectType, TagsType, EmailType:
 		if values, ok := stringsOf(condition.Value); !ok || len(values) == 0 {
 			return "Choose at least one value."
 		}
@@ -210,7 +217,12 @@ func matchAll(q *db.Query) *db.Query { return q.WhereNotNull("contacts.id") }
 // SegmentFilter turns the rules into conditions on the contacts table. Rules with no groups match no one.
 // Incomplete conditions, like an empty list of values, still compile so a preview works while someone edits.
 func SegmentFilter(rules models.SegmentRules, fields []SegmentField, now time.Time) (contactFilter, error) {
-	return rulesFilter(rules, fields, now, conditionFilter)
+	return rulesFilter(rules, fields, now, func(field SegmentField, condition models.Condition, now time.Time) contactFilter {
+		if field.engaged != nil {
+			return field.engaged(condition, now)
+		}
+		return conditionFilter(field, condition, now)
+	})
 }
 
 func rulesFilter(rules models.SegmentRules, fields []SegmentField, now time.Time, build func(SegmentField, models.Condition, time.Time) contactFilter) (contactFilter, error) {
@@ -429,12 +441,12 @@ func PreviewSegment(ctx context.Context, rules models.SegmentRules, fields []Seg
 		return SegmentPreview{}, err
 	}
 
-	matching := model.Query[models.Contact]().WhereIn("id", db.Table("contacts").Select("id").Scope(filter))
+	matching := model.Query[models.Contact]().WhereNull("hidden_at").WhereIn("id", db.Table("contacts").Select("id").Scope(filter))
 	count, err := matching.Count(ctx)
 	if err != nil {
 		return SegmentPreview{}, err
 	}
-	total, err := model.Query[models.Contact]().Count(ctx)
+	total, err := model.Query[models.Contact]().WhereNull("hidden_at").Count(ctx)
 	if err != nil {
 		return SegmentPreview{}, err
 	}
@@ -460,7 +472,7 @@ func PreviewSegment(ctx context.Context, rules models.SegmentRules, fields []Seg
 
 // RefreshSegment brings the segment's members in line with its rules and records who joined and left.
 func RefreshSegment(ctx context.Context, list *models.List) error {
-	fields, err := SegmentFields(ctx)
+	fields, err := SegmentRuleFields(ctx)
 	if err != nil {
 		return err
 	}
@@ -478,7 +490,7 @@ func RefreshSegment(ctx context.Context, list *models.List) error {
 			return err
 		}
 
-		matching := db.Table("contacts").Select("id").Scope(filter)
+		matching := db.Table("contacts").Select("id").WhereNull("hidden_at").Scope(filter)
 		leaving := db.Table("contacts").WhereIn("id", members).WhereNotIn("id", matching)
 		if err := removeMembers(ctx, list.ID, leaving, ViaSegmentRules, nil, now); err != nil {
 			return err
@@ -495,13 +507,15 @@ func RefreshSegments(ctx context.Context) error {
 		return err
 	}
 
+	// One broken segment doesn't hold up the rest.
+	var failed error
 	for _, segment := range segments {
 		if err := RefreshSegment(ctx, &segment); err != nil {
-			return fmt.Errorf("refreshing segment %d: %w", segment.ID, err)
+			failed = errors.Join(failed, fmt.Errorf("refreshing segment %d: %w", segment.ID, err))
 		}
 	}
 
-	return nil
+	return failed
 }
 
 // AddToList puts the contacts on a static list and returns how many weren't already on it.
@@ -509,7 +523,7 @@ func AddToList(ctx context.Context, list *models.List, contactIDs []int64, user 
 	var added int64
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		members := db.Table("list_members").Select("contact_id").WhereEq("list_id", list.ID)
-		joining := db.Table("contacts").WhereIn("id", contactIDs).WhereNotIn("id", members)
+		joining := db.Table("contacts").WhereNull("hidden_at").WhereIn("id", contactIDs).WhereNotIn("id", members)
 
 		count, err := joining.Count(ctx)
 		if err != nil {
@@ -559,10 +573,13 @@ func DeleteContact(ctx context.Context, contact *models.Contact, user *models.Us
 				return err
 			}
 		}
-		if err := db.Table("contact_deletions").Insert(ctx, db.Values{
-			"contact_id": contact.ID, "contact_created_at": contact.CreatedAt, "deleted_at": date.Now(ctx),
-		}); err != nil {
-			return err
+		// Hidden contacts were never in the totals, so deleting one doesn't change them.
+		if contact.HiddenAt == nil {
+			if err := db.Table("contact_deletions").Insert(ctx, db.Values{
+				"contact_id": contact.ID, "contact_created_at": contact.CreatedAt, "deleted_at": date.Now(ctx),
+			}); err != nil {
+				return err
+			}
 		}
 
 		return model.Delete(ctx, contact)
@@ -583,9 +600,9 @@ func listEvent(listID int64, contact listContact, action models.ListAction, via 
 }
 
 // addMembers adds the contacts the query matches to the list, with a joined event for each, a chunk at a time.
-// They're enrolled in the list's running drip campaigns.
+// They're enrolled in the list's running drip campaigns. Hidden contacts are left out.
 func addMembers(ctx context.Context, listID int64, contacts *db.Query, via string, userID *int64, now time.Time) error {
-	for rows, err := range contacts.Select("id", "name", "email").ChunkByID[listContact](ctx, 500, "id") {
+	for rows, err := range contacts.WhereNull("hidden_at").Select("id", "name", "email").ChunkByID[listContact](ctx, 500, "id") {
 		if err != nil {
 			return err
 		}

@@ -1,6 +1,7 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import type { RowSelectionState, SortingState } from '@tanstack/vue-table';
 import { router } from '@inertiajs/vue3';
+import { useTimeoutFn } from '@vueuse/core';
 import { computed, ref, watch, type Ref } from 'vue';
 
 interface ServerTableOptions {
@@ -58,12 +59,9 @@ export function useServerTable(options: ServerTableOptions) {
         page.value = 1;
     }
 
-    let searchTimer: ReturnType<typeof setTimeout>;
     if (options.search) {
-        watch(options.search, () => {
-            clearTimeout(searchTimer);
-            searchTimer = setTimeout(restart, 300);
-        });
+        const { start } = useTimeoutFn(restart, 300, { immediate: false });
+        watch(options.search, () => start());
     }
 
     watch([sorting, ...Object.values(options.filters)], restart, { deep: true });

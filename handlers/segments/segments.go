@@ -2,6 +2,7 @@ package segments
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/handlers/lists"
 	"app/models"
 	"app/support/props"
 )
@@ -126,7 +128,7 @@ func validate(r *web.Request) (SegmentForm, error) {
 		return form, err
 	}
 
-	fields, err := actions.SegmentFields(r)
+	fields, err := actions.SegmentRuleFields(r)
 	if err != nil {
 		return form, err
 	}
@@ -135,17 +137,28 @@ func validate(r *web.Request) (SegmentForm, error) {
 }
 
 func edit(r *web.Request, segment *models.List) *web.Response {
-	fields, err := actions.SegmentFields(r)
+	fields, err := actions.SegmentRuleFields(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	preview, err := actions.PreviewSegment(r, segment.Rules.V, fields)
-	if err != nil {
+	// Rules saved against a field that's gone or changed still open, with the conditions to fix marked.
+	problems := map[string]string{}
+	preview := actions.SegmentPreview{Sample: []actions.SampleContact{}}
+	if input, ok := errors.AsType[*web.InputError](actions.CheckRules(segment.Rules.V, fields)); ok {
+		for _, problem := range input.Fields {
+			problems[problem.Field] = problem.Messages[0]
+		}
+	} else if preview, err = actions.PreviewSegment(r, segment.Rules.V, fields); err != nil {
 		return web.Fail(err)
 	}
 
 	saved, err := db.Table("list_members").WhereEq("list_id", segment.ID).Count(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	usedBy, err := lists.BroadcastsUsing(r, segment.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -166,9 +179,10 @@ func edit(r *web.Request, segment *models.List) *web.Response {
 			"groups":      segment.Rules.V.Groups,
 			"owner":       props.UserRef(segment.Owner),
 			"updated_at":  updatedAt,
-			"used_by":     []any{},
+			"used_by":     usedBy,
 		},
-		"fields": fields,
+		"fields":   fields,
+		"problems": problems,
 		"preview": map[string]any{
 			"count":            preview.Count,
 			"saved_count":      saved,

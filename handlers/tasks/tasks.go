@@ -259,7 +259,7 @@ func Sequences(r *web.Request, tasks []models.Task) (map[int64]SequenceRef, erro
 }
 
 func contactOptions(r *web.Request, filters Filters) ([]map[string]any, error) {
-	query := model.Query[models.Contact]().With("company", "owner").OrderBy("sort_name").Limit(50)
+	query := model.Query[models.Contact]().WhereNull("hidden_at").With("company", "owner").OrderBy("sort_name").Limit(50)
 	if search := strings.TrimSpace(filters.ContactSearch); search != "" {
 		pattern := "%" + search + "%"
 		query = query.WhereGroup(func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {
@@ -301,7 +301,7 @@ func contactOptions(r *web.Request, filters Filters) ([]map[string]any, error) {
 
 type TaskForm struct {
 	Type      models.TaskType `json:"type"`
-	ContactID int64           `json:"contact_id"`
+	ContactID *int64          `json:"contact_id"`
 	Title     string          `json:"title"`
 	Note      *string         `json:"note"`
 	DueDate   string          `json:"due_date"`
@@ -311,7 +311,7 @@ type TaskForm struct {
 func (f *TaskForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Type, rule.Required, rule.In(models.TaskTypes...)),
-		rule.Field(&f.ContactID, rule.Required, model.Exists[models.Contact]()),
+		rule.Field(&f.ContactID, model.Exists[models.Contact]()),
 		rule.Field(&f.Title, rule.Required, rule.Max(255)),
 		rule.Field(&f.Note, rule.Max(65535)),
 		rule.Field(&f.DueDate, rule.Required, rule.DateFormat(time.DateOnly)),
@@ -353,8 +353,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if form.ContactID == nil {
+		return web.Fail(actions.Invalid("contact_id", "Choose a contact."))
+	}
 	user := models.CurrentUser(r)
-	contact, err := model.Query[models.Contact]().With("owner").Find(r, form.ContactID)
+	contact, err := model.Query[models.Contact]().With("owner").Find(r, *form.ContactID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -396,6 +399,9 @@ func Update(r *web.Request) *web.Response {
 	form, err := r.Validate[TaskForm]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if form.ContactID == nil && task.ContactID != nil {
+		return web.Fail(actions.Invalid("contact_id", "Choose a contact."))
 	}
 	values, err := form.values(models.CurrentUser(r))
 	if err != nil {

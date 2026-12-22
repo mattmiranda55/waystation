@@ -13,6 +13,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/ory/fosite v0.49.0
 	go.laravel.com v0.2.0
+	golang.org/x/text v0.44.0
 )
 
 require (
@@ -112,7 +113,6 @@ require (
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20260928230214-8a89bd6388cc // indirect

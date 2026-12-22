@@ -24,6 +24,7 @@ func TestTheUsersPageListsEveryone(t *testing.T) {
 	member := client.Create(factories.User, func(user *models.User) {
 		user.Name = "Ben Member"
 		user.ManagerID = &admin.ID
+		user.MicrosoftID = new("ms-ben")
 	})
 	client.Create(factories.Contact, func(contact *models.Contact) { contact.OwnerID = &member.ID })
 
@@ -33,7 +34,7 @@ func TestTheUsersPageListsEveryone(t *testing.T) {
 		AssertProp("users.1.name", "Ben Member").
 		AssertProp("users.1.contacts_owned", 1).
 		AssertProp("users.1.manager_id", admin.ID).
-		AssertProp("users.1.sign_in_methods.0", "password")
+		AssertProp("users.1.sign_in_methods", []any{"password", "microsoft"})
 }
 
 func TestAdminsCanInviteSomeoneWhoThenSetsAPassword(t *testing.T) {
@@ -169,11 +170,11 @@ func TestManagersCantReportToTheirOwnReports(t *testing.T) {
 	member := client.Create(factories.User, func(user *models.User) { user.ManagerID = &manager.ID })
 	as := client.ActingAs(&admin)
 
-	as.Patch("/settings/users/"+itoa(manager.ID), url.Values{"manager_id": {itoa(member.ID)}}).
+	as.Patch("/settings/users/"+itoa(manager.ID), url.Values{"name": {manager.Name}, "manager_id": {itoa(member.ID)}}).
 		AssertInvalidMessage("manager_id", "Pick a manager who doesn't report to them.")
 
-	as.Patch("/settings/users/"+itoa(manager.ID), url.Values{"manager_id": {itoa(admin.ID)}, "team": {"  Sales EMEA "}}).
-		AssertFlash("toast.title", manager.Name+" updated")
+	as.Patch("/settings/users/"+itoa(manager.ID), url.Values{"name": {" Mara Lind "}, "manager_id": {itoa(admin.ID)}, "team": {"  Sales EMEA "}}).
+		AssertFlash("toast.title", "Mara Lind updated")
 
 	updated, err := model.Find[models.User](client.Context(), manager.ID)
 	if err != nil {

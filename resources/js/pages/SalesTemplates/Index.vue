@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
+import { useTimeoutFn } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 
 import PageHeader from '@/components/PageHeader.vue';
@@ -67,11 +68,8 @@ function reload() {
 
 watch(view, reload);
 
-let searchTimer: ReturnType<typeof setTimeout>;
-watch(search, () => {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(reload, 300);
-});
+const { start: searchSoon } = useTimeoutFn(reload, 300, { immediate: false });
+watch(search, () => searchSoon());
 
 watch(contactId, (id) => {
     const option = (props.contactOptions || []).find((item) => item.id === id);
@@ -79,14 +77,12 @@ watch(contactId, (id) => {
     reload();
 });
 
-let contactTimer: ReturnType<typeof setTimeout>;
-function loadContacts() {
-    clearTimeout(contactTimer);
-    contactTimer = setTimeout(() => {
-        router.reload({ only: ['contactOptions'], data: { contact_search: contactSearch.value }, preserveUrl: true });
-    }, 250);
-}
-watch(contactSearch, loadContacts);
+const { start: loadContacts } = useTimeoutFn(
+    () => router.reload({ only: ['contactOptions'], data: { contact_search: contactSearch.value }, preserveUrl: true }),
+    250,
+    { immediate: false },
+);
+watch(contactSearch, () => loadContacts());
 
 const contactItems = computed(() => {
     const options = (props.contactOptions || []).map((option) => ({
@@ -137,8 +133,16 @@ async function destroy(template: Template) {
     }
 }
 
-function share(template: Template) {
-    router.post(`/sales-templates/${template.id}/share`, {}, { preserveScroll: true });
+async function share(template: Template) {
+    const confirmed = await confirm({
+        title: `Share ${template.name} to the bank?`,
+        description: "Everyone can use it in sequences and copy it. It can't be made private or deleted afterwards.",
+        confirmLabel: 'Share to the bank',
+        color: 'primary',
+    });
+    if (confirmed) {
+        router.post(`/sales-templates/${template.id}/share`, {}, { preserveScroll: true });
+    }
 }
 
 function actions(template: Template): DropdownMenuItem[] {

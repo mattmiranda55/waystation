@@ -1,0 +1,437 @@
+meta {
+  name: List sequence enrollments
+  type: http
+  seq: 1
+  tags: [
+    Enrollments
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v1/sequences/:sequence/enrollments
+  body: none
+  auth: bearer
+}
+
+params:query {
+  ~status: active
+  ~status: paused
+  ~status: replied
+  ~status: finished
+  ~status: bounced
+  ~status: unsubscribed
+  ~status: unenrolled
+  ~contact_id: 
+  ~limit: 1
+  @description('The cursor of the page to read, from next_cursor or prev_cursor.')
+  ~cursor: 
+}
+
+params:path {
+  @description("The sequence's ID.")
+  sequence: 
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+example {
+  name: 200 Response
+  description: OK
+  
+  request: {
+    url: {{baseUrl}}/api/v1/sequences/:sequence/enrollments
+    method: GET
+    mode: none
+    params:query: {
+      ~status: active
+      ~status: paused
+      ~status: replied
+      ~status: finished
+      ~status: bounced
+      ~status: unsubscribed
+      ~status: unenrolled
+      ~contact_id: 
+      ~limit: 1
+      ~cursor: 
+    }
+  
+    params:path: {
+      sequence: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 200
+      text: OK
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "data": [
+            {
+              "id": 0,
+              "sequence_id": 0,
+              "contact_id": 0,
+              "enrolled_by_id": "",
+              "status": "active",
+              "next_position": 0,
+              "steps_done": 0,
+              "next_step_at": "",
+              "note": "",
+              "replied_at": "",
+              "finished_at": "",
+              "created_at": "",
+              "updated_at": "",
+              "sequence": {
+                "id": 0,
+                "name": "",
+                "status": "draft",
+                "owner_id": 0,
+                "stop_on_reply": false,
+                "unenroll_company_on_reply": false,
+                "include_unsubscribe_link": false,
+                "track_opens": false,
+                "track_clicks": false,
+                "enrolled_count": 0,
+                "active_count": 0,
+                "replied_count": 0,
+                "bounced_count": 0,
+                "finished_count": 0,
+                "emailed_count": 0,
+                "reply_rate": "",
+                "created_at": "",
+                "updated_at": "",
+                "owner": {
+                  "id": 0,
+                  "name": "",
+                  "email": "",
+                  "email_verified_at": "",
+                  "role": "admin",
+                  "status": "active",
+                  "timezone": "",
+                  "manager_id": "",
+                  "team": "",
+                  "last_active_at": "",
+                  "created_at": "",
+                  "updated_at": ""
+                },
+                "steps": [
+                  {
+                    "id": 0,
+                    "sequence_id": 0,
+                    "position": 0,
+                    "type": "email",
+                    "subject": "",
+                    "body": "",
+                    "same_thread": false,
+                    "days": 0,
+                    "task_type": "call",
+                    "title": "",
+                    "note": "",
+                    "fillable": false,
+                    "sales_template_id": "",
+                    "template_version": "",
+                    "created_at": "",
+                    "updated_at": ""
+                  }
+                ]
+              },
+              "contact": {
+                "id": 0,
+                "email": "",
+                "name": "",
+                "job_title": "",
+                "company_id": "",
+                "reports_to_id": "",
+                "owner_id": "",
+                "lifecycle_stage": "subscriber",
+                "source": "",
+                "custom_fields": {},
+                "last_activity": "",
+                "last_activity_at": "",
+                "hidden_at": "",
+                "created_at": "",
+                "updated_at": "",
+                "company": {
+                  "id": 0,
+                  "name": "",
+                  "domain": "",
+                  "owner_id": "",
+                  "custom_fields": {},
+                  "created_at": "",
+                  "updated_at": "",
+                  "owner": {
+                    "id": 0,
+                    "name": "",
+                    "email": "",
+                    "email_verified_at": "",
+                    "role": "admin",
+                    "status": "active",
+                    "timezone": "",
+                    "manager_id": "",
+                    "team": "",
+                    "last_active_at": "",
+                    "created_at": "",
+                    "updated_at": ""
+                  }
+                },
+                "owner": {
+                  "id": 0,
+                  "name": "",
+                  "email": "",
+                  "email_verified_at": "",
+                  "role": "admin",
+                  "status": "active",
+                  "timezone": "",
+                  "manager_id": "",
+                  "team": "",
+                  "last_active_at": "",
+                  "created_at": "",
+                  "updated_at": ""
+                },
+                "tags": [
+                  {
+                    "id": 0,
+                    "name": ""
+                  }
+                ],
+                "notes": [
+                  {
+                    "id": 0,
+                    "contact_id": 0,
+                    "user_id": "",
+                    "body": "",
+                    "created_at": "",
+                    "updated_at": "",
+                    "contact": {},
+                    "user": {
+                      "id": 0,
+                      "name": "",
+                      "email": "",
+                      "email_verified_at": "",
+                      "role": "admin",
+                      "status": "active",
+                      "timezone": "",
+                      "manager_id": "",
+                      "team": "",
+                      "last_active_at": "",
+                      "created_at": "",
+                      "updated_at": ""
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "path": "",
+          "per_page": 0,
+          "next_cursor": "",
+          "next_page_url": "",
+          "prev_cursor": "",
+          "prev_page_url": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: The request has no valid bearer token.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/sequences/:sequence/enrollments
+    method: GET
+    mode: none
+    params:query: {
+      ~status: active
+      ~status: paused
+      ~status: replied
+      ~status: finished
+      ~status: bounced
+      ~status: unsubscribed
+      ~status: unenrolled
+      ~contact_id: 
+      ~limit: 1
+      ~cursor: 
+    }
+  
+    params:path: {
+      sequence: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 403 Response
+  description: The request isn't allowed to do this.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/sequences/:sequence/enrollments
+    method: GET
+    mode: none
+    params:query: {
+      ~status: active
+      ~status: paused
+      ~status: replied
+      ~status: finished
+      ~status: bounced
+      ~status: unsubscribed
+      ~status: unenrolled
+      ~contact_id: 
+      ~limit: 1
+      ~cursor: 
+    }
+  
+    params:path: {
+      sequence: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 403
+      text: Forbidden
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 404 Response
+  description: A record in the path doesn't exist.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/sequences/:sequence/enrollments
+    method: GET
+    mode: none
+    params:query: {
+      ~status: active
+      ~status: paused
+      ~status: replied
+      ~status: finished
+      ~status: bounced
+      ~status: unsubscribed
+      ~status: unenrolled
+      ~contact_id: 
+      ~limit: 1
+      ~cursor: 
+    }
+  
+    params:path: {
+      sequence: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 404
+      text: Not Found
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 429 Response
+  description: Too many requests. Wait for the time in the Retry-After header.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/sequences/:sequence/enrollments
+    method: GET
+    mode: none
+    params:query: {
+      ~status: active
+      ~status: paused
+      ~status: replied
+      ~status: finished
+      ~status: bounced
+      ~status: unsubscribed
+      ~status: unenrolled
+      ~contact_id: 
+      ~limit: 1
+      ~cursor: 
+    }
+  
+    params:path: {
+      sequence: 
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 429
+      text: Too Many Requests
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}

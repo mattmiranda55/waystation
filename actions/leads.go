@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -72,7 +73,7 @@ func (s Submission) text(key string) string {
 	case nil:
 		return ""
 	case string:
-		return strings.TrimSpace(value)
+		return strings.TrimSpace(strings.ReplaceAll(value, "\x00", ""))
 	case json.Number:
 		return value.String()
 	case bool:
@@ -84,6 +85,20 @@ func (s Submission) text(key string) string {
 		encoded, _ := json.Marshal(value)
 		return string(encoded)
 	}
+}
+
+// tooLong names a value that's longer than the contact or company column it fills.
+func (s Submission) tooLong() string {
+	for _, key := range []string{"email", "name", "job_title", "company"} {
+		if utf8.RuneCountInString(s.text(key)) > maxText {
+			return key
+		}
+	}
+	if utf8.RuneCountInString(s.name()) > maxText {
+		return "first_name"
+	}
+
+	return ""
 }
 
 func (s Submission) name() string {
@@ -104,6 +119,9 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 	}
 	if !validEmail(email) {
 		return models.InboundLead{}, invalid("email", "Send a valid email address.")
+	}
+	if key := submission.tooLong(); key != "" {
+		return models.InboundLead{}, invalid(key, fmt.Sprintf("Keep this under %d characters.", maxText))
 	}
 
 	customFields, err := model.Query[models.CustomField]().WhereEq("entity", models.ContactField).Get(ctx)
@@ -141,7 +159,7 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 	var lead models.InboundLead
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		now := date.Now(ctx)
-		contact, err := model.Query[models.Contact]().WhereEq("normalized_email", email).First(ctx)
+		contact, err := model.Query[models.Contact]().WhereEq("normalized_email", email).LockForUpdate().First(ctx)
 		existing := err == nil
 		if err != nil && !db.IsNotFound(err) {
 			return err
@@ -160,12 +178,14 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 			}
 		}
 
+		// model.Update skips values the model already has, so changes are saved through an untouched copy.
+		stored := contact
 		changes := db.Values{}
-		if name := submission.name(); name != "" && contact.Name == nil {
+		if name := submission.name(); name != "" && blank(contact.Name) {
 			contact.Name = &name
 			changes["name"] = name
 		}
-		if title := submission.text("job_title"); title != "" && contact.JobTitle == nil {
+		if title := submission.text("job_title"); title != "" && blank(contact.JobTitle) {
 			contact.JobTitle = &title
 			changes["job_title"] = title
 		}
@@ -174,9 +194,19 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 			if merged == nil {
 				merged = map[string]any{}
 			}
-			maps.Copy(merged, customValues)
-			contact.CustomFields = db.NewJSON(merged)
-			changes["custom_fields"] = contact.CustomFields
+			// Anyone can submit a public form with someone else's address, so forms never replace what's there.
+			// API sources sign in with a key and can.
+			if source.Kind == models.FormSource {
+				maps.DeleteFunc(customValues, func(key string, _ any) bool {
+					saved, ok := merged[key]
+					return ok && saved != nil && saved != ""
+				})
+			}
+			if len(customValues) > 0 {
+				maps.Copy(merged, customValues)
+				contact.CustomFields = db.NewJSON(merged)
+				changes["custom_fields"] = contact.CustomFields
+			}
 		}
 
 		lead = models.InboundLead{
@@ -224,8 +254,13 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 		activity := "Lead from " + source.Name
 		if existing {
 			if len(changes) > 0 {
-				if err := model.Update(ctx, &contact, changes); err != nil {
+				if err := model.Update(ctx, &stored, changes); err != nil {
 					return err
+				}
+				if _, routed := changes["owner_id"]; routed && contact.OwnerID != nil {
+					if err := handOver(ctx, []int64{contact.ID}, *contact.OwnerID); err != nil {
+						return err
+					}
 				}
 			}
 			if err := TouchActivity(ctx, contact.ID, activity, now); err != nil {
@@ -243,6 +278,9 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 
 		lead.ContactID = contact.ID
 		if err := model.Create(ctx, &lead); err != nil {
+			return err
+		}
+		if err := syncHidden(ctx, []int64{contact.ID}, nil); err != nil {
 			return err
 		}
 		if options.ListID != nil {
@@ -269,6 +307,9 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 			return err
 		}
 		if lead.Routing != models.ExistingOwner && contact.OwnerID != nil {
+			if err := notifyLeads(ctx, *contact.OwnerID, []int64{contact.ID}); err != nil {
+				return err
+			}
 			return NotifySlack(ctx, models.SlackLeadAssigned, lead.ID, "")
 		}
 
@@ -276,6 +317,10 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 	})
 
 	return lead, err
+}
+
+func blank(value *string) bool {
+	return value == nil || strings.TrimSpace(*value) == ""
 }
 
 // leadCompany finds the company the lead named, or creates it for the lead's owner, or matches the email's domain.

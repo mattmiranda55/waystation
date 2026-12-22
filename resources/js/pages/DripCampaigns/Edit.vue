@@ -13,6 +13,7 @@ import UnsavedChanges from '@/components/UnsavedChanges.vue';
 import { useConfirm } from '@/lib/confirm';
 import { delayUnits, startTypes, timing, type DelayUnit, type StartType } from '@/lib/drips';
 import { formatDateTime, formatNumber, plural } from '@/lib/format';
+import { useIsAdmin } from '@/lib/roles';
 import { describeRules, keyed, plainGroups, type Field, type KeyedGroup, type Match, type Rules } from '@/lib/rules';
 
 interface Email {
@@ -74,6 +75,7 @@ const props = defineProps<{
 }>();
 
 const confirm = useConfirm();
+const isAdmin = useIsAdmin();
 const previewOpen = ref(false);
 
 type View = 'canvas' | 'list' | 'settings';
@@ -774,8 +776,11 @@ function setLocked(value: boolean) {
                     <UFormField label="Date field" name="date_field" :error="errors.date_field">
                         <USelect v-model="form.date_field" :items="fieldItems" value-key="value" class="w-full" />
                         <template v-if="dateFields.length === 0" #help>
-                            No contact date fields yet. Add one in
-                            <Link href="/settings/fields" class="underline">Settings, Fields</Link>.
+                            <template v-if="isAdmin">
+                                No contact date fields yet. Add one in
+                                <Link href="/settings/fields" class="underline">Settings, Fields</Link>.
+                            </template>
+                            <template v-else>No contact date fields yet. Ask an admin to add one.</template>
                         </template>
                     </UFormField>
                     <UFormField label="Send time" name="send_time" :error="errors.send_time">

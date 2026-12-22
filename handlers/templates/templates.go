@@ -154,14 +154,22 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	used, err := db.Table("broadcasts").WhereEq("template_id", template.ID).Exists(r)
+	inBroadcasts, err := db.Table("broadcasts").WhereEq("template_id", template.ID).Exists(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if used {
+	inDrips, err := db.Table("drip_emails").WhereEq("template_id", template.ID).OrWhereEq("variant_template_id", template.ID).Exists(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if inBroadcasts || inDrips {
+		users := "broadcasts"
+		if !inBroadcasts {
+			users = "drip campaigns"
+		}
 		inertia.Flash(r, "toast", map[string]string{
-			"title":       template.Name + " is used by broadcasts",
-			"description": "Duplicate it to make a version you can change, or remove it from those broadcasts first.",
+			"title":       template.Name + " is used by " + users,
+			"description": "Duplicate it to make a version you can change, or remove it from those " + users + " first.",
 			"color":       "error",
 		})
 

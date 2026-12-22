@@ -58,13 +58,17 @@ func TestAdminsManageRoutingRules(t *testing.T) {
 	client.AssertDatabaseHas("routing_rules", db.Values{"id": rules[1].ID, "position": 0})
 	client.AssertDatabaseHas("settings", db.Values{"lead_fallback_owner_id": org.manager.ID})
 
+	rule["name"] = "Senior directors"
+	as.PutJSON("/settings/lead-routing/rules/"+itoa(rules[1].ID), rule).AssertFlash("toast.title", "Saved Senior directors")
+	client.AssertDatabaseHas("routing_rules", db.Values{"id": rules[1].ID, "name": "Senior directors"})
+
 	as.Post("/settings/lead-routing/rules/"+itoa(rules[0].ID)+"/pause", nil).
 		AssertFlash("toast.title", "EMEA demo requests paused")
 	client.AssertDatabaseHas("routing_rules", db.Values{"id": rules[0].ID, "active": false})
 	as.Delete("/settings/lead-routing/rules/"+itoa(rules[0].ID)).AssertFlash("toast.title", "EMEA demo requests deleted")
 
 	client.ActingAs(&admin).Get("/settings/lead-routing").
-		AssertProp("rules.0.name", "Directors").
+		AssertProp("rules.0.name", "Senior directors").
 		AssertProp("teams.0.id", org.manager.ID).
 		AssertProp("fallbackOwner", org.manager.ID)
 
@@ -91,11 +95,15 @@ func TestAPISourceKeysAreShownOnceAndCanBeRotated(t *testing.T) {
 	client.WithToken(first).PostJSON("/api/v1/leads", map[string]any{"email": "b@example.com"}).AssertUnauthorized()
 	client.WithToken(second).PostJSON("/api/v1/leads", map[string]any{"email": "b@example.com"}).AssertCreated()
 
+	as.PutJSON("/settings/lead-routing/sources/"+itoa(source.ID), map[string]any{"name": ""}).AssertInvalid("name")
+	as.PutJSON("/settings/lead-routing/sources/"+itoa(source.ID), map[string]any{"name": "Support chat"}).AssertFlash("toast.title", "Source renamed")
+
 	client.ActingAs(&admin).Get("/settings/lead-routing").
+		AssertProp("apiSources.0.name", "Support chat").
 		AssertProp("apiSources.0.leads_30d", 2).
 		AssertProp("apiSources.0.key_hint", second[:8])
 
-	as.Delete("/settings/lead-routing/sources/"+itoa(source.ID)).AssertFlash("toast.title", "Website chat deleted")
+	as.Delete("/settings/lead-routing/sources/"+itoa(source.ID)).AssertFlash("toast.title", "Support chat deleted")
 	client.WithToken(second).PostJSON("/api/v1/leads", map[string]any{"email": "c@example.com"}).AssertUnauthorized()
 	client.AssertDatabaseCount("leads", 2)
 }

@@ -12,13 +12,8 @@ import StatusBadge from '@/components/StatusBadge.vue';
 import TablePagination from '@/components/TablePagination.vue';
 import { formatDateTime, formatNumber, plural, suppressionReasons } from '@/lib/format';
 import { useServerTable } from '@/lib/serverTable';
+import { triggerHref, triggerIcon, type Trigger } from '@/lib/triggers';
 import type { Paginated, SuppressionReason } from '@/types';
-
-interface Trigger {
-    type: 'broadcast' | 'sequence';
-    id: number;
-    name: string;
-}
 
 interface Suppression {
     id: number;
@@ -34,14 +29,22 @@ interface Suppression {
 
 const props = defineProps<{
     canRemove: boolean;
-    filters: { search: string; reasons: SuppressionReason[]; sources: string[]; period: string; sort: string };
+    filters: {
+        search: string;
+        reasons: SuppressionReason[];
+        sources: string[];
+        triggers: string[];
+        period: string;
+        sort: string;
+    };
     sources: { value: string; label: string }[];
     summary: {
         total: number;
-        reasons: { reason: SuppressionReason; count: number; trend: number[] }[];
+        reasons: { reason: SuppressionReason; count: number }[];
         sources: { label: string; count: number }[];
     };
     suppressions: Paginated & { data: Suppression[] };
+    history: ({ label: string } & Record<SuppressionReason, number>)[];
     triggers: Trigger[];
     exportColumns: ExportColumn[];
 }>();
@@ -49,6 +52,7 @@ const props = defineProps<{
 const search = ref(props.filters.search);
 const selectedReasons = ref(props.filters.reasons);
 const selectedSources = ref(props.filters.sources);
+const selectedTriggers = ref(props.filters.triggers);
 const period = ref(props.filters.period);
 
 const { page, perPage, sorting, rowSelection, selectedIds, getRowId } = useServerTable({
@@ -57,7 +61,7 @@ const { page, perPage, sorting, rowSelection, selectedIds, getRowId } = useServe
     perPage: props.suppressions.per_page,
     sort: props.filters.sort,
     search,
-    filters: { reasons: selectedReasons, sources: selectedSources, period },
+    filters: { reasons: selectedReasons, sources: selectedSources, triggers: selectedTriggers, period },
 });
 
 const filtered = computed(
@@ -65,6 +69,7 @@ const filtered = computed(
         !!search.value ||
         selectedReasons.value.length > 0 ||
         selectedSources.value.length > 0 ||
+        selectedTriggers.value.length > 0 ||
         period.value !== 'all',
 );
 
@@ -72,6 +77,7 @@ function clearFilters() {
     search.value = '';
     selectedReasons.value = [];
     selectedSources.value = [];
+    selectedTriggers.value = [];
     period.value = 'all';
 }
 
@@ -83,6 +89,18 @@ const periodOptions = [
     { value: '90d', label: 'Last 90 days' },
     { value: '12m', label: 'Last 12 months' },
 ];
+
+const historyCategories = [
+    { key: 'unsubscribe' as const, label: suppressionReasons.unsubscribe.label, color: 'neutral' },
+    { key: 'hard_bounce' as const, label: suppressionReasons.hard_bounce.label, color: 'error' },
+    { key: 'complaint' as const, label: suppressionReasons.complaint.label, color: 'warning' },
+    { key: 'manual' as const, label: suppressionReasons.manual.label, color: 'info' },
+];
+const historyPeriod = computed(() => {
+    const option = periodOptions.find((item) => item.value === props.filters.period);
+
+    return !option || option.value === 'all' ? 'last 12 months' : option.label.toLowerCase();
+});
 
 const swatches: Record<SuppressionReason, string> = {
     unsubscribe: 'bg-(--ui-text-muted)',
@@ -97,17 +115,16 @@ const columns: TableColumn<Suppression>[] = [
     { accessorKey: 'reason', header: 'Reason' },
     { accessorKey: 'source', header: 'Source' },
     { accessorKey: 'suppressed_at', header: 'Suppressed' },
-    { id: 'contact', header: 'Contact' },
-    { id: 'trigger', header: 'Triggered by' },
+    { id: 'contact', accessorFn: (row) => row.contact?.name, header: 'Contact' },
+    { id: 'trigger', accessorFn: (row) => row.trigger?.name, header: 'Triggered by' },
+    { accessorKey: 'detail', header: 'Detail' },
 ];
 
-function triggerHref(trigger: Trigger) {
-    return trigger.type === 'broadcast' ? `/broadcasts/${trigger.id}` : `/sequences/${trigger.id}`;
-}
-
-function triggerIcon(trigger: Trigger) {
-    return trigger.type === 'broadcast' ? 'i-lucide-send' : 'i-lucide-route';
-}
+const triggerOptions = props.triggers.map((trigger) => ({
+    value: `${trigger.type}:${trigger.id}`,
+    label: trigger.name,
+    icon: triggerIcon(trigger),
+}));
 
 const exportOpen = ref(false);
 
@@ -119,11 +136,6 @@ const addForm = ref<{ emails: string; reason: SuppressionReason; trigger: string
     trigger: undefined,
     note: '',
 });
-const triggerOptions = props.triggers.map((trigger) => ({
-    value: `${trigger.type}:${trigger.id}`,
-    label: trigger.name,
-    icon: triggerIcon(trigger),
-}));
 const addEmails = computed(() => addForm.value.emails.split(/[\s,;]+/).filter(Boolean));
 const addCount = computed(() => addEmails.value.filter((line) => line.includes('@')).length);
 const addErrors = ref<Record<string, string>>({});
@@ -220,17 +232,33 @@ function appendEmails(emails: string[]) {
             :key="row.reason"
             :label="suppressionReasons[row.reason].label"
             :value="formatNumber(row.count)"
-            :trend="row.trend"
             :swatch="swatches[row.reason]"
         />
     </section>
+
+    <UCard>
+        <template #header>
+            <h2 class="text-sm font-semibold text-highlighted">Added in the {{ historyPeriod }}</h2>
+        </template>
+        <UChart
+            type="bar"
+            stacked
+            :data="history"
+            index="label"
+            :categories="historyCategories"
+            :height="180"
+            :format="formatNumber"
+            aria-label="Suppressions added over time"
+            :aria-description="`Addresses added in the ${historyPeriod}, split by reason${filtered ? ', for the current filters' : ''}.`"
+        />
+    </UCard>
 
     <section class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center gap-2">
             <UInput
                 v-model="search"
                 icon="i-lucide-search"
-                placeholder="Search email or domain…"
+                placeholder="Search email or @domain…"
                 aria-label="Search suppressions"
                 spellcheck="false"
                 class="w-full sm:w-72"
@@ -253,6 +281,16 @@ function appendEmails(emails: string[]) {
                 placeholder="Source"
                 aria-label="Filter by source"
                 :search-input="false"
+                class="w-52"
+            />
+            <USelectMenu
+                v-if="triggers.length"
+                v-model="selectedTriggers"
+                :items="triggerOptions"
+                value-key="value"
+                multiple
+                placeholder="Triggered by"
+                aria-label="Filter by broadcast, drip campaign or sequence"
                 class="w-52"
             />
             <USelect v-model="period" :items="periodOptions" aria-label="Filter by date" class="w-40" />
@@ -340,6 +378,10 @@ function appendEmails(emails: string[]) {
                     <SortHeader :column="column" label="Suppressed" />
                 </template>
 
+                <template #contact-header="{ column }"><SortHeader :column="column" label="Contact" /></template>
+                <template #trigger-header="{ column }"><SortHeader :column="column" label="Triggered by" /></template>
+                <template #detail-header="{ column }"><SortHeader :column="column" label="Detail" /></template>
+
                 <template #email-cell="{ row }">
                     <Link
                         :href="`/suppressions/${row.original.id}`"
@@ -375,6 +417,17 @@ function appendEmails(emails: string[]) {
                         <Link :href="triggerHref(row.original.trigger)" class="text-primary hover:underline">
                             {{ row.original.trigger.name }}
                         </Link>
+                    </span>
+                    <span v-else class="text-muted">None</span>
+                </template>
+
+                <template #detail-cell="{ row }">
+                    <span
+                        v-if="row.original.detail"
+                        :title="row.original.detail"
+                        class="block max-w-56 truncate text-muted"
+                    >
+                        {{ row.original.detail }}
                     </span>
                     <span v-else class="text-muted">None</span>
                 </template>
@@ -452,12 +505,7 @@ function appendEmails(emails: string[]) {
                     <UFormField label="Reason" name="reason">
                         <USelect v-model="addForm.reason" name="reason" :items="reasonOptions" class="w-full" />
                     </UFormField>
-                    <UFormField
-                        v-if="triggerOptions.length"
-                        label="Broadcast or sequence"
-                        name="trigger"
-                        hint="Optional"
-                    >
+                    <UFormField v-if="triggerOptions.length" label="Triggered by" name="trigger" hint="Optional">
                         <USelectMenu
                             v-model="addForm.trigger"
                             :items="triggerOptions"

@@ -12,5 +12,15 @@ type orderable[Q any] interface {
 // and the query builder has no clause for it, so this is the one place that writes raw SQL for ordering.
 // The column must come from code, never from a request.
 func NullsLast[Q orderable[Q]](q Q, column string, direction db.Direction) Q {
-	return q.OrderByRaw("case when "+column+" is null then 1 else 0 end").OrderByDirection(column, direction)
+	return EmptyLast(q, column).OrderByDirection(column, direction)
+}
+
+// EmptyLast puts rows with no value in column after the rest. Sort the others with a further order.
+func EmptyLast[Q orderable[Q]](q Q, column string) Q {
+	return q.OrderByRaw("case when " + column + " is null then 1 else 0 end")
+}
+
+// UnmatchedLast puts rows with no row in table meeting the condition after the rest. Both must come from code.
+func UnmatchedLast[Q orderable[Q]](q Q, table, condition string) Q {
+	return q.OrderByRaw("case when exists (select 1 from " + table + " where " + condition + ") then 0 else 1 end")
 }

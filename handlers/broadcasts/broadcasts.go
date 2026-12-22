@@ -435,3 +435,26 @@ func text(value *string) string {
 
 	return *value
 }
+
+// Destroy deletes a draft. Broadcasts that were scheduled or sent keep their report.
+func Destroy(r *web.Request) *web.Response {
+	broadcast, err := model.FromRoute[models.Broadcast](r, "broadcast")
+	if err != nil {
+		return web.Fail(err)
+	}
+	deleted, err := db.Table("broadcasts").
+		WhereEq("id", broadcast.ID).
+		WhereEq("status", string(models.BroadcastDraft)).
+		Delete(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if deleted == 0 {
+		inertia.Flash(r, "toast", map[string]string{"title": broadcast.Name + " wasn't deleted", "description": "Only drafts can be deleted.", "color": "error"})
+		return web.Back()
+	}
+
+	inertia.Flash(r, "toast", map[string]string{"title": broadcast.Name + " deleted", "color": "success"})
+
+	return web.Redirect("/broadcasts")
+}

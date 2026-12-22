@@ -55,13 +55,16 @@ A token either has every scope or a list of them. A request without the route's 
 | `notes:write` | Adding, editing and deleting notes |
 | `tasks:read` | Listing and showing tasks |
 | `tasks:write` | Creating, updating and deleting tasks |
-| `lists:read`, `broadcasts:read`, `sequences:read`, `reports:read` | Reserved for endpoints that don't exist yet |
+| `lists:read` | Listing and showing lists and segments. Reading their contacts also needs `contacts:read`. |
+| `broadcasts:read` | Listing and showing broadcasts with their results |
+| `sequences:read` | Listing and showing sequences and who is enrolled |
+| `reports:read` | Reading the analytics reports |
 
 Users, tags and custom field definitions need no scope.
 
 ## Permissions
 
-Everyone can read everything. Members can change and delete only the contacts and companies they own, the notes they wrote and the tasks assigned to them. Managers and admins can change any of them. Anything else gets `403`.
+Everyone can read everything. Members and marketing users can change and delete only the contacts and companies they own, the notes they wrote and the tasks assigned to them. Managers can also change what belongs to anyone in their team, and contacts and companies with no owner. Admins can change everything. Anything else gets `403`.
 
 ## Responses
 
@@ -124,6 +127,12 @@ Each user gets 120 requests a minute across their tokens. Responses carry `X-Rat
 | `POST`, `PATCH`, `DELETE` | `/companies`, `/companies/{company}` | `companies:write` |
 | `GET` | `/tasks`, `/tasks/{task}` | `tasks:read` |
 | `POST`, `PATCH`, `DELETE` | `/tasks`, `/tasks/{task}` | `tasks:write` |
+| `GET` | `/lists`, `/lists/{list}` | `lists:read` |
+| `GET` | `/lists/{list}/contacts` | `lists:read` and `contacts:read` |
+| `GET` | `/broadcasts`, `/broadcasts/{broadcast}` | `broadcasts:read` |
+| `GET` | `/sequences`, `/sequences/{sequence}` | `sequences:read` |
+| `GET` | `/sequences/{sequence}/enrollments` | `sequences:read` |
+| `GET` | `/reports/email`, `/reports/audience`, `/reports/reps`, `/reports/funnel` | `reports:read` |
 
 ### Contacts
 
@@ -141,7 +150,7 @@ Fields: `email` (required, unique), `name`, `job_title`, `company_id`, `reports_
 
 Filters: `domain`, `owner_id`, `updated_since`.
 
-Fields: `name` (required), `domain` (unique, stored in lowercase), `owner_id` and `custom_fields`.
+Fields: `name` (required), `domain` (unique, stored in lowercase), `owner_id` and `custom_fields`. New companies belong to the token's user unless you send `owner_id`.
 
 ### Notes
 
@@ -153,6 +162,22 @@ Filters: `assignee_id`, `contact_id`, `status` (`open` or `completed`), `updated
 
 Fields: `title` (required), `type` (`call`, `email` or `todo`, default `todo`), `assignee_id` (defaults to the token's user), `contact_id`, `note`, `due_at` and `completed_at`. Set `completed_at` to complete a task and `null` to reopen it.
 
+### Lists and segments
+
+Filter: `kind` (`static` or `segment`). A segment is a list with `rules`. Its contacts are as of its last hourly update, in `computed_at`.
+
+### Broadcasts
+
+Filters: `status` (`draft`, `scheduled`, `sending` or `sent`) and `list_id`. `opened_count` and `open_rate` include opens by mail apps that load images by themselves. The email report counts those apart.
+
+### Sequences
+
+Filters: `status` (`active`, `paused` or `draft`) and `owner_id`. Showing one sequence includes its `steps`. Enrollments filter by `status` and `contact_id`.
+
+### Reports
+
+Each report takes `range`: `30d` (the default), `90d` or `12m`. The email report also takes `source`: `all` (the default), `broadcasts` or `drips`. Days start at midnight in the install's timezone.
+
 ### Users
 
-Filters: `role` (`admin`, `manager` or `member`) and `status` (`active` or `deactivated`).
+Filters: `role` (`admin`, `manager`, `marketing` or `member`) and `status` (`active` or `deactivated`).

@@ -26,7 +26,7 @@ func previewProps(r *web.Request, drip *models.DripCampaign) (inertia.Props, err
 
 	return inertia.Props{
 		"contactOptions": inertia.Optional(func(ctx context.Context) ([]map[string]any, error) {
-			q := model.Query[models.Contact]().OrderBy("sort_name").Limit(20)
+			q := model.Query[models.Contact]().WhereNull("hidden_at").OrderBy("sort_name").Limit(20)
 			if search := strings.TrimSpace(query.ContactSearch); search != "" {
 				pattern := "%" + search + "%"
 				q = q.WhereGroup(func(q *model.Builder[models.Contact]) *model.Builder[models.Contact] {

@@ -2,11 +2,9 @@
 package contactowners
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 
-	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -61,13 +59,7 @@ func Update(r *web.Request) *web.Response {
 	for i, contact := range contacts {
 		ids[i] = contact.ID
 	}
-	err = db.Transaction(r, func(ctx context.Context) error {
-		if _, err := model.Query[models.Contact]().WhereIn("id", ids).Update(ctx, db.Values{"owner_id": owner.ID}); err != nil {
-			return err
-		}
-		return actions.MoveSequenceTasks(ctx, ids, owner.ID)
-	})
-	if err != nil {
+	if err := actions.Reassign(r, ids, &owner); err != nil {
 		return web.Fail(err)
 	}
 

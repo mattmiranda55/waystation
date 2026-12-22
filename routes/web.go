@@ -87,6 +87,8 @@ import (
 	"app/handlers/microsoftconsents"
 	"app/handlers/microsoftinvites"
 	"app/handlers/mockups"
+	"app/handlers/notificationreads"
+	"app/handlers/notifications"
 	"app/handlers/oauthauthorizations"
 	"app/handlers/oauthclients"
 	"app/handlers/oauthmetadata"
@@ -103,10 +105,12 @@ import (
 	"app/handlers/salestemplatepublications"
 	"app/handlers/salestemplates"
 	"app/handlers/salestemplateshares"
+	"app/handlers/search"
 	"app/handlers/segmentpreviews"
 	"app/handlers/segments"
 	"app/handlers/sendingdomains"
 	"app/handlers/sequenceactivations"
+	"app/handlers/sequenceduplicates"
 	"app/handlers/sequenceexports"
 	"app/handlers/sequencepauses"
 	"app/handlers/sequences"
@@ -226,7 +230,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Destroy: contacts.Destroy,
 		})
 		route.Prefix("/contacts/{contact}").Name("contacts.").Resource("notes", routing.Resource{
-			Store: contactnotes.Store,
+			Store:   contactnotes.Store,
+			Update:  contactnotes.Update,
+			Destroy: contactnotes.Destroy,
 		})
 		route.Get("/leads/export", leadexports.Show).Name("leads.export")
 		route.Resource("leads", routing.Resource{Index: leads.Index})
@@ -243,9 +249,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/companies/export", companyexports.Show).Name("companies.export")
 		route.Resource("companies", routing.Resource{
-			Index: companies.Index,
-			Store: companies.Store,
-			Show:  companies.Show,
+			Index:   companies.Index,
+			Store:   companies.Store,
+			Show:    companies.Show,
+			Update:  companies.Update,
+			Destroy: companies.Destroy,
 		})
 
 		route.Get("/lists/{list}/export", listexports.Show).Name("lists.export")
@@ -262,7 +270,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Middleware(middleware.Marketing{}).Group(func(route *routing.Router) {
 			route.Resource("lists", routing.Resource{Store: lists.Store, Update: lists.Update, Destroy: lists.Destroy})
-			route.Resource("forms", routing.Resource{Store: forms.Store, Edit: forms.Edit, Update: forms.Update})
+			route.Resource("forms", routing.Resource{Store: forms.Store, Edit: forms.Edit, Update: forms.Update, Destroy: forms.Destroy})
 			route.Prefix("/forms/{form}").Name("forms.").Singleton("pause", routing.Singleton{
 				Store:   formpauses.Store,
 				Destroy: formpauses.Destroy,
@@ -279,7 +287,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			})
 			route.Singleton("segment-preview", routing.Singleton{Store: segmentpreviews.Store})
 
-			route.Resource("broadcasts", routing.Resource{Store: broadcasts.Store, Edit: broadcasts.Edit, Update: broadcasts.Update})
+			route.Resource("broadcasts", routing.Resource{Store: broadcasts.Store, Edit: broadcasts.Edit, Update: broadcasts.Update, Destroy: broadcasts.Destroy})
 			route.Prefix("/broadcasts/{broadcast}").Name("broadcasts.").Group(func(route *routing.Router) {
 				route.Singleton("test", routing.Singleton{Store: broadcasttests.Store})
 				route.Singleton("schedule", routing.Singleton{Store: broadcastschedules.Store, Destroy: broadcastschedules.Destroy})
@@ -337,6 +345,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			Index:   dashboards.Index,
 			Store:   dashboards.Store,
 			Show:    dashboards.Show,
+			Update:  dashboards.Update,
 			Destroy: dashboards.Destroy,
 		})
 		route.Prefix("/dashboards/{dashboard}").Name("dashboards.").Group(func(route *routing.Router) {
@@ -347,14 +356,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 		})
 
 		route.Resource("sequences", routing.Resource{
-			Index:  sequences.Index,
-			Store:  sequences.Store,
-			Show:   sequences.Show,
-			Edit:   sequences.Edit,
-			Update: sequences.Update,
+			Index:   sequences.Index,
+			Store:   sequences.Store,
+			Show:    sequences.Show,
+			Edit:    sequences.Edit,
+			Update:  sequences.Update,
+			Destroy: sequences.Destroy,
 		})
 		route.Get("/sequences/{sequence}/export", sequenceexports.Show).Name("sequences.export")
 		route.Prefix("/sequences/{sequence}").Name("sequences.").Group(func(route *routing.Router) {
+			route.Singleton("duplicate", routing.Singleton{Store: sequenceduplicates.Store})
 			route.Singleton("activation", routing.Singleton{Store: sequenceactivations.Store})
 			route.Singleton("pause", routing.Singleton{Store: sequencepauses.Store, Destroy: sequencepauses.Destroy})
 			route.Resource("enrollments", routing.Resource{Store: enrollments.Store, Destroy: enrollments.Destroy})
@@ -363,6 +374,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Singleton("reassignment", routing.Singleton{Store: enrollmentreassignments.Store})
 		})
 
+		route.Get("/search", search.Index).Name("search")
+		route.Resource("notifications", routing.Resource{Index: notifications.Index, Show: notifications.Show})
+		route.Singleton("notification-reads", routing.Singleton{Store: notificationreads.Store})
 		route.Singleton("account", routing.Singleton{Show: account.Show, Update: account.Update})
 		route.Prefix("/account").Name("account.").Group(func(route *routing.Router) {
 			route.Singleton("password", routing.Singleton{Update: accountpasswords.Update})
@@ -410,9 +424,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 					Store: domainchecks.Store,
 				})
 				route.Resource("subscription-types", routing.Resource{
-					Index:  subscriptiontypes.Index,
-					Store:  subscriptiontypes.Store,
-					Update: subscriptiontypes.Update,
+					Index:   subscriptiontypes.Index,
+					Store:   subscriptiontypes.Store,
+					Update:  subscriptiontypes.Update,
+					Destroy: subscriptiontypes.Destroy,
 				})
 				route.Resource("imports", routing.Resource{Index: imports.Index, Show: imports.Show})
 				// Imports have no size cap; files stream to storage and import in steps.
@@ -439,7 +454,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 						Store:   routingrulepauses.Store,
 						Destroy: routingrulepauses.Destroy,
 					})
-					route.Resource("sources", routing.Resource{Store: leadsources.Store, Destroy: leadsources.Destroy})
+					route.Resource("sources", routing.Resource{Store: leadsources.Store, Update: leadsources.Update, Destroy: leadsources.Destroy})
 					route.Prefix("/sources/{source}").Name("sources.").Singleton("key", routing.Singleton{
 						Update: leadsourcekeys.Update,
 					})
@@ -466,11 +481,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 				})
 				route.Singleton("webhooks", routing.Singleton{Show: webhooks.Show})
 				route.Prefix("/webhooks").Name("webhooks.").Group(func(route *routing.Router) {
-					route.Resource("sources", routing.Resource{Store: webhooksources.Store, Update: webhooksources.Update})
+					route.Resource("sources", routing.Resource{Store: webhooksources.Store, Update: webhooksources.Update, Destroy: webhooksources.Destroy})
 					route.Resource("endpoints", routing.Resource{
-						Store:  webhookendpoints.Store,
-						Show:   webhookendpoints.Show,
-						Update: webhookendpoints.Update,
+						Store:   webhookendpoints.Store,
+						Show:    webhookendpoints.Show,
+						Update:  webhookendpoints.Update,
+						Destroy: webhookendpoints.Destroy,
 					})
 					route.Prefix("/endpoints/{endpoint}").Name("endpoints.").Group(func(route *routing.Router) {
 						route.Singleton("secret", routing.Singleton{Update: webhooksecrets.Update})

@@ -13,7 +13,9 @@ useEventListener('beforeunload', (event) => {
 
 onMounted(() => {
     const removeGuard = router.on('before', (event) => {
-        if (event.detail.visit.method === 'get' && props.dirty) {
+        const { method, only } = event.detail.visit;
+        // Partial reloads load more props into this page and keep what was typed.
+        if (method === 'get' && only.length === 0 && props.dirty) {
             return window.confirm('You have unsaved changes. Leave without saving?');
         }
     });

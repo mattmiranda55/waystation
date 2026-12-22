@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
+import { useTimeoutFn } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 
 import StatusBadge from '@/components/StatusBadge.vue';
@@ -41,7 +42,6 @@ const open = defineModel<boolean>('open', { required: true });
 const contactId = ref<number | undefined>(undefined);
 const search = ref('');
 const loading = ref(false);
-let timer: ReturnType<typeof setTimeout> | undefined;
 
 function loadOptions() {
     router.reload({ only: ['contactOptions'], data: { contact_search: search.value }, preserveUrl: true });
@@ -53,10 +53,8 @@ watch(open, (value) => {
     }
 });
 
-watch(search, () => {
-    clearTimeout(timer);
-    timer = setTimeout(loadOptions, 250);
-});
+const { start: searchSoon } = useTimeoutFn(loadOptions, 250, { immediate: false });
+watch(search, () => searchSoon());
 
 function loadPath() {
     router.reload({

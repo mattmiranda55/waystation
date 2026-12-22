@@ -28,18 +28,18 @@ type Sequence struct {
 	IncludeUnsubscribeLink bool           `json:"include_unsubscribe_link"`
 	TrackOpens             bool           `json:"track_opens"`
 	TrackClicks            bool           `json:"track_clicks"`
-	EnrolledCount          int            `json:"-" db:",default"`
-	ActiveCount            int            `json:"-" db:",default"`
-	RepliedCount           int            `json:"-" db:",default"`
-	BouncedCount           int            `json:"-" db:",default"`
-	FinishedCount          int            `json:"-" db:",default"`
-	EmailedCount           int            `json:"-" db:",default"`
-	ReplyRate              *float64       `json:"-"`
+	EnrolledCount          int            `json:"enrolled_count" db:",default"`
+	ActiveCount            int            `json:"active_count" db:",default"`
+	RepliedCount           int            `json:"replied_count" db:",default"`
+	BouncedCount           int            `json:"bounced_count" db:",default"`
+	FinishedCount          int            `json:"finished_count" db:",default"`
+	EmailedCount           int            `json:"emailed_count" db:",default"`
+	ReplyRate              *float64       `json:"reply_rate"`
 	CreatedAt              time.Time      `json:"created_at"`
 	UpdatedAt              time.Time      `json:"updated_at"`
 
 	Owner      *User          `json:"owner,omitzero" model:"belongs_to"`
-	Steps      []SequenceStep `json:"-" model:"has_many"`
+	Steps      []SequenceStep `json:"steps,omitzero" model:"has_many"`
 	StepsCount *int           `json:"-" model:"count"`
 }
 
@@ -84,6 +84,8 @@ const (
 	EnrollmentUnenrolled   EnrollmentStatus = "unenrolled"
 )
 
+var EnrollmentStatuses = []EnrollmentStatus{EnrollmentActive, EnrollmentPaused, EnrollmentReplied, EnrollmentFinished, EnrollmentBounced, EnrollmentUnsubscribed, EnrollmentUnenrolled}
+
 // Enrollment is one contact's way through a sequence. NextPosition is the position of the next step to run.
 type Enrollment struct {
 	ID           int64            `json:"id"`
@@ -100,6 +102,11 @@ type Enrollment struct {
 	// ThreadMessageID is the last message sent in the enrollment's thread, which same-thread steps reply to.
 	ThreadMessageID *string `json:"-"`
 	ThreadUserID    *int64  `json:"-"`
+	// SendingSince is set while a worker sends the next email, so another one doesn't send it too.
+	SendingSince *time.Time `json:"-"`
+	// DraftMessageID is the email Microsoft was last asked to send, until the send is recorded. DraftToken is its token.
+	DraftMessageID *string `json:"-"`
+	DraftToken     *string `json:"-"`
 	// TaskID is the open task a task step waits on.
 	TaskID    *int64    `json:"-"`
 	CreatedAt time.Time `json:"created_at"`

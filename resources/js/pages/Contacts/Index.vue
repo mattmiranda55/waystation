@@ -10,6 +10,7 @@ import StatusBadge from '@/components/StatusBadge.vue';
 import SuppressedIcon from '@/components/SuppressedIcon.vue';
 import TablePagination from '@/components/TablePagination.vue';
 import { formatDateTime, formatNumber, lifecycleStages, plural } from '@/lib/format';
+import { useIsAdmin } from '@/lib/roles';
 import { useServerTable } from '@/lib/serverTable';
 import type { LifecycleStage, Paginated } from '@/types';
 
@@ -23,7 +24,8 @@ interface Contact {
     tags: string[];
     last_activity: string | null;
     last_activity_at: string | null;
-    suppressed?: boolean;
+    suppressed: boolean;
+    can_edit: boolean;
 }
 
 interface Option {
@@ -42,7 +44,8 @@ const props = defineProps<{
     };
     owners: Option[];
     tags: string[];
-    companies: Option[];
+    companies?: Option[];
+    filterCompanies: Option[];
     lists: Option[];
     exportColumns: ExportColumn[];
     stageCounts: { stage: LifecycleStage; count: number }[];
@@ -74,6 +77,18 @@ const { page, perPage, sorting, rowSelection, selectedIds, getRowId } = useServe
     },
 });
 
+const loadingCompanies = ref(false);
+
+function loadCompanies() {
+    if (!props.companies) {
+        router.reload({
+            only: ['companies'],
+            onStart: () => (loadingCompanies.value = true),
+            onFinish: () => (loadingCompanies.value = false),
+        });
+    }
+}
+
 const filtered = computed(
     () =>
         search.value !== '' ||
@@ -92,6 +107,8 @@ function clearFilters() {
 }
 
 const stageOptions = Object.entries(lifecycleStages).map(([value, { label }]) => ({ value, label }));
+
+const isAdmin = useIsAdmin();
 
 const columns: TableColumn<Contact>[] = [
     { id: 'select' },
@@ -129,6 +146,12 @@ function addToList() {
     );
 }
 
+const editableIds = computed(() =>
+    props.contacts.data
+        .filter((contact) => contact.can_edit && selectedIds.value.includes(contact.id))
+        .map((contact) => contact.id),
+);
+
 const ownerOpen = ref(false);
 const targetOwner = ref<number>();
 
@@ -137,7 +160,7 @@ const changingOwner = ref(false);
 function changeOwner() {
     router.patch(
         '/contact-owner',
-        { contacts: selectedIds.value, owner_id: targetOwner.value },
+        { contacts: editableIds.value, owner_id: targetOwner.value },
         {
             preserveScroll: true,
             preserveState: true,
@@ -186,7 +209,14 @@ function createContact() {
 
     <PageHeader title="Contacts" :description="plural(contacts.total, 'contact')">
         <template #actions>
-            <UButton label="Import" icon="i-lucide-upload" color="neutral" variant="outline" to="/settings/imports" />
+            <UButton
+                v-if="isAdmin"
+                label="Import"
+                icon="i-lucide-upload"
+                color="neutral"
+                variant="outline"
+                to="/settings/imports"
+            />
             <UButton
                 label="Export CSV"
                 icon="i-lucide-download"
@@ -252,7 +282,9 @@ function createContact() {
             />
             <USelectMenu
                 v-model="selectedCompanies"
-                :items="companies"
+                :items="companies ?? filterCompanies"
+                :loading="loadingCompanies"
+                @update:open="loadCompanies"
                 value-key="id"
                 label-key="name"
                 multiple
@@ -273,10 +305,10 @@ function createContact() {
 
         <div
             v-if="selectedIds.length"
-            class="flex items-center justify-between rounded-md border border-primary/25 bg-primary/10 px-4 py-1.5 text-sm text-primary"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/25 bg-primary/10 px-4 py-1.5 text-sm text-primary"
         >
             <span>{{ selectedIds.length }} selected</span>
-            <div class="flex gap-1">
+            <div class="flex flex-wrap gap-1">
                 <UButton
                     v-if="lists.length"
                     label="Add to list"
@@ -287,6 +319,7 @@ function createContact() {
                     @click="listOpen = true"
                 />
                 <UButton
+                    v-if="editableIds.length"
                     label="Change owner"
                     icon="i-lucide-user-round-cog"
                     color="primary"
@@ -425,10 +458,17 @@ function createContact() {
                         />
                     </div>
                     <div v-else class="flex flex-col items-center gap-3">
-                        <p class="text-sm text-muted">No contacts yet. Add one or import a file.</p>
+                        <p class="text-sm text-muted">
+                            {{
+                                isAdmin
+                                    ? 'No contacts yet. Add one or import a file.'
+                                    : 'No contacts yet. Add one to get started.'
+                            }}
+                        </p>
                         <div class="flex gap-2">
                             <UButton label="New contact" icon="i-lucide-plus" size="sm" @click="newOpen = true" />
                             <UButton
+                                v-if="isAdmin"
                                 label="Import"
                                 icon="i-lucide-upload"
                                 color="neutral"
@@ -476,7 +516,11 @@ function createContact() {
     <UModal
         v-model:open="ownerOpen"
         title="Change owner"
-        :description="`${plural(selectedIds.length, 'contact')} selected`"
+        :description="
+            editableIds.length === selectedIds.length
+                ? `${plural(selectedIds.length, 'contact')} selected`
+                : `Changes ${formatNumber(editableIds.length)} of ${plural(selectedIds.length, 'selected contact')}. The rest belong to people outside your team.`
+        "
         :ui="{ footer: 'justify-end' }"
     >
         <template #body>

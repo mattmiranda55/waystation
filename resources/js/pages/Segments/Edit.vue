@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import PageHeader from '@/components/PageHeader.vue';
 import RuleGroups from '@/components/RuleGroups.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
+import { useConfirm } from '@/lib/confirm';
 import { formatDateTime, formatNumber, lifecycleStages, plural } from '@/lib/format';
 import { keyed, plainGroups, type Field, type Group, type Match } from '@/lib/rules';
 import type { LifecycleStage } from '@/types';
@@ -32,9 +33,10 @@ const props = defineProps<{
         groups: Group[];
         owner: { id: number; name: string };
         updated_at: string | null;
-        used_by: { id: number; name: string }[];
+        used_by: { id: number; name: string; status: string }[];
     };
     fields: Field[];
+    problems: Record<string, string>;
     preview: Preview & {
         saved_count: number;
         last_computed_at: string | null;
@@ -62,7 +64,7 @@ const savedName = ref(props.segment.name);
 const saved = ref(snapshot());
 const dirty = computed(() => snapshot() !== saved.value);
 const saving = ref(false);
-const errors = ref<Record<string, string>>({});
+const errors = ref<Record<string, string>>({ ...props.problems });
 
 const preview = ref<Preview>(props.preview);
 const delta = computed(() => preview.value.count - props.preview.saved_count);
@@ -72,6 +74,7 @@ const previewRequest = useHttp<{ match: Match; groups: Group[] }, Preview>('post
     groups: [],
 });
 const previewUpdating = ref(false);
+const previewFailed = ref(Object.keys(props.problems).length > 0);
 let previewTimer: ReturnType<typeof setTimeout>;
 
 function refreshPreview() {
@@ -79,7 +82,17 @@ function refreshPreview() {
     previewRequest.match = form.value.match;
     previewRequest.groups = plainGroups(groups.value);
     previewRequest.submit({
-        onSuccess: (result) => (preview.value = result),
+        onSuccess: (result) => {
+            preview.value = result;
+            previewFailed.value = false;
+        },
+        onError: () => (previewFailed.value = true),
+        onHttpException: () => {
+            previewFailed.value = true;
+        },
+        onNetworkError: () => {
+            previewFailed.value = true;
+        },
         onFinish: () => (previewUpdating.value = false),
     });
 }
@@ -116,6 +129,19 @@ function save() {
         router.patch(`/segments/${props.segment.id}`, data, options);
     } else {
         router.post('/segments', data, options);
+    }
+}
+
+const confirm = useConfirm();
+
+async function deleteSegment() {
+    const approved = await confirm({
+        title: `Delete ${savedName.value}?`,
+        description: 'Its rules and membership history go with it. The contacts stay. This can’t be undone.',
+        confirmLabel: 'Delete segment',
+    });
+    if (approved) {
+        router.delete(`/lists/${props.segment.id}`);
     }
 }
 
@@ -175,6 +201,14 @@ onBeforeUnmount(() => {
                 variant="outline"
                 :disabled="dirty"
                 @click="router.post('/broadcasts', { list_id: segment.id })"
+            />
+            <UButton
+                v-if="segment.id"
+                label="Delete segment"
+                icon="i-lucide-trash-2"
+                color="error"
+                variant="ghost"
+                @click="deleteSegment"
             />
             <UButton label="Discard changes" color="neutral" variant="ghost" :disabled="!dirty" @click="discard" />
             <UButton
@@ -239,6 +273,9 @@ onBeforeUnmount(() => {
                         {{ delta > 0 ? '+' : '' }}{{ formatNumber(delta) }} vs saved
                     </span>
                 </div>
+                <p v-if="previewFailed" class="mt-1 text-xs text-error" role="status">
+                    This count is out of date. Check the conditions, or reload the page.
+                </p>
                 <UProgress
                     :model-value="preview.total_contacts ? (preview.count / preview.total_contacts) * 100 : 0"
                     size="sm"

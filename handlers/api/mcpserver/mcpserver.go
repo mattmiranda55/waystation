@@ -18,7 +18,7 @@ import (
 	"app/services"
 )
 
-const instructions = "Waystation is a CRM. These tools read and change contacts, companies, notes and tasks as the user who owns the token, with that user's role and permissions. Lists return 25 records by default. To read the next page, pass a response's next_cursor as cursor."
+const instructions = "Waystation is a CRM. These tools read and change contacts, companies, notes and tasks, and read lists, segments, broadcasts, sequences and reports, as the user who owns the token, with that user's role and permissions. Segments are lists with kind segment. Lists return 25 records by default. To read the next page, pass a response's next_cursor as cursor."
 
 type operation struct {
 	tool   *mcp.Tool

@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import type { TableColumn } from '@nuxt/ui';
-import { Head, Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import type { FormError, TableColumn } from '@nuxt/ui';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
+import CustomFieldInputs from '@/components/CustomFieldInputs.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import SuppressedIcon from '@/components/SuppressedIcon.vue';
+import { useConfirm } from '@/lib/confirm';
 import { formatDate, formatDateTime, formatNumber, lifecycleStages, plural } from '@/lib/format';
-import type { LifecycleStage } from '@/types';
+import type { CustomFieldInput, LifecycleStage } from '@/types';
 
 interface CompanyContact {
     id: number;
@@ -17,7 +19,7 @@ interface CompanyContact {
     lifecycle_stage: LifecycleStage;
     owner: { id: number; name: string } | null;
     last_activity_at: string | null;
-    suppressed?: boolean;
+    suppressed: boolean;
 }
 
 interface OrgChartContact {
@@ -45,6 +47,9 @@ const props = defineProps<{
         contacts_count: number;
         custom: Record<string, string>;
     };
+    can_edit: boolean;
+    fields: CustomFieldInput[];
+    owners: { id: number; name: string }[];
     stageCounts: { stage: LifecycleStage; count: number }[];
     contacts: CompanyContact[];
     orgChart: OrgChartContact[];
@@ -78,6 +83,72 @@ const columns: TableColumn<CompanyContact>[] = [
     { id: 'owner', header: 'Owner' },
     { accessorKey: 'last_activity_at', header: 'Last activity' },
 ];
+
+const confirm = useConfirm();
+const user = usePage().props.auth.user;
+
+const editOpen = ref(false);
+const editing = ref(false);
+const editErrors = ref<Record<string, string>>({});
+const edit = ref(currentDetails());
+
+function currentDetails() {
+    return {
+        name: props.company.name,
+        domain: props.company.domain ?? '',
+        owner_id: props.company.owner?.id ?? null,
+        custom_fields: Object.fromEntries(props.fields.map((field) => [field.key, field.value])),
+    };
+}
+
+function openEdit() {
+    edit.value = currentDetails();
+    editErrors.value = {};
+    editOpen.value = true;
+}
+
+function validateEdit(state: typeof edit.value): FormError[] {
+    return state.name.trim() ? [] : [{ name: 'name', message: 'Enter a name for the company.' }];
+}
+
+function saveCompany() {
+    router.patch(`/companies/${props.company.id}`, edit.value, {
+        preserveScroll: true,
+        preserveState: true,
+        onStart: () => (editing.value = true),
+        onFinish: () => (editing.value = false),
+        onError: (errors) => (editErrors.value = errors),
+        onSuccess: () => (editOpen.value = false),
+    });
+}
+
+async function deleteCompany() {
+    const confirmed = await confirm({
+        title: `Delete ${props.company.name}?`,
+        description: 'Its contacts stay in Waystation with no company. Notes on them are kept.',
+        confirmLabel: 'Delete company',
+    });
+    if (confirmed) {
+        router.delete(`/companies/${props.company.id}`);
+    }
+}
+
+const contactOpen = ref(false);
+const newContact = useForm({
+    email: '',
+    name: '',
+    job_title: '',
+    owner_id: user?.id,
+    lifecycle_stage: 'lead',
+    company_id: props.company.id,
+});
+const stageOptions = Object.entries(lifecycleStages).map(([value, { label }]) => ({ value, label }));
+
+function validateContact(): FormError[] {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newContact.email)
+        ? []
+        : [{ name: 'email', message: 'Enter a full email address, like name@company.com.' }];
+}
 </script>
 
 <template>
@@ -91,12 +162,27 @@ const columns: TableColumn<CompanyContact>[] = [
             </p>
         </template>
         <template #actions>
-            <UButton label="Edit company" icon="i-lucide-pencil" color="neutral" variant="outline" />
-            <UButton label="Add contact" icon="i-lucide-user-plus" />
+            <template v-if="can_edit">
+                <UButton
+                    label="Delete company"
+                    icon="i-lucide-trash-2"
+                    color="error"
+                    variant="ghost"
+                    @click="deleteCompany"
+                />
+                <UButton
+                    label="Edit company"
+                    icon="i-lucide-pencil"
+                    color="neutral"
+                    variant="outline"
+                    @click="openEdit"
+                />
+            </template>
+            <UButton label="Add contact" icon="i-lucide-user-plus" @click="contactOpen = true" />
         </template>
     </PageHeader>
 
-    <div class="grid gap-6 lg:grid-cols-[320px_1fr]">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[320px_1fr]">
         <aside class="flex flex-col gap-4">
             <UCard :ui="{ body: 'p-0 sm:p-0' }">
                 <template #header><h2 class="text-sm font-semibold text-highlighted">Details</h2></template>
@@ -194,7 +280,12 @@ const columns: TableColumn<CompanyContact>[] = [
                         <template #empty>
                             <div class="flex flex-col items-center gap-3">
                                 <p class="text-sm text-muted">No contacts at {{ company.name }} yet.</p>
-                                <UButton label="Add contact" icon="i-lucide-user-plus" size="sm" />
+                                <UButton
+                                    label="Add contact"
+                                    icon="i-lucide-user-plus"
+                                    size="sm"
+                                    @click="contactOpen = true"
+                                />
                             </div>
                         </template>
                     </UTable>
@@ -290,4 +381,102 @@ const columns: TableColumn<CompanyContact>[] = [
             </div>
         </section>
     </div>
+
+    <UModal v-model:open="editOpen" title="Edit company" :ui="{ footer: 'justify-end' }">
+        <template #body>
+            <UForm
+                id="edit-company"
+                :state="edit"
+                :validate="validateEdit"
+                class="flex flex-col gap-4"
+                @submit="saveCompany"
+            >
+                <UFormField label="Name" name="name" required :error="editErrors.name">
+                    <UInput v-model="edit.name" autocomplete="off" class="w-full" />
+                </UFormField>
+                <UFormField label="Domain" name="domain" :error="editErrors.domain">
+                    <UInput
+                        v-model="edit.domain"
+                        autocomplete="off"
+                        spellcheck="false"
+                        placeholder="company.com"
+                        class="w-full"
+                    />
+                </UFormField>
+                <UFormField label="Owner" name="owner_id" :error="editErrors.owner_id">
+                    <USelectMenu
+                        v-model="edit.owner_id"
+                        :items="owners"
+                        value-key="id"
+                        label-key="name"
+                        placeholder="Unassigned"
+                        clear
+                        class="w-full"
+                    />
+                </UFormField>
+                <CustomFieldInputs v-model="edit.custom_fields" :fields="fields" :errors="editErrors" />
+            </UForm>
+        </template>
+        <template #footer>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="editOpen = false" />
+            <UButton type="submit" form="edit-company" label="Save company" :loading="editing" />
+        </template>
+    </UModal>
+
+    <UModal
+        v-model:open="contactOpen"
+        title="New contact"
+        :description="`At ${company.name}`"
+        :ui="{ footer: 'justify-end' }"
+    >
+        <template #body>
+            <UForm
+                id="new-contact"
+                :state="newContact"
+                :validate="validateContact"
+                class="flex flex-col gap-4"
+                @submit="newContact.post('/contacts')"
+            >
+                <UFormField label="Email" name="email" required :error="newContact.errors.email">
+                    <UInput
+                        v-model="newContact.email"
+                        type="email"
+                        autocomplete="off"
+                        spellcheck="false"
+                        :placeholder="`name@${company.domain ?? 'company.com'}`"
+                        class="w-full"
+                    />
+                </UFormField>
+                <UFormField label="Name" name="name" :error="newContact.errors.name">
+                    <UInput v-model="newContact.name" autocomplete="off" class="w-full" />
+                </UFormField>
+                <UFormField label="Job title" name="job_title" :error="newContact.errors.job_title">
+                    <UInput v-model="newContact.job_title" autocomplete="off" class="w-full" />
+                </UFormField>
+                <div class="grid grid-cols-2 gap-4">
+                    <UFormField label="Owner" name="owner_id" :error="newContact.errors.owner_id">
+                        <USelect
+                            v-model="newContact.owner_id"
+                            :items="owners"
+                            value-key="id"
+                            label-key="name"
+                            class="w-full"
+                        />
+                    </UFormField>
+                    <UFormField label="Lifecycle stage" name="lifecycle_stage">
+                        <USelect
+                            v-model="newContact.lifecycle_stage"
+                            :items="stageOptions"
+                            value-key="value"
+                            class="w-full"
+                        />
+                    </UFormField>
+                </div>
+            </UForm>
+        </template>
+        <template #footer>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="contactOpen = false" />
+            <UButton type="submit" form="new-contact" label="Create contact" :loading="newContact.processing" />
+        </template>
+    </UModal>
 </template>

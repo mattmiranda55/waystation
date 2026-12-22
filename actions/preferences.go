@@ -32,6 +32,7 @@ type Reader struct {
 	Contact   *models.Contact
 	Recipient *models.BroadcastRecipient
 	Delivery  *models.DripDelivery
+	Message   *models.SequenceMessage
 }
 
 func preferenceContact(contact *models.Contact, email string) *models.Contact {
@@ -60,14 +61,14 @@ func ReaderByToken(ctx context.Context, token string) (Reader, error) {
 		return Reader{}, err
 	}
 
-	message, err := model.Query[models.SequenceMessage]().With("contact").
+	message, err := model.Query[models.SequenceMessage]().With("contact", "enrollment").
 		WhereEq("token", token).WhereNotNull("recipient_email").First(ctx)
 	if err != nil {
 		return Reader{}, err
 	}
 
 	email := *message.RecipientEmail
-	return Reader{Token: token, Email: email, Contact: preferenceContact(message.Contact, email)}, nil
+	return Reader{Token: token, Email: email, Contact: preferenceContact(message.Contact, email), Message: &message}, nil
 }
 
 var machineAgents = regexp.MustCompile(`(?i)bot|crawler|spider|barracuda|mimecast|proofpoint|symantec|forcepoint|python|curl|wget`)
@@ -197,13 +198,23 @@ func SetPreferences(ctx context.Context, reader Reader, choices map[int64]bool) 
 
 // UnsubscribeFromAll suppresses the reader's address, so no broadcast or sequence email reaches it.
 func UnsubscribeFromAll(ctx context.Context, reader Reader) error {
+	suppression := NewSuppression{
+		Email:      reader.Email,
+		Reason:     models.Unsubscribed,
+		SourceType: models.UnsubscribeSource,
+		Detail:     new("Unsubscribed from all email"),
+	}
+	switch {
+	case reader.Recipient != nil:
+		suppression.BroadcastID = &reader.Recipient.BroadcastID
+	case reader.Delivery != nil:
+		suppression.DripCampaignID = &reader.Delivery.DripCampaignID
+	case reader.Message != nil && reader.Message.Enrollment != nil:
+		suppression.SequenceID = &reader.Message.Enrollment.SequenceID
+	}
+
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		if _, err := Suppress(ctx, NewSuppression{
-			Email:      reader.Email,
-			Reason:     models.Unsubscribed,
-			SourceType: models.UnsubscribeSource,
-			Detail:     new("Unsubscribed from all email"),
-		}); err != nil {
+		if _, err := Suppress(ctx, suppression); err != nil {
 			return err
 		}
 		if reader.Delivery != nil && reader.Delivery.UnsubscribedAt == nil {

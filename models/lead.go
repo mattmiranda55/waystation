@@ -98,13 +98,15 @@ type LeadField struct {
 
 // InboundLead is one submission from a lead source, waiting in the lead inbox until someone qualifies or rejects it.
 type InboundLead struct {
-	ID            int64       `json:"id"`
-	ContactID     int64       `json:"contact_id"`
-	LeadSourceID  int64       `json:"lead_source_id"`
-	Status        LeadStatus  `json:"status" db:",default"`
-	Existing      bool        `json:"existing" db:",default"`
-	Routing       LeadRouting `json:"routing"`
-	RoutingRuleID *int64      `json:"routing_rule_id"`
+	ID           int64      `json:"id"`
+	ContactID    int64      `json:"contact_id"`
+	LeadSourceID int64      `json:"lead_source_id"`
+	Status       LeadStatus `json:"status" db:",default"`
+	// StatusChangedAt is when someone last qualified, rejected or reopened the lead.
+	StatusChangedAt *time.Time  `json:"-"`
+	Existing        bool        `json:"existing" db:",default"`
+	Routing         LeadRouting `json:"routing"`
+	RoutingRuleID   *int64      `json:"routing_rule_id"`
 	// RoutingLabel keeps the rule's name, or who reassigned the lead, after the rule or user is gone.
 	RoutingLabel    *string              `json:"routing_label"`
 	Fields          db.JSON[[]LeadField] `json:"fields"`

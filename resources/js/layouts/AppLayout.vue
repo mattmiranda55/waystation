@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import type { NavigationMenuItem } from '@nuxt/ui';
-import { Link, router, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Link, router, useHttp, usePage } from '@inertiajs/vue3';
+import { useIntervalFn } from '@vueuse/core';
+import { computed, ref, watch } from 'vue';
 
 import BrandLogo from '@/components/BrandLogo.vue';
+import GlobalSearch from '@/components/GlobalSearch.vue';
+import NotificationBell from '@/components/NotificationBell.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 
 interface NavLink {
@@ -86,11 +89,30 @@ function toItem({ matches, ...link }: NavLink): NavigationMenuItem {
 
 const user = computed(() => page.props.auth.user);
 
+const unread = ref(page.props.unread);
+watch(
+    () => page.props.unread,
+    (count) => (unread.value = count),
+);
+
+// Each visit brings a fresh count. This covers a page left open.
+const unreadCheck = useHttp<Record<string, never>, { unread: number }>('get', '/notifications', {});
+useIntervalFn(() => {
+    if (user.value && !document.hidden) {
+        unreadCheck.submit({ onSuccess: (result) => (unread.value = result.unread) });
+    }
+}, 60_000);
+
 const settingsItems = computed(() => (user.value && user.value.role === 'admin' ? [[toItem(settingsLink)]] : []));
 
 const expandedItems = computed<NavigationMenuItem[][]>(() => [
     ...sections.map((section) => [{ label: section.label, type: 'label' as const }, ...section.links.map(toItem)]),
     ...settingsItems.value,
+]);
+
+const searchPages = computed(() => [
+    ...sections.flatMap((section) => section.links),
+    ...(user.value && user.value.role === 'admin' ? [settingsLink] : []),
 ]);
 
 const collapsedItems = computed<NavigationMenuItem[][]>(() => [
@@ -129,11 +151,15 @@ const collapsedItems = computed<NavigationMenuItem[][]>(() => [
                     <Link href="/contacts" class="inline-flex px-1" aria-label="Home">
                         <BrandLogo :size="26" :wordmark="!collapsed" />
                     </Link>
-                    <ThemeToggle v-if="!collapsed" />
+                    <div v-if="!collapsed" class="flex items-center gap-1">
+                        <NotificationBell v-if="user" v-model:unread="unread" />
+                        <ThemeToggle />
+                    </div>
                 </div>
             </template>
 
             <template #default="{ collapsed }">
+                <GlobalSearch v-if="user" :collapsed="Boolean(collapsed)" :pages="searchPages" />
                 <UNavigationMenu
                     :collapsed="collapsed"
                     :items="collapsed ? collapsedItems : expandedItems"
@@ -172,7 +198,10 @@ const collapsedItems = computed<NavigationMenuItem[][]>(() => [
                 </div>
                 <div class="flex flex-col gap-3" :class="collapsed ? 'items-center' : 'items-start'">
                     <!-- The collapsed header has no room beside the logo. -->
-                    <ThemeToggle v-if="collapsed" />
+                    <template v-if="collapsed">
+                        <NotificationBell v-if="user" v-model:unread="unread" />
+                        <ThemeToggle />
+                    </template>
                     <UDashboardSidebarCollapse />
                 </div>
             </template>
@@ -182,6 +211,7 @@ const collapsedItems = computed<NavigationMenuItem[][]>(() => [
             <template #header>
                 <UDashboardNavbar class="lg:hidden">
                     <template #title><BrandLogo :size="24" /></template>
+                    <template #right><NotificationBell v-if="user" v-model:unread="unread" /></template>
                 </UDashboardNavbar>
             </template>
             <template #body>

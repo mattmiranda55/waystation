@@ -4,12 +4,14 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/actions"
 	"app/database/factories"
 	"app/models"
 	"app/tests"
@@ -151,6 +153,90 @@ func TestRoutingRulesPickTheOwner(t *testing.T) {
 	client.AssertDatabaseMissing("contacts", db.Values{"owner_id": gone.ID})
 }
 
+func TestRejectingALeadHidesItsContact(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	client.TravelTo(monday)
+	rep, _ := repWithMailbox(t, client, monday.Add(time.Hour))
+	admin := client.Create(factories.User.State(factories.Admin))
+	contact := client.Create(factories.Contact.State(factories.ContactOwnedBy(rep)), func(contact *models.Contact) {
+		contact.Email, contact.NormalizedEmail = "spam@example.net", "spam@example.net"
+	})
+	customer := client.Create(factories.Contact.State(factories.ContactOwnedBy(rep)))
+	lead := client.Create(factories.Lead.For("contact", contact))
+	known := client.Create(factories.Lead.For("contact", customer), func(lead *models.InboundLead) { lead.Existing = true })
+	list := client.Create(factories.List)
+	if _, err := actions.AddToList(client.Context(), &list, []int64{contact.ID, customer.ID}, &admin); err != nil {
+		t.Fatal(err)
+	}
+	segment := client.Create(factories.List, func(list *models.List) {
+		list.Kind = models.SegmentList
+		list.Rules = new(db.NewJSON(models.SegmentRules{Match: models.MatchAll, Groups: []models.ConditionGroup{{
+			Match: models.MatchAll, Conditions: []models.Condition{{Field: "email", Operator: "contains", Value: "@"}},
+		}}}))
+	})
+	refresh := func() {
+		t.Helper()
+		if err := actions.RefreshSegment(client.Context(), &segment); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refresh()
+	body := "Hello"
+	sequence := sendingSequence(t, client, rep, models.SequenceStep{Type: models.EmailStep, Subject: "Hello", Body: &body})
+	enrollment := enroll(t, client, sequence, contact)
+
+	as := client.ActingAs(&admin)
+	setStatus := func(status string) {
+		t.Helper()
+		as.From("/leads").PatchJSON("/lead-status", map[string]any{
+			"leads": []int64{lead.ID, known.ID}, "status": status, "reason": "Spam or fake details",
+		}).AssertRedirect("/leads")
+	}
+
+	setStatus("rejected")
+	refresh()
+	client.AssertDatabaseMissing("contacts", db.Values{"id": contact.ID, "hidden_at": nil})
+	client.AssertDatabaseHas("contacts", db.Values{"id": customer.ID, "hidden_at": nil})
+	assertMembers(t, client.Context(), list.ID, customer.ID)
+	assertMembers(t, client.Context(), segment.ID, customer.ID)
+	client.AssertDatabaseHas("list_events", db.Values{"list_id": list.ID, "contact_id": contact.ID, "action": "left", "via": "Lead rejected"})
+	client.AssertDatabaseHas("enrollments", db.Values{"id": enrollment.ID, "status": "unenrolled"})
+	as.Get("/contacts").AssertProp("contacts.total", 1).AssertProp("contacts.data.0.id", customer.ID)
+	as.Get("/contacts/" + itoa(contact.ID)).AssertOK()
+	as.Get("/leads?status=rejected&search=spam@example.net").AssertProp("leads.total", 1)
+	as.PostJSON("/sequences/"+itoa(sequence.ID)+"/enrollments", map[string]any{
+		"source": "contacts", "contacts": []int64{contact.ID}, "start": monday.Format(time.DateOnly),
+	}).AssertInvalid("contacts")
+	as.PostJSON("/lists/"+itoa(list.ID)+"/members", map[string]any{"emails": []string{"spam@example.net"}}).
+		AssertFlash("toast.title", "No contacts added. Contacts whose lead was rejected can't join a list.")
+	assertMembers(t, client.Context(), list.ID, customer.ID)
+
+	setStatus("new")
+	refresh()
+	client.AssertDatabaseHas("contacts", db.Values{"id": contact.ID, "hidden_at": nil})
+	assertMembers(t, client.Context(), list.ID, contact.ID, customer.ID)
+	assertMembers(t, client.Context(), segment.ID, contact.ID, customer.ID)
+	as.Get("/contacts").AssertProp("contacts.total", 2)
+}
+
+func TestANewLeadShowsAHiddenContactAgain(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	admin := client.Create(factories.User.State(factories.Admin))
+	client.Create(factories.LeadSource.State(factories.LeadKey(chatKey)))
+	postLead(client, map[string]any{"email": "ana@example.net"}).AssertCreated()
+	lead, err := model.Query[models.InboundLead]().First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.ActingAs(&admin).PatchJSON("/lead-status", map[string]any{"leads": []int64{lead.ID}, "status": "rejected", "reason": "Not a fit"})
+	client.AssertDatabaseMissing("contacts", db.Values{"id": lead.ContactID, "hidden_at": nil})
+
+	postLead(client, map[string]any{"email": "ana@example.net"}).AssertCreated()
+	client.AssertDatabaseHas("contacts", db.Values{"id": lead.ContactID, "hidden_at": nil})
+}
+
 func TestTheLeadInboxQualifiesRejectsAndReassigns(t *testing.T) {
 	client := tests.New(t)
 	setUp(client)
@@ -204,4 +290,17 @@ func TestTheLeadInboxQualifiesRejectsAndReassigns(t *testing.T) {
 	if want := "Name,Source,Status\nOmar Haddad,Website chat,Qualified\n"; !strings.HasPrefix(res.Body, want) || strings.Count(res.Body, "\n") != 3 {
 		t.Errorf("the export is:\n%s\nwant it to start:\n%s", res.Body, want)
 	}
+}
+
+func TestLeadsWithValuesThatDoNotFitAreRejected(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	client.Create(factories.LeadSource.State(factories.LeadKey(chatKey)))
+
+	postLead(client, map[string]any{"email": "a@example.com", "job_title": strings.Repeat("a", 256)}).
+		AssertUnprocessable().AssertInvalidMessage("job_title", "Keep this under 255 characters.")
+	postLead(client, map[string]any{"email": "a@example.com", "first_name": strings.Repeat("a", 200), "last_name": strings.Repeat("b", 200)}).
+		AssertInvalidMessage("first_name", "Keep this under 255 characters.")
+	postLead(client, map[string]any{"email": "a@example.com", "name": "Ana\x00 Costa"}).AssertCreated()
+	client.AssertDatabaseHas("contacts", db.Values{"email": "a@example.com", "name": "Ana Costa"})
 }

@@ -54,6 +54,8 @@ type row struct {
 	Tags           []string              `json:"tags"`
 	LastActivity   *string               `json:"last_activity"`
 	LastActivityAt *time.Time            `json:"last_activity_at"`
+	Suppressed     bool                  `json:"suppressed"`
+	CanEdit        bool                  `json:"can_edit"`
 }
 
 var ExportColumns = []props.ExportColumn{
@@ -100,9 +102,13 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	companies, err := model.Query[models.Company]().OrderBy("name").Get(r)
+	chosen, err := model.Query[models.Company]().WhereIn("id", filters.Companies).OrderBy("normalized_name").Get(r)
 	if err != nil {
 		return web.Fail(err)
+	}
+	filterCompanies := make([]props.Ref, len(chosen))
+	for i, company := range chosen {
+		filterCompanies[i] = *props.CompanyRef(&company)
 	}
 	columns, err := props.ExportColumns(r, models.ContactField, ExportColumns)
 	if err != nil {
@@ -113,19 +119,25 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	companyRefs := make([]props.Ref, len(companies))
-	for i, company := range companies {
-		companyRefs[i] = *props.CompanyRef(&company)
+	suppressed, err := actions.SuppressedContacts(r, paginator.Items())
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	editable, err := models.EditableBy(r, models.CurrentUser(r))
+	if err != nil {
+		return web.Fail(err)
 	}
 
 	return inertia.Render("Contacts/Index", inertia.Props{
-		"filters":       filters,
-		"owners":        owners,
-		"tags":          tags,
-		"companies":     companyRefs,
-		"lists":         lists,
-		"exportColumns": columns,
-		"stageCounts":   props.StageCounts(counts),
+		"filters":         filters,
+		"owners":          owners,
+		"tags":            tags,
+		"companies":       inertia.Optional(props.Companies),
+		"filterCompanies": filterCompanies,
+		"lists":           lists,
+		"exportColumns":   columns,
+		"stageCounts":     props.StageCounts(counts),
 		"contacts": tables.From(paginator, func(contact models.Contact) row {
 			return row{
 				ID:             contact.ID,
@@ -137,6 +149,8 @@ func Index(r *web.Request) *web.Response {
 				Tags:           tagNames(contact.Tags),
 				LastActivity:   contact.LastActivity,
 				LastActivityAt: contact.LastActivityAt,
+				Suppressed:     suppressed[contact.ID],
+				CanEdit:        editable.Allows(contact.OwnerID),
 			}
 		}),
 	})
@@ -166,6 +180,9 @@ type Activity struct {
 	Link   *Link     `json:"link"`
 	At     time.Time `json:"at"`
 	Actor  *string   `json:"actor"`
+	// NoteID is set on notes the signed-in user can edit.
+	NoteID *int64 `json:"note_id"`
+	note   *models.Note
 }
 
 type Link struct {
@@ -181,12 +198,13 @@ type colleague struct {
 }
 
 type openTask struct {
-	ID       int64           `json:"id"`
-	Type     models.TaskType `json:"type"`
-	Title    string          `json:"title"`
-	DueAt    *time.Time      `json:"due_at"`
-	Overdue  bool            `json:"overdue"`
-	Sequence *props.Ref      `json:"sequence"`
+	ID          int64           `json:"id"`
+	Type        models.TaskType `json:"type"`
+	Title       string          `json:"title"`
+	DueAt       *time.Time      `json:"due_at"`
+	Overdue     bool            `json:"overdue"`
+	CanComplete bool            `json:"can_complete"`
+	Sequence    *props.Ref      `json:"sequence"`
 }
 
 func Show(r *web.Request) *web.Response {
@@ -199,8 +217,17 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	fields, err := props.CustomInputs(r, models.ContactField, contact.CustomFields.V)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	owners, err := props.Owners(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	canEdit, err := auth.Can(r, models.UpdateContact(&contact))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -209,6 +236,7 @@ func Show(r *web.Request) *web.Response {
 	var reportsTo *props.Ref
 	if contact.CompanyID != nil {
 		atCompany, err := model.Query[models.Contact]().
+			WhereNull("hidden_at").
 			WhereEq("company_id", *contact.CompanyID).
 			WhereNe("id", contact.ID).
 			OrderBy("sort_name").
@@ -224,6 +252,10 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 
+	editable, err := models.EditableBy(r, models.CurrentUser(r))
+	if err != nil {
+		return web.Fail(err)
+	}
 	tasks, err := order.NullsLast(model.Query[models.Task]().
 		WhereEq("contact_id", contact.ID).
 		WhereNull("completed_at"), "due_at", db.Asc).
@@ -231,7 +263,7 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	enrollments, err := contactEnrollments(r, &contact)
+	enrollments, err := contactEnrollments(r, &contact, editable)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -256,6 +288,8 @@ func Show(r *web.Request) *web.Response {
 			Title:   task.Title,
 			DueAt:   task.DueAt,
 			Overdue: task.DueAt != nil && task.DueAt.Before(now),
+
+			CanComplete: editable.Allows(&task.AssigneeID),
 		}
 		for _, enrollment := range enrollments {
 			if task.EnrollmentID != nil && *task.EnrollmentID == enrollment.ID {
@@ -267,6 +301,11 @@ func Show(r *web.Request) *web.Response {
 	timeline, err := Timeline(r, &contact)
 	if err != nil {
 		return web.Fail(err)
+	}
+	for i, item := range timeline {
+		if item.note != nil && editable.Allows(item.note.UserID) {
+			timeline[i].NoteID = &item.note.ID
+		}
 	}
 
 	lists, err := editableLists(r)
@@ -327,6 +366,7 @@ func Show(r *web.Request) *web.Response {
 		"contact": map[string]any{
 			"id":              contact.ID,
 			"name":            contact.DisplayName(),
+			"full_name":       contact.Name,
 			"email":           contact.Email,
 			"company":         company,
 			"job_title":       contact.JobTitle,
@@ -337,9 +377,14 @@ func Show(r *web.Request) *web.Response {
 			"tags":            tagNames(contact.Tags),
 			"created_at":      contact.CreatedAt,
 			"custom":          custom,
+			"hidden_at":       contact.HiddenAt,
 			"engagement":      engagement,
 		},
 		"suppression":   suppressed,
+		"can_edit":      canEdit,
+		"fields":        fields,
+		"tags":          inertia.Optional(props.TagNames),
+		"companies":     inertia.Optional(props.Companies),
 		"owners":        owners,
 		"colleagues":    colleagues,
 		"subscriptions": subscriptions,
@@ -456,7 +501,7 @@ func Timeline(r *web.Request, contact *models.Contact) ([]Activity, error) {
 	}
 
 	for _, note := range notes {
-		item := Activity{ID: fmt.Sprintf("note-%d", note.ID), Type: "note", Title: "Note", Detail: &note.Body, At: note.CreatedAt}
+		item := Activity{ID: fmt.Sprintf("note-%d", note.ID), Type: "note", Title: "Note", Detail: &note.Body, At: note.CreatedAt, note: &note}
 		if note.User != nil {
 			item.Actor = &note.User.Name
 		}
@@ -532,13 +577,18 @@ func contactMail(r *web.Request, contact *models.Contact) ([]Activity, error) {
 		}
 	}
 	for _, message := range received {
-		title := "Email received: "
-		if message.AutoReply {
+		kind, title := "received", "Email received: "
+		switch {
+		case message.AutoReply:
 			title = "Automatic reply received: "
+		case message.Bounce != nil && *message.Bounce == models.PermanentBounce:
+			kind, title = "bounce", "Sequence email bounced: "
+		case message.Bounce != nil:
+			kind, title = "bounce", "Sequence email delayed or refused: "
 		}
 		items = append(items, Activity{
 			ID:     fmt.Sprintf("received-%d", message.ID),
-			Type:   "received",
+			Type:   kind,
 			Title:  title + message.Subject,
 			Detail: &message.Preview,
 			At:     message.ReceivedAt,
@@ -575,8 +625,9 @@ func contactEngagement(ctx context.Context, contactID int64) (map[string]*time.T
 	return engagement, nil
 }
 
+// Filtered is the contacts the filters match, leaving out those whose lead was rejected.
 func Filtered(filters Filters) *model.Builder[models.Contact] {
-	query := model.Query[models.Contact]()
+	query := model.Query[models.Contact]().WhereNull("hidden_at")
 
 	if search := strings.TrimSpace(filters.Search); search != "" {
 		pattern := "%" + search + "%"

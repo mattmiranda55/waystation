@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import type { FormError } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
+import CustomFieldInputs from '@/components/CustomFieldInputs.vue';
 import type { DripStatus } from '@/components/DripStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
@@ -15,7 +17,14 @@ import {
     suppressionReasons,
     taskTypes,
 } from '@/lib/format';
-import type { DripEnrollmentStatus, EnrollmentStatus, LifecycleStage, SuppressionReason, TaskType } from '@/types';
+import type {
+    CustomFieldInput,
+    DripEnrollmentStatus,
+    EnrollmentStatus,
+    LifecycleStage,
+    SuppressionReason,
+    TaskType,
+} from '@/types';
 
 type ActivityType =
     | 'suppression'
@@ -23,6 +32,7 @@ type ActivityType =
     | 'open'
     | 'sent'
     | 'received'
+    | 'bounce'
     | 'sequence'
     | 'note'
     | 'lifecycle'
@@ -38,6 +48,7 @@ interface Enrollment {
     next: { label: string; at: string } | null;
     enrolled_at: string;
     ended_at: string | null;
+    can_unenroll: boolean;
 }
 
 interface DripEnrollment {
@@ -58,6 +69,7 @@ interface Task {
     title: string;
     due_at: string | null;
     overdue: boolean;
+    can_complete: boolean;
     sequence: { id: number; name: string } | null;
 }
 
@@ -69,12 +81,14 @@ interface Activity {
     link: { label: string; href: string } | null;
     at: string;
     actor: string | null;
+    note_id: number | null;
 }
 
 const props = defineProps<{
     contact: {
         id: number;
         name: string;
+        full_name: string | null;
         email: string;
         company: { id: number; name: string; domain: string | null } | null;
         job_title: string | null;
@@ -85,6 +99,7 @@ const props = defineProps<{
         tags: string[];
         created_at: string;
         custom: Record<string, string | number>;
+        hidden_at: string | null;
         engagement: {
             last_sent_at: string | null;
             last_opened_at: string | null;
@@ -97,6 +112,10 @@ const props = defineProps<{
         source: string;
         suppressed_at: string;
     } | null;
+    can_edit: boolean;
+    fields: CustomFieldInput[];
+    tags?: string[];
+    companies?: { id: number; name: string }[];
     owners: { id: number; name: string }[];
     colleagues: {
         id: number;
@@ -216,6 +235,48 @@ watch(reportsTo, (value) => {
     save({ reports_to_id: value }, next ? `Reports to set to ${next.name}` : 'Reports to cleared');
 });
 
+const editingNote = ref<number | null>(null);
+const noteDraft = ref('');
+const updatingNote = ref(false);
+
+function editNote(item: Activity) {
+    editingNote.value = item.note_id;
+    noteDraft.value = item.detail ?? '';
+}
+
+function updateNote() {
+    router.patch(
+        `/contacts/${props.contact.id}/notes/${editingNote.value}`,
+        { body: noteDraft.value },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => (updatingNote.value = true),
+            onFinish: () => (updatingNote.value = false),
+            onSuccess: () => {
+                editingNote.value = null;
+                toast.add({ title: 'Note saved', icon: 'i-lucide-check', color: 'success' });
+            },
+            onError: (errors) => toast.add({ title: Object.values(errors)[0], color: 'error' }),
+        },
+    );
+}
+
+async function deleteNote(item: Activity) {
+    const confirmed = await confirm({
+        title: 'Delete this note?',
+        description: "It's removed for everyone. This can't be undone.",
+        confirmLabel: 'Delete note',
+    });
+    if (confirmed) {
+        router.delete(`/contacts/${props.contact.id}/notes/${item.note_id}`, {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => toast.add({ title: 'Note deleted', color: 'success' }),
+        });
+    }
+}
+
 function saveNote() {
     router.post(
         `/contacts/${props.contact.id}/notes`,
@@ -236,6 +297,66 @@ function saveNote() {
             onError: (errors) => toast.add({ title: Object.values(errors)[0], color: 'error' }),
         },
     );
+}
+
+const editOpen = ref(false);
+const editing = ref(false);
+const editErrors = ref<Record<string, string>>({});
+const edit = ref(currentProperties());
+
+function currentProperties() {
+    return {
+        email: props.contact.email,
+        name: props.contact.full_name ?? '',
+        company_id: props.contact.company?.id ?? null,
+        source: props.contact.source ?? '',
+        tags: [...props.contact.tags],
+        custom_fields: Object.fromEntries(props.fields.map((field) => [field.key, field.value])),
+    };
+}
+
+function openEdit() {
+    edit.value = currentProperties();
+    editErrors.value = {};
+    editOpen.value = true;
+    router.reload({ only: ['tags', 'companies'] });
+}
+
+const tagOptions = computed(() => [...new Set([...(props.tags ?? []), ...edit.value.tags])]);
+
+function addTag(name: string) {
+    const tag = name.trim();
+    if (tag && !edit.value.tags.some((other) => other.toLowerCase() === tag.toLowerCase())) {
+        edit.value.tags.push(tag);
+    }
+}
+
+function validateEdit(state: typeof edit.value): FormError[] {
+    return state.email.trim() ? [] : [{ name: 'email', message: 'Enter an email address.' }];
+}
+
+function saveProperties() {
+    router.patch(`/contacts/${props.contact.id}`, edit.value, {
+        preserveScroll: true,
+        preserveState: true,
+        onStart: () => (editing.value = true),
+        onFinish: () => (editing.value = false),
+        onError: (errors) => (editErrors.value = errors),
+        onSuccess: () => {
+            editOpen.value = false;
+            reportsTo.value = props.contact.reports_to?.id ?? null;
+            toast.add({ title: 'Contact saved', icon: 'i-lucide-check', color: 'success' });
+        },
+    });
+}
+
+function exportContact() {
+    const columns = ['email', 'name', 'job_title', 'company', 'lifecycle_stage', 'owner', 'tags', 'source'];
+    const params = new URLSearchParams({ 'ids[]': String(props.contact.id) });
+    for (const column of [...columns, 'created_at', 'last_activity_at', ...props.fields.map((field) => field.key)]) {
+        params.append('columns[]', column);
+    }
+    window.location.href = `/contacts/export?${params}`;
 }
 
 async function deleteContact() {
@@ -269,7 +390,7 @@ const filterTabs = [
 ];
 
 const groups: Record<string, ActivityType[]> = {
-    email: ['sent', 'received', 'open', 'click', 'suppression'],
+    email: ['sent', 'received', 'bounce', 'open', 'click', 'suppression'],
     notes: ['note'],
     changes: ['sequence', 'lifecycle', 'company', 'created'],
 };
@@ -283,6 +404,7 @@ const icons: Record<ActivityType, { icon: string; class: string }> = {
     open: { icon: 'i-lucide-mail-open', class: 'bg-primary/10 text-primary' },
     sent: { icon: 'i-lucide-send', class: 'bg-elevated text-muted' },
     received: { icon: 'i-lucide-mail', class: 'bg-info/10 text-info' },
+    bounce: { icon: 'i-lucide-mail-x', class: 'bg-error/10 text-error' },
     sequence: { icon: 'i-lucide-route', class: 'bg-elevated text-muted' },
     note: { icon: 'i-lucide-sticky-note', class: 'bg-warning/10 text-warning' },
     lifecycle: { icon: 'i-lucide-milestone', class: 'bg-info/10 text-info' },
@@ -330,7 +452,7 @@ const actions = [
         {
             label: 'Export contact',
             icon: 'i-lucide-download',
-            onSelect: () => toast.add({ title: 'Export started', icon: 'i-lucide-download' }),
+            onSelect: exportContact,
         },
     ],
     [
@@ -338,6 +460,7 @@ const actions = [
             label: 'Delete contact',
             icon: 'i-lucide-trash-2',
             color: 'error' as const,
+            disabled: !props.can_edit,
             onSelect: deleteContact,
         },
     ],
@@ -352,6 +475,13 @@ const activeEnrollment = computed(() =>
 );
 const pastEnrollments = computed(() => props.enrollments.filter((item) => item !== activeEnrollment.value));
 
+const enrollBlocked = computed(() => {
+    if (props.suppression) {
+        return "Suppressed addresses can't be enrolled.";
+    }
+    return props.contact.hidden_at ? "Contacts of rejected leads can't be enrolled." : undefined;
+});
+
 const enrollOpen = ref(false);
 const enrolling = ref(false);
 const enrollSequence = ref<number | undefined>(undefined);
@@ -365,6 +495,7 @@ function enroll() {
             onStart: () => (enrolling.value = true),
             onFinish: () => (enrolling.value = false),
             onSuccess: () => (enrollOpen.value = false),
+            onError: (errors) => toast.add({ title: Object.values(errors)[0], color: 'error' }),
         },
     );
 }
@@ -443,6 +574,23 @@ function completeTask(task: Task) {
     </PageHeader>
 
     <UAlert
+        v-if="contact.hidden_at"
+        color="neutral"
+        variant="soft"
+        icon="i-lucide-eye-off"
+        :title="`Hidden since ${formatDate(contact.hidden_at)} because the lead was rejected`"
+        description="This contact is left out of contact lists, segments and sends. Move the lead back to New or Qualified to show it again."
+        :actions="[
+            {
+                label: 'View lead',
+                color: 'neutral',
+                variant: 'outline',
+                to: `/leads?status=rejected&search=${encodeURIComponent(contact.email)}`,
+            },
+        ]"
+    />
+
+    <UAlert
         v-if="suppression"
         color="error"
         variant="soft"
@@ -459,7 +607,7 @@ function completeTask(task: Task) {
         ]"
     />
 
-    <div class="grid gap-6 lg:grid-cols-[340px_1fr]">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[340px_1fr]">
         <aside class="flex flex-col gap-4">
             <UCard :ui="{ body: 'p-0 sm:p-0' }">
                 <template #header><h2 class="text-sm font-semibold text-highlighted">Properties</h2></template>
@@ -469,7 +617,7 @@ function completeTask(task: Task) {
                         <dd>
                             <USelect
                                 v-model="stage"
-                                :disabled="savingProperty"
+                                :disabled="savingProperty || !can_edit"
                                 :items="stageOptions"
                                 value-key="value"
                                 size="sm"
@@ -482,9 +630,12 @@ function completeTask(task: Task) {
                     <div class="flex items-center justify-between gap-4 px-4 py-2">
                         <dt id="owner-label" class="text-muted">Owner</dt>
                         <dd>
-                            <USelect
+                            <USelectMenu
                                 v-model="owner"
-                                :disabled="savingProperty"
+                                :disabled="savingProperty || !can_edit"
+                                :search-input="false"
+                                :clear="can_edit"
+                                placeholder="Nobody"
                                 :items="owners"
                                 value-key="id"
                                 label-key="name"
@@ -513,7 +664,7 @@ function completeTask(task: Task) {
                         <dd class="min-w-0">
                             <UInput
                                 v-model="jobTitle"
-                                :disabled="savingProperty"
+                                :disabled="savingProperty || !can_edit"
                                 size="sm"
                                 variant="ghost"
                                 placeholder="Add job title"
@@ -531,7 +682,7 @@ function completeTask(task: Task) {
                             <USelectMenu
                                 v-if="contact.company"
                                 v-model="reportsTo"
-                                :disabled="savingProperty"
+                                :disabled="savingProperty || !can_edit"
                                 :items="reportsToOptions"
                                 value-key="id"
                                 label-key="name"
@@ -578,8 +729,15 @@ function completeTask(task: Task) {
                         <dd>{{ value }}</dd>
                     </div>
                 </dl>
-                <template #footer>
-                    <UButton label="Edit properties" icon="i-lucide-pencil" color="neutral" variant="ghost" size="sm" />
+                <template v-if="can_edit" #footer>
+                    <UButton
+                        label="Edit properties"
+                        icon="i-lucide-pencil"
+                        color="neutral"
+                        variant="ghost"
+                        size="sm"
+                        @click="openEdit"
+                    />
                 </template>
             </UCard>
 
@@ -587,11 +745,7 @@ function completeTask(task: Task) {
                 <template #header>
                     <div class="flex items-center justify-between gap-3">
                         <h2 class="text-sm font-semibold text-highlighted">Sequence</h2>
-                        <UTooltip
-                            v-if="!activeEnrollment"
-                            :text="suppression ? 'Suppressed addresses can\'t be enrolled.' : undefined"
-                            :disabled="!suppression"
-                        >
+                        <UTooltip v-if="!activeEnrollment" :text="enrollBlocked" :disabled="!enrollBlocked">
                             <span>
                                 <UButton
                                     label="Enroll"
@@ -599,7 +753,7 @@ function completeTask(task: Task) {
                                     color="neutral"
                                     variant="outline"
                                     size="xs"
-                                    :disabled="suppression !== null"
+                                    :disabled="enrollBlocked !== undefined"
                                     @click="enrollOpen = true"
                                 />
                             </span>
@@ -631,7 +785,7 @@ function completeTask(task: Task) {
                             {{ formatDateTime(activeEnrollment.next.at) }}
                         </span>
                     </div>
-                    <div>
+                    <div v-if="activeEnrollment.can_unenroll">
                         <UButton
                             label="Unenroll"
                             color="neutral"
@@ -737,6 +891,7 @@ function completeTask(task: Task) {
                         <UCheckbox
                             :model-value="false"
                             :aria-label="`Mark ${task.title} done`"
+                            :disabled="!task.can_complete"
                             class="mt-0.5"
                             @update:model-value="completeTask(task)"
                         />
@@ -817,20 +972,24 @@ function completeTask(task: Task) {
                         :key="`${membership.type}-${membership.id}`"
                         class="flex items-center justify-between gap-4 px-4 py-2.5"
                     >
-                        <Link
-                            :href="
-                                membership.type === 'static'
-                                    ? `/lists/${membership.id}`
-                                    : `/segments/${membership.id}/edit`
-                            "
-                            class="flex items-center gap-2 hover:underline"
-                        >
+                        <span class="flex min-w-0 items-center gap-2">
                             <UIcon
                                 :name="membership.type === 'static' ? 'i-lucide-list' : 'i-lucide-list-filter'"
-                                class="size-4 text-muted"
+                                class="size-4 shrink-0 text-muted"
                             />
-                            {{ membership.name }}
-                        </Link>
+                            <Link
+                                v-if="membership.type === 'static' || can_market"
+                                :href="
+                                    membership.type === 'static'
+                                        ? `/lists/${membership.id}`
+                                        : `/segments/${membership.id}/edit`
+                                "
+                                class="truncate hover:underline"
+                            >
+                                {{ membership.name }}
+                            </Link>
+                            <span v-else class="truncate">{{ membership.name }}</span>
+                        </span>
                         <span class="text-xs text-muted">Joined {{ formatDate(membership.joined_at) }}</span>
                     </li>
                 </ul>
@@ -887,11 +1046,31 @@ function completeTask(task: Task) {
                                 {{ formatDateTime(item.at) }}
                             </time>
                         </div>
+                        <div v-if="item.note_id && item.note_id === editingNote" class="mt-1 flex flex-col gap-2">
+                            <UTextarea v-model="noteDraft" :rows="3" aria-label="Edit note" class="w-full" autoresize />
+                            <div class="flex justify-end gap-2">
+                                <UButton
+                                    label="Cancel"
+                                    color="neutral"
+                                    variant="ghost"
+                                    size="xs"
+                                    @click="editingNote = null"
+                                />
+                                <UButton
+                                    label="Save note"
+                                    size="xs"
+                                    :disabled="!noteDraft.trim()"
+                                    :loading="updatingNote"
+                                    @click="updateNote"
+                                />
+                            </div>
+                        </div>
                         <p
-                            v-if="item.detail"
+                            v-else-if="item.detail"
                             class="mt-1 text-sm break-words text-muted"
                             :class="
-                                item.type === 'note' && 'rounded-md border border-default bg-default p-3 text-default'
+                                item.type === 'note' &&
+                                'rounded-md border border-default bg-default p-3 whitespace-pre-line text-default'
                             "
                         >
                             {{ item.detail }}
@@ -901,12 +1080,84 @@ function completeTask(task: Task) {
                             <Link v-if="item.link" :href="item.link.href" class="text-primary hover:underline">
                                 {{ item.link.label }}
                             </Link>
+                            <template v-if="item.note_id && item.note_id !== editingNote">
+                                <button
+                                    type="button"
+                                    class="hover:text-highlighted hover:underline"
+                                    @click="editNote(item)"
+                                >
+                                    Edit
+                                </button>
+                                <button
+                                    type="button"
+                                    class="hover:text-error hover:underline"
+                                    @click="deleteNote(item)"
+                                >
+                                    Delete
+                                </button>
+                            </template>
                         </div>
                     </div>
                 </li>
             </ol>
         </section>
     </div>
+
+    <UModal v-model:open="editOpen" title="Edit properties" :ui="{ footer: 'justify-end' }">
+        <template #body>
+            <UForm
+                id="edit-contact"
+                :state="edit"
+                :validate="validateEdit"
+                class="flex flex-col gap-4"
+                @submit="saveProperties"
+            >
+                <UFormField label="Email" name="email" required :error="editErrors.email">
+                    <UInput v-model="edit.email" type="email" autocomplete="off" spellcheck="false" class="w-full" />
+                </UFormField>
+                <UFormField label="Name" name="name" :error="editErrors.name">
+                    <UInput v-model="edit.name" autocomplete="off" class="w-full" />
+                </UFormField>
+                <UFormField
+                    label="Company"
+                    name="company_id"
+                    :error="editErrors.company_id"
+                    help="Moving to another company clears who this contact reports to."
+                >
+                    <USelectMenu
+                        v-model="edit.company_id"
+                        :items="companies ?? (contact.company ? [contact.company] : [])"
+                        :loading="!companies"
+                        value-key="id"
+                        label-key="name"
+                        placeholder="None"
+                        clear
+                        virtualize
+                        class="w-full"
+                    />
+                </UFormField>
+                <UFormField label="Tags" name="tags" :error="editErrors.tags">
+                    <USelectMenu
+                        v-model="edit.tags"
+                        :items="tagOptions"
+                        multiple
+                        create-item
+                        placeholder="None"
+                        class="w-full"
+                        @create="addTag"
+                    />
+                </UFormField>
+                <UFormField label="Source" name="source" :error="editErrors.source">
+                    <UInput v-model="edit.source" autocomplete="off" class="w-full" />
+                </UFormField>
+                <CustomFieldInputs v-model="edit.custom_fields" :fields="fields" :errors="editErrors" />
+            </UForm>
+        </template>
+        <template #footer>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="editOpen = false" />
+            <UButton type="submit" form="edit-contact" label="Save contact" :loading="editing" />
+        </template>
+    </UModal>
 
     <UModal v-model:open="listOpen" title="Add to list" :ui="{ footer: 'justify-end' }">
         <template #body>

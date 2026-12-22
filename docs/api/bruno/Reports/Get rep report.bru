@@ -1,0 +1,198 @@
+meta {
+  name: Get rep report
+  type: http
+  seq: 4
+  tags: [
+    Reports
+  ]
+}
+
+get {
+  url: {{baseUrl}}/api/v1/reports/reps
+  body: none
+  auth: bearer
+}
+
+params:query {
+  ~range: 30d
+  ~range: 90d
+  ~range: 12m
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+settings {
+  forwardAuthorizationHeader: false
+}
+
+docs {
+  Sequence emails, replies, tasks and leads worked for each rep.
+}
+
+example {
+  name: 200 Response
+  description: OK
+  
+  request: {
+    url: {{baseUrl}}/api/v1/reports/reps
+    method: GET
+    mode: none
+    params:query: {
+      ~range: 30d
+      ~range: 90d
+      ~range: 12m
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 200
+      text: OK
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "data": {
+            "teams": [
+              {
+                "id": 0,
+                "name": "",
+                "manager": {
+                  "id": 0,
+                  "name": ""
+                }
+              }
+            ],
+            "reps": [
+              {
+                "id": 0,
+                "name": "",
+                "team_id": 0,
+                "emails_sent": 0,
+                "replies": 0,
+                "tasks_completed": 0,
+                "leads_worked": 0
+              }
+            ]
+          }
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 401 Response
+  description: The request has no valid bearer token.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/reports/reps
+    method: GET
+    mode: none
+    params:query: {
+      ~range: 30d
+      ~range: 90d
+      ~range: 12m
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 401
+      text: Unauthorized
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 403 Response
+  description: The request isn't allowed to do this.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/reports/reps
+    method: GET
+    mode: none
+    params:query: {
+      ~range: 30d
+      ~range: 90d
+      ~range: 12m
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 403
+      text: Forbidden
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
+
+example {
+  name: 429 Response
+  description: Too many requests. Wait for the time in the Retry-After header.
+  
+  request: {
+    url: {{baseUrl}}/api/v1/reports/reps
+    method: GET
+    mode: none
+    params:query: {
+      ~range: 30d
+      ~range: 90d
+      ~range: 12m
+    }
+  }
+  
+  response: {
+    headers: {
+      Content-Type: application/json
+    }
+  
+    status: {
+      code: 429
+      text: Too Many Requests
+    }
+  
+    body: {
+      type: json
+      content: '''
+        {
+          "message": ""
+        }
+      '''
+    }
+  }
+}
