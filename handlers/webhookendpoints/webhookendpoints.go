@@ -171,3 +171,18 @@ func Update(r *web.Request) *web.Response {
 
 	return web.Back()
 }
+
+// Destroy stops sending to the endpoint and deletes its delivery history.
+func Destroy(r *web.Request) *web.Response {
+	endpoint, err := model.FromRoute[models.WebhookEndpoint](r, "endpoint")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Delete(r, &endpoint); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", map[string]string{"title": endpoint.Name + " deleted", "color": "success"})
+
+	return web.Redirect("/settings/webhooks")
+}

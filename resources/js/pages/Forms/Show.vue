@@ -117,6 +117,18 @@ async function togglePause() {
     }
 }
 
+async function destroy() {
+    const confirmed = await confirm({
+        title: `Delete ${props.form.name}?`,
+        description:
+            "The form stops working everywhere it's embedded. Leads it already sent stay in the inbox. This can't be undone.",
+        confirmLabel: 'Delete form',
+    });
+    if (confirmed) {
+        router.delete(`/forms/${props.form.id}`);
+    }
+}
+
 const exportOpen = ref(false);
 </script>
 
@@ -157,6 +169,14 @@ const exportOpen = ref(false);
                 color="neutral"
                 variant="outline"
                 @click="togglePause"
+            />
+            <UButton
+                v-if="canManage"
+                label="Delete"
+                icon="i-lucide-trash-2"
+                color="error"
+                variant="ghost"
+                @click="destroy"
             />
             <UButton v-if="canManage" label="Edit form" icon="i-lucide-pencil" :to="`/forms/${form.id}/edit`" />
         </template>

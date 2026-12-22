@@ -179,3 +179,19 @@ func TestVisitorsSubmitSignupForms(t *testing.T) {
 		AssertStatus(http.StatusGone)
 	client.Get(url).AssertOK().AssertProp("form.closed", true)
 }
+
+func TestADeletedFormClosesAndKeepsItsLeads(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	form := client.Create(factories.Form)
+	lead := client.Create(factories.Lead, func(lead *models.InboundLead) { lead.LeadSourceID = form.ID })
+	marketer := client.Create(factories.User.State(factories.Marketing))
+
+	as := client.ActingAs(&marketer)
+	as.Delete("/forms/" + itoa(form.ID)).AssertRedirect("/forms")
+
+	as.Get("/forms").AssertProp("forms", []any{})
+	as.Get("/forms/" + itoa(form.ID)).AssertNotFound()
+	client.Get("/f/" + itoa(form.ID)).AssertNotFound()
+	client.AssertDatabaseHas("leads", db.Values{"id": lead.ID, "lead_source_id": form.ID})
+}

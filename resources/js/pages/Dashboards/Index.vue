@@ -77,6 +77,7 @@ async function destroy(dashboard: Dashboard) {
 function mineActions(dashboard: Dashboard): DropdownMenuItem[] {
     return [
         { label: 'Open', icon: 'i-lucide-layout-dashboard', to: `/dashboards/${dashboard.id}` },
+        { label: 'Rename', icon: 'i-lucide-pencil', onSelect: () => openRename(dashboard) },
         { label: 'Duplicate', icon: 'i-lucide-copy', onSelect: () => duplicate(dashboard) },
         { label: 'Delete', icon: 'i-lucide-trash-2', color: 'error', onSelect: () => destroy(dashboard) },
     ];
@@ -87,6 +88,34 @@ function sharedActions(dashboard: Dashboard): DropdownMenuItem[] {
         { label: 'Open', icon: 'i-lucide-layout-dashboard', to: `/dashboards/${dashboard.id}` },
         { label: 'Duplicate to my dashboards', icon: 'i-lucide-copy', onSelect: () => duplicate(dashboard) },
     ];
+}
+
+const renaming = ref<Dashboard | null>(null);
+const renameTo = ref('');
+const savingName = ref(false);
+const renameError = ref('');
+
+function openRename(dashboard: Dashboard) {
+    renaming.value = dashboard;
+    renameTo.value = dashboard.name;
+    renameError.value = '';
+}
+
+function rename() {
+    if (!renaming.value) {
+        return;
+    }
+    router.patch(
+        `/dashboards/${renaming.value.id}`,
+        { name: renameTo.value.trim() },
+        {
+            preserveScroll: true,
+            onStart: () => (savingName.value = true),
+            onFinish: () => (savingName.value = false),
+            onError: (errors) => (renameError.value = errors.name),
+            onSuccess: () => (renaming.value = null),
+        },
+    );
 }
 
 const createOpen = ref(false);
@@ -218,6 +247,31 @@ function create() {
         <template #footer>
             <UButton label="Cancel" color="neutral" variant="ghost" @click="createOpen = false" />
             <UButton type="submit" form="create-dashboard" label="Create dashboard" :loading="creating" />
+        </template>
+    </UModal>
+
+    <UModal
+        :open="renaming !== null"
+        title="Rename dashboard"
+        :ui="{ footer: 'justify-end' }"
+        @update:open="(open: boolean) => !open && (renaming = null)"
+    >
+        <template #body>
+            <form id="rename-dashboard" @submit.prevent="rename">
+                <UFormField label="Name" :error="renameError || undefined">
+                    <UInput v-model="renameTo" class="w-full" autofocus maxlength="255" />
+                </UFormField>
+            </form>
+        </template>
+        <template #footer>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="renaming = null" />
+            <UButton
+                type="submit"
+                form="rename-dashboard"
+                label="Save name"
+                :loading="savingName"
+                :disabled="!renameTo.trim()"
+            />
         </template>
     </UModal>
 </template>

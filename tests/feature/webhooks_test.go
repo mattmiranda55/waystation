@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -268,4 +269,32 @@ func TestIncomingWebhookSourcesSuppressAddresses(t *testing.T) {
 		AssertProp("sources.0.sender_key", "mandrill-key")
 	as.Get("/suppressions?sources[]=webhook:"+itoa(source.ID)).AssertProp("suppressions.total", 4)
 	as.Get("/suppressions?sources[]=manual").AssertProp("suppressions.total", 0)
+}
+
+func TestWebhookSourcesAndEndpointsCanBeDeleted(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	ctx := client.Context()
+	source := models.WebhookSource{Name: "Postmark", Secret: crypt.NewEncrypted("secret"), Active: true}
+	if err := model.Create(ctx, &source); err != nil {
+		t.Fatal(err)
+	}
+	suppression := models.Suppression{Email: "gone@example.com", Reason: models.HardBounce, SourceName: "Postmark", WebhookSourceID: &source.ID, SuppressedAt: time.Now()}
+	if err := model.Create(ctx, &suppression); err != nil {
+		t.Fatal(err)
+	}
+	endpoint := models.WebhookEndpoint{Name: "Warehouse", URL: "https://example.com/hook", Events: db.NewJSON(models.WebhookEvents), Secret: crypt.NewEncrypted("secret"), Active: true}
+	if err := model.Create(ctx, &endpoint); err != nil {
+		t.Fatal(err)
+	}
+
+	admin := client.Create(factories.User.State(factories.Admin))
+	as := client.ActingAs(&admin)
+	as.From("/settings/webhooks").Delete("/settings/webhooks/sources/" + itoa(source.ID)).AssertRedirect("/settings/webhooks")
+	as.Delete("/settings/webhooks/endpoints/" + itoa(endpoint.ID)).AssertRedirect("/settings/webhooks")
+
+	client.AssertDatabaseMissing("webhook_sources", db.Values{"id": source.ID})
+	client.AssertDatabaseMissing("webhook_endpoints", db.Values{"id": endpoint.ID})
+	client.AssertDatabaseHas("suppressions", db.Values{"email": "gone@example.com", "source_name": "Postmark"})
+	as.Get("/suppressions").AssertOK()
 }

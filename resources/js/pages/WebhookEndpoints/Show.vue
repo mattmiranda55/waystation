@@ -130,6 +130,17 @@ function resend(delivery: Delivery) {
     router.post(`/settings/webhooks/deliveries/${delivery.id}/retry`, undefined, { preserveScroll: true });
 }
 
+async function destroy() {
+    const approved = await confirm({
+        title: `Delete ${props.endpoint.name}?`,
+        description: "Events stop going to this URL and its delivery history is removed. This can't be undone.",
+        confirmLabel: 'Delete endpoint',
+    });
+    if (approved) {
+        router.delete(`/settings/webhooks/endpoints/${props.endpoint.id}`);
+    }
+}
+
 function sendTest() {
     router.post(`/settings/webhooks/endpoints/${props.endpoint.id}/test`, undefined, { preserveScroll: true });
 }
@@ -159,6 +170,7 @@ function sendTest() {
                 :disabled="!active"
                 @click="sendTest"
             />
+            <UButton label="Delete" icon="i-lucide-trash-2" color="error" variant="ghost" @click="destroy" />
         </template>
     </PageHeader>
 

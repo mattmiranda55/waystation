@@ -80,6 +80,11 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	editable, err := models.EditableBy(r, models.CurrentUser(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Sequences/Index", inertia.Props{
 		"filters": filters,
 		"counts":  counts,
@@ -93,6 +98,7 @@ func Index(r *web.Request) *web.Response {
 				"active_enrollments": sequence.ActiveCount,
 				"total_enrollments":  sequence.EnrolledCount,
 				"reply_rate":         sequence.ReplyRate,
+				"can_edit":           editable.Allows(&sequence.OwnerID),
 				"updated_at":         sequence.UpdatedAt,
 			}
 		}),
@@ -572,4 +578,31 @@ func planProps(r *web.Request, sequenceID, enrollmentID int64) (map[string]any, 
 		"steps":         rows,
 		"templates":     templates,
 	}, nil
+}
+
+// Destroy deletes a sequence nobody was ever enrolled in. Others keep their report and can be paused.
+func Destroy(r *web.Request) *web.Response {
+	sequence, err := model.FromRoute[models.Sequence](r, "sequence")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Authorize(r, models.UpdateSequence(&sequence)); err != nil {
+		return web.Fail(err)
+	}
+	deleted, err := db.Table("sequences").
+		WhereEq("id", sequence.ID).
+		WhereNotIn("id", db.Table("enrollments").Select("sequence_id")).
+		Delete(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	name := displayName(sequence.Name)
+	if deleted == 0 {
+		inertia.Flash(r, "toast", map[string]string{"title": name + " wasn't deleted", "description": "Contacts have been enrolled in it. Pause it instead.", "color": "error"})
+		return web.Back()
+	}
+
+	inertia.Flash(r, "toast", map[string]string{"title": name + " deleted", "color": "success"})
+
+	return web.Redirect("/sequences")
 }

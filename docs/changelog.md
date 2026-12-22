@@ -124,6 +124,10 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Sequence emails that bounce are recognised from the delivery reports in the rep's mailbox. When the address doesn't exist, the enrollment ends as Bounced and the address is suppressed everywhere. Full mailboxes, delays and policy refusals are only logged on the contact's timeline. Bounce reports used to count as automatic replies, so the sequence kept sending.
 - Rejecting a lead hides the contact it created. Hidden contacts are left out of the contacts list, segments, static lists, pickers, API lists, counts and sends, and leave their sequences and drip campaigns. Moving the lead back to New or Qualified, or a new submission from the same address, shows the contact again and puts it back on its static lists. Contacts that were in Waystation before the lead stay visible. Upgrading hides the contacts of leads that were already rejected
 - A bell in the sidebar shows unread notifications: leads assigned to you, replies to your sequence emails, your mailbox being disconnected, and your imports finishing or stopping. They're kept for 90 days
+- Search for contacts, companies and pages from any page with the search box in the sidebar or Ctrl+K.
+- Duplicate a sequence into a new draft, and delete one nobody has been enrolled in.
+- Delete draft broadcasts, forms, webhook endpoints and incoming webhook sources. Incoming sources can also be paused.
+- Edit and delete notes on a contact's timeline, and rename dashboards.
 
 ### Changed
 

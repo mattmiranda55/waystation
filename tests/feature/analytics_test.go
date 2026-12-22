@@ -274,3 +274,21 @@ func TestManagersShareDashboardsWithTheirTeamAndAdminsWithEveryone(t *testing.T)
 	client.ActingAs(&admin).From(companyPath).PutJSON(companyPath+"/sharing", map[string]any{"sharing": "everyone"}).AssertFlash("toast.title", "Sharing saved")
 	client.ActingAs(&outsider).Get(companyPath).AssertOK()
 }
+
+func TestOnlyTheOwnerRenamesADashboard(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	owner := client.Create(factories.User)
+	other := client.Create(factories.User)
+	dashboard := models.Dashboard{OwnerID: owner.ID, Name: "Pipeline", Sharing: models.SharedWithEveryone}
+	if err := model.Create(client.Context(), &dashboard); err != nil {
+		t.Fatal(err)
+	}
+	path := "/dashboards/" + itoa(dashboard.ID)
+
+	client.ActingAs(&other).Patch(path, url.Values{"name": {"Mine"}}).AssertForbidden()
+	as := client.ActingAs(&owner).From("/dashboards")
+	as.Patch(path, url.Values{"name": {""}}).AssertRedirectBackWithErrors("name")
+	as.Patch(path, url.Values{"name": {"Sales pipeline"}}).AssertRedirect("/dashboards")
+	client.AssertDatabaseHas("dashboards", db.Values{"id": dashboard.ID, "name": "Sales pipeline"})
+}

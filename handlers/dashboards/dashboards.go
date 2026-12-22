@@ -1,10 +1,11 @@
-// Package dashboards lists, creates, shows and deletes analytics dashboards.
+// Package dashboards lists, creates, shows, renames and deletes analytics dashboards.
 package dashboards
 
 import (
 	"fmt"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/urls"
@@ -121,4 +122,25 @@ func Destroy(r *web.Request) *web.Response {
 	inertia.Flash(r, "toast", map[string]string{"title": "Dashboard deleted", "description": dashboard.Name})
 
 	return web.Redirect("/dashboards")
+}
+
+// Update renames the dashboard.
+func Update(r *web.Request) *web.Response {
+	dashboard, err := model.FromRoute[models.Dashboard](r, "dashboard")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Authorize(r, models.EditDashboard(&dashboard)); err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[NewDashboard]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Update(r, &dashboard, db.Values{"name": form.Name}); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", map[string]string{"title": "Dashboard renamed", "color": "success"})
+
+	return web.Back()
 }

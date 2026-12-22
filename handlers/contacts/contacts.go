@@ -168,6 +168,9 @@ type Activity struct {
 	Link   *Link     `json:"link"`
 	At     time.Time `json:"at"`
 	Actor  *string   `json:"actor"`
+	// NoteID is set on notes the signed-in user can edit.
+	NoteID *int64 `json:"note_id"`
+	note   *models.Note
 }
 
 type Link struct {
@@ -279,6 +282,15 @@ func Show(r *web.Request) *web.Response {
 	timeline, err := Timeline(r, &contact)
 	if err != nil {
 		return web.Fail(err)
+	}
+	editable, err := models.EditableBy(r, models.CurrentUser(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	for i, item := range timeline {
+		if item.note != nil && editable.Allows(item.note.UserID) {
+			timeline[i].NoteID = &item.note.ID
+		}
 	}
 
 	lists, err := editableLists(r)
@@ -474,7 +486,7 @@ func Timeline(r *web.Request, contact *models.Contact) ([]Activity, error) {
 	}
 
 	for _, note := range notes {
-		item := Activity{ID: fmt.Sprintf("note-%d", note.ID), Type: "note", Title: "Note", Detail: &note.Body, At: note.CreatedAt}
+		item := Activity{ID: fmt.Sprintf("note-%d", note.ID), Type: "note", Title: "Note", Detail: &note.Body, At: note.CreatedAt, note: &note}
 		if note.User != nil {
 			item.Actor = &note.User.Name
 		}

@@ -355,6 +355,13 @@ function clearFilters() {
                 :to="`/sequences/${sequence.id}/edit`"
             />
             <UButton
+                label="Duplicate"
+                icon="i-lucide-copy"
+                color="neutral"
+                variant="outline"
+                @click="router.post(`/sequences/${sequence.id}/duplicate`)"
+            />
+            <UButton
                 :label="sequenceStatus === 'paused' ? 'Resume sequence' : 'Pause sequence'"
                 :icon="sequenceStatus === 'paused' ? 'i-lucide-play' : 'i-lucide-pause'"
                 color="neutral"

@@ -279,3 +279,37 @@ func SequenceMergeFields(ctx context.Context) ([]string, error) {
 
 	return append(fields, "owner.first_name", "owner.name", "owner.signature", "unsubscribe_url"), nil
 }
+
+// DuplicateSequence copies the settings and steps into a new draft that belongs to user. Nobody is enrolled in it.
+func DuplicateSequence(ctx context.Context, sequence *models.Sequence, user *models.User) (models.Sequence, error) {
+	copied := models.Sequence{
+		Name:                   truncate(sequence.Name, 248) + " (copy)",
+		Status:                 models.SequenceDraft,
+		OwnerID:                user.ID,
+		StopOnReply:            sequence.StopOnReply,
+		UnenrollCompanyOnReply: sequence.UnenrollCompanyOnReply,
+		IncludeUnsubscribeLink: sequence.IncludeUnsubscribeLink,
+		TrackOpens:             sequence.TrackOpens,
+		TrackClicks:            sequence.TrackClicks,
+	}
+	err := db.Transaction(ctx, func(tx context.Context) error {
+		if err := model.Create(tx, &copied); err != nil {
+			return err
+		}
+		steps, err := SequenceSteps(tx, sequence.ID)
+		if err != nil {
+			return err
+		}
+		for _, step := range steps {
+			step.ID, step.SequenceID = 0, copied.ID
+			step.CreatedAt, step.UpdatedAt = copied.CreatedAt, copied.UpdatedAt
+			if err := model.Create(tx, &step); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+
+	return copied, err
+}

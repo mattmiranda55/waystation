@@ -5,6 +5,7 @@ import { useIntervalFn } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 
 import BrandLogo from '@/components/BrandLogo.vue';
+import GlobalSearch from '@/components/GlobalSearch.vue';
 import NotificationBell from '@/components/NotificationBell.vue';
 import ThemeToggle from '@/components/ThemeToggle.vue';
 
@@ -109,6 +110,11 @@ const expandedItems = computed<NavigationMenuItem[][]>(() => [
     ...settingsItems.value,
 ]);
 
+const searchPages = computed(() => [
+    ...sections.flatMap((section) => section.links),
+    ...(user.value && user.value.role === 'admin' ? [settingsLink] : []),
+]);
+
 const collapsedItems = computed<NavigationMenuItem[][]>(() => [
     sections.map((section) => ({
         label: section.label,
@@ -153,6 +159,7 @@ const collapsedItems = computed<NavigationMenuItem[][]>(() => [
             </template>
 
             <template #default="{ collapsed }">
+                <GlobalSearch v-if="user" :collapsed="Boolean(collapsed)" :pages="searchPages" />
                 <UNavigationMenu
                     :collapsed="collapsed"
                     :items="collapsed ? collapsedItems : expandedItems"

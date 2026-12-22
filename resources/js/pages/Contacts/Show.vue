@@ -79,6 +79,7 @@ interface Activity {
     link: { label: string; href: string } | null;
     at: string;
     actor: string | null;
+    note_id: number | null;
 }
 
 const props = defineProps<{
@@ -231,6 +232,48 @@ watch(reportsTo, (value) => {
     const next = props.colleagues.find((colleague) => colleague.id === value);
     save({ reports_to_id: value }, next ? `Reports to set to ${next.name}` : 'Reports to cleared');
 });
+
+const editingNote = ref<number | null>(null);
+const noteDraft = ref('');
+const updatingNote = ref(false);
+
+function editNote(item: Activity) {
+    editingNote.value = item.note_id;
+    noteDraft.value = item.detail ?? '';
+}
+
+function updateNote() {
+    router.patch(
+        `/contacts/${props.contact.id}/notes/${editingNote.value}`,
+        { body: noteDraft.value },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => (updatingNote.value = true),
+            onFinish: () => (updatingNote.value = false),
+            onSuccess: () => {
+                editingNote.value = null;
+                toast.add({ title: 'Note saved', icon: 'i-lucide-check', color: 'success' });
+            },
+            onError: (errors) => toast.add({ title: Object.values(errors)[0], color: 'error' }),
+        },
+    );
+}
+
+async function deleteNote(item: Activity) {
+    const confirmed = await confirm({
+        title: 'Delete this note?',
+        description: "It's removed for everyone. This can't be undone.",
+        confirmLabel: 'Delete note',
+    });
+    if (confirmed) {
+        router.delete(`/contacts/${props.contact.id}/notes/${item.note_id}`, {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => toast.add({ title: 'Note deleted', color: 'success' }),
+        });
+    }
+}
 
 function saveNote() {
     router.post(
@@ -989,11 +1032,31 @@ function completeTask(task: Task) {
                                 {{ formatDateTime(item.at) }}
                             </time>
                         </div>
+                        <div v-if="item.note_id && item.note_id === editingNote" class="mt-1 flex flex-col gap-2">
+                            <UTextarea v-model="noteDraft" :rows="3" aria-label="Edit note" class="w-full" autoresize />
+                            <div class="flex justify-end gap-2">
+                                <UButton
+                                    label="Cancel"
+                                    color="neutral"
+                                    variant="ghost"
+                                    size="xs"
+                                    @click="editingNote = null"
+                                />
+                                <UButton
+                                    label="Save note"
+                                    size="xs"
+                                    :disabled="!noteDraft.trim()"
+                                    :loading="updatingNote"
+                                    @click="updateNote"
+                                />
+                            </div>
+                        </div>
                         <p
-                            v-if="item.detail"
+                            v-else-if="item.detail"
                             class="mt-1 text-sm break-words text-muted"
                             :class="
-                                item.type === 'note' && 'rounded-md border border-default bg-default p-3 text-default'
+                                item.type === 'note' &&
+                                'rounded-md border border-default bg-default p-3 whitespace-pre-line text-default'
                             "
                         >
                             {{ item.detail }}
@@ -1003,6 +1066,22 @@ function completeTask(task: Task) {
                             <Link v-if="item.link" :href="item.link.href" class="text-primary hover:underline">
                                 {{ item.link.label }}
                             </Link>
+                            <template v-if="item.note_id && item.note_id !== editingNote">
+                                <button
+                                    type="button"
+                                    class="hover:text-highlighted hover:underline"
+                                    @click="editNote(item)"
+                                >
+                                    Edit
+                                </button>
+                                <button
+                                    type="button"
+                                    class="hover:text-error hover:underline"
+                                    @click="deleteNote(item)"
+                                >
+                                    Delete
+                                </button>
+                            </template>
                         </div>
                     </div>
                 </li>

@@ -5,7 +5,9 @@ import (
 	"net/url"
 	"slices"
 	"testing"
+	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
@@ -256,4 +258,60 @@ func TestPeopleEditAContactsPropertiesAndCustomFields(t *testing.T) {
 		AssertProp("contact.company.id", company.ID).
 		AssertProp("contact.tags", []string{"Partner"}).
 		AssertProp("fields.0.value", "2027-03-01")
+}
+
+func TestNotesAreEditedByTheirAuthor(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	author := client.Create(factories.User)
+	other := client.Create(factories.User)
+	contact := client.Create(factories.Contact)
+	elsewhere := client.Create(factories.Contact)
+	note := client.Create(factories.Note.For("contact", contact), func(note *models.Note) { note.UserID = &author.ID })
+	path := "/contacts/" + itoa(contact.ID)
+	notePath := path + "/notes/" + itoa(note.ID)
+
+	client.ActingAs(&other).Get(path).AssertProp("activity.0.note_id", nil)
+	client.ActingAs(&other).Patch(notePath, url.Values{"body": {"Changed"}}).AssertForbidden()
+	client.ActingAs(&other).Delete(notePath).AssertForbidden()
+
+	as := client.ActingAs(&author)
+	as.Get(path).AssertProp("activity.0.note_id", note.ID)
+	as.Patch("/contacts/"+itoa(elsewhere.ID)+"/notes/"+itoa(note.ID), url.Values{"body": {"Changed"}}).AssertNotFound()
+	as.From(path).Patch(notePath, url.Values{"body": {""}}).AssertRedirectBackWithErrors("body")
+	as.From(path).Patch(notePath, url.Values{"body": {"Changed"}}).AssertRedirect(path)
+	client.AssertDatabaseHas("notes", db.Values{"id": note.ID, "body": "Changed"})
+	as.From(path).Delete(notePath).AssertRedirect(path)
+	client.AssertDatabaseMissing("notes", db.Values{"id": note.ID})
+}
+
+func TestSearchFindsContactsAndCompanies(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	user := client.Create(factories.User)
+	name := "Dana Whitfield"
+	contact := client.Create(factories.Contact, func(contact *models.Contact) {
+		contact.Name = &name
+		contact.Email = "dana@acme.test"
+	})
+	hiddenAt := time.Now()
+	client.Create(factories.Contact, func(contact *models.Contact) {
+		contact.Email = "spam@acme.test"
+		contact.HiddenAt = &hiddenAt
+	})
+	domain := "acme.test"
+	company := client.Create(factories.Company, func(company *models.Company) {
+		company.Name = "Acme"
+		company.Domain = &domain
+	})
+
+	client.Get("/search?q=acme").AssertRedirect("/login")
+	as := client.ActingAs(&user)
+	as.Get("/search?q=ACME").
+		AssertJSONPath("contacts.0.id", contact.ID).
+		AssertJSONPath("contacts.0.name", "Dana Whitfield").
+		AssertJSONPath("companies.0.id", company.ID).
+		AssertJSONCount("contacts", 1)
+	as.Get("/search?q=whitfield").AssertJSONCount("contacts", 1).AssertJSONCount("companies", 0)
+	as.Get("/search?q=").AssertJSONCount("contacts", 0)
 }
