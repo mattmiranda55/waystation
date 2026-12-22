@@ -97,19 +97,27 @@ type analyticsReports struct {
 	funnel   FunnelAnalytics
 }
 
-func runReports(ctx context.Context, period Period) (analyticsReports, error) {
+func runReports(ctx context.Context, period Period, areas map[string]bool) (analyticsReports, error) {
 	var reports analyticsReports
 	var err error
-	if reports.email, err = EmailReport(ctx, period, "all"); err != nil {
-		return reports, err
+	if areas["Email"] {
+		if reports.email, err = EmailReport(ctx, period, "all"); err != nil {
+			return reports, err
+		}
 	}
-	if reports.audience, err = AudienceReport(ctx, period); err != nil {
-		return reports, err
+	if areas["Audience"] {
+		if reports.audience, err = AudienceReport(ctx, period); err != nil {
+			return reports, err
+		}
 	}
-	if reports.reps, err = RepReport(ctx, period); err != nil {
-		return reports, err
+	if areas["Rep activity"] {
+		if reports.reps, err = RepReport(ctx, period); err != nil {
+			return reports, err
+		}
 	}
-	reports.funnel, err = FunnelReport(ctx, period)
+	if areas["Lifecycle"] {
+		reports.funnel, err = FunnelReport(ctx, period)
+	}
 
 	return reports, err
 }
@@ -122,14 +130,42 @@ func share(part, whole int) float64 {
 	return float64(part) / float64(whole)
 }
 
-// DashboardMetrics runs the analytics reports for the period and the one before it, and shapes them into every
-// metric a widget can show.
+var metricAreas = map[string]string{
+	"email_sent": "Email", "email_open_rate": "Email", "email_click_rate": "Email", "email_engagement": "Email",
+	"email_problems": "Email", "broadcast_performance": "Email",
+	"contacts_total": "Audience", "contacts_added": "Audience", "list_sizes": "Audience",
+	"rep_activity": "Rep activity", "sequence_replies": "Rep activity", "tasks_completed": "Rep activity",
+	"lifecycle_funnel": "Lifecycle", "new_customers": "Lifecycle", "lead_to_customer": "Lifecycle",
+}
+
+// WidgetMetrics are the metrics the dashboard's widgets show, for people who can't change them.
+func WidgetMetrics(ctx context.Context, period Period, widgets []models.DashboardWidget) ([]Metric, error) {
+	used := map[string]bool{}
+	for _, widget := range widgets {
+		used[widget.Metric] = true
+	}
+
+	return metricsFor(ctx, period, func(key string) bool { return used[key] })
+}
+
+// DashboardMetrics are all the metrics a widget can show.
 func DashboardMetrics(ctx context.Context, period Period) ([]Metric, error) {
-	now, err := runReports(ctx, period)
+	return metricsFor(ctx, period, func(string) bool { return true })
+}
+
+// metricsFor runs the reports the wanted metrics need, for the period and the one before it.
+func metricsFor(ctx context.Context, period Period, wanted func(key string) bool) ([]Metric, error) {
+	areas := map[string]bool{}
+	for key, area := range metricAreas {
+		if wanted(key) {
+			areas[area] = true
+		}
+	}
+	now, err := runReports(ctx, period, areas)
 	if err != nil {
 		return nil, err
 	}
-	before, err := runReports(ctx, period.Previous())
+	before, err := runReports(ctx, period.Previous(), areas)
 	if err != nil {
 		return nil, err
 	}
@@ -212,7 +248,7 @@ func DashboardMetrics(ctx context.Context, period Period) ([]Metric, error) {
 		funnelTable = append(funnelTable, map[string]any{"stage": label, "entered": stage.Entered, "conversion": conversion, "median_days": stage.MedianDays})
 	}
 
-	return []Metric{
+	metrics := []Metric{
 		{Key: "email_sent", Label: "Emails sent", Area: "Email", Summary: "Broadcast and drip campaign emails sent.",
 			Stat: number(now.email.Totals.Sent, before.email.Totals.Sent), Chart: emailChart("sent")},
 		{Key: "email_open_rate", Label: "Open rate", Area: "Email", Summary: "Unique opens as a share of delivered emails, likely machine opens excluded.",
@@ -255,10 +291,16 @@ func DashboardMetrics(ctx context.Context, period Period) ([]Metric, error) {
 			Stat: number(stageEntered(now.funnel, models.Customer), stageEntered(before.funnel, models.Customer))},
 		{Key: "lead_to_customer", Label: "Lead to customer", Area: "Lifecycle", Summary: "New leads that became customers.",
 			Stat: percent(share(now.funnel.LeadsWonOver, now.funnel.NewLeads), share(before.funnel.LeadsWonOver, before.funnel.NewLeads))},
-	}, nil
+	}
+
+	return slices.DeleteFunc(metrics, func(metric Metric) bool { return !wanted(metric.Key) }), nil
 }
 
 func lastContacts(report AudienceAnalytics) int {
+	if len(report.Contacts) == 0 {
+		return 0
+	}
+
 	return report.Contacts[len(report.Contacts)-1].Contacts
 }
 

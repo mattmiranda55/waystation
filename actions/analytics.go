@@ -111,6 +111,21 @@ func (p Period) within(query *db.Query, column string) *db.Query {
 	return query.Where(column, ">=", p.Start.UTC()).Where(column, "<", p.End.UTC())
 }
 
+// countBy counts the query's rows for each value of an ID column.
+func countBy(ctx context.Context, query *db.Query, column string) (map[int64]int, error) {
+	type group struct {
+		ID    int64
+		Total int
+	}
+	groups, err := query.Select(column + " as id").SelectRaw("count(*) as total").GroupBy(column).Get[group](ctx)
+	counts := map[int64]int{}
+	for _, group := range groups {
+		counts[group.ID] = group.Total
+	}
+
+	return counts, err
+}
+
 type EmailTotals struct {
 	Sent             int `json:"sent"`
 	Delivered        int `json:"delivered"`
@@ -230,20 +245,23 @@ func EmailReport(ctx context.Context, period Period, source string) (EmailAnalyt
 	if err != nil {
 		return EmailAnalytics{}, err
 	}
+	recipients := db.Table("broadcast_recipients").WhereIn("broadcast_id", model.Keys(broadcasts))
+	sent, err := countBy(ctx, recipients.WhereNotNull("sent_at"), "broadcast_id")
+	if err != nil {
+		return EmailAnalytics{}, err
+	}
+	bounced, err := countBy(ctx, recipients.WhereEq("status", models.RecipientBounced), "broadcast_id")
+	if err != nil {
+		return EmailAnalytics{}, err
+	}
+	unsubscribed, err := countBy(ctx, recipients.WhereNotNull("unsubscribed_at"), "broadcast_id")
+	if err != nil {
+		return EmailAnalytics{}, err
+	}
 	for _, broadcast := range broadcasts {
-		recipients := func() *db.Query { return db.Table("broadcast_recipients").WhereEq("broadcast_id", broadcast.ID) }
-		row := BroadcastPerformance{ID: broadcast.ID, Name: broadcast.Name, Status: broadcast.Status, SentAt: broadcast.StartedAt}
-		for _, count := range []struct {
-			into  *int
-			query *db.Query
-		}{
-			{&row.Sent, recipients().WhereNotNull("sent_at")},
-			{&row.Bounces, recipients().WhereEq("status", models.RecipientBounced)},
-			{&row.Unsubscribes, recipients().WhereNotNull("unsubscribed_at")},
-		} {
-			if *count.into, err = count.query.Count(ctx); err != nil {
-				return EmailAnalytics{}, err
-			}
+		row := BroadcastPerformance{
+			ID: broadcast.ID, Name: broadcast.Name, Status: broadcast.Status, SentAt: broadcast.StartedAt,
+			Sent: sent[broadcast.ID], Bounces: bounced[broadcast.ID], Unsubscribes: unsubscribed[broadcast.ID],
 		}
 		if broadcast.OpenRate != nil {
 			row.OpenRate = *broadcast.OpenRate
@@ -363,13 +381,14 @@ func AudienceReport(ctx context.Context, period Period) (AudienceAnalytics, erro
 		}
 	}
 
+	sizes, err := countBy(ctx, db.Table("list_members"), "list_id")
+	if err != nil {
+		return AudienceAnalytics{}, err
+	}
+
 	report.Lists = []ListChange{}
 	for _, list := range lists {
-		size, err := db.Table("list_members").WhereEq("list_id", list.ID).Count(ctx)
-		if err != nil {
-			return AudienceAnalytics{}, err
-		}
-		row := ListChange{ID: list.ID, Kind: list.Kind, Name: list.Name, End: size}
+		row := ListChange{ID: list.ID, Kind: list.Kind, Name: list.Name, End: sizes[list.ID]}
 		for _, e := range byList[list.ID] {
 			if e.Action == models.Joined {
 				row.Joined++
@@ -485,12 +504,7 @@ func RepReport(ctx context.Context, period Period) (RepAnalytics, error) {
 	}
 
 	tally := func(query *db.Query, column string) (map[int64]int, error) {
-		ids, err := query.WhereNotNull(column).Pluck[int64](ctx, column)
-		counts := map[int64]int{}
-		for _, id := range ids {
-			counts[id]++
-		}
-		return counts, err
+		return countBy(ctx, query.WhereNotNull(column), column)
 	}
 	sent, err := tally(period.within(db.Table("sequence_messages"), "sent_at"), "user_id")
 	if err != nil {
@@ -504,7 +518,7 @@ func RepReport(ctx context.Context, period Period) (RepAnalytics, error) {
 	if err != nil {
 		return RepAnalytics{}, err
 	}
-	leads, err := tally(period.within(db.Table("leads"), "leads.updated_at").
+	leads, err := tally(period.within(db.Table("leads"), "leads.status_changed_at").
 		Join("contacts", "contacts.id", "=", "leads.contact_id").
 		WhereNe("leads.status", models.NewLead), "contacts.owner_id")
 	if err != nil {
@@ -556,7 +570,8 @@ type stageEntry struct {
 
 // FunnelReport follows each contact through its stages. Creating a contact records its first stage as a change with
 // no from_stage; a contact without that record entered its first stage when it was created.
-// A stage counts as converted when the contact's next stage is further along the funnel.
+// A stage counts as converted when the contact's next stage is further along the funnel. Contacts hidden with a rejected lead
+// don't count.
 func FunnelReport(ctx context.Context, period Period) (FunnelAnalytics, error) {
 	start := period.Start.UTC()
 	involved := db.Table("lifecycle_changes").Select("contact_id").Where("changed_at", ">=", start)
@@ -565,7 +580,7 @@ func FunnelReport(ctx context.Context, period Period) (FunnelAnalytics, error) {
 		LifecycleStage models.LifecycleStage
 		CreatedAt      time.Time
 	}
-	contacts, err := db.Table("contacts").Select("id", "lifecycle_stage", "created_at").
+	contacts, err := db.Table("contacts").Select("id", "lifecycle_stage", "created_at").WhereNull("hidden_at").
 		WhereGroup(func(q *db.Query) *db.Query {
 			return q.Where("created_at", ">=", start).OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("id", involved) })
 		}).Get[contactRow](ctx)
@@ -579,7 +594,7 @@ func FunnelReport(ctx context.Context, period Period) (FunnelAnalytics, error) {
 		ChangedAt time.Time
 	}
 	changes, err := db.Table("lifecycle_changes").Select("contact_id", "from_stage", "to_stage", "changed_at").
-		WhereIn("contact_id", db.Table("contacts").Select("id").WhereGroup(func(q *db.Query) *db.Query {
+		WhereIn("contact_id", db.Table("contacts").Select("id").WhereNull("hidden_at").WhereGroup(func(q *db.Query) *db.Query {
 			return q.Where("created_at", ">=", start).OrWhereGroup(func(q *db.Query) *db.Query { return q.WhereIn("id", involved) })
 		})).
 		OrderBy("changed_at").OrderBy("id").Get[changeRow](ctx)

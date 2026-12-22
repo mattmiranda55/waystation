@@ -69,11 +69,16 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	metrics, err := actions.DashboardMetrics(r, period)
+	user := models.CurrentUser(r)
+	var metrics []actions.Metric
+	if dashboard.OwnerID == user.ID {
+		metrics, err = actions.DashboardMetrics(r, period)
+	} else {
+		metrics, err = actions.WidgetMetrics(r, period, dashboard.Widgets)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	user := models.CurrentUser(r)
 	teams := []actions.ChartTeam{}
 	canShare, err := auth.Allows(r, user, models.ShareDashboard(&dashboard))
 	if err != nil {

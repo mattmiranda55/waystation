@@ -573,10 +573,13 @@ func DeleteContact(ctx context.Context, contact *models.Contact, user *models.Us
 				return err
 			}
 		}
-		if err := db.Table("contact_deletions").Insert(ctx, db.Values{
-			"contact_id": contact.ID, "contact_created_at": contact.CreatedAt, "deleted_at": date.Now(ctx),
-		}); err != nil {
-			return err
+		// Hidden contacts were never in the totals, so deleting one doesn't change them.
+		if contact.HiddenAt == nil {
+			if err := db.Table("contact_deletions").Insert(ctx, db.Values{
+				"contact_id": contact.ID, "contact_created_at": contact.CreatedAt, "deleted_at": date.Now(ctx),
+			}); err != nil {
+				return err
+			}
 		}
 
 		return model.Delete(ctx, contact)

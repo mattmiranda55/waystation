@@ -292,3 +292,94 @@ func TestOnlyTheOwnerRenamesADashboard(t *testing.T) {
 	as.Patch(path, url.Values{"name": {"Sales pipeline"}}).AssertRedirect("/dashboards")
 	client.AssertDatabaseHas("dashboards", db.Values{"id": dashboard.ID, "name": "Sales pipeline"})
 }
+
+func TestLeadsCountAsWorkedWhenTheirStatusChanges(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	client.TravelTo(monday)
+	admin := client.Create(factories.User.State(factories.Admin))
+	rep := client.Create(factories.User)
+	contact := client.Create(factories.Contact.State(factories.ContactOwnedBy(rep)))
+	lead := client.Create(factories.Lead, func(lead *models.InboundLead) { lead.ContactID = contact.ID })
+	as := client.ActingAs(&admin)
+	worked := func() int {
+		t.Helper()
+		period, err := actions.AnalyticsPeriod(client.Context(), "7d")
+		if err != nil {
+			t.Fatal(err)
+		}
+		report, err := actions.RepReport(client.Context(), period)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range report.Reps {
+			if row.ID == rep.ID {
+				return row.LeadsWorked
+			}
+		}
+		return 0
+	}
+
+	as.PatchJSON("/lead-status", map[string]any{"leads": []int64{lead.ID}, "status": "qualified"})
+	if got := worked(); got != 1 {
+		t.Fatalf("%d leads worked, want 1", got)
+	}
+
+	client.Travel(30 * 24 * time.Hour)
+	if _, err := db.Table("leads").WhereEq("id", lead.ID).Update(client.Context(), db.Values{"updated_at": date.Now(client.Context())}); err != nil {
+		t.Fatal(err)
+	}
+	if got := worked(); got != 0 {
+		t.Errorf("a later edit counted the lead again: %d", got)
+	}
+}
+
+func TestHiddenContactsStayOutOfTotals(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	client.TravelTo(monday)
+	admin := client.Create(factories.User.State(factories.Admin))
+	company := client.Create(factories.Company)
+	now := date.Now(client.Context())
+	hidden := client.Create(factories.Contact.State(factories.AtCompany(company)), func(contact *models.Contact) {
+		contact.HiddenAt, contact.LastActivityAt, contact.LifecycleStage = &now, &now, models.Customer
+	})
+	period, err := actions.AnalyticsPeriod(client.Context(), "7d")
+	if err != nil {
+		t.Fatal(err)
+	}
+	funnel, err := actions.FunnelReport(client.Context(), period)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stage := range funnel.Stages {
+		if stage.Entered != 0 {
+			t.Errorf("%d contacts entered %s", stage.Entered, stage.Stage)
+		}
+	}
+	client.ActingAs(&admin).Get("/companies").AssertProp("companies.data.0.last_activity_at", nil)
+	client.ActingAs(&admin).Get("/companies?sort=last_activity_at").AssertOK()
+
+	if err := actions.DeleteContact(client.Context(), &hidden, &admin); err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseCount("contact_deletions", 0)
+}
+
+func TestViewersOnlyLoadTheMetricsOnADashboard(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	owner := client.Create(factories.User.State(factories.Admin))
+	viewer := client.Create(factories.User)
+	dashboard := models.Dashboard{OwnerID: owner.ID, Name: "Pipeline", Sharing: models.SharedWithEveryone}
+	if err := model.Create(client.Context(), &dashboard); err != nil {
+		t.Fatal(err)
+	}
+	if err := actions.AddWidget(client.Context(), &dashboard, actions.WidgetForm{Metric: "contacts_total", Visualization: "stat"}); err != nil {
+		t.Fatal(err)
+	}
+	page := client.ActingAs(&viewer).Get("/dashboards/" + itoa(dashboard.ID)).AssertProp("metrics.0.key", "contacts_total")
+	if metrics := page.Prop[[]any]("metrics"); len(metrics) != 1 {
+		t.Errorf("%d metrics", len(metrics))
+	}
+}

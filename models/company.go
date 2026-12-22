@@ -22,9 +22,10 @@ type Company struct {
 
 	Owner *User `json:"owner,omitzero" model:"belongs_to"`
 
-	Contacts       []Contact  `json:"-" model:"has_many"`
-	ContactsCount  *int       `json:"-" model:"count"`
-	LastActivityAt *time.Time `json:"-" model:"max=contacts.last_activity_at"`
+	Contacts        []Contact  `json:"-" model:"has_many"`
+	VisibleContacts []Contact  `json:"-" model:"has_many,scope=Visible"`
+	ContactsCount   *int       `json:"-" model:"count"`
+	LastActivityAt  *time.Time `json:"-" model:"max=visible_contacts.last_activity_at"`
 }
 
 func UpdateCompany(company *Company) auth.Ability[User] {

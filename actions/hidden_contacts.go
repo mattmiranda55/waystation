@@ -19,6 +19,10 @@ func SetLeadStatus(ctx context.Context, leads []models.InboundLead, values db.Va
 	}
 
 	return db.Transaction(ctx, func(tx context.Context) error {
+		changing := model.Query[models.InboundLead]().WhereIn("id", model.Keys(leads)).WhereNe("status", values["status"])
+		if _, err := changing.Update(tx, db.Values{"status_changed_at": date.Now(tx)}); err != nil {
+			return err
+		}
 		if _, err := model.Query[models.InboundLead]().WhereIn("id", model.Keys(leads)).Update(tx, values); err != nil {
 			return err
 		}

@@ -66,6 +66,10 @@ func VisibleContacts(q *model.Builder[Contact]) *model.Builder[Contact] {
 	return q.WhereNull("contacts.hidden_at")
 }
 
+func (Contact) Visible(q *model.Builder[Contact]) *model.Builder[Contact] {
+	return VisibleContacts(q)
+}
+
 func NormalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }

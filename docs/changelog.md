@@ -40,6 +40,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Leads with a name, job title or company over 255 characters get a clear error.
 - Contacts can't report to someone who already reports to them.
 - Duplicated dashboards keep their widgets in order.
+- Leads worked counts a lead in the period its status changed, and contacts hidden with a rejected lead no longer count in the funnel, contact totals or a company's last activity.
 
 ### Added
 

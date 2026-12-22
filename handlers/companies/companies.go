@@ -81,11 +81,12 @@ func Index(r *web.Request) *web.Response {
 		latest := db.Table("contacts").
 			Select("last_activity_at").
 			WhereColumn("contacts.company_id", "=", "companies.id").
+			WhereNull("hidden_at").
 			WhereNotNull("last_activity_at").
 			OrderByDesc("last_activity_at").
 			Limit(1)
 		// Databases disagree on where NULL sorts and the builder can't order by a subquery being NULL, so this line is raw.
-		query = query.OrderByRaw("not exists (select 1 from contacts where contacts.company_id = companies.id and last_activity_at is not null)")
+		query = query.OrderByRaw("not exists (select 1 from contacts where contacts.company_id = companies.id and hidden_at is null and last_activity_at is not null)")
 		if desc {
 			query = query.OrderBySubDesc(latest)
 		} else {
@@ -297,7 +298,7 @@ func Show(r *web.Request) *web.Response {
 
 // Filtered is the companies the filters match, with their owner, contact count and latest contact activity.
 func Filtered(filters Filters) *model.Builder[models.Company] {
-	query := model.Query[models.Company]().With("owner").WithCountQuery("contacts", models.VisibleContacts).WithMax("contacts", "last_activity_at")
+	query := model.Query[models.Company]().With("owner").WithCountQuery("contacts", models.VisibleContacts).WithMax("visible_contacts", "last_activity_at")
 	if search := strings.TrimSpace(filters.Search); search != "" {
 		pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(search) + "%"
 		query = query.WhereGroup(func(q *model.Builder[models.Company]) *model.Builder[models.Company] {
