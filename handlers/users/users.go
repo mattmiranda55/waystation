@@ -32,6 +32,9 @@ func Index(r *web.Request) *web.Response {
 		if user.Password != "" {
 			methods = append(methods, "password")
 		}
+		if user.MicrosoftID != nil {
+			methods = append(methods, "microsoft")
+		}
 
 		var inviteID *int64
 		if user.Invite != nil {
@@ -54,8 +57,7 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Settings/Users", inertia.Props{
-		"microsoftEnabled": false,
-		"users":            rows,
+		"users": rows,
 	})
 }
 

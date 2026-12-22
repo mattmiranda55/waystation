@@ -84,6 +84,9 @@ func CreateContact(r *web.Request, form NewContact) (models.Contact, error) {
 	if form.OwnerID.Present {
 		ownerID = form.OwnerID.Value
 	}
+	if err := CheckActiveUser(r, "owner_id", ownerID, &user.ID); err != nil {
+		return models.Contact{}, err
+	}
 
 	companyID := form.CompanyID
 	if companyID == nil {
@@ -151,6 +154,12 @@ func UpdateContact(r *web.Request, contact *models.Contact, form ContactChanges)
 	if email, sent := form.Email.Get(); sent {
 		changes["email"] = email
 		changes["normalized_email"] = models.NormalizeEmail(email)
+	}
+
+	if ownerID, sent := form.OwnerID.Get(); sent {
+		if err := CheckActiveUser(r, "owner_id", ownerID, contact.OwnerID); err != nil {
+			return err
+		}
 	}
 
 	companyID, companySent := form.CompanyID.Get()

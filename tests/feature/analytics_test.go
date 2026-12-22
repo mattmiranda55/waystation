@@ -378,7 +378,7 @@ func TestViewersOnlyLoadTheMetricsOnADashboard(t *testing.T) {
 	if err := actions.AddWidget(client.Context(), &dashboard, actions.WidgetForm{Metric: "contacts_total", Visualization: "stat"}); err != nil {
 		t.Fatal(err)
 	}
-	page := client.ActingAs(&viewer).Get("/dashboards/" + itoa(dashboard.ID)).AssertProp("metrics.0.key", "contacts_total")
+	page := client.ActingAs(&viewer).Get("/dashboards/"+itoa(dashboard.ID)).AssertProp("metrics.0.key", "contacts_total")
 	if metrics := page.Prop[[]any]("metrics"); len(metrics) != 1 {
 		t.Errorf("%d metrics", len(metrics))
 	}

@@ -13,10 +13,10 @@ import (
 const domainPattern = `(?i)^([a-z0-9-]+\.)+[a-z]{2,}$`
 
 type NewCompany struct {
-	Name         string         `json:"name"`
-	Domain       *string        `json:"domain" transform:"lowercase"`
-	OwnerID      *int64         `json:"owner_id"`
-	CustomFields map[string]any `json:"custom_fields"`
+	Name         string                       `json:"name"`
+	Domain       *string                      `json:"domain" transform:"lowercase"`
+	OwnerID      validation.Sometimes[*int64] `json:"owner_id"`
+	CustomFields map[string]any               `json:"custom_fields"`
 }
 
 func (f *NewCompany) Rules() validation.Rules {
@@ -47,7 +47,17 @@ func (f *CompanyChanges) Rules(r *web.Request) (validation.Rules, error) {
 	), nil
 }
 
+// CreateCompany saves a validated company. The current user owns it unless the form names an owner.
 func CreateCompany(r *web.Request, form NewCompany) (models.Company, error) {
+	userID := models.CurrentUser(r).ID
+	ownerID := &userID
+	if form.OwnerID.Present {
+		ownerID = form.OwnerID.Value
+	}
+	if err := CheckActiveUser(r, "owner_id", ownerID, &userID); err != nil {
+		return models.Company{}, err
+	}
+
 	customFields, err := mergeCustomFields(r, models.CompanyField, nil, form.CustomFields)
 	if err != nil {
 		return models.Company{}, err
@@ -56,7 +66,7 @@ func CreateCompany(r *web.Request, form NewCompany) (models.Company, error) {
 	company := models.Company{
 		Name:         form.Name,
 		Domain:       form.Domain,
-		OwnerID:      form.OwnerID,
+		OwnerID:      ownerID,
 		CustomFields: db.NewJSON(customFields),
 	}
 	if err := model.Create(r, &company); err != nil {
@@ -67,6 +77,12 @@ func CreateCompany(r *web.Request, form NewCompany) (models.Company, error) {
 }
 
 func UpdateCompany(r *web.Request, company *models.Company, form CompanyChanges) error {
+	if ownerID, sent := form.OwnerID.Get(); sent {
+		if err := CheckActiveUser(r, "owner_id", ownerID, company.OwnerID); err != nil {
+			return err
+		}
+	}
+
 	changes := db.Values{
 		"name":     form.Name,
 		"domain":   form.Domain,

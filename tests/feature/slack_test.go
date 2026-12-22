@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
@@ -355,4 +356,18 @@ func TestTheSlashCommandLooksUpContactsAndCompanies(t *testing.T) {
 		t.Errorf("unknown user got %s", res.Body)
 	}
 	client.AssertDatabaseHas("slack_users", db.Values{"slack_id": "U09NEW", "user_id": nil})
+}
+
+func TestSlackRequestsAreRefusedWithoutASigningSecret(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"SLACK_SIGNING_SECRET": ""}))
+	timestamp := strconv.FormatInt(time.Now().Unix(), 10)
+	mac := hmac.New(sha256.New, nil)
+	mac.Write([]byte("v0:" + timestamp + ":body"))
+	header := http.Header{}
+	header.Set("X-Slack-Request-Timestamp", timestamp)
+	header.Set("X-Slack-Signature", "v0="+hex.EncodeToString(mac.Sum(nil)))
+
+	if actions.VerifySlackRequest(client.Context(), header, []byte("body")) {
+		t.Error("a request signed with an empty secret was accepted")
+	}
 }

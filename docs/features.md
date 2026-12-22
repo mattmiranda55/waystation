@@ -64,7 +64,7 @@ The [implementation roadmap](roadmap.md) groups work into beta builds. The v0.x 
 - Summary counts by reason and source, and suppressions over time
 - A detail page per address with every add and remove, who or what did it, and the raw provider payload
 - Bulk add from a paste or CSV, export of the filtered view, and removal of selected addresses
-- Removing a suppression requires a note and is limited to managers and admins
+- Removing a suppression requires a note and is limited to admins, managers and marketing users
 
 ### Webhooks
 

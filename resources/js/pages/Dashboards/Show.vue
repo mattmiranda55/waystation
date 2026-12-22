@@ -37,7 +37,9 @@ const props = defineProps<{
 
 const page = usePage();
 
-const metricsByKey: Record<string, Metric> = Object.fromEntries(props.metrics.map((metric) => [metric.key, metric]));
+const metricsByKey = computed<Record<string, Metric>>(() =>
+    Object.fromEntries(props.metrics.map((metric) => [metric.key, metric])),
+);
 
 const rangeItems = [
     { value: '30d', label: 'Last 30 days' },
@@ -146,7 +148,7 @@ const embedSnippet = computed(() => {
     const src = widget
         ? `${props.embedUrl}/widgets/${widget.id}?token=EMBED_TOKEN`
         : `${props.embedUrl}?token=EMBED_TOKEN`;
-    const title = widget ? metricsByKey[widget.metric].label : props.dashboard.name;
+    const title = widget ? metricsByKey.value[widget.metric].label : props.dashboard.name;
     const height = widget ? 360 : 800;
 
     return `<iframe src="${src}" title="${title}" width="100%" height="${height}" style="border: 0"></iframe>`;
@@ -189,7 +191,7 @@ const draft = ref<{ metric: string; visualization: Visualization; size: WidgetSi
     visualization: 'stat',
     size: 'small',
 });
-const draftMetric = computed(() => metricsByKey[draft.value.metric]);
+const draftMetric = computed(() => metricsByKey.value[draft.value.metric]);
 const visualizationItems = computed(() =>
     visualizationsFor(draftMetric.value).map((value) => ({ value, label: visualizationLabels[value] })),
 );

@@ -268,6 +268,10 @@ func slackName(ctx context.Context, user *models.User) (slack.Markdown, error) {
 
 // VerifySlackRequest checks Slack's v0 signature on a request it sent, such as a slash command.
 func VerifySlackRequest(ctx context.Context, header http.Header, body []byte) bool {
+	secret := config.From(ctx).Slack.SigningSecret
+	if secret == "" {
+		return false
+	}
 	timestamp := header.Get("X-Slack-Request-Timestamp")
 	seconds, err := strconv.ParseInt(timestamp, 10, 64)
 	if err != nil || date.Now(ctx).Sub(time.Unix(seconds, 0)).Abs() > 5*time.Minute {
@@ -278,7 +282,7 @@ func VerifySlackRequest(ctx context.Context, header http.Header, body []byte) bo
 	if !ok || err != nil {
 		return false
 	}
-	mac := hmac.New(sha256.New, []byte(config.From(ctx).Slack.SigningSecret))
+	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte("v0:" + timestamp + ":"))
 	mac.Write(body)
 

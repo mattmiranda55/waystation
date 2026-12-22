@@ -64,7 +64,7 @@ Users, tags and custom field definitions need no scope.
 
 ## Permissions
 
-Everyone can read everything. Members can change and delete only the contacts and companies they own, the notes they wrote and the tasks assigned to them. Managers and admins can change any of them. Anything else gets `403`.
+Everyone can read everything. Members and marketing users can change and delete only the contacts and companies they own, the notes they wrote and the tasks assigned to them. Managers can also change what belongs to anyone in their team, and contacts and companies with no owner. Admins can change everything. Anything else gets `403`.
 
 ## Responses
 
@@ -150,7 +150,7 @@ Fields: `email` (required, unique), `name`, `job_title`, `company_id`, `reports_
 
 Filters: `domain`, `owner_id`, `updated_since`.
 
-Fields: `name` (required), `domain` (unique, stored in lowercase), `owner_id` and `custom_fields`.
+Fields: `name` (required), `domain` (unique, stored in lowercase), `owner_id` and `custom_fields`. New companies belong to the token's user unless you send `owner_id`.
 
 ### Notes
 
@@ -180,4 +180,4 @@ Each report takes `range`: `30d` (the default), `90d` or `12m`. The email report
 
 ### Users
 
-Filters: `role` (`admin`, `manager` or `member`) and `status` (`active` or `deactivated`).
+Filters: `role` (`admin`, `manager`, `marketing` or `member`) and `status` (`active` or `deactivated`).

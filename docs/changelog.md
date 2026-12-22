@@ -41,6 +41,13 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Contacts can't report to someone who already reports to them.
 - Duplicated dashboards keep their widgets in order.
 - Leads worked counts a lead in the period its status changed, and contacts hidden with a rejected lead no longer count in the funnel, contact totals or a company's last activity.
+- New companies belong to the person who adds them, so members can edit the companies they create.
+- Contacts, companies and tasks can't be given to deactivated or invited users.
+- The Users page shows who signs in with Microsoft.
+- Owners who are no longer managers can stop sharing a dashboard.
+- The slash command refuses requests when no Slack signing secret is set.
+- Two people claiming the same lead in Slack at once can't both get it.
+- The API's `role` filter on users accepts `marketing`.
 
 ### Added
 

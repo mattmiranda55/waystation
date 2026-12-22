@@ -26,7 +26,7 @@ interface Member {
     invite_id: number | null;
 }
 
-const props = defineProps<{ microsoftEnabled: boolean; users: Member[] }>();
+const props = defineProps<{ users: Member[] }>();
 
 const page = usePage();
 const currentUserId = computed(() => page.props.auth.user?.id);

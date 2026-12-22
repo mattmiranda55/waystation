@@ -65,9 +65,10 @@ func EditDashboard(dashboard *Dashboard) auth.Ability[User] {
 	}
 }
 
-// ShareDashboard lets an owner who is an admin or manager publish their dashboard.
+// ShareDashboard lets an owner who is an admin or manager publish their dashboard. An owner who lost that role can
+// still make a shared dashboard private.
 func ShareDashboard(dashboard *Dashboard) auth.Ability[User] {
 	return func(_ context.Context, user *User) error {
-		return auth.Allow(dashboard.OwnerID == user.ID && (user.Role == Admin || user.Role == Manager))
+		return auth.Allow(dashboard.OwnerID == user.ID && (user.LeadsTeam() || dashboard.Sharing != SharedPrivately))
 	}
 }

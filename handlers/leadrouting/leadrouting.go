@@ -135,6 +135,10 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if err := actions.CheckActiveUser(r, "fallback_owner_id", form.FallbackOwnerID, settings.LeadFallbackOwnerID); err != nil {
+		return web.Fail(err)
+	}
+
 	err = db.Transaction(r, func(tx context.Context) error {
 		for position, id := range form.Order {
 			if _, err := model.Query[models.RoutingRule]().WhereEq("id", id).Update(tx, db.Values{"position": position}); err != nil {
