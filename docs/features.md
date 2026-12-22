@@ -83,7 +83,7 @@ The [implementation roadmap](roadmap.md) groups work into beta builds. The v0.x 
 - Sending-domain setup that shows the DKIM, SPF and DMARC records to add and checks them
 - Install timezone for broadcast scheduling and date-based drip campaigns
 - Branding: a brand color and logo that replace Waystation's green and mark in the app, on public pages and in emails
-- CSV export from every table: all rows, the filtered view or the selection, with a choice of columns. Exports over 10,000 rows are built in the background and arrive as an emailed link.
+- CSV export from every table: all rows, the filtered view or the selection, with a choice of columns. Exports download as they're written, at any size.
 
 ## v0.2: Sequences
 
@@ -100,6 +100,7 @@ The [implementation roadmap](roadmap.md) groups work into beta builds. The v0.x 
 - Every send checks the suppression list. The unsubscribe link is optional, as in HubSpot.
 - Open and click tracking on sequence emails, turned on or off per sequence
 - With stop-on-reply enabled, a thread reply or a new email from the contact to a rep who sent that sequence ends enrollment. Automatic replies and mail before the first send stay on the timeline only.
+- Bounces are read from the delivery reports in the rep's mailbox. An address that doesn't exist ends the enrollment and joins the suppression list. Full mailboxes and other temporary failures only show on the contact's timeline.
 - Optionally unenroll other contacts at the same company when one replies
 - Replies and other mail from known contacts appear on the contact's timeline
 - Per-mailbox daily send limits and business-hours sending in the rep's timezone
@@ -128,14 +129,15 @@ The [implementation roadmap](roadmap.md) groups work into beta builds. The v0.x 
 
 - **Sales hierarchy:** users have managers, which form teams. Managers edit contacts owned by their team, and reports roll up by team.
 - **Contact org chart:** job titles and a "reports to" link between contacts at the same company
-- **Inbound leads:** embedded forms and an API create or update contacts, land in a lead inbox and are routed to an owner or team
+- **Inbound leads:** embedded forms and an API create or update contacts, land in a lead inbox and are routed to an owner or team. Rejecting a lead hides the contact it created from contact lists, segments and sends until the lead is moved back.
+- **Notifications:** a bell in the sidebar for assigned leads, sequence replies, a disconnected mailbox and finished imports
 - **Embedding:** signup forms on external sites, and contact, company and dashboard views inside other apps through signed embed tokens
 - **Slack:** channel notifications, contact lookup commands and actions such as claiming a lead
 - **Public API:** a documented REST API with personal access tokens. The first version is built early: see the [API docs](api.md).
-- **MCP server:** read CRM data and write contacts, companies, notes and tasks from MCP clients, with OAuth sign-in. It can't send broadcasts, start drip campaigns or enroll contacts in sequences.
+- **MCP server:** read CRM data, lists, segments, broadcasts, sequences and reports, and write contacts, companies, notes and tasks from MCP clients, with OAuth sign-in. It can't send broadcasts, start drip campaigns or enroll contacts in sequences.
 - **Analytics and dashboards:** email trends, audience growth, rep activity and the lifecycle funnel, on per-user and shared dashboards
 
-## Drip campaigns (planned before stable)
+## Drip campaigns
 
 - Sendy-style email series through Amazon SES, without a Microsoft mailbox. Each contact moves through on their own schedule.
 - Each drip campaign uses one static list. A list can feed any number of drip campaigns.

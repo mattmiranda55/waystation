@@ -4,7 +4,7 @@ Waystation is in development. The [feature list](features.md) defines scope. The
 
 ## Starting point
 
-The app has CRM records, imports, broadcasts, sequences, lead intake, Slack and API integrations. A broadcast selects an audience for one send. Only sequences currently advance individual contacts through a series. Drip campaigns need their own enrollment system. See the [drip campaign architecture](drip-campaigns.md) for the design.
+The app has CRM records, imports, broadcasts, sequences, lead intake, Slack and API integrations. Drip campaigns, sales templates, the visual editors, analytics, dashboards, branding, signed embeds and MCP OAuth sign-in are built too, so Betas 2 to 4 below describe work that has landed and still needs release evaluation. The Docker image and the outgoing webhook events beyond suppressions and subscriptions aren't built.
 
 Keep the existing Go binary and Vue interface. An installation can use the CRM before connecting either email provider. Drip campaigns must work without a Microsoft mailbox. No company-specific migration or hosted service is required.
 

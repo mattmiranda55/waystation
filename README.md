@@ -20,11 +20,13 @@ Waystation keeps contacts, marketing email and sequences together on your own in
 - Static lists and dynamic segments, with membership history
 - Broadcasts through Amazon SES, with open and click reports
 - A searchable suppression list, kept in sync with your other senders through webhooks
-- Sales sequences sent from each rep's Microsoft 365 mailbox, with reply detection (v0.2)
+- Sales sequences sent from each rep's Microsoft 365 mailbox, with reply and bounce detection
+- Drip campaigns that send a series to each contact on their own schedule
 - Importers for HubSpot, Sendy and CSV
 - Hosted and embedded signup forms with lead routing
+- Analytics, dashboards, a REST API and an MCP server
 
-[Drip campaigns](docs/drip-campaigns.md) are planned before the first stable release. Today, a broadcast sends one email to a list or segment. Sales sequences use Microsoft 365.
+A broadcast sends one email to a list or segment. A [drip campaign](docs/drip-campaigns.md) sends a series to a list. Both use Amazon SES. Sales sequences use Microsoft 365.
 
 See the [full feature list](docs/features.md) for everything planned, by milestone.
 

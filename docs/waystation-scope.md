@@ -99,7 +99,7 @@ Waystation stays ahead on post-quantum encryption without breaking clients and t
 - **Certificates** are a gap: public CAs don't issue ML-DSA certificates yet, so certificate signatures stay RSA or ECDSA until they do.
 - **DKIM** is a gap too: there's no ML-DSA DKIM standard, and SES signs with RSA 2048.
 
-**Docker / Compose** — shipped as a convenience for self-hosters who want it.
+**Docker / Compose**: a convenience for self-hosters who want it. Not built yet.
 
 ## Feature scope by milestone
 
@@ -205,6 +205,7 @@ Keeps the suppression list identical across every service that sends mail for th
 - Reply detection (Graph change notifications, polling fallback) → auto-unenroll
 - Per-sequence option to also unenroll other contacts at the same company when one replies; off by default *(proposed)*
 - Auto-replies (out-of-office) are detected by their headers and do not unenroll *(proposed)*
+- Delivery reports in the rep's mailbox are matched to the sequence email they're about. An address that doesn't exist ends the enrollment as Bounced and is suppressed. Other failures are logged on the timeline.
 - Replies and other inbound mail from known contacts are logged on the contact's activity timeline
 - Per-mailbox daily send limits and business-hours sending, in the owner's timezone. No per-sequence send window.
 - Tasks: assignee, contact, type (call, email, to-do), due date, completed. Each user has a task list. A task step waits until the task is done before the next step runs *(proposed)*. Tasks ship in v0.2 but are built last; email and wait steps come first.
@@ -252,7 +253,7 @@ A general sequence can carry one email aimed at the contact's industry. The rep 
 **Inbound leads**
 - Leads come in from embedded forms and from API/webhook intake. Each intake source has its own API key.
 - Submissions create or update the contact by normalized email, the same dedupe as import, and record the source.
-- New inbound contacts appear in a lead inbox, where someone qualifies or rejects them *(proposed)*.
+- New inbound contacts appear in a lead inbox, where someone qualifies or rejects them *(proposed)*. Rejecting a lead hides the contact it created. Moving the lead back, or a new submission from the same address, shows it again.
 - Routing rules assign an owner: round robin within a team, or a fixed user or team chosen by field conditions *(proposed)*. The new owner is notified in the app and in Slack.
 
 **Embedding**
@@ -555,6 +556,11 @@ erDiagram
 | Consent / GDPR tooling | Deferred past v0.1 |
 | Limits | No caps on contacts, lists or send size |
 | Rep leaves | Their enrollments are paused for reassignment to another rep |
+| Contact changes owner mid-sequence | The remaining steps move to the new owner. The next email starts a new thread from their mailbox. |
+| Rejected leads | The contact is kept but hidden from contact lists, segments and sends until the lead is moved back. Contacts that were in Waystation before the lead stay visible. |
+| Sequence bounces | An address that doesn't exist ends the enrollment and is suppressed everywhere, as an SES hard bounce is. Full mailboxes, delays and policy refusals are only logged. |
+| In-app notifications | A bell in the sidebar covers assigned leads, sequence replies, disconnected mailboxes and finished imports |
+| Turning off sign-in methods | `PASSWORD_SIGN_IN=false` in `.env` turns off passwords. Leaving out the Microsoft settings turns off Microsoft. |
 | Activity timeline | Includes replies and inbound mail from contacts |
 | Default behavior | Follow HubSpot where this document is silent |
 | License | AGPL-3.0: keeps hosted forks open source. |
@@ -566,7 +572,4 @@ erDiagram
 ## Open questions
 
 - Review every *(proposed)* item above and confirm or change it.
-- What happens to a rejected inbound lead: deleted, kept but hidden, or suppressed?
-- Can an admin turn off either sign-in method (Microsoft or password)?
-- A sequence holds only its author's contacts. What happens to an enrollment when the contact's owner changes or the rep leaves?
 - The drip campaign open questions are listed in the [architecture proposal](drip-campaigns.md#open-questions).
