@@ -20,6 +20,7 @@ declare module 'vue' {
     UChart: typeof import('./../../../node_modules/@nuxt/ui/dist/runtime/components/Chart.vue')['default']
     UCheckbox: typeof import('./../../../node_modules/@nuxt/ui/dist/runtime/components/Checkbox.vue')['default']
     UCheckboxGroup: typeof import('./../../../node_modules/@nuxt/ui/dist/runtime/components/CheckboxGroup.vue')['default']
+    UChip: typeof import('./../../../node_modules/@nuxt/ui/dist/runtime/components/Chip.vue')['default']
     UDashboardGroup: typeof import('./../../../node_modules/@nuxt/ui/dist/runtime/components/DashboardGroup.vue')['default']
     UDashboardNavbar: typeof import('./../../../node_modules/@nuxt/ui/dist/runtime/components/DashboardNavbar.vue')['default']
     UDashboardPanel: typeof import('./../../../node_modules/@nuxt/ui/dist/runtime/components/DashboardPanel.vue')['default']

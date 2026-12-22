@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -147,6 +148,11 @@ func RecordInbound(ctx context.Context, mailbox *models.Mailbox, message microso
 		}
 
 		if err := markReplied(tx, enrollment, &contact, messageID, message.ReceivedAt); err != nil {
+			return err
+		}
+
+		err = Notify(tx, mailbox.UserID, models.ReplyNotice, contact.DisplayName()+" replied to your sequence email", inbound.Preview, fmt.Sprintf("/contacts/%d", contact.ID))
+		if err != nil {
 			return err
 		}
 

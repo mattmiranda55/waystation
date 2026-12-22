@@ -341,6 +341,7 @@ func TestSequencesStopForSuppressionsAndLostMailboxes(t *testing.T) {
 	}
 	client.AssertDatabaseHas("mailboxes", db.Values{"id": mailbox.ID, "status": "disconnected"})
 	emails.AssertQueuedTimes[mails.MailboxDisconnected](1)
+	client.AssertDatabaseHas("user_notifications", db.Values{"user_id": rep.ID, "kind": "mailbox", "path": "/account"})
 
 	if err := actions.ResumeForMailbox(client.Context(), &rep); err != nil {
 		t.Fatal(err)
@@ -434,6 +435,7 @@ func TestRepliesStopTheSequenceAndShowOnTheTimeline(t *testing.T) {
 	}
 	client.AssertDatabaseCount("inbound_messages", 2)
 	client.AssertDatabaseHas("enrollments", db.Values{"id": danaEnrollment.ID, "status": "replied"})
+	client.AssertDatabaseHas("user_notifications", db.Values{"user_id": rep.ID, "kind": "reply", "path": "/contacts/" + itoa(danaEnrollment.ContactID)})
 	client.AssertDatabaseHas("enrollments", db.Values{"id": colleagueEnrollment.ID, "status": "unenrolled", "note": "Dana Kim replied"})
 	client.AssertDatabaseHas("sequences", db.Values{"id": sequence.ID, "replied_count": 1, "active_count": 0})
 	client.AssertDatabaseHas("mailboxes", db.Values{"id": mailbox.ID, "inbox_checked_at": monday.Add(2 * time.Hour)})

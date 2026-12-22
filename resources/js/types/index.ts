@@ -55,6 +55,7 @@ declare module '@inertiajs/core' {
             status: string | null;
             auth: { user: User | null };
             brand: Brand;
+            unread: number;
             embed?: { session: string; read_only: boolean };
         };
         flashDataType: {

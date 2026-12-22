@@ -87,6 +87,8 @@ import (
 	"app/handlers/microsoftconsents"
 	"app/handlers/microsoftinvites"
 	"app/handlers/mockups"
+	"app/handlers/notificationreads"
+	"app/handlers/notifications"
 	"app/handlers/oauthauthorizations"
 	"app/handlers/oauthclients"
 	"app/handlers/oauthmetadata"
@@ -365,6 +367,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Singleton("reassignment", routing.Singleton{Store: enrollmentreassignments.Store})
 		})
 
+		route.Resource("notifications", routing.Resource{Index: notifications.Index, Show: notifications.Show})
+		route.Singleton("notification-reads", routing.Singleton{Store: notificationreads.Store})
 		route.Singleton("account", routing.Singleton{Show: account.Show, Update: account.Update})
 		route.Prefix("/account").Name("account.").Group(func(route *routing.Router) {
 			route.Singleton("password", routing.Singleton{Update: accountpasswords.Update})

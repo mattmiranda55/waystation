@@ -84,9 +84,16 @@ func share(r *web.Request) (inertia.Props, error) {
 	// Embedded views run without a session or a signed-in user.
 	var status any
 	var user *models.User
+	var unread int
 	if r.HasSession() {
 		status = r.Session().Get("status")
 		user = models.CurrentUser(r)
+	}
+	if user != nil {
+		unread, err = db.Table("user_notifications").WhereEq("user_id", user.ID).WhereNull("read_at").Count(r)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	return inertia.Props{
@@ -94,5 +101,6 @@ func share(r *web.Request) (inertia.Props, error) {
 		"status": status,
 		"auth":   inertia.Props{"user": user},
 		"brand":  brand,
+		"unread": unread,
 	}, nil
 }

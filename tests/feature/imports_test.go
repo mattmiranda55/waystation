@@ -110,6 +110,7 @@ func TestAdminsImportContactsFromCSV(t *testing.T) {
 	emails.AssertQueued(func(message mail.Message, email mail.QueuedEmail) bool {
 		return message.Subject == "Your CSV file import finished" && message.Data.(map[string]any)["skipped"] == "3"
 	})
+	client.AssertDatabaseHas("user_notifications", db.Values{"kind": "import", "title": "Your CSV file import finished", "path": path})
 }
 
 func TestCSVImportsCheckTheMappingAndCanSkipExistingContacts(t *testing.T) {

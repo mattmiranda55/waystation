@@ -123,6 +123,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - The API and the MCP server read lists, segments, their contacts, broadcasts, sequences, enrollments and the four analytics reports. The `lists:read`, `broadcasts:read`, `sequences:read` and `reports:read` scopes now do something.
 - Sequence emails that bounce are recognised from the delivery reports in the rep's mailbox. When the address doesn't exist, the enrollment ends as Bounced and the address is suppressed everywhere. Full mailboxes, delays and policy refusals are only logged on the contact's timeline. Bounce reports used to count as automatic replies, so the sequence kept sending.
 - Rejecting a lead hides the contact it created. Hidden contacts are left out of the contacts list, segments, static lists, pickers, API lists, counts and sends, and leave their sequences and drip campaigns. Moving the lead back to New or Qualified, or a new submission from the same address, shows the contact again and puts it back on its static lists. Contacts that were in Waystation before the lead stay visible. Upgrading hides the contacts of leads that were already rejected
+- A bell in the sidebar shows unread notifications: leads assigned to you, replies to your sequence emails, your mailbox being disconnected, and your imports finishing or stopping. They're kept for 90 days
 
 ### Changed
 

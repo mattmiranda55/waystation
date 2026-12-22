@@ -34,13 +34,15 @@ func (Marketing) Handle(r *web.Request, next web.Next) *web.Response {
 	return next(r)
 }
 
-// TrackActivity records when each user was last active, at most every five minutes.
+// TrackActivity records when each user was last active, at most every five minutes. Open pages check the bell by
+// themselves, so that request doesn't count.
 type TrackActivity struct{}
 
 func (TrackActivity) Handle(r *web.Request, next web.Next) *web.Response {
 	user := models.CurrentUser(r)
 	now := date.Now(r)
-	if user.LastActiveAt == nil || now.Sub(*user.LastActiveAt) >= 5*time.Minute {
+	stale := user.LastActiveAt == nil || now.Sub(*user.LastActiveAt) >= 5*time.Minute
+	if stale && r.URL.Path != "/notifications" {
 		_, err := model.Query[models.User]().WhereEq("id", user.ID).Update(r, db.Values{"last_active_at": now})
 		if err != nil {
 			return web.Fail(err)

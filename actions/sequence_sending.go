@@ -461,6 +461,11 @@ func MarkDisconnected(ctx context.Context, mailbox *models.Mailbox) error {
 		return err
 	}
 
+	err = Notify(ctx, owner.ID, models.MailboxNotice, "Your mailbox was disconnected", "Reconnect "+mailbox.Address+" to keep sending sequence emails.", "/account")
+	if err != nil {
+		return err
+	}
+
 	return mail.To(owner.MailAddress()).Queue(ctx, mails.MailboxDisconnected{
 		Mailbox: mailbox.Address,
 		Waiting: waiting,

@@ -29,6 +29,11 @@ func AssignLeads(ctx context.Context, leads []models.InboundLead, owner *models.
 		if err != nil {
 			return err
 		}
+		if owner.ID != by.ID {
+			if err := notifyLeads(ctx, owner.ID, contactIDs); err != nil {
+				return err
+			}
+		}
 		for _, lead := range leads {
 			if err := NotifySlack(ctx, models.SlackLeadAssigned, lead.ID, ""); err != nil {
 				return err

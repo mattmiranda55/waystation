@@ -272,6 +272,9 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 			return err
 		}
 		if lead.Routing != models.ExistingOwner && contact.OwnerID != nil {
+			if err := notifyLeads(ctx, *contact.OwnerID, []int64{contact.ID}); err != nil {
+				return err
+			}
 			return NotifySlack(ctx, models.SlackLeadAssigned, lead.ID, "")
 		}
 

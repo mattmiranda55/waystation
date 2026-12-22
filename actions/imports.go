@@ -162,6 +162,11 @@ func (j ImportStep) fail(ctx context.Context, message string) error {
 	if err != nil || changed == 0 {
 		return err
 	}
+	if imp.UserID != nil {
+		if err := Notify(ctx, *imp.UserID, models.ImportNotice, fmt.Sprintf("Your %s import stopped", imp.Source.Label()), message, fmt.Sprintf("/settings/imports/%d", imp.ID)); err != nil {
+			return err
+		}
+	}
 
 	return removeImportFile(ctx, &imp)
 }
@@ -187,6 +192,11 @@ func finishImport(ctx context.Context, id int64) error {
 	}
 	if imp.User == nil {
 		return nil
+	}
+
+	detail := fmt.Sprintf("%s created, %s updated, %s skipped", GroupDigits(imp.Created), GroupDigits(imp.Updated), GroupDigits(imp.Skipped))
+	if err := Notify(ctx, imp.User.ID, models.ImportNotice, fmt.Sprintf("Your %s import finished", imp.Source.Label()), detail, fmt.Sprintf("/settings/imports/%d", imp.ID)); err != nil {
+		return err
 	}
 
 	message := lmail.Message{
