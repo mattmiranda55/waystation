@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -130,6 +131,47 @@ func Store(r *web.Request) *web.Response {
 	return web.Redirect(fmt.Sprintf("/companies/%d", company.ID))
 }
 
+func Update(r *web.Request) *web.Response {
+	company, err := model.FromRoute[models.Company](r, "company")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Authorize(r, models.UpdateCompany(&company)); err != nil {
+		return web.Fail(err)
+	}
+
+	form, err := r.Validate[actions.CompanyChanges]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.UpdateCompany(r, &company, form); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", map[string]string{"title": "Company saved", "color": "success"})
+
+	return web.Back()
+}
+
+// Destroy deletes the company. Its contacts stay, with no company.
+func Destroy(r *web.Request) *web.Response {
+	company, err := model.FromRoute[models.Company](r, "company")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Authorize(r, models.DeleteCompany(&company)); err != nil {
+		return web.Fail(err)
+	}
+
+	if err := model.Delete(r, &company); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", map[string]string{"title": "Deleted " + company.Name})
+
+	return web.Redirect("/companies")
+}
+
 type contact struct {
 	ID             int64                 `json:"id"`
 	Name           string                `json:"name"`
@@ -138,6 +180,7 @@ type contact struct {
 	LifecycleStage models.LifecycleStage `json:"lifecycle_stage"`
 	Owner          *props.Ref            `json:"owner"`
 	LastActivityAt *time.Time            `json:"last_activity_at"`
+	Suppressed     bool                  `json:"suppressed"`
 }
 
 type chartContact struct {
@@ -166,6 +209,19 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	fields, err := props.CustomInputs(r, models.CompanyField, company.CustomFields.V)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canEdit, err := auth.Can(r, models.UpdateCompany(&company))
+	if err != nil {
+		return web.Fail(err)
+	}
+	owners, err := props.Owners(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	everyone, err := model.Query[models.Contact]().
 		With("owner").
 		WhereEq("company_id", company.ID).
@@ -174,6 +230,11 @@ func Show(r *web.Request) *web.Response {
 		}).
 		OrderBy("id").
 		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	suppressed, err := actions.SuppressedContacts(r, everyone[:min(len(everyone), 10)])
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -195,6 +256,7 @@ func Show(r *web.Request) *web.Response {
 				LifecycleStage: person.LifecycleStage,
 				Owner:          props.UserRef(person.Owner),
 				LastActivityAt: person.LastActivityAt,
+				Suppressed:     suppressed[person.ID],
 			})
 		}
 		if len(latest) < 10 && person.LastActivity != nil {
@@ -218,6 +280,9 @@ func Show(r *web.Request) *web.Response {
 			"contacts_count": *company.ContactsCount,
 			"custom":         custom,
 		},
+		"can_edit":    canEdit,
+		"fields":      fields,
+		"owners":      owners,
 		"stageCounts": props.StageCounts(counts),
 		"contacts":    recent,
 		"orgChart":    chart,

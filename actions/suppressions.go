@@ -2,6 +2,7 @@ package actions
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"go.laravel.com/date"
@@ -173,6 +174,25 @@ func FindSuppression(ctx context.Context, email string) (*models.Suppression, er
 	}
 
 	return &suppression, nil
+}
+
+// SuppressedContacts says which of the contacts have an address on the suppression list.
+func SuppressedContacts(ctx context.Context, contacts []models.Contact) (map[int64]bool, error) {
+	emails := make([]string, len(contacts))
+	for i, contact := range contacts {
+		emails[i] = contact.NormalizedEmail
+	}
+	found, err := db.Table("suppressions").WhereIn("email", emails).Pluck[string](ctx, "email")
+	if err != nil {
+		return nil, err
+	}
+
+	suppressed := map[int64]bool{}
+	for _, contact := range contacts {
+		suppressed[contact.ID] = slices.Contains(found, contact.NormalizedEmail)
+	}
+
+	return suppressed, nil
 }
 
 // SetSubscription records a contact opting in to or out of one subscription type, and tells outgoing webhooks when it changes.

@@ -53,6 +53,21 @@ func Owners(ctx context.Context) ([]Ref, error) {
 	return refs, nil
 }
 
+// Companies lists every company, alphabetically.
+func Companies(ctx context.Context) ([]Ref, error) {
+	companies, err := model.Query[models.Company]().OrderBy("normalized_name").OrderBy("id").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	refs := make([]Ref, len(companies))
+	for i, company := range companies {
+		refs[i] = *CompanyRef(&company)
+	}
+
+	return refs, nil
+}
+
 // CustomValues maps the label of each custom field that has a value to that value, ready to show.
 func CustomValues(ctx context.Context, entity models.CustomFieldEntity, values map[string]any) (map[string]string, error) {
 	fields, err := model.Query[models.CustomField]().WhereEq("entity", entity).Get(ctx)
@@ -78,6 +93,32 @@ func CustomValues(ctx context.Context, entity models.CustomFieldEntity, values m
 	}
 
 	return shown, nil
+}
+
+type CustomInput struct {
+	Key     string                 `json:"key"`
+	Label   string                 `json:"label"`
+	Type    models.CustomFieldType `json:"type"`
+	Options []string               `json:"options"`
+	Value   any                    `json:"value"`
+}
+
+// CustomInputs lists every custom field of the entity with its raw value, for an edit form.
+func CustomInputs(ctx context.Context, entity models.CustomFieldEntity, values map[string]any) ([]CustomInput, error) {
+	fields, err := model.Query[models.CustomField]().WhereEq("entity", entity).OrderBy("label").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	inputs := make([]CustomInput, len(fields))
+	for i, field := range fields {
+		inputs[i] = CustomInput{Key: field.Key, Label: field.Label, Type: field.Type, Options: []string{}, Value: values[field.Key]}
+		if field.Options != nil {
+			inputs[i].Options = field.Options.V
+		}
+	}
+
+	return inputs, nil
 }
 
 // ExportColumns appends the entity's custom fields to its standard columns.

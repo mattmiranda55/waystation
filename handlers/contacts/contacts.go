@@ -54,6 +54,7 @@ type row struct {
 	Tags           []string              `json:"tags"`
 	LastActivity   *string               `json:"last_activity"`
 	LastActivityAt *time.Time            `json:"last_activity_at"`
+	Suppressed     bool                  `json:"suppressed"`
 }
 
 var ExportColumns = []props.ExportColumn{
@@ -100,7 +101,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	companies, err := model.Query[models.Company]().OrderBy("name").Get(r)
+	companies, err := props.Companies(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -113,16 +114,16 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	companyRefs := make([]props.Ref, len(companies))
-	for i, company := range companies {
-		companyRefs[i] = *props.CompanyRef(&company)
+	suppressed, err := actions.SuppressedContacts(r, paginator.Items())
+	if err != nil {
+		return web.Fail(err)
 	}
 
 	return inertia.Render("Contacts/Index", inertia.Props{
 		"filters":       filters,
 		"owners":        owners,
 		"tags":          tags,
-		"companies":     companyRefs,
+		"companies":     companies,
 		"lists":         lists,
 		"exportColumns": columns,
 		"stageCounts":   props.StageCounts(counts),
@@ -137,6 +138,7 @@ func Index(r *web.Request) *web.Response {
 				Tags:           tagNames(contact.Tags),
 				LastActivity:   contact.LastActivity,
 				LastActivityAt: contact.LastActivityAt,
+				Suppressed:     suppressed[contact.ID],
 			}
 		}),
 	})
@@ -199,8 +201,17 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	fields, err := props.CustomInputs(r, models.ContactField, contact.CustomFields.V)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	owners, err := props.Owners(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	canEdit, err := auth.Can(r, models.UpdateContact(&contact))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -327,6 +338,7 @@ func Show(r *web.Request) *web.Response {
 		"contact": map[string]any{
 			"id":              contact.ID,
 			"name":            contact.DisplayName(),
+			"full_name":       contact.Name,
 			"email":           contact.Email,
 			"company":         company,
 			"job_title":       contact.JobTitle,
@@ -340,6 +352,10 @@ func Show(r *web.Request) *web.Response {
 			"engagement":      engagement,
 		},
 		"suppression":   suppressed,
+		"can_edit":      canEdit,
+		"fields":        fields,
+		"tags":          inertia.Optional(props.TagNames),
+		"companies":     inertia.Optional(props.Companies),
 		"owners":        owners,
 		"colleagues":    colleagues,
 		"subscriptions": subscriptions,

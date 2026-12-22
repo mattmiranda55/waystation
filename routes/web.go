@@ -243,9 +243,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/companies/export", companyexports.Show).Name("companies.export")
 		route.Resource("companies", routing.Resource{
-			Index: companies.Index,
-			Store: companies.Store,
-			Show:  companies.Show,
+			Index:   companies.Index,
+			Store:   companies.Store,
+			Show:    companies.Show,
+			Update:  companies.Update,
+			Destroy: companies.Destroy,
 		})
 
 		route.Get("/lists/{list}/export", listexports.Show).Name("lists.export")

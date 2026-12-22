@@ -229,3 +229,31 @@ func TestAContactCanBeDeleted(t *testing.T) {
 
 	as.Get(fmt.Sprintf("/contacts/%d", contact.ID)).AssertNotFound()
 }
+
+func TestPeopleEditAContactsPropertiesAndCustomFields(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	other := client.Create(factories.User)
+	company := client.Create(factories.Company)
+	client.Create(factories.CustomField, func(field *models.CustomField) {
+		field.Key, field.Type = "renewal", models.DateField
+	})
+	contact := client.Create(factories.Contact.State(factories.ContactOwnedBy(owner)))
+	page := fmt.Sprintf("/contacts/%d", contact.ID)
+
+	client.ActingAs(&other).Get(page).AssertProp("can_edit", false)
+
+	as := client.ActingAs(&owner)
+	as.PatchJSON(page, map[string]any{"custom_fields": map[string]any{"renewal": "soon"}}).AssertInvalid("custom_fields.renewal")
+	as.From(page).PatchJSON(page, map[string]any{
+		"email": "New@Example.com", "name": "Grace Lee", "company_id": company.ID, "tags": []string{"Partner"},
+		"custom_fields": map[string]any{"renewal": "2027-03-01"},
+	}).AssertRedirect(page)
+
+	as.Get(page).
+		AssertProp("can_edit", true).
+		AssertProp("contact.email", "new@example.com").
+		AssertProp("contact.company.id", company.ID).
+		AssertProp("contact.tags", []string{"Partner"}).
+		AssertProp("fields.0.value", "2027-03-01")
+}

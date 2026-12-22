@@ -19,6 +19,14 @@ export type LifecycleStage =
     | 'evangelist'
     | 'other';
 
+export interface CustomFieldInput {
+    key: string;
+    label: string;
+    type: 'text' | 'number' | 'date' | 'dropdown' | 'boolean';
+    options: string[];
+    value: string | number | boolean | null;
+}
+
 export type SuppressionReason = 'unsubscribe' | 'hard_bounce' | 'complaint' | 'manual';
 
 export interface Paginated {

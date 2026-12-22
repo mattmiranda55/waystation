@@ -19,6 +19,8 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Concurrent tracking requests use the latest recipient activity when counting unique opens and clicks.
 - A sequence reply must follow a send from the receiving mailbox. Reassignment preserves future waits and moves pending sequence tasks to the new owner.
 - Campaign, form, sequence and template editors warn about unsaved changes. Campaign delivery choices apply at confirmation. Failed inline contact edits restore the saved values and offer a retry.
+- Export contact on the contact page downloads the contact. It only showed a message before.
+- The contact list and company page mark suppressed addresses.
 
 ### Added
 
@@ -113,6 +115,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Slack channel rules post new leads, lead assignments, sequence replies, sent campaigns, new suppressions and overdue tasks. Rules can be paused, and each can send a test post built from the latest matching record.
 - Slack people are matched to Waystation users by email. `/waystation` looks up a contact by email or name, or a company by domain or name, and replies only to the person who ran it.
 - Slack message buttons claim and assign leads, complete tasks and enroll contacts in sequences, with the same permissions as in the app. Admins turn each kind of button on or off.
+- Companies can be edited and deleted from their page, and contacts can be added there. Edit properties on the contact page changes the email, name, company, tags, source and custom fields.
 
 ### Changed
 

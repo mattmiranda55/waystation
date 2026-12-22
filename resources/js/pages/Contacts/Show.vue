@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import type { FormError } from '@nuxt/ui';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
+import CustomFieldInputs from '@/components/CustomFieldInputs.vue';
 import type { DripStatus } from '@/components/DripStatusBadge.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
@@ -15,7 +17,14 @@ import {
     suppressionReasons,
     taskTypes,
 } from '@/lib/format';
-import type { DripEnrollmentStatus, EnrollmentStatus, LifecycleStage, SuppressionReason, TaskType } from '@/types';
+import type {
+    CustomFieldInput,
+    DripEnrollmentStatus,
+    EnrollmentStatus,
+    LifecycleStage,
+    SuppressionReason,
+    TaskType,
+} from '@/types';
 
 type ActivityType =
     | 'suppression'
@@ -75,6 +84,7 @@ const props = defineProps<{
     contact: {
         id: number;
         name: string;
+        full_name: string | null;
         email: string;
         company: { id: number; name: string; domain: string | null } | null;
         job_title: string | null;
@@ -97,6 +107,10 @@ const props = defineProps<{
         source: string;
         suppressed_at: string;
     } | null;
+    can_edit: boolean;
+    fields: CustomFieldInput[];
+    tags?: string[];
+    companies?: { id: number; name: string }[];
     owners: { id: number; name: string }[];
     colleagues: {
         id: number;
@@ -238,6 +252,66 @@ function saveNote() {
     );
 }
 
+const editOpen = ref(false);
+const editing = ref(false);
+const editErrors = ref<Record<string, string>>({});
+const edit = ref(currentProperties());
+
+function currentProperties() {
+    return {
+        email: props.contact.email,
+        name: props.contact.full_name ?? '',
+        company_id: props.contact.company?.id ?? null,
+        source: props.contact.source ?? '',
+        tags: [...props.contact.tags],
+        custom_fields: Object.fromEntries(props.fields.map((field) => [field.key, field.value])),
+    };
+}
+
+function openEdit() {
+    edit.value = currentProperties();
+    editErrors.value = {};
+    editOpen.value = true;
+    router.reload({ only: ['tags', 'companies'] });
+}
+
+const tagOptions = computed(() => [...new Set([...(props.tags ?? []), ...edit.value.tags])]);
+
+function addTag(name: string) {
+    const tag = name.trim();
+    if (tag && !edit.value.tags.some((other) => other.toLowerCase() === tag.toLowerCase())) {
+        edit.value.tags.push(tag);
+    }
+}
+
+function validateEdit(state: typeof edit.value): FormError[] {
+    return state.email.trim() ? [] : [{ name: 'email', message: 'Enter an email address.' }];
+}
+
+function saveProperties() {
+    router.patch(`/contacts/${props.contact.id}`, edit.value, {
+        preserveScroll: true,
+        preserveState: true,
+        onStart: () => (editing.value = true),
+        onFinish: () => (editing.value = false),
+        onError: (errors) => (editErrors.value = errors),
+        onSuccess: () => {
+            editOpen.value = false;
+            reportsTo.value = props.contact.reports_to?.id ?? null;
+            toast.add({ title: 'Contact saved', icon: 'i-lucide-check', color: 'success' });
+        },
+    });
+}
+
+function exportContact() {
+    const columns = ['email', 'name', 'job_title', 'company', 'lifecycle_stage', 'owner', 'tags', 'source'];
+    const params = new URLSearchParams({ 'ids[]': String(props.contact.id) });
+    for (const column of [...columns, 'created_at', 'last_activity_at', ...props.fields.map((field) => field.key)]) {
+        params.append('columns[]', column);
+    }
+    window.location.href = `/contacts/export?${params}`;
+}
+
 async function deleteContact() {
     const confirmed = await confirm({
         title: `Delete ${props.contact.name}?`,
@@ -330,7 +404,7 @@ const actions = [
         {
             label: 'Export contact',
             icon: 'i-lucide-download',
-            onSelect: () => toast.add({ title: 'Export started', icon: 'i-lucide-download' }),
+            onSelect: exportContact,
         },
     ],
     [
@@ -338,6 +412,7 @@ const actions = [
             label: 'Delete contact',
             icon: 'i-lucide-trash-2',
             color: 'error' as const,
+            disabled: !props.can_edit,
             onSelect: deleteContact,
         },
     ],
@@ -469,7 +544,7 @@ function completeTask(task: Task) {
                         <dd>
                             <USelect
                                 v-model="stage"
-                                :disabled="savingProperty"
+                                :disabled="savingProperty || !can_edit"
                                 :items="stageOptions"
                                 value-key="value"
                                 size="sm"
@@ -484,7 +559,7 @@ function completeTask(task: Task) {
                         <dd>
                             <USelect
                                 v-model="owner"
-                                :disabled="savingProperty"
+                                :disabled="savingProperty || !can_edit"
                                 :items="owners"
                                 value-key="id"
                                 label-key="name"
@@ -513,7 +588,7 @@ function completeTask(task: Task) {
                         <dd class="min-w-0">
                             <UInput
                                 v-model="jobTitle"
-                                :disabled="savingProperty"
+                                :disabled="savingProperty || !can_edit"
                                 size="sm"
                                 variant="ghost"
                                 placeholder="Add job title"
@@ -531,7 +606,7 @@ function completeTask(task: Task) {
                             <USelectMenu
                                 v-if="contact.company"
                                 v-model="reportsTo"
-                                :disabled="savingProperty"
+                                :disabled="savingProperty || !can_edit"
                                 :items="reportsToOptions"
                                 value-key="id"
                                 label-key="name"
@@ -578,8 +653,15 @@ function completeTask(task: Task) {
                         <dd>{{ value }}</dd>
                     </div>
                 </dl>
-                <template #footer>
-                    <UButton label="Edit properties" icon="i-lucide-pencil" color="neutral" variant="ghost" size="sm" />
+                <template v-if="can_edit" #footer>
+                    <UButton
+                        label="Edit properties"
+                        icon="i-lucide-pencil"
+                        color="neutral"
+                        variant="ghost"
+                        size="sm"
+                        @click="openEdit"
+                    />
                 </template>
             </UCard>
 
@@ -907,6 +989,62 @@ function completeTask(task: Task) {
             </ol>
         </section>
     </div>
+
+    <UModal v-model:open="editOpen" title="Edit properties" :ui="{ footer: 'justify-end' }">
+        <template #body>
+            <UForm
+                id="edit-contact"
+                :state="edit"
+                :validate="validateEdit"
+                class="flex flex-col gap-4"
+                @submit="saveProperties"
+            >
+                <UFormField label="Email" name="email" required :error="editErrors.email">
+                    <UInput v-model="edit.email" type="email" autocomplete="off" spellcheck="false" class="w-full" />
+                </UFormField>
+                <UFormField label="Name" name="name" :error="editErrors.name">
+                    <UInput v-model="edit.name" autocomplete="off" class="w-full" />
+                </UFormField>
+                <UFormField
+                    label="Company"
+                    name="company_id"
+                    :error="editErrors.company_id"
+                    help="Moving to another company clears who this contact reports to."
+                >
+                    <USelectMenu
+                        v-model="edit.company_id"
+                        :items="companies ?? (contact.company ? [contact.company] : [])"
+                        :loading="!companies"
+                        value-key="id"
+                        label-key="name"
+                        placeholder="None"
+                        clear
+                        virtualize
+                        class="w-full"
+                    />
+                </UFormField>
+                <UFormField label="Tags" name="tags" :error="editErrors.tags">
+                    <USelectMenu
+                        v-model="edit.tags"
+                        :items="tagOptions"
+                        multiple
+                        create-item
+                        placeholder="None"
+                        class="w-full"
+                        @create="addTag"
+                    />
+                </UFormField>
+                <UFormField label="Source" name="source" :error="editErrors.source">
+                    <UInput v-model="edit.source" autocomplete="off" class="w-full" />
+                </UFormField>
+                <CustomFieldInputs v-model="edit.custom_fields" :fields="fields" :errors="editErrors" />
+            </UForm>
+        </template>
+        <template #footer>
+            <UButton label="Cancel" color="neutral" variant="ghost" @click="editOpen = false" />
+            <UButton type="submit" form="edit-contact" label="Save contact" :loading="editing" />
+        </template>
+    </UModal>
 
     <UModal v-model:open="listOpen" title="Add to list" :ui="{ footer: 'justify-end' }">
         <template #body>

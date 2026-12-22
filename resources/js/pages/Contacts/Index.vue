@@ -23,7 +23,7 @@ interface Contact {
     tags: string[];
     last_activity: string | null;
     last_activity_at: string | null;
-    suppressed?: boolean;
+    suppressed: boolean;
 }
 
 interface Option {
