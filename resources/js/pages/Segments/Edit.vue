@@ -36,6 +36,7 @@ const props = defineProps<{
         used_by: { id: number; name: string; status: string }[];
     };
     fields: Field[];
+    problems: Record<string, string>;
     preview: Preview & {
         saved_count: number;
         last_computed_at: string | null;
@@ -63,7 +64,7 @@ const savedName = ref(props.segment.name);
 const saved = ref(snapshot());
 const dirty = computed(() => snapshot() !== saved.value);
 const saving = ref(false);
-const errors = ref<Record<string, string>>({});
+const errors = ref<Record<string, string>>({ ...props.problems });
 
 const preview = ref<Preview>(props.preview);
 const delta = computed(() => preview.value.count - props.preview.saved_count);
@@ -73,6 +74,7 @@ const previewRequest = useHttp<{ match: Match; groups: Group[] }, Preview>('post
     groups: [],
 });
 const previewUpdating = ref(false);
+const previewFailed = ref(Object.keys(props.problems).length > 0);
 let previewTimer: ReturnType<typeof setTimeout>;
 
 function refreshPreview() {
@@ -80,7 +82,17 @@ function refreshPreview() {
     previewRequest.match = form.value.match;
     previewRequest.groups = plainGroups(groups.value);
     previewRequest.submit({
-        onSuccess: (result) => (preview.value = result),
+        onSuccess: (result) => {
+            preview.value = result;
+            previewFailed.value = false;
+        },
+        onError: () => (previewFailed.value = true),
+        onHttpException: () => {
+            previewFailed.value = true;
+        },
+        onNetworkError: () => {
+            previewFailed.value = true;
+        },
         onFinish: () => (previewUpdating.value = false),
     });
 }
@@ -261,6 +273,9 @@ onBeforeUnmount(() => {
                         {{ delta > 0 ? '+' : '' }}{{ formatNumber(delta) }} vs saved
                     </span>
                 </div>
+                <p v-if="previewFailed" class="mt-1 text-xs text-error" role="status">
+                    This count is out of date. Check the conditions, or reload the page.
+                </p>
                 <UProgress
                     :model-value="preview.total_contacts ? (preview.count / preview.total_contacts) * 100 : 0"
                     size="sm"

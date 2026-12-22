@@ -3,11 +3,13 @@ package feature_test
 import (
 	"context"
 	"net/url"
+	"reflect"
 	"testing"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/actions"
 	"app/database/factories"
 	"app/models"
 	"app/tests"
@@ -118,4 +120,95 @@ func attach(t *testing.T, ctx context.Context, contactID int64, tagIDs ...int64)
 			t.Fatal(err)
 		}
 	}
+}
+
+func TestFieldsUsedByRulesCannotBeDeletedOrRetyped(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	admin := client.Create(factories.User.State(factories.Admin))
+	field := client.Create(factories.CustomField, func(field *models.CustomField) {
+		field.Key, field.Label, field.Type = "seats", "Seats", models.NumberField
+	})
+	segment := client.Create(factories.List, func(list *models.List) {
+		list.Name, list.Kind = "Big teams", models.SegmentList
+		list.Rules = new(db.NewJSON(rulesFor("custom.seats", "gt", 10)))
+	})
+	form := client.Create(factories.Form, func(form *models.Form) {
+		form.Name = "Contact us"
+		form.Fields = db.NewJSON([]models.FormField{{Key: "email", Label: "Email", Required: true}, {Key: "seats", Label: "Seats"}})
+	})
+	as := client.ActingAs(&admin)
+	path := "/settings/fields/" + itoa(field.ID)
+
+	as.Delete(path).AssertInvalidMessage("field", "Seats can't be deleted. The segment Big teams and the form Contact us use it. Remove it there first.")
+	as.Patch(path, url.Values{"label": {"Seats"}, "type": {"text"}}).
+		AssertInvalidMessage("type", "The segment Big teams and the form Contact us use it. Remove it there first.")
+	as.Patch(path, url.Values{"label": {"Seat count"}, "type": {"number"}}).AssertFlash("toast.title", "Seat count saved")
+
+	as.Delete("/lists/" + itoa(segment.ID))
+	as.Delete("/forms/" + itoa(form.ID))
+	as.Delete(path).AssertFlash("toast.title", "Seat count deleted")
+}
+
+func TestABrokenSegmentStillOpensAndDoesNotStopTheOthers(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	admin := client.Create(factories.User.State(factories.Admin))
+	contact := client.Create(factories.Contact, func(contact *models.Contact) { contact.JobTitle = new("CTO") })
+	broken := client.Create(factories.List, func(list *models.List) {
+		list.Kind, list.Rules = models.SegmentList, new(db.NewJSON(rulesFor("custom.gone", "gt", 10)))
+	})
+	working := client.Create(factories.List, func(list *models.List) {
+		list.Kind, list.Rules = models.SegmentList, new(db.NewJSON(rulesFor("job_title", "is", "CTO")))
+	})
+
+	if err := actions.RefreshSegments(client.Context()); err == nil {
+		t.Error("the broken segment wasn't reported")
+	}
+	client.AssertDatabaseHas("list_members", db.Values{"list_id": working.ID, "contact_id": contact.ID})
+	client.ActingAs(&admin).Get("/segments/"+itoa(broken.ID)+"/edit").
+		AssertOK().
+		AssertProp("problems", map[string]any{"groups.0.conditions.0": "Choose a field."}).
+		AssertProp("preview.count", 0)
+}
+
+func TestRenamingAndMergingTagsUpdatesSavedRules(t *testing.T) {
+	client := tests.New(t)
+	setUp(client)
+	admin := client.Create(factories.User.State(factories.Admin))
+	ctx := client.Context()
+	trial := models.Tag{Name: "Trial"}
+	vip := models.Tag{Name: "VIP"}
+	for _, tag := range []*models.Tag{&trial, &vip} {
+		if err := model.Create(ctx, tag); err != nil {
+			t.Fatal(err)
+		}
+	}
+	segment := client.Create(factories.List, func(list *models.List) {
+		list.Kind, list.Rules = models.SegmentList, new(db.NewJSON(rulesFor("tags", "any", []string{"trial", "VIP"})))
+	})
+	as := client.ActingAs(&admin).From("/settings/fields")
+	tags := func() any {
+		t.Helper()
+		fresh, err := model.Find[models.List](ctx, segment.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fresh.Rules.V.Groups[0].Conditions[0].Value
+	}
+
+	as.Patch("/settings/tags/"+itoa(trial.ID), url.Values{"name": {"Evaluating"}}).AssertRedirect("/settings/fields")
+	if got := tags(); !reflect.DeepEqual(got, []any{"Evaluating", "VIP"}) {
+		t.Errorf("after the rename the rule has %v", got)
+	}
+	as.Patch("/settings/tags/"+itoa(trial.ID), url.Values{"name": {"vip"}}).AssertRedirect("/settings/fields")
+	if got := tags(); !reflect.DeepEqual(got, []any{"VIP"}) {
+		t.Errorf("after the merge the rule has %v", got)
+	}
+}
+
+func rulesFor(field, operator string, value any) models.SegmentRules {
+	return models.SegmentRules{Match: models.MatchAll, Groups: []models.ConditionGroup{{
+		Match: models.MatchAll, Conditions: []models.Condition{{Field: field, Operator: operator, Value: value}},
+	}}}
 }

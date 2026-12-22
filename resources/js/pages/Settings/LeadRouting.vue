@@ -123,40 +123,15 @@ const userItems = computed(() =>
 );
 const teamItems = computed(() => props.teams.map((team) => ({ value: team.id, label: team.name })));
 
-function fieldFor(name: string) {
-    const field = fieldsByValue.value.get(name);
-    if (!field) {
-        throw new Error(`Unknown routing field ${name}`);
-    }
-
-    return field;
-}
-
-function teamFor(id: number) {
-    const team = props.teams.find((item) => item.id === id);
-    if (!team) {
-        throw new Error(`Unknown team ${id}`);
-    }
-
-    return team;
-}
-
-function userFor(id: number) {
-    const user = props.users.find((item) => item.id === id);
-    if (!user) {
-        throw new Error(`Unknown user ${id}`);
-    }
-
-    return user;
+// Rules can outlive a field, team or user they name. Those still show, so the rule can be fixed.
+function fieldFor(name: string): Pick<Field, 'label' | 'type' | 'options'> {
+    return fieldsByValue.value.get(name) || { label: `${name} (deleted field)`, type: 'text', options: [] };
 }
 
 function operatorLabel(condition: Condition) {
     const operator = operators[fieldFor(condition.field).type].find((item) => item.value === condition.operator);
-    if (!operator) {
-        throw new Error(`Unknown operator ${condition.operator}`);
-    }
 
-    return operator.label;
+    return operator ? operator.label : condition.operator;
 }
 
 function valueLabel(condition: Condition) {
@@ -170,10 +145,7 @@ function valueLabel(condition: Condition) {
 
     const labels = (condition.value as string[]).map((value) => {
         const option = field.options.find((item) => item.value === value);
-        if (!option) {
-            throw new Error(`Unknown ${field.label} option ${value}`);
-        }
-        return option.label;
+        return option ? option.label : value;
     });
 
     return labels.length > 3 ? `${labels.slice(0, 3).join(', ')} and ${labels.length - 3} more` : labels.join(', ');
@@ -185,7 +157,14 @@ function teamMembers(team: Team, includeManager: boolean) {
 
 function assignee(rule: Rule) {
     if (rule.method === 'round_robin') {
-        const team = teamFor(rule.team_id as number);
+        const team = props.teams.find((item) => item.id === rule.team_id);
+        if (!team) {
+            return {
+                icon: 'i-lucide-triangle-alert',
+                label: 'Deleted team',
+                detail: 'Edit the rule to choose another.',
+            };
+        }
         return {
             icon: 'i-lucide-repeat',
             label: `Round robin in ${team.name}`,
@@ -193,7 +172,14 @@ function assignee(rule: Rule) {
         };
     }
 
-    const user = userFor(rule.user_id as number);
+    const user = props.users.find((item) => item.id === rule.user_id);
+    if (!user) {
+        return {
+            icon: 'i-lucide-triangle-alert',
+            label: 'Deactivated user',
+            detail: 'Edit the rule to choose another.',
+        };
+    }
     return { icon: 'i-lucide-user-round', label: user.name, detail: user.team };
 }
 
@@ -307,7 +293,7 @@ const editingId = ref<number | null>(null);
 const ruleForm = ref(blankRule());
 const savingRule = ref(false);
 
-const formTeam = computed(() => (ruleForm.value.team_id === undefined ? null : teamFor(ruleForm.value.team_id)));
+const formTeam = computed(() => props.teams.find((team) => team.id === ruleForm.value.team_id));
 
 function openRule(rule: Rule | null = null) {
     editingId.value = rule ? rule.id : null;

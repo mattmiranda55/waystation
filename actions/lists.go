@@ -2,6 +2,7 @@ package actions
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -142,9 +143,9 @@ func SegmentFields(ctx context.Context) ([]SegmentField, error) {
 
 // CheckRules rejects rules a segment can't be saved with, naming the condition at fault.
 func CheckRules(rules models.SegmentRules, fields []SegmentField) error {
-	errors := validation.Errors{}
+	problems := validation.Errors{}
 	fail := func(key, message string) {
-		errors = append(errors, validation.Errors{{Field: key, Messages: []string{message}}}...)
+		problems = append(problems, validation.Errors{{Field: key, Messages: []string{message}}}...)
 	}
 
 	if !validMatch(rules.Match) {
@@ -169,8 +170,8 @@ func CheckRules(rules models.SegmentRules, fields []SegmentField) error {
 		}
 	}
 
-	if len(errors) > 0 {
-		return &web.InputError{Fields: errors}
+	if len(problems) > 0 {
+		return &web.InputError{Fields: problems}
 	}
 
 	return nil
@@ -506,13 +507,15 @@ func RefreshSegments(ctx context.Context) error {
 		return err
 	}
 
+	// One broken segment doesn't hold up the rest.
+	var failed error
 	for _, segment := range segments {
 		if err := RefreshSegment(ctx, &segment); err != nil {
-			return fmt.Errorf("refreshing segment %d: %w", segment.ID, err)
+			failed = errors.Join(failed, fmt.Errorf("refreshing segment %d: %w", segment.ID, err))
 		}
 	}
 
-	return nil
+	return failed
 }
 
 // AddToList puts the contacts on a static list and returns how many weren't already on it.

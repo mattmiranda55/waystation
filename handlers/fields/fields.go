@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -156,6 +157,11 @@ func Update(r *web.Request) *web.Response {
 		if filled > 0 {
 			return web.Invalid("type", "The type can't change once records have a value.")
 		}
+		if problem, err := inUse(r, &field); err != nil {
+			return web.Fail(err)
+		} else if problem != "" {
+			return web.Invalid("type", problem)
+		}
 	}
 
 	options, problem := optionsFor(form.Type, form.Options)
@@ -192,6 +198,12 @@ func Destroy(r *web.Request) *web.Response {
 	field, err := model.FromRoute[models.CustomField](r, "field")
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	if problem, err := inUse(r, &field); err != nil {
+		return web.Fail(err)
+	} else if problem != "" {
+		return web.Invalid("field", field.Label+" can't be deleted. "+problem)
 	}
 
 	err = db.Transaction(r, func(tx context.Context) error {
@@ -243,6 +255,15 @@ func optionsFor(fieldType models.CustomFieldType, options []string) (*db.JSON[[]
 	}
 
 	return new(db.NewJSON(trimmed)), ""
+}
+
+func inUse(ctx context.Context, field *models.CustomField) (string, error) {
+	uses, err := actions.ContactFieldUses(ctx, field)
+	if err != nil || len(uses) == 0 {
+		return "", err
+	}
+
+	return actions.InUse(uses), nil
 }
 
 func filledCount(ctx context.Context, field *models.CustomField) (int, error) {

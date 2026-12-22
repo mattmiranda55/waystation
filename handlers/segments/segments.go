@@ -2,6 +2,7 @@ package segments
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -141,8 +142,14 @@ func edit(r *web.Request, segment *models.List) *web.Response {
 		return web.Fail(err)
 	}
 
-	preview, err := actions.PreviewSegment(r, segment.Rules.V, fields)
-	if err != nil {
+	// Rules saved against a field that's gone or changed still open, with the conditions to fix marked.
+	problems := map[string]string{}
+	preview := actions.SegmentPreview{Sample: []actions.SampleContact{}}
+	if input, ok := errors.AsType[*web.InputError](actions.CheckRules(segment.Rules.V, fields)); ok {
+		for _, problem := range input.Fields {
+			problems[problem.Field] = problem.Messages[0]
+		}
+	} else if preview, err = actions.PreviewSegment(r, segment.Rules.V, fields); err != nil {
 		return web.Fail(err)
 	}
 
@@ -174,7 +181,8 @@ func edit(r *web.Request, segment *models.List) *web.Response {
 			"updated_at":  updatedAt,
 			"used_by":     usedBy,
 		},
-		"fields": fields,
+		"fields":   fields,
+		"problems": problems,
 		"preview": map[string]any{
 			"count":            preview.Count,
 			"saved_count":      saved,

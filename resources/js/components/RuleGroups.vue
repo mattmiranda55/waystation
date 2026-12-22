@@ -47,12 +47,7 @@ const fieldItems = computed<SelectMenuItem[][]>(() => {
 });
 
 function fieldFor(condition: Condition) {
-    const field = fieldsByValue.value.get(condition.field);
-    if (!field) {
-        throw new Error(`Unknown segment field ${condition.field}`);
-    }
-
-    return field;
+    return fieldsByValue.value.get(condition.field);
 }
 
 function newCondition(): KeyedCondition {
@@ -61,7 +56,7 @@ function newCondition(): KeyedCondition {
 
 function changeField(condition: Condition, value: string) {
     condition.field = value;
-    const type = fieldFor(condition).type;
+    const type = (fieldsByValue.value.get(value) as Field).type;
     condition.operator = operators[type][0].value;
     condition.value = emptyValue(type);
 }
@@ -142,7 +137,8 @@ function conditionError(groupIndex: number, index: number) {
                             {{ index === 0 ? 'where' : group.match === 'all' ? 'and' : 'or' }}
                         </span>
                         <USelectMenu
-                            :model-value="condition.field"
+                            :model-value="fieldFor(condition) ? condition.field : undefined"
+                            placeholder="Deleted field"
                             :items="fieldItems"
                             value-key="value"
                             :aria-label="`Field, condition ${index + 1}`"
@@ -150,16 +146,17 @@ function conditionError(groupIndex: number, index: number) {
                             @update:model-value="(value: string) => changeField(condition, value)"
                         />
                         <USelect
+                            v-if="fieldFor(condition)"
                             v-model="condition.operator"
-                            :items="operators[fieldFor(condition).type]"
+                            :items="operators[fieldFor(condition)!.type]"
                             :aria-label="`Comparison, condition ${index + 1}`"
                             class="w-44"
                         />
 
-                        <template v-if="['select', 'tags', 'email'].includes(fieldFor(condition).type)">
+                        <template v-if="['select', 'tags', 'email'].includes(fieldFor(condition)?.type || '')">
                             <USelectMenu
                                 :model-value="condition.value as string[]"
-                                :items="fieldFor(condition).options"
+                                :items="fieldFor(condition)!.options"
                                 value-key="value"
                                 multiple
                                 placeholder="Choose values…"
@@ -168,7 +165,7 @@ function conditionError(groupIndex: number, index: number) {
                                 @update:model-value="(value: string[]) => (condition.value = value)"
                             />
                         </template>
-                        <template v-else-if="fieldFor(condition).type === 'days'">
+                        <template v-else-if="fieldFor(condition)?.type === 'days'">
                             <UInputNumber
                                 :model-value="condition.value as number"
                                 :min="1"
@@ -178,7 +175,7 @@ function conditionError(groupIndex: number, index: number) {
                             />
                             <span class="text-sm text-muted">days</span>
                         </template>
-                        <template v-else-if="fieldFor(condition).type === 'number'">
+                        <template v-else-if="fieldFor(condition)?.type === 'number'">
                             <UInputNumber
                                 :model-value="condition.value as number"
                                 :aria-label="`Number, condition ${index + 1}`"
@@ -186,7 +183,7 @@ function conditionError(groupIndex: number, index: number) {
                                 @update:model-value="(value: number | null) => (condition.value = value)"
                             />
                         </template>
-                        <template v-else-if="fieldFor(condition).type === 'text' && condition.operator !== 'empty'">
+                        <template v-else-if="fieldFor(condition)?.type === 'text' && condition.operator !== 'empty'">
                             <UInput
                                 :model-value="condition.value as string"
                                 placeholder="Value…"

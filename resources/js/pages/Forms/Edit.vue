@@ -68,6 +68,18 @@ const tabs = [
 ];
 
 const definitions = Object.fromEntries(props.availableFields.map((field) => [field.key, field]));
+
+// A custom field can be deleted while a form still has it. The row stays so it can be removed.
+function definitionOf(field: FormField): Pick<AvailableField, 'label' | 'type' | 'options' | 'group'> {
+    return (
+        definitions[field.key] || {
+            label: `${field.label} (deleted field)`,
+            type: 'text',
+            options: [],
+            group: 'custom',
+        }
+    );
+}
 const typeNames = Object.fromEntries(props.subscriptionTypes.map((type) => [type.id, type.name]));
 
 const typeLabels: Record<FieldType, string> = {
@@ -82,8 +94,8 @@ const typeLabels: Record<FieldType, string> = {
 const previewFields = computed(() =>
     form.value.fields.map((field) => ({
         ...field,
-        type: definitions[field.key].type,
-        options: definitions[field.key].options,
+        type: definitionOf(field).type,
+        options: definitionOf(field).options,
     })),
 );
 
@@ -340,16 +352,16 @@ function discardChanges() {
                                         <div class="flex min-w-0 items-center gap-2">
                                             <span class="w-5 text-sm text-muted tabular-nums">{{ index + 1 }}</span>
                                             <span class="truncate text-sm font-medium text-highlighted">
-                                                {{ definitions[field.key].label }}
+                                                {{ definitionOf(field).label }}
                                             </span>
                                             <UBadge
-                                                :label="typeLabels[definitions[field.key].type]"
+                                                :label="typeLabels[definitionOf(field).type]"
                                                 color="neutral"
                                                 variant="outline"
                                                 size="sm"
                                             />
                                             <UBadge
-                                                v-if="definitions[field.key].group === 'custom'"
+                                                v-if="definitionOf(field).group === 'custom'"
                                                 label="Custom"
                                                 color="neutral"
                                                 variant="soft"
@@ -392,7 +404,7 @@ function discardChanges() {
                                             <UInput v-model="field.label" class="w-full" autocomplete="off" />
                                         </UFormField>
                                         <UFormField
-                                            v-if="definitions[field.key].type !== 'checkbox'"
+                                            v-if="definitionOf(field).type !== 'checkbox'"
                                             label="Placeholder"
                                             :name="`fields.${index}.placeholder`"
                                         >

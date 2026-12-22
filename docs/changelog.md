@@ -30,6 +30,10 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Raising the delay of a drip email that already went out no longer sends it again.
 - Scheduled broadcasts no longer show section tags from the template.
 - Large numbers in custom fields show in full in emails, pages and exports.
+- A custom field that a segment, drip campaign, sales template, routing rule or form uses can't be deleted or change type until it's removed there.
+- Renaming or merging a tag updates the segments and conditions that use it.
+- One broken segment no longer stops the others from refreshing, and it opens with the condition to fix marked.
+- Deleting an email template that a drip campaign uses explains why it can't be deleted.
 
 ### Added
 
