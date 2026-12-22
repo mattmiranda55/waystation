@@ -91,7 +91,7 @@ The [implementation roadmap](roadmap.md) groups work into beta builds. The v0.x 
 - Sequences send from any domain verified in the Microsoft 365 tenant. No extra DNS setup in Waystation.
 - Sequence builder with email, wait and task steps, and stop-on-reply. Waits sit between steps and count business days; only email and task steps are numbered.
 - The builder has a HubSpot-style step list and a visual editor, with a switch between them.
-- A sequence belongs to the rep who built it. Only that rep's contacts can be enrolled, and only the rep or their manager can enroll them.
+- A sequence belongs to the rep who built it. Only that rep, their managers and admins can edit or pause it. Anyone can enroll contacts they can edit in any active sequence.
 - Enroll contacts by hand or from a segment. A contact can be in one active sequence at a time.
 - Everything in a sequence belongs to the contact's owner: emails send from the owner's mailbox, tasks go to the owner, and sends follow the owner's business hours. Contacts whose owner hasn't connected a mailbox are skipped at enrollment.
 - If a contact's owner changes mid-sequence, the remaining steps move to the new owner, and the next email starts a new thread from their mailbox.
@@ -129,7 +129,7 @@ The [implementation roadmap](roadmap.md) groups work into beta builds. The v0.x 
 
 - **Sales hierarchy:** users have managers, which form teams. Managers edit contacts owned by their team, and reports roll up by team.
 - **Contact org chart:** job titles and a "reports to" link between contacts at the same company
-- **Inbound leads:** embedded forms and an API create or update contacts, land in a lead inbox and are routed to an owner or team. Rejecting a lead hides the contact it created from contact lists, segments and sends until the lead is moved back.
+- **Inbound leads:** embedded forms and an API create or update contacts, land in a lead inbox and are routed to an owner or team. A form fills in only the blank fields of a contact that already exists. An API source can also replace custom field values. Rejecting a lead hides the contact it created from contact lists, segments and sends until the lead is moved back.
 - **Notifications:** a bell in the sidebar for assigned leads, sequence replies, a disconnected mailbox and finished imports
 - **Embedding:** signup forms on external sites, and contact, company and dashboard views inside other apps through signed embed tokens
 - **Slack:** channel notifications, contact lookup commands and actions such as claiming a lead

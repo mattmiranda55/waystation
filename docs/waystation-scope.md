@@ -194,7 +194,7 @@ Keeps the suppression list identical across every service that sends mail for th
 
 - Connect a rep's M365 inbox (Graph, delegated permissions)
 - Sequence builder: email step, wait step, task step, stop-on-reply. A HubSpot-style step list and a visual editor, with a switch between them.
-- A sequence belongs to the rep who built it. Only that rep's contacts can be enrolled, and only the rep or their manager can enroll them.
+- A sequence belongs to the rep who built it. Only that rep, their managers and admins can edit or pause it. Anyone can enroll contacts they can edit in any active sequence.
 - Enroll contacts manually or from a segment
 - A contact can be in only one active sequence at a time *(proposed)*
 - Send from the contact owner's mailbox, threaded as replies. Tasks go to the owner too.
@@ -253,6 +253,7 @@ A general sequence can carry one email aimed at the contact's industry. The rep 
 **Inbound leads**
 - Leads come in from embedded forms and from API/webhook intake. Each intake source has its own API key.
 - Submissions create or update the contact by normalized email, the same dedupe as import, and record the source.
+- For a contact that already exists, a form fills in only blank fields, because anyone can submit it with someone else's address. An API source can also replace custom field values. The lead keeps everything that was sent either way.
 - New inbound contacts appear in a lead inbox, where someone qualifies or rejects them *(proposed)*. Rejecting a lead hides the contact it created. Moving the lead back, or a new submission from the same address, shows it again.
 - Routing rules assign an owner: round robin within a team, or a fixed user or team chosen by field conditions *(proposed)*. The new owner is notified in the app and in Slack.
 
@@ -546,7 +547,7 @@ erDiagram
 | Unsubscribes | Preference center with subscription types, HubSpot-style |
 | Email terms | Broadcast: one email sent once to a list or segment. Drip campaign: a Sendy-style series on one static list. Sequence: a HubSpot-style series a rep sends to their own contacts. |
 | Drip campaigns | One static list each. Start after joining, on a date or every year. Edits reach contacts partway through unless the drip campaign is locked. Starting members can be staggered into groups a set number of days apart. |
-| Sequence ownership | A sequence belongs to its author. Only the author's contacts are enrolled, by the author or their manager. |
+| Sequence ownership | A sequence belongs to its author, who edits it along with their managers and admins. Anyone can enroll contacts they can edit. |
 | Sales templates | A versioned bank separate from marketing templates. Reps fill fillable steps per contact from the bank. |
 | Suppression | Check before every broadcast, drip campaign and sequence email. Permanent until removed in Waystation. Outside services can add but never remove. |
 | Suppression list screen | Searchable and filterable at any size; a headline feature over SES and Mandrill |

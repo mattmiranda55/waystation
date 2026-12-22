@@ -159,7 +159,7 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 	var lead models.InboundLead
 	err = db.Transaction(ctx, func(ctx context.Context) error {
 		now := date.Now(ctx)
-		contact, err := model.Query[models.Contact]().WhereEq("normalized_email", email).First(ctx)
+		contact, err := model.Query[models.Contact]().WhereEq("normalized_email", email).LockForUpdate().First(ctx)
 		existing := err == nil
 		if err != nil && !db.IsNotFound(err) {
 			return err
@@ -178,12 +178,14 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 			}
 		}
 
+		// model.Update skips values the model already has, so changes are saved through an untouched copy.
+		stored := contact
 		changes := db.Values{}
-		if name := submission.name(); name != "" && contact.Name == nil {
+		if name := submission.name(); name != "" && blank(contact.Name) {
 			contact.Name = &name
 			changes["name"] = name
 		}
-		if title := submission.text("job_title"); title != "" && contact.JobTitle == nil {
+		if title := submission.text("job_title"); title != "" && blank(contact.JobTitle) {
 			contact.JobTitle = &title
 			changes["job_title"] = title
 		}
@@ -192,9 +194,19 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 			if merged == nil {
 				merged = map[string]any{}
 			}
-			maps.Copy(merged, customValues)
-			contact.CustomFields = db.NewJSON(merged)
-			changes["custom_fields"] = contact.CustomFields
+			// Anyone can submit a public form with someone else's address, so forms never replace what's there.
+			// API sources sign in with a key and can.
+			if source.Kind == models.FormSource {
+				maps.DeleteFunc(customValues, func(key string, _ any) bool {
+					saved, ok := merged[key]
+					return ok && saved != nil && saved != ""
+				})
+			}
+			if len(customValues) > 0 {
+				maps.Copy(merged, customValues)
+				contact.CustomFields = db.NewJSON(merged)
+				changes["custom_fields"] = contact.CustomFields
+			}
 		}
 
 		lead = models.InboundLead{
@@ -242,7 +254,7 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 		activity := "Lead from " + source.Name
 		if existing {
 			if len(changes) > 0 {
-				if err := model.Update(ctx, &contact, changes); err != nil {
+				if err := model.Update(ctx, &stored, changes); err != nil {
 					return err
 				}
 				if _, routed := changes["owner_id"]; routed && contact.OwnerID != nil {
@@ -305,6 +317,10 @@ func ReceiveLead(ctx context.Context, source *models.LeadSource, submission Subm
 	})
 
 	return lead, err
+}
+
+func blank(value *string) bool {
+	return value == nil || strings.TrimSpace(*value) == ""
 }
 
 // leadCompany finds the company the lead named, or creates it for the lead's owner, or matches the email's domain.

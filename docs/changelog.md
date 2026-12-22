@@ -62,6 +62,9 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Tasks added through the API without a contact can be edited and rescheduled.
 - Branding and dashboard layouts warn about unsaved changes.
 - Delete buttons in the sequence and drip builders show on touch screens.
+- Signup forms fill in only the blank fields of a contact that already exists. API sources can also replace custom field values.
+- A lead or form submission from a known contact now updates the contact: blank name, job title, company and custom fields are filled in, and an unowned contact gets the routed owner. The lead was saved before, but the contact stayed as it was.
+- Editing a lead routing rule saves the change. The app said it was saved but kept the old rule.
 
 ### Added
 

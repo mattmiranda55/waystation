@@ -3,6 +3,7 @@ package feature_test
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 
 	"go.laravel.com/db"
@@ -194,4 +195,60 @@ func TestADeletedFormClosesAndKeepsItsLeads(t *testing.T) {
 	as.Get("/forms/" + itoa(form.ID)).AssertNotFound()
 	client.Get("/f/" + itoa(form.ID)).AssertNotFound()
 	client.AssertDatabaseHas("leads", db.Values{"id": lead.ID, "lead_source_id": form.ID})
+}
+
+func TestFormsOnlyFillBlankFieldsOfExistingContacts(t *testing.T) {
+	client := tests.New(t)
+	settings := setUp(client)
+	fallback := client.Create(factories.User)
+	if err := model.Update(client.Context(), &settings, db.Values{"lead_fallback_owner_id": fallback.ID}); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"country", "city", "plan"} {
+		client.Create(factories.CustomField, func(field *models.CustomField) { field.Key, field.Label, field.Type = key, key, models.TextField })
+	}
+	contact := client.Create(factories.Contact, func(contact *models.Contact) {
+		contact.Email, contact.NormalizedEmail = "marta@litware.pt", "marta@litware.pt"
+		contact.Name, contact.JobTitle, contact.OwnerID, contact.CompanyID = new("Marta Reis"), nil, nil, nil
+		contact.CustomFields = db.NewJSON(map[string]any{"country": "Portugal", "city": ""})
+	})
+	form := client.Create(factories.Form, func(form *models.Form) {
+		form.Fields = db.NewJSON([]models.FormField{
+			{Key: "email", Label: "Email", Required: true}, {Key: "first_name", Label: "First name"},
+			{Key: "job_title", Label: "Job title"}, {Key: "company", Label: "Company"}, {Key: "country", Label: "Country"}, {Key: "city", Label: "City"}, {Key: "plan", Label: "Plan"},
+		})
+	})
+	client.Create(factories.LeadSource.State(factories.LeadKey(chatKey)))
+
+	client.PostJSON(fmt.Sprintf("/f/%d", form.ID), map[string]any{
+		"values": map[string]any{"email": "marta@litware.pt", "first_name": "Someone", "job_title": "CTO", "company": "Litware", "country": "Spain", "city": "Porto", "plan": "Pro"},
+	}).AssertCreated()
+	saved := func() map[string]any {
+		fresh, err := model.Find[models.Contact](client.Context(), contact.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fresh.CustomFields.V
+	}
+	if got := saved(); got["country"] != "Portugal" || got["city"] != "Porto" || got["plan"] != "Pro" {
+		t.Errorf("after the form the contact has %v", got)
+	}
+	lead, err := model.Query[models.InboundLead]().First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(lead.Fields.V, func(field models.LeadField) bool { return field.Value == "Spain" }) {
+		t.Errorf("the lead has %v", lead.Fields.V)
+	}
+	client.AssertDatabaseHas("contacts", db.Values{"id": contact.ID, "name": "Marta Reis", "job_title": "CTO", "owner_id": fallback.ID})
+	company, err := model.Query[models.Company]().WhereEq("name", "Litware").First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.AssertDatabaseHas("contacts", db.Values{"id": contact.ID, "company_id": company.ID})
+
+	postLead(client, map[string]any{"email": "marta@litware.pt", "country": "Spain"}).AssertCreated()
+	if got := saved()["country"]; got != "Spain" {
+		t.Errorf("after the API lead the country is %v", got)
+	}
 }

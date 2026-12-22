@@ -58,13 +58,17 @@ func TestAdminsManageRoutingRules(t *testing.T) {
 	client.AssertDatabaseHas("routing_rules", db.Values{"id": rules[1].ID, "position": 0})
 	client.AssertDatabaseHas("settings", db.Values{"lead_fallback_owner_id": org.manager.ID})
 
+	rule["name"] = "Senior directors"
+	as.PutJSON("/settings/lead-routing/rules/"+itoa(rules[1].ID), rule).AssertFlash("toast.title", "Saved Senior directors")
+	client.AssertDatabaseHas("routing_rules", db.Values{"id": rules[1].ID, "name": "Senior directors"})
+
 	as.Post("/settings/lead-routing/rules/"+itoa(rules[0].ID)+"/pause", nil).
 		AssertFlash("toast.title", "EMEA demo requests paused")
 	client.AssertDatabaseHas("routing_rules", db.Values{"id": rules[0].ID, "active": false})
 	as.Delete("/settings/lead-routing/rules/"+itoa(rules[0].ID)).AssertFlash("toast.title", "EMEA demo requests deleted")
 
 	client.ActingAs(&admin).Get("/settings/lead-routing").
-		AssertProp("rules.0.name", "Directors").
+		AssertProp("rules.0.name", "Senior directors").
 		AssertProp("teams.0.id", org.manager.ID).
 		AssertProp("fallbackOwner", org.manager.ID)
 
