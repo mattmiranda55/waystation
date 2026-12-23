@@ -1,6 +1,6 @@
 # Features
 
-Everything Waystation plans to ship, grouped by milestone. Nothing here is released yet; see the [changelog](changelog.md) for what exists today. The [scope document](waystation-scope.md) has the reasoning and open questions behind each item.
+What Waystation does and what's planned later, grouped by milestone. Some of it was built after Beta 1 and isn't in a release yet. The [changelog](changelog.md) records what has landed. The [scope document](waystation-scope.md) has the reasoning and open questions behind each item.
 
 The [implementation roadmap](roadmap.md) groups work into beta builds. The v0.x headings below describe feature groups. Drip campaigns are part of the first stable release.
 

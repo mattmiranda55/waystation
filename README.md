@@ -4,7 +4,7 @@
 
 <p align="center">An open-source CRM you host yourself, with contacts, sales sequences and marketing email in one app. No per-contact pricing.</p>
 
-> **In development.** No release is available yet. See the [development setup](docs/development.md) to run from source or the [beta roadmap](docs/roadmap.md) to follow progress.
+> **In beta.** [Beta 1](https://github.com/mattmiranda55/waystation/releases/tag/v0.1.0-beta.1) is out for Linux. Drip campaigns, sales templates, analytics, dashboards, branding, embedded views and OAuth sign-in for MCP clients came after it and are only in the source for now. See the [development setup](docs/development.md) to run from source or the [beta roadmap](docs/roadmap.md) to follow progress.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lava.mattmiranda.dev/waystation/contacts-dark.png"><img src="https://lava.mattmiranda.dev/waystation/contacts-light.png" alt="Contacts list in Waystation"></picture></p>
 
@@ -17,22 +17,26 @@ Waystation keeps contacts, marketing email and sequences together on your own in
 ## Features
 
 - Contacts and companies with custom fields, tags, owners and lifecycle stages
-- Static lists and dynamic segments, with membership history
+- Static lists and dynamic segments on fields, tags and email activity, with membership history
 - Broadcasts through Amazon SES, with open and click reports
 - A searchable suppression list, kept in sync with your other senders through webhooks
 - Sales sequences sent from each rep's Microsoft 365 mailbox, with reply and bounce detection
+- A template bank for sales email, with steps a rep can swap for one contact
 - Drip campaigns that send a series to each contact on their own schedule
 - Importers for HubSpot, Sendy and CSV
 - Hosted and embedded signup forms with lead routing
-- Analytics, dashboards, a REST API and an MCP server
+- Analytics and dashboards
+- A REST API and an MCP server
+- Contact, company and dashboard views embedded in other apps
+- Slack notifications, contact lookup and lead claiming
 
 A broadcast sends one email to a list or segment. A [drip campaign](docs/drip-campaigns.md) sends a series to a list. Both use Amazon SES. Sales sequences use Microsoft 365.
 
-See the [full feature list](docs/features.md) for everything planned, by milestone.
+See the [full feature list](docs/features.md) for details and what's planned later.
 
 ## Screenshots
 
-The dashboard, analytics and branding images are design previews.
+These come from the current source, which is ahead of Beta 1.
 
 <table>
   <tr>
@@ -58,7 +62,7 @@ The dashboard, analytics and branding images are design previews.
 
 ## Self-hosting
 
-The commands below depend on a published stable release. For beta builds, follow the [version-specific installation instructions](docs/development.md#releases).
+The commands below install the latest release, currently Beta 1. To install a specific one, pass its tag with `--version`, such as `--version v0.1.0-beta.1`.
 
 Each release is a tarball for Linux (amd64 or arm64) with the Waystation binary, its built frontend in `public/`, and the proxy samples in `deploy/`. The binary runs the web server, the queue worker and the scheduler, each as a systemd service. A reverse proxy in front handles TLS.
 
