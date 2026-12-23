@@ -4,7 +4,7 @@
 
 <p align="center">An open-source CRM you host yourself, with contacts, sales sequences and marketing email in one app. No per-contact pricing.</p>
 
-> **In beta.** [Beta 1](https://github.com/mattmiranda55/waystation/releases/tag/v0.1.0-beta.1) is out for Linux. Drip campaigns, sales templates, analytics, dashboards, branding, embedded views and OAuth sign-in for MCP clients came after it and are only in the source for now. See the [development setup](docs/development.md) to run from source or the [beta roadmap](docs/roadmap.md) to follow progress.
+> **In beta.** [Beta 2](https://github.com/mattmiranda55/waystation/releases/tag/v0.1.0-beta.2) is out for Linux. Try it with test contacts. The [beta roadmap](docs/roadmap.md) lists what's left before the first stable release.
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lava.mattmiranda.dev/waystation/contacts-dark.png"><img src="https://lava.mattmiranda.dev/waystation/contacts-light.png" alt="Contacts list in Waystation"></picture></p>
 
@@ -36,8 +36,6 @@ See the [full feature list](docs/features.md) for details and what's planned lat
 
 ## Screenshots
 
-These come from the current source, which is ahead of Beta 1.
-
 <table>
   <tr>
     <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lava.mattmiranda.dev/waystation/contact-dark.png"><img src="https://lava.mattmiranda.dev/waystation/contact-light.png" alt="Contact page"></picture><p align="center">Contact page</p></td>
@@ -62,7 +60,7 @@ These come from the current source, which is ahead of Beta 1.
 
 ## Self-hosting
 
-The commands below install the latest release, currently Beta 1. To install a specific one, pass its tag with `--version`, such as `--version v0.1.0-beta.1`.
+The commands below install the latest release, currently Beta 2. It needs a new database, so don't run it over a Beta 1 install. To install a specific release, pass its tag with `--version`, such as `--version v0.1.0-beta.2`.
 
 Each release is a tarball for Linux (amd64 or arm64) with the Waystation binary, its built frontend in `public/`, and the proxy samples in `deploy/`. The binary runs the web server, the queue worker and the scheduler, each as a systemd service. A reverse proxy in front handles TLS.
 

@@ -1,16 +1,16 @@
 # Implementation roadmap
 
-Waystation is in development. The [feature list](features.md) defines scope. The [changelog](changelog.md) records what has landed. This document proposes the order of work through the first stable release. The beta names below are planning checkpoints, not published versions or dates.
+Waystation is in development. The [feature list](features.md) defines scope. The [changelog](changelog.md) records what has landed. This document proposes the order of work through the first stable release. Beta 1 and Beta 2 are published. The checks under each one are still worth running on your own test install.
 
 ## Starting point
 
-The app has CRM records, imports, broadcasts, sequences, lead intake, Slack and API integrations. Drip campaigns, sales templates, the visual editors, analytics, dashboards, branding, signed embeds and MCP OAuth sign-in are built too, so Betas 2 to 4 below describe work that has landed and still needs release evaluation. The Docker image and the outgoing webhook events beyond suppressions and subscriptions aren't built.
+The app has CRM records, imports, broadcasts, sequences, lead intake, Slack and API integrations. Drip campaigns, sales templates, the visual editors, analytics, dashboards, branding, signed embeds and MCP OAuth sign-in shipped in Beta 2. The Docker image and the outgoing webhook events beyond suppressions and subscriptions aren't built.
 
 Keep the existing Go binary and Vue interface. An installation can use the CRM before connecting either email provider. Drip campaigns must work without a Microsoft mailbox. No company-specific migration or hosted service is required.
 
 ## Beta 1. Trustworthy email and drafts
 
-**Release evaluation pending.** The [unreleased changes](changelog.md#unreleased) include opt-in rules and [recovery for interrupted work](development.md#background-work-and-recovery). Before tagging a beta, exercise the scenarios below with a queue worker and scheduler running.
+**Released** as [v0.1.0-beta.1](https://github.com/mattmiranda55/waystation/releases/tag/v0.1.0-beta.1). It includes opt-in rules and [recovery for interrupted work](development.md#background-work-and-recovery). Run the checks below with a queue worker and scheduler running.
 
 1. Establish one subscription policy for forms, imports, preference links and marketing sends. Represent unspecified separately from consent. Recheck eligibility at delivery and show why recipients were skipped.
 2. Separate broadcast audience selection from message delivery. Freeze reviewed content when scheduling, invalidate stale test sends and let cancellation return a broadcast to draft. Refresh segment membership at send time.
@@ -26,7 +26,11 @@ Keep the existing Go binary and Vue interface. An installation can use the CRM b
 - Change a contact’s email address. Check that an earlier preference link cannot change the new address’s subscriptions.
 - Edit a draft during a save. Confirm the later edits stay unsaved or the editor blocks input until the save completes.
 
-## Beta 2. Drip campaigns
+## Beta 2. Drip campaigns, sales templates and reporting
+
+**Released** as [v0.1.0-beta.2](https://github.com/mattmiranda55/waystation/releases/tag/v0.1.0-beta.2).
+
+### Drip campaigns
 
 Depends on the marketing delivery and recovery work in Beta 1.
 
@@ -38,9 +42,7 @@ Depends on the marketing delivery and recovery work in Beta 1.
 
 **Ready when** two people joining the same list on different days each get their own schedule. A contact whose funded date changes during a wait gets the variant that matches the new date. Editing an email changes what contacts partway through get next, and a locked drip campaign refuses edits.
 
-## Beta 3. Sales templates and visual editors
-
-Sequence work can proceed alongside Beta 2.
+### Sales templates and visual editors
 
 - Add the sales template bank: versions, tags, private copies with sharing, and stats per template and version.
 - Add fillable steps with required defaults. Let the rep swap templates, add fillable steps and remove fillable steps for one contact until each step sends. Apply the version rules for author-set steps and rep picks, including version locks.
@@ -51,19 +53,19 @@ Sequence work can proceed alongside Beta 2.
 
 **Ready when** a rep swaps one fillable step for a single contact and the rest of the sequence continues unchanged. A reordered sequence cannot repeat a completed step for contacts already enrolled.
 
-## Beta 4. Complete the planned product
+### Reporting, branding and integrations
 
-Reconcile every pre-stable item in [features.md](features.md) against the app and changelog. Include the remaining reporting and dashboard views, branding, signed CRM embeds and MCP OAuth consent. Separate the existing token-based MCP connection from planned OAuth. Review large exports, imports and the experience of starting with an empty database. Remove each mockup route as its working page lands.
+Reconcile every pre-stable item in [features.md](features.md) against the app and changelog. Include the remaining reporting and dashboard views, branding, signed CRM embeds and MCP OAuth consent. MCP clients can use a token or OAuth. Review large exports, imports and the experience of starting with an empty database. Remove each mockup route as its working page lands.
 
 **Ready when** every pre-stable feature has an implemented workflow and an accurate help or setup path. Publish known limitations with each beta. Items under Later remain outside this release.
 
 ## Release candidate and stable
 
-Use the existing [prerelease process](development.md#releases) for beta and release candidate builds. Include recovery instructions and explicit version selection. Keep the public installer off the promotional page until a stable release is available.
+Use the existing [prerelease process](development.md#releases) for beta and release candidate builds. Include recovery instructions and explicit version selection. The install command on the site installs the release marked latest on GitHub, which is a beta for now.
 
 Review fresh installs across the supported databases. Include broadcast and drip campaign recovery, queue restarts, large audience handling and backup restoration in release evaluation. The upgrade path between releases is decided later.
 
-**Stable release** follows completion of the planned scope and resolution of outstanding delivery or data-loss issues. Publish the release before enabling latest-release install links.
+**Stable release** follows completion of the planned scope and resolution of outstanding delivery or data-loss issues.
 
 ## Decisions to settle before implementation
 

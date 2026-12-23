@@ -1,24 +1,57 @@
 # Changelog
 
-Notable changes to Waystation. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions will follow [Semantic Versioning](https://semver.org/) once releases start.
+Notable changes to Waystation. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-### Development setup
+## 0.1.0-beta.2 - 2026-12-22
 
-- MCP clients can now sign in with OAuth. The `/oauth/authorize` mockup is gone.
-- Run the pending migrations and restart the queue worker and [scheduler](development.md#background-work-and-recovery). Campaigns need a saved test copy before scheduling. Cancel and retest any development schedules that lack one.
-- Sequence messages now store the recipient email. Older development messages without a recorded address cannot open the preference center.
+### Upgrading from Beta 1
+
+- Install Beta 2 with a new database. Upgrading a Beta 1 database runs, but its campaigns and their reports don't carry over to broadcasts, and scheduled campaigns won't send.
+
+### Added
+
+- Drip campaigns send an email series through Amazon SES to everyone on a static list, each on their own schedule. They start after someone joins the list, on a date in a contact field, or every year on that date. Current members can start in groups.
+- A drip email can have a condition on contact fields and tags, checked when it sends. Contacts who match get a different email or different sections of the same one.
+- Drip campaigns can be paused, locked against edits and archived, and a contact can be removed from one. Preview a contact shows the path that contact would take. Reports break results down by email and by variant.
+- A canvas editor for drip campaigns and sequences, with a switch to the list editor.
+- A sales template bank with versions, tags and stats per version. Reps can copy a template, edit their private copy and share it to the bank. Templates are recommended from a contact's tags and fields.
+- Fillable sequence steps. The author marks which email steps a rep can swap, add or remove for one contact.
+- Open and click tracking on sequence emails, turned on or off per sequence.
+- Marketing emails have a web version, and templates accept Sendy's tags.
+- Analytics shows email trends for broadcasts and drip campaigns, audience growth, rep activity by team and the lifecycle funnel over the last 30 days, 90 days or 12 months. Deleted contacts count in past totals until the day they were deleted.
+- Dashboards hold analytics widgets. The owner edits the layout. Managers can share a dashboard with their team and admins with everyone, and anyone who can see one can duplicate it.
+- Other apps can embed a contact, a company with its org chart, a dashboard or a single widget. Admins register each host app with its allowed origins and get a signing secret shown once. The host app's server signs a JWT (HS256, 10 minutes at most) that names a Waystation user or none for read-only, and each token loads one view. User views can add notes. Read-only views show any contact or company and only dashboards shared with everyone.
+- `embed:token` signs a 10 minute token for a host app, for trying embedded views locally.
+- MCP clients connect with OAuth. They find the authorization server from the MCP server's 401, identify themselves with a client metadata document or register themselves, and send the user to a consent screen that lists what they can and can't do. Access tokens last 1 hour and refresh tokens rotate and last 90 days. Connected apps on the Account page lists each connection and can revoke it.
+- Saving a dashboard layout keeps each widget's ID, so embedded widget URLs keep working.
+- Branding settings save a brand color and PNG logos for light and dark mode. The app, public pages and Waystation's own emails use them, and email templates can use the `{{brand.logo_url}}` and `{{brand.color}}` merge tags.
+- Companies can be edited and deleted from their page, and contacts can be added there. Edit properties on the contact page changes the email, name, company, tags, source and custom fields.
+- Segments filter on email activity: opened, didn't open or clicked a chosen broadcast or drip email, last opened or clicked within a number of days, never opened, and bounced. Opens by mail apps that load images by themselves don't count.
+- The segment page lists the broadcasts that use the segment and can delete it.
+- The suppression list shows the broadcast, drip campaign or sequence behind each address, and filters and sorts on it. Unsubscribing from all email now records which email the link was in.
+- Suppression counts follow the current filters, with a chart of addresses added over time. Searching for @domain lists that domain only.
+- The API and the MCP server read lists, segments, their contacts, broadcasts, sequences, enrollments and the four analytics reports. The `lists:read`, `broadcasts:read`, `sequences:read` and `reports:read` scopes now do something.
+- Sequence emails that bounce are recognised from the delivery reports in the rep's mailbox. When the address doesn't exist, the enrollment ends as Bounced and the address is suppressed everywhere. Full mailboxes, delays and policy refusals are only logged on the contact's timeline. Bounce reports used to count as automatic replies, so the sequence kept sending.
+- Rejecting a lead hides the contact it created. Hidden contacts are left out of the contacts list, segments, static lists, pickers, API lists, counts and sends, and leave their sequences and drip campaigns. Moving the lead back to New or Qualified, or a new submission from the same address, shows the contact again and puts it back on its static lists. Contacts that were in Waystation before the lead stay visible. Upgrading hides the contacts of leads that were already rejected
+- A bell in the sidebar shows unread notifications: leads assigned to you, replies to your sequence emails, your mailbox being disconnected, and your imports finishing or stopping. They're kept for 90 days
+- Search for contacts, companies and pages from any page with the search box in the sidebar or Ctrl+K.
+- Duplicate a sequence into a new draft, and delete one nobody has been enrolled in.
+- Delete draft broadcasts, forms, webhook endpoints and incoming webhook sources. Incoming sources can also be paused.
+- Edit and delete notes on a contact's timeline, and rename dashboards.
+- Edit a list's description, an API source's name and a user's name.
+- Delete a subscription type nothing uses.
+- Clear a contact's owner from the contact page.
+
+### Changed
+
+- Campaigns are now called broadcasts, in the app, the API and Slack. Start one from a list or segment.
 
 ### Fixed
 
-- Campaign and sequence preference links stay tied to the original email address. Changing a contact’s address prevents older links from editing their current subscriptions.
-- General settings keep edits made while a save is in progress.
-- Campaign workers recheck the recipient address, suppression and subscription before delivery. A late exclusion appears as skipped in the recipient report.
-- Scheduling uses the tested email. Changes to the email require a fresh test. Subsequent edits to a shared template leave scheduled mail alone.
-- Concurrent tracking requests use the latest recipient activity when counting unique opens and clicks.
-- A sequence reply must follow a send from the receiving mailbox. Reassignment preserves future waits and moves pending sequence tasks to the new owner.
-- Campaign, form, sequence and template editors warn about unsaved changes. Campaign delivery choices apply at confirmation. Failed inline contact edits restore the saved values and offer a retry.
+- Overlapping queue workers stay under a mailbox's daily limit.
+- Reordering a sequence no longer sends a step to contacts who already got it.
 - Export contact on the contact page downloads the contact. It only showed a message before.
 - The contact list and company page mark suppressed addresses.
 - A backed-up queue no longer skips a sequence's waits or sends a step twice, and a lost answer from Microsoft no longer sends the email again.
@@ -66,6 +99,24 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - A lead or form submission from a known contact now updates the contact: blank name, job title, company and custom fields are filled in, and an unowned contact gets the routed owner. The lead was saved before, but the contact stayed as it was.
 - Editing a lead routing rule saves the change. The app said it was saved but kept the old rule.
 
+## 0.1.0-beta.1 - 2026-12-14
+
+
+### Development setup
+
+- Run the pending migrations and restart the queue worker and [scheduler](development.md#background-work-and-recovery). Campaigns need a saved test copy before scheduling. Cancel and retest any development schedules that lack one.
+- Sequence messages now store the recipient email. Older development messages without a recorded address cannot open the preference center.
+
+### Fixed
+
+- Campaign and sequence preference links stay tied to the original email address. Changing a contact’s address prevents older links from editing their current subscriptions.
+- General settings keep edits made while a save is in progress.
+- Campaign workers recheck the recipient address, suppression and subscription before delivery. A late exclusion appears as skipped in the recipient report.
+- Scheduling uses the tested email. Changes to the email require a fresh test. Subsequent edits to a shared template leave scheduled mail alone.
+- Concurrent tracking requests use the latest recipient activity when counting unique opens and clicks.
+- A sequence reply must follow a send from the receiving mailbox. Reassignment preserves future waits and moves pending sequence tasks to the new owner.
+- Campaign, form, sequence and template editors warn about unsaved changes. Campaign delivery choices apply at confirmation. Failed inline contact edits restore the saved values and offer a retry.
+
 ### Added
 
 - Scope and feature document covering v0.1 through v0.3
@@ -83,13 +134,7 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Design mockups are complete for v0.1 and v0.2, which closes the first design phase
 - Mockups for the v0.3 screens: the lead inbox and lead routing rules, the form builder with its submissions page and hosted form, Slack notifications and commands, embedding for host apps, API tokens and the OAuth consent screen for MCP clients, managers and teams with org charts, analytics, and dashboards
 - CSV export from contacts, companies, lists, suppressions, campaigns, sequences, tasks, leads and form submissions, with a choice of columns
-- Analytics shows email trends for broadcasts and drip campaigns, audience growth, rep activity by team and the lifecycle funnel over the last 30 days, 90 days or 12 months. Deleted contacts count in past totals until the day they were deleted.
-- Dashboards hold analytics widgets. The owner edits the layout. Managers can share a dashboard with their team and admins with everyone, and anyone who can see one can duplicate it.
-- Other apps can embed a contact, a company with its org chart, a dashboard or a single widget. Admins register each host app with its allowed origins and get a signing secret shown once. The host app's server signs a JWT (HS256, 10 minutes at most) that names a Waystation user or none for read-only, and each token loads one view. User views can add notes. Read-only views show any contact or company and only dashboards shared with everyone.
-- `embed:token` signs a 10 minute token for a host app, for trying embedded views locally.
-- MCP clients connect with OAuth. They find the authorization server from the MCP server's 401, identify themselves with a client metadata document or register themselves, and send the user to a consent screen that lists what they can and can't do. Access tokens last 1 hour and refresh tokens rotate and last 90 days. Connected apps on the Account page lists each connection and can revoke it.
-- Saving a dashboard layout keeps each widget's ID, so embedded widget URLs keep working.
-- Branding settings save a brand color and PNG logos for light and dark mode. The app, public pages and Waystation's own emails use them, and campaign templates can use the `{{brand.logo_url}}` and `{{brand.color}}` merge tags.
+- Branding settings tab: brand color and logo, applied to the app, hosted forms and emails
 - Leads and Forms in the Sales section of the sidebar, and a new Reports section with Analytics and Dashboards
 - REST API under `/api/v1` for contacts, companies, notes and tasks, with read-only users, tags and custom field definitions. It isn't connected to the app's screens yet. See [the API docs](api.md).
 - Personal access tokens with scopes, a rate limit of 120 requests a minute per user, and cursor pagination on every list
@@ -159,26 +204,10 @@ Notable changes to Waystation. The format follows [Keep a Changelog](https://kee
 - Slack channel rules post new leads, lead assignments, sequence replies, sent campaigns, new suppressions and overdue tasks. Rules can be paused, and each can send a test post built from the latest matching record.
 - Slack people are matched to Waystation users by email. `/waystation` looks up a contact by email or name, or a company by domain or name, and replies only to the person who ran it.
 - Slack message buttons claim and assign leads, complete tasks and enroll contacts in sequences, with the same permissions as in the app. Admins turn each kind of button on or off.
-- Companies can be edited and deleted from their page, and contacts can be added there. Edit properties on the contact page changes the email, name, company, tags, source and custom fields.
-- Segments filter on email activity: opened, didn't open or clicked a chosen broadcast or drip email, last opened or clicked within a number of days, never opened, and bounced. Opens by mail apps that load images by themselves don't count.
-- The segment page lists the broadcasts that use the segment and can delete it.
-- The suppression list shows the broadcast, drip campaign or sequence behind each address, and filters and sorts on it. Unsubscribing from all email now records which email the link was in.
-- Suppression counts follow the current filters, with a chart of addresses added over time. Searching for @domain lists that domain only.
-- The API and the MCP server read lists, segments, their contacts, broadcasts, sequences, enrollments and the four analytics reports. The `lists:read`, `broadcasts:read`, `sequences:read` and `reports:read` scopes now do something.
-- Sequence emails that bounce are recognised from the delivery reports in the rep's mailbox. When the address doesn't exist, the enrollment ends as Bounced and the address is suppressed everywhere. Full mailboxes, delays and policy refusals are only logged on the contact's timeline. Bounce reports used to count as automatic replies, so the sequence kept sending.
-- Rejecting a lead hides the contact it created. Hidden contacts are left out of the contacts list, segments, static lists, pickers, API lists, counts and sends, and leave their sequences and drip campaigns. Moving the lead back to New or Qualified, or a new submission from the same address, shows the contact again and puts it back on its static lists. Contacts that were in Waystation before the lead stay visible. Upgrading hides the contacts of leads that were already rejected
-- A bell in the sidebar shows unread notifications: leads assigned to you, replies to your sequence emails, your mailbox being disconnected, and your imports finishing or stopping. They're kept for 90 days
-- Search for contacts, companies and pages from any page with the search box in the sidebar or Ctrl+K.
-- Duplicate a sequence into a new draft, and delete one nobody has been enrolled in.
-- Delete draft broadcasts, forms, webhook endpoints and incoming webhook sources. Incoming sources can also be paused.
-- Edit and delete notes on a contact's timeline, and rename dashboards.
-- Edit a list's description, an API source's name and a user's name.
-- Delete a subscription type nothing uses.
-- Clear a contact's owner from the contact page.
 
 ### Changed
 
-- Added the [beta roadmap](roadmap.md) and [drip campaign design](drip-campaigns.md). Drip campaigns are planned before the first stable release.
+- Added the [beta roadmap](roadmap.md) and [drip campaign design](drip-campaigns.md).
 
 - Managers edit only what their team tree owns: contacts, companies, notes, tasks and sequences owned by anyone who reports to them, directly or through another manager, plus contacts with no owner. Admins still edit everything. The team task view, enrolling contacts in sequences and reassigning a departed rep's enrollments follow the same rule.
 - Password sign-in is turned on or off with `PASSWORD_SIGN_IN` in `.env` instead of a database setting, so an admin can't lock everyone out from the app
